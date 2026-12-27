@@ -52,6 +52,7 @@ export class Sound {
       case 'bite': this.tone(t, 0.25, 105, 0.5, 45, 'triangle'); this.hiss(t, 0.16, 'lowpass', 1300, 0.35); break;
       case 'bark': for (const d of [0, 0.23]) { this.tone(t + d, 0.13, 430 * r, 0.2 * v, 215, 'sawtooth', 0.3); this.hiss(t + d, 0.11, 'bandpass', 950, 0.24 * v, 520, 1.5); } break;
       case 'yip': this.tone(t, 0.12, 620 * r, 0.12 * v, 930, 'triangle', 0.3); this.tone(t + 0.15, 0.1, 700, 0.1 * v, 520, 'triangle', 0.3); break;
+      case 'shout': this.tone(t, 0.42, 300 * r, 0.09 * v, 400 * r, 'sawtooth', 0.7, 0.05); this.hiss(t, 0.4, 'bandpass', 850, 0.1 * v, 1200, 5); this.hiss(t + 0.02, 0.38, 'bandpass', 2300, 0.05 * v, 1900, 6); break;
       case 'whistle': this.tone(t, 0.22, 1500, 0.08, 2100, 'sine', 0.6); this.tone(t + 0.27, 0.3, 2100, 0.08, 1600, 'sine', 0.6); break;
       case 'howl': this.tone(t, 1.0, 300, 0.09 * v, 520, 'triangle', 1, 0.3); this.tone(t + 0.9, 1.9, 520, 0.09 * v, 330, 'triangle', 1, 0.1); break;
       case 'growl': for (let i = 0; i < 7; i++) this.tone(t + i * 0.055, 0.07, 78 + Math.random() * 25, 0.17 * v, 62, 'sawtooth'); break;
