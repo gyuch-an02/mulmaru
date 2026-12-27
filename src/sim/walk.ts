@@ -89,7 +89,7 @@ export function byDoor(land: Land, objs: Iterable<Obj>, from: Spot, to: Spot): S
   const via = (o: Placed, w: number, d: number): Spot | null => {
     const a = into(o, from), b = into(o, to), within = (p: Spot) => Math.abs(p.x) < w && Math.abs(p.z) < d; if (within(a) === within(b)) return null;
     // Round the corner first, then to the front of the door, then through it.
-    if (within(a)) return outOf(o, 0, d + 0.9); if (a.z > d + 0.3) return Math.abs(a.x) < 0.3 || a.z < d + 0.4 ? outOf(o, 0, d - 0.9) : outOf(o, 0, d + 0.9); const side = a.x < 0 ? -1 : 1; return Math.abs(a.x) < w + 0.5 ? outOf(o, side * (w + 1), a.z) : outOf(o, side * (w + 1), d + 1);
+    if (within(a)) return outOf(o, 0, d + 0.9); /* on the doorstep, straight on */ if (a.z >= d && Math.abs(a.x) < 0.6 && a.z < d + 0.4) return outOf(o, 0, d - 0.9); if (a.z > d + 0.3) return Math.abs(a.x) < 0.3 || a.z < d + 0.4 ? outOf(o, 0, d - 0.9) : outOf(o, 0, d + 0.9); const side = a.x < 0 ? -1 : 1; return Math.abs(a.x) < w + 0.5 ? outOf(o, side * (w + 1), a.z) : outOf(o, side * (w + 1), d + 1);
   };
   for (const p of land.places) if (Math.hypot(p.x - from.x, p.z - from.z) < 24) { const v = p.kind === 'cabin' ? via(p, CABIN.w, CABIN.d) : p.kind === 'cave' ? via(p, CAVE.w + 0.5, CAVE.d + 0.5) : null; if (v) return v; }
   for (const o of objs) if (o.k === 'hut' && Math.hypot(o.x - from.x, o.z - from.z) < 24) { const v = via(o, HUT.w, HUT.d); if (v) return v; } return to;
