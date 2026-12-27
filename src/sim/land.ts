@@ -5,8 +5,12 @@ import { clamp, hash, lerp, noise2, rng, step } from './rng.ts';
 
 export const SIZE = 2048, CHUNK = 64, HALF = SIZE / 2;
 const CELL = 4, N = SIZE / CELL + 1;
+/** Metres between the points a lake's water is measured at. */
+export const POOL = 2;
 
-export interface Lake { x: number; z: number; r: number; y: number; hot?: boolean; ice: boolean; /** The way it runs, for a stream. */ flow?: Bend }
+export interface Lake { x: number; z: number; r: number; y: number; hot?: boolean; ice: boolean; /** The way it runs, for a stream. */ flow?: Bend; /** Where the water stands, once the land has settled. */ pool?: Pool }
+/** A lake's own small grid, `n` points a side and POOL metres apart from its corner `x`, `z`: 1 where the ground lies under its water. */
+export interface Pool { x: number; z: number; n: number; wet: Uint8Array }
 /** One point of a stream: where, how high the water stands, half its width, and the way it runs. */
 export interface Bend { x: number; z: number; y: number; w: number; dx: number; dz: number }
 export interface Place { id: string; kind: 'wreck' | 'cabin' | 'tower' | 'mine' | 'camp' | 'bones' | 'icewreck' | 'cave'; name: string; x: number; z: number; y: number; ry: number }
@@ -18,16 +22,18 @@ export const FIELDS: [number, number, number][] = [[-150, 610, 95], [190, 610, 8
 /** Size of a building's flat floor, half width and half depth, with the door in the middle of +z. */
 export const CABIN = { w: 2.6, d: 2.1, door: 0.62 };
 
+/** Ground made level for a house someone builds: metres from its middle that lie flat, and where the old slope is whole again. The flat reaches past the walls by more than one square of the drawn ground. */
+export const PAD = { flat: 4.6, rim: 8 };
 /** The same for a cave, whose mouth is wide. */
 export const CAVE = { w: 3.1, d: 2.7, door: 1.15 };
 
 const made = new Map<string, Land>();
-/** The island of a seed, built once. It never changes, so everyone may share it. */
+/** The island of a seed, built once. It never changes, so everyone may share it; who levels ground on it asks for a copy of their `own`. */
 export function landOf(seed: number, lay = LAY): Land { const k = `${seed}_${lay}`; let l = made.get(k); if (!l) { l = new Land(seed, lay); made.set(k, l); } return l; }
 
 export class Land {
   readonly h = new Float32Array(N * N); readonly region = new Uint8Array(N * N);
-  readonly lakes: Lake[] = []; /** Streams from their springs to the sea. */ readonly rivers: Bend[][] = []; private wet = new Map<number, [number, number]>(); readonly places: Place[] = []; readonly shore: { x: number; z: number; ry: number }[] = [];
+  lakes: Lake[] = []; /** Streams from their springs to the sea. */ readonly rivers: Bend[][] = []; private wet = new Map<number, [number, number]>(); readonly places: Place[] = []; readonly shore: { x: number; z: number; ry: number }[] = [];
   start = { x: 0, z: 0 };
   private chunks = new Map<string, PropAt[]>(); private nz; private warp;
   readonly seed: number; readonly lay: number;
@@ -35,7 +41,19 @@ export class Land {
     this.seed = seed; this.lay = lay;
     this.nz = noise2(hash(seed, 1)); this.warp = noise2(hash(seed, 2));
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const [y, r] = this.raw(i * CELL - HALF, j * CELL - HALF); this.h[j * N + i] = y; this.region[j * N + i] = r; }
-    this.addLakes(); this.addPlaces(); if (lay > 1) this.addRivers(); if (lay > 2) this.openPits(); this.findShore();
+    this.addLakes(); this.addPlaces(); if (lay > 1) this.addRivers(); if (lay > 2) this.openPits(); for (const l of this.lakes) this.settle(l); this.lakes = this.lakes.filter((l) => l.y - this.at(l.x, l.z) > 0.6); this.findShore();
+  }
+  /** Lets a lake find its level: water runs out over the lowest place in its bank, and lies only where it can be reached from the middle. */
+  private settle(l: Lake) {
+    const m = Math.ceil(l.r * 1.25 / POOL), n = m * 2 + 1, x = l.x - m * POOL, z = l.z - m * POOL, y = Float32Array.from({ length: n * n }, (_, k) => this.at(x + (k % n) * POOL, z + Math.floor(k / n) * POOL)), mid = m * n + m, side = [1, -1, n, -n, n + 1, n - 1, 1 - n, -1 - n], edge = (k: number) => k % n === 0 || k % n === n - 1 || k < n || k >= n * (n - 1);
+    /** Every point reached from the middle under this level, or null when the water runs away over the bank. */
+    const fill = (level: number) => { const wet = new Uint8Array(n * n), todo = [mid]; wet[mid] = 1; while (todo.length) { const k = todo.pop()!; if (edge(k)) return null; for (const d of side) if (!wet[k + d] && y[k + d]! < level) { wet[k + d] = 1; todo.push(k + d); } } return wet; };
+    let wet = fill(l.y), low = y[mid]!, high = l.y; if (!wet) { for (let i = 0; i < 9; i++) { const q = (low + high) / 2, w = fill(q); if (w) { low = q; wet = w; } else high = q; } l.y = low; } l.pool = { x, z, n, wet: wet ?? new Uint8Array(n * n) };
+  }
+  /** Whether a lake's water, or its bank within `pad` metres, is at this spot. */
+  private holds(l: Lake, x: number, z: number, pad = 0): boolean {
+    if (Math.hypot(l.x - x, l.z - z) > l.r * 1.25 + pad) return false; const p = l.pool; if (!p) return Math.hypot(l.x - x, l.z - z) < l.r + pad; const u = (x - p.x) / POOL, v = (z - p.z) / POOL, a = Math.ceil(pad / POOL), i0 = Math.max(0, Math.floor(u) - a), i1 = Math.min(p.n - 1, Math.floor(u) + 1 + a), j1 = Math.min(p.n - 1, Math.floor(v) + 1 + a);
+    for (let j = Math.max(0, Math.floor(v) - a); j <= j1; j++) for (let i = i0; i <= i1; i++) if (p.wet[j * p.n + i]) return true; return false;
   }
   /** Lowers the rim of every hollow that can be fallen into but not climbed out of. */
   private openPits() {
@@ -141,8 +159,17 @@ export class Land {
   streamAt(x: number, z: number, pad = 0): Bend | null { const c = this.wet.get(this.cell(x, z)); if (!c) return null; const r = this.rivers[c[0]]!; let out: Bend | null = null, near = 1e9; for (let i = Math.max(0, c[1] - 1); i < Math.min(r.length - 1, c[1] + 2); i++) { const p = r[i]!, q = r[i + 1]!, l = (q.x - p.x) ** 2 + (q.z - p.z) ** 2 || 1, t = clamp(((x - p.x) * (q.x - p.x) + (z - p.z) * (q.z - p.z)) / l), d = Math.hypot(p.x + (q.x - p.x) * t - x, p.z + (q.z - p.z) * t - z), w = lerp(p.w, q.w, t); if (d < near && d < w * 1.35 + pad) { near = d; out = { x: p.x, z: p.z, y: lerp(p.y, q.y, t), w, dx: p.dx, dz: p.dz }; } } return out; }
   private findShore() { for (let k = 0; k < 420; k++) { const a = k / 420 * Math.PI * 2, p = this.toShore(a, 0.95); this.shore.push({ ...p, ry: -a }); } }
 
+  private base?: Land; private pads: { x: number; z: number; y: number }[] = [];
+  /** The same island to build on: only the ground levelled on it is its own. */
+  own(): Land { const l = Object.create(this) as Land; l.base = this; l.pads = []; return l; }
+  /** Levels the ground under these houses, and lets it go wherever a house no longer stands. */
+  level(houses: { x: number; z: number }[]) { this.pads = houses.map(({ x, z }) => ({ x, z, y: this.wild(x, z) })); }
+  /** How near the closest levelled place is, in metres. */
+  padAt(x: number, z: number) { return this.pads.reduce((m, p) => Math.min(m, Math.hypot(p.x - x, p.z - z)), Infinity); }
   /** Ground height in metres; the calm sea is at 0. */
-  at(x: number, z: number): number {
+  at(x: number, z: number): number { let y = this.wild(x, z); for (const p of this.pads) { const d = Math.hypot(p.x - x, p.z - z); if (d < PAD.rim) y = lerp(p.y, y, step(PAD.flat, PAD.rim, d)); } return y; }
+  /** The ground as it was before anyone built. */
+  private wild(x: number, z: number): number {
     const fx = clamp((x + HALF) / CELL, 1, N - 3), fz = clamp((z + HALF) / CELL, 1, N - 3), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, h = this.h;
     // Uniform cubic B-spline: smooth slopes, no creases at cell borders.
     const b = (t: number) => { const s = 1 - t; return [s * s * s / 6, (3 * t * t * t - 6 * t * t + 4) / 6, (3 * s * s * s - 6 * s * s + 4) / 6, t * t * t / 6] as const; }, bu = b(u), bv = b(v); let y = 0;
@@ -157,18 +184,18 @@ export class Land {
   mix(x: number, z: number) { return this.weights(x, z).w; }
   climate(x: number, z: number) { const { w } = this.weights(x, z); let temp = 0, swing = 0, damp = 0, wind = 0; REGIONS.forEach((g, i) => { temp += g.temp * w[i]!; swing += g.swing * w[i]!; damp += g.damp * w[i]!; wind += g.wind * w[i]!; }); return { temp, swing, damp, wind }; }
   /** Fresh water here: a lake, or a stream standing in for one. */
-  lakeAt(x: number, z: number, pad = 0): Lake | null { const l = this.lakes.find((q) => Math.hypot(q.x - x, q.z - z) < q.r + pad && this.at(x, z) < q.y + pad * 0.12); if (l) return l; const s = this.streamAt(x, z, pad); return s && s.y > 0.25 && this.at(x, z) < s.y + pad * 0.12 ? { x: s.x, z: s.z, r: s.w, y: s.y, ice: false, flow: s } : null; }
+  lakeAt(x: number, z: number, pad = 0): Lake | null { const l = this.lakes.find((q) => this.holds(q, x, z, pad) && this.at(x, z) < q.y + pad * 0.12); if (l) return l; const s = this.streamAt(x, z, pad); return s && s.y > 0.25 && this.at(x, z) < s.y + pad * 0.12 ? { x: s.x, z: s.z, r: s.w, y: s.y, ice: false, flow: s } : null; }
   /** Depth of water here at this sea level: lakes and the sea. */
   depth(x: number, z: number, sea: number) { const y = this.at(x, z), l = this.lakeAt(x, z); return l?.ice ? 0 : Math.max(0, (l ? l.y : sea) - y); }
   /** Where feet stand: the ground, or the ice over a frozen lake. */
-  floor(x: number, z: number) { const y = this.at(x, z); for (const l of this.lakes) if (l.ice && l.y > y && Math.hypot(l.x - x, l.z - z) < l.r) return l.y; return y; }
+  floor(x: number, z: number) { const y = this.at(x, z); for (const l of this.lakes) if (l.ice && l.y > y && this.holds(l, x, z)) return l.y; return y; }
 
   /** The dark wood that stands behind the fisherman's cabin. */
   private grove(x: number, z: number) { const p = this.places.find((q) => q.id === 'fisher')!; return z < p.z + 12 && Math.hypot(p.x - x, (p.z - z) * 0.8) < 62; }
   /** The kind of woodland here. */
   standAt(x: number, z: number, id: string): Stand | null { if (this.lay < 3) return null; const v = this.nz.fbm(x * 0.0085 + 520, z * 0.0085, 3); return STANDS.find((s) => s.in === id && v < s.upTo) ?? null; }
   /** What grows or lies in one chunk. */
-  props(cx: number, cz: number): PropAt[] {
+  props(cx: number, cz: number): PropAt[] { if (this.base) return this.base.props(cx, cz);
     const key = `${cx}_${cz}`, had = this.chunks.get(key); if (had) return had; const out: PropAt[] = [], r = rng(hash(this.seed, cx, cz, 77)), taken: [number, number, number][] = [];
     for (let i = 0; i < PROP_TRIES + MAX_WOODS; i++) {
       const x = (cx + r()) * CHUNK, z = (cz + r()) * CHUNK, pick = r(), ry = r() * 6.283, s = 0.8 + r() * 0.45, y = this.at(x, z); if (y < 0.55) continue;

@@ -34,6 +34,8 @@ export interface Item {
   rare?: boolean;
   /** Damage added to the bow by this arrow. */
   tip?: number;
+  /** How many shots this arrow stands before it breaks. */
+  lasts?: number;
   cures?: ('bleed' | 'sprain' | 'infect' | 'poison')[];
   builds?: string;
 }
@@ -155,8 +157,8 @@ export const ITEMS: Record<string, Item> = {
   bullet: { name: '권총탄', kg: 0.015, stack: 40 },
   hunting_knife: { name: '사냥칼', kg: 0.35, stack: 1, tool: t('knife', 2, 18, 160, 'iron') },
   machete: { name: '정글도', kg: 0.8, stack: 1, tool: t('knife', 2, 28, 180, 'iron') },
-  arrow: { name: '화살', kg: 0.05, stack: 30, tip: 0 },
-  iron_arrow: { name: '쇠촉 화살', kg: 0.07, stack: 30, tip: 16 },
+  arrow: { name: '화살', kg: 0.05, stack: 30, tip: 0, lasts: 5 },
+  iron_arrow: { name: '쇠촉 화살', kg: 0.07, stack: 30, tip: 16, lasts: 12 },
   club: { name: '몽둥이', kg: 1.6, stack: 1, tool: t('club', 1, 18, 70, 'stick') },
   shovel: { name: '삽', kg: 1.4, stack: 1, tool: t('dig', 1, 12, 80, 'stick') },
   bait: { name: '미끼', kg: 0.02, stack: 30 },
@@ -469,7 +471,7 @@ export const FIGHT = {
   /** A fierce beast that notices someone growls for `warn` seconds before it comes, and lets go of whoever walks `yields` metres back meanwhile without running, for `calm` seconds. `brace` is the crouch before each charge.
    *  `dares`: the share of its sight at which it picks a fight; smaller on the `first` day, growing by `grows` a day; the `wind` can hide no more of a person from their eyes than this. A shot or arrow aimed by eye starts at `eye` metres; `tall` is how high a body stands for its size. */
   warn: 1.3, yields: 2, calm: 9, brace: 0.55, dares: { hunter: 0.7, night: 0.45, temper: 0.85, ambush: 0.9, first: 0.6, grows: 0.2, wind: 0.85 }, eye: 1.55, tall: 1.35,
-  arrow: { speed: 34, range: 42, keep: 0.7, hold: 24 }, spikes: { hurt: 14, r: 1.4, uses: 14 },
+  arrow: { speed: 34, range: 42, hold: 24 }, spikes: { hurt: 14, r: 1.4, uses: 14 },
   /** The old hunting rifle: one round at a time. `sway` is how far it strays at worst, in radians, and `held` the share of that a full aim takes off;
    *  `loud` is how far it is heard, `scares` how near a hunter must be to run from it, `jam` the chance a worn-out one jams; the rest are seconds. */
   gun: { speed: 230, range: 95, sway: 0.17, held: 0.8, moving: 1.8, loud: 130, scares: 45, scared: 11, jam: 0.3, reload: 2.8, clear: 1.6, stagger: 1.6, ammo: 'round' },
