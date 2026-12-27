@@ -114,6 +114,7 @@ The user asked for these on 2026-12-27.
 - A film for a page must be VP8 (`tools/ui/film.mjs`): the graphics card refused our VP9 and it stood still on its first picture. It must also be playing before the island is built.
 - What floats over the game in `.root` needs `pointer-events: auto`, or clicks fall through to what is under it.
 - What `hello` creates must be cleared on a reconnect, or it is there twice (two maps).
+- `$()` in `ui.ts` gives an element whose `parentNode` is already set (the template's fragment): test `isConnected`. The day and the wind were never on the screen because of this.
 - What a friend should see must be in `say` in `game.ts` too, or it is not sent while standing still.
 
 ## Look After Every Change

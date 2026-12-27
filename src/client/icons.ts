@@ -1,6 +1,7 @@
 // One set of marks, all laid down with the same brush. Only a thing one can hold, wear or set down is shown as
 // a photograph (`thing`); needs, skills, deeds and prompts are marks (`icon`). Each is a 48 by 48 drawing: "colour|path" for a washed
 // shape, "|path" for a line only. The ink line is walked along the path and given an uneven width.
+import { sunAt } from '../sim/weather.ts';
 import { picture } from './gfx/wares.ts';
 
 const W = '#a9794c', D = '#7c5636', S = '#a7a49d', M = '#c3ccd1', G = '#8fae58', C = '#f0e5cb', R = '#cf5440', Y = '#e2b04c', B = '#6fb1c9', K = '#4a4546', L = '#b9825a';
@@ -123,4 +124,11 @@ export function vessel(name: string): { el: HTMLElement; set(v: number): void; t
   const f = el.querySelector<SVGCircleElement>('.fill')!; let last = -1, way = 0; return { el, set(v) { const q = Math.round(v * 100); if (q === last) return; last = q; f.style.strokeDashoffset = String(L * (1 - v)); el.classList.toggle('low', v < 0.25); }, trend(n) { if (n === way) return; way = n; arrow.textContent = n > 0 ? '▴' : '▾'.repeat(-n); el.classList.toggle('up', n > 0); } };
 }
 /** Which way the wind blows on the screen. */
-export function vane(): { el: HTMLElement; set(turn: number, force: number): void } { const el = document.createElement('div'), d = 'M24 4l11 16-8-3v27h-6V17l-8 3Z'; el.className = 'vane'; el.dataset.tip = 'wind'; el.innerHTML = `<svg viewBox="0 0 48 48" fill="currentColor"><path d="${inked(d, 6, 2)}"/><path d="${d}"/></svg>`; const s = el.firstElementChild as SVGElement; let last = ''; return { el, set(turn, force) { const k = `${Math.round(turn * 28)}|${Math.round(force * 5)}`; if (k === last) return; last = k; s.style.rotate = `${turn * 57.3}deg`; s.style.scale = String(0.7 + Math.min(1, force) * 0.4); } }; }
+let skies = 0;
+/** The sun and the moon wheeling around a horizon; what is under it is not seen. */
+export function dial(): { el: HTMLElement; set(hour: number): void } {
+  const el = document.createElement('div'), id = `sky${skies++}`; el.className = 'dial'; const bit = (k: string) => `<g><svg x="-14" y="-14" width="28" height="28" viewBox="0 0 48 48" overflow="visible">${icon(k).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg></g>`;
+  el.innerHTML = `<svg viewBox="0 0 96 48" fill="currentColor"><clipPath id="${id}"><path d="M-20-30H116V44H-20Z"/></clipPath><path d="${inked('M2 46L94 46', 9, 3)}"/><g clip-path="url(#${id})">${bit('sun')}${bit('moon')}</g></svg>`; const orbs = el.querySelectorAll('g > g'); let last = NaN;
+  return { el, set(hour) { const m = Math.round(hour * 50); if (m === last) return; last = m; const { day, at, left } = sunAt(hour); orbs.forEach((o, i) => { const a = Math.PI * (1 - at) + (day === !i ? 0 : Math.PI); o.setAttribute('transform', `translate(${(48 + Math.cos(a) * 34).toFixed(1)} ${(42 - Math.sin(a) * 28).toFixed(1)})`); }); el.dataset.name = `${day ? '해 질' : '해 뜰'} 때까지 ${left < 1 ? '1시간 이내' : `${Math.round(left)}시간쯤`}`; } };
+}
+export function vane(): { el: HTMLElement; set(turn: number, force: number): void } { const el = document.createElement('div'), d = 'M24 2l10 15-8-3v21h-4V14l-8 3Z', gusts = 'M11 22C8 27 14 32 11 38S8 44 10 47M37 22C34 27 40 32 37 38S34 44 36 47'; el.className = 'vane'; el.dataset.tip = 'wind'; el.innerHTML = `<svg viewBox="0 0 48 48" fill="currentColor"><path d="${inked(d, 6, 2)}"/><path d="${d}"/><path d="${inked(gusts, 8, 3)}"/></svg>`; const s = el.firstElementChild as SVGElement; let last = ''; return { el, set(turn, force) { const k = `${Math.round(turn * 28)}|${Math.round(force * 5)}`; if (k === last) return; last = k; s.style.rotate = `${turn * 57.3}deg`; s.style.scale = String(0.7 + Math.min(1, force) * 0.4); } }; }

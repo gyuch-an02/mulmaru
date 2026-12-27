@@ -32,3 +32,7 @@ export const winter = (hour: number) => Math.max(0, -Math.cos((hour / 24 / SEASO
 export function airTemp(land: Land, w: Weather, x: number, z: number, hour: number): number {
   const c = land.climate(x, z), h = hour % 24, sun = Math.cos(((h - 14.5) / 24) * Math.PI * 2); return c.temp + sun * c.swing + w.chill - winter(hour) * SEASON.cold - clamp((land.at(x, z) - 30) / 100) * 6;
 }
+/** The hours the sun comes up and goes down; the light in `stage.ts` follows the same arc. */
+export const SUN = { up: 5.6, down: 20 };
+/** Where the sun, or at night the moon, is on its way: `at` from 0 to 1, and the hours `left` until it sets. */
+export function sunAt(hour: number): { day: boolean; at: number; left: number } { const h = ((hour % 24) + 24) % 24, day = h >= SUN.up && h < SUN.down, long = day ? SUN.down - SUN.up : 24 - SUN.down + SUN.up, gone = day ? h - SUN.up : (h - SUN.down + 24) % 24; return { day, at: gone / long, left: long - gone }; }

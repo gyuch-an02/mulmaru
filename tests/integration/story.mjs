@@ -14,7 +14,7 @@ const go = (id) => js(`w.mobs.clear();const o=[...w.objs.values()].find(q=>q.k==
 const visit = (id) => [go(id), 'wait:1300', 'tap:KeyE', 'wait:2600', state(id), 'tap:Space'];
 
 const steps = [
-  shown('[data-to=new]'), click('[data-to=new]'), 'wait:200', click('[data-diff=normal]'), 'wait:200', click('[data-next]'), 'wait:200', click('[data-start]'), 'wait:2000', js(`return 'opening: '+!!game.game.film`), 'tap:Space', ready,
+  shown('[data-to=new]'), click('[data-to=new]'), 'wait:200', click('[data-to=alone]'), 'wait:200', click('[data-diff=normal]'), 'wait:200', click('[data-next]'), 'wait:200', click('[data-start]'), 'wait:2000', js(`return 'opening: '+!!game.game.film`), 'tap:Space', ready,
   'tap:KeyM', 'wait:900', 'shot:story-map-first', 'tap:KeyM',
   js(`p.bag[p.bag.findIndex(q=>!q)]={k:'meat_c',n:2,t:999};w.hour=17.6;p.x=w.dog.x+1.1;p.z=w.dog.z+.6;return 0`), 'wait:1300', 'tap:KeyE', 'wait:3000', 'shot:story-dog', state('dog'), 'hold:KeyS:300',
   ...visit('fisher'), ...visit('hunter'), ...visit('mine'), 'shot:story-lens', ...visit('hut'), ...visit('bones'),
@@ -22,7 +22,7 @@ const steps = [
   go('north'), js(`w.hour+=21-w.hour%24;return 0`), 'wait:1300', 'tap:KeyE', film(7.5), 'shot:story-lamp', 'eval:(async()=>{for(let i=0;i<300&&!game.game.ui.reading;i++)await new Promise(r=>setTimeout(r,100));return 0})()', state('north'), 'tap:Space', 'wait:300',
   js(`w.hour=w.tale.ship;return 0`), 'wait:1000', ...[go('ship'), 'wait:1300', 'tap:KeyE', 'wait:500'], click('.sheet button', 1), 'wait:600', js(`return 'stayed: '+Math.round(w.tale.ship-w.hour)`),
   js(`w.hour=w.tale.ship;return 0`), 'wait:1000', ...[go('ship'), 'wait:1300', 'tap:KeyE', 'wait:500'], click('.sheet button', 0), film(9.5), 'shot:story-home',
-  click('.go button'), 'wait:4000', shown('[data-load]'), click('[data-load]'), 'wait:1500', ready, 'wait:800', state('again'), 'shot:story-again',
+  click('.go button'), 'wait:4000', shown('[data-to=isles]'), click('[data-to=isles]'), click('[data-isle]'), 'wait:1500', ready, 'wait:800', state('again'), 'shot:story-again',
 ];
 const run = spawnSync(process.execPath, ['tools/play.mjs', url, '--size', '1280x720', '--timeout', '170', ...steps], { encoding: 'utf8' }), out = run.stdout + run.stderr;
 const want = ['opening: true', 'dog: dog', 'fisher: dog,fisher reading', 'hunter: dog,fisher,hunter reading', 'mine: dog,fisher,hunter,mine', 'hut: dog,fisher,hunter,mine,hut reading', 'bones: dog,fisher,hunter,mine,hut,bones', 'film 7.5 true', 'north: dog,fisher,hunter,mine,hut,bones,north lit reading', 'stayed: 240', 'film 9.5 true', 'again: dog,fisher,hunter,mine,hut,bones,north lit'];
