@@ -106,6 +106,8 @@ export const drawn = (name: string) => !!(CHART[name] ?? NEED[name] ?? DRAW[name
 export const icon = (name: string, cls = '') => brushed(name).replace(/class="mark[^"]*"/, `class="ic mark ${cls}"`);
 /** A thing one can hold, wear or set down: its photograph, or its mark when there is none. */
 export function thing(name: string): string { const photo = picture(name) ?? picture(EXTRA[name] ?? ''); return photo ? `<i class="ic ${photo}"></i>` : icon(name); }
+/** Inks every mark ahead of time, one whenever the page has a moment, so that none is inked in the middle of play. */
+export function inkAhead() { const left = [...new Set([...Object.keys(DRAW), ...Object.keys(EXTRA), ...Object.keys(CHART), ...Object.keys(NEED)])], next = () => { const k = left.pop(); if (!k) return; brushed(k); requestIdleCallback(next, { timeout: 60 }); }; requestIdleCallback(next); }
 /** The SVG of a picture on the map: the needs' brush, bone white, or red for what matters most. */
 export function brushed(name: string): string {
   const shut = (l: string) => /z\s*$/i.test(l);

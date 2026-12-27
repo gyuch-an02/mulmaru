@@ -124,6 +124,8 @@ The user asked for these on 2026-12-27.
 - What a friend should see must be in `say` in `game.ts` too, or it is not sent while standing still.
 - `game.ts` nudges `hour` to and fro to match the server's: what counts passing time from it must count each minute once.
 
+- Work that takes over 4 ms while walking (grass, land, map) goes on a little in each frame (`goOn` in `ground.ts`), and `Stage.warm` must see everything once, also what lies out of sight, or its shader is built in play. Before blaming the game for a stutter, look with `nvidia-smi` and the process list: test apps of another session share the card.
+
 ## Look After Every Change
 
 After every change to the game that a player could see or feel, run it in the hidden
