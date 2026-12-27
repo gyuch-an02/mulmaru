@@ -115,6 +115,7 @@ The user asked for these on 2026-12-27.
 - What floats over the game in `.root` needs `pointer-events: auto`, or clicks fall through to what is under it.
 - What `hello` creates must be cleared on a reconnect, or it is there twice (two maps).
 - `$()` in `ui.ts` gives an element whose `parentNode` is already set (the template's fragment): test `isConnected`. The day and the wind were never on the screen because of this.
+- Look at every hair from behind without a pack: the pack hid the shirt coming through it. On white cloth the folds must stay dark, or the sky paints them blue.
 - What a friend should see must be in `say` in `game.ts` too, or it is not sent while standing still.
 
 ## Look After Every Change

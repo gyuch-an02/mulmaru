@@ -8,38 +8,124 @@ const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
 export class Sound {
   private ac: AudioContext | null = null; private out!: GainNode; private noise!: AudioBuffer; private bed: Record<string, { g: GainNode; f: BiquadFilterNode }> = {}; private wet!: GainNode; private next = 0; private song = 0; private songNext = 0; private _vol = 0.7; private crackle = 0;
   /** Browsers let sound start only after a key or a click. */
-  wake() { if (this.ac) { void this.ac.resume(); return; } const ac = (this.ac = audioContext()), lim = ac.createDynamicsCompressor(); this.out = ac.createGain(); this.out.gain.value = this._vol; this.out.connect(lim).connect(ac.destination); this.noise = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  wake() { if (this.ac && this.ac.state !== 'closed') { if (this.ac.state !== 'running') void this.ac.resume(); return; } const ac = (this.ac = audioContext()), lim = ac.createDynamicsCompressor(); if (ac.state !== 'running') void ac.resume(); this.out = ac.createGain(); this.out.gain.value = this._vol; this.out.connect(lim).connect(ac.destination); this.noise = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const len = ac.sampleRate * 2.6, ir = ac.createBuffer(2, len, ac.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); for (let i = 0; i < len; i++) q[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3; } const rev = ac.createConvolver(); rev.buffer = ir; this.wet = ac.createGain(); this.wet.gain.value = 0.5; this.wet.connect(rev).connect(this.out);
     for (const [k, type, f, q] of [['sea', 'lowpass', 480, 0.4], ['wind', 'bandpass', 420, 0.7], ['rain', 'highpass', 1900, 0.3], ['leaf', 'bandpass', 2600, 0.5], ['brook', 'bandpass', 900, 0.45]] as const) { const s = ac.createBufferSource(), g = ac.createGain(), b = ac.createBiquadFilter(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = 0.8 + Math.random() * 0.2; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b).connect(g).connect(this.out); s.start(0, Math.random() * 2); this.bed[k] = { g, f: b }; } }
   get vol() { return this._vol; } set vol(v: number) { this._vol = v; if (this.ac) this.out.gain.setTargetAtTime(v, this.ac.currentTime, 0.1); }
-  private hiss(at: number, secs: number, type: BiquadFilterType, f: number, vol: number, to = f, q = 1) { const ac = this.ac!, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = this.noise; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, at); b.frequency.exponentialRampToValueAtTime(Math.max(30, to), at + secs); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol, at + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, at + secs); s.connect(b).connect(g).connect(this.out); s.start(at, Math.random() * 2.5); s.stop(at + secs + 0.05); }
+  private hiss(at: number, secs: number, type: BiquadFilterType, f: number, vol: number, to = f, q = 1, attack = 0.006) { const ac = this.ac!, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = this.noise; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, at); b.frequency.exponentialRampToValueAtTime(Math.max(30, to), at + secs); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol, at + attack); g.gain.exponentialRampToValueAtTime(0.0001, at + secs); s.connect(b).connect(g).connect(this.out); s.start(at, Math.random() * Math.max(0, this.noise.duration - secs)); s.stop(at + secs + 0.05); }
   private tone(at: number, secs: number, f: number, vol: number, to = f, type: OscillatorType = 'sine', room = 0, rise = 0.008) { const ac = this.ac!, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(to, at + secs); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol, at + rise); g.gain.exponentialRampToValueAtTime(0.0001, at + secs); o.connect(g).connect(this.out); if (room) { const w = ac.createGain(); w.gain.value = room; g.connect(w).connect(this.wet); } o.start(at); o.stop(at + secs + 0.05); }
   private pluck(at: number, f: number, vol: number) { this.tone(at, 2.6, f, vol, f, 'sine', 0.9, 0.012); this.tone(at, 1.1, f * 2, vol * 0.25, f * 2, 'sine', 0.6, 0.01); this.tone(at, 0.25, f * 4.02, vol * 0.08, f * 4, 'triangle'); }
   /** A single sound, `far` 0 near to 1 barely heard. */
+  private foley(k: string, t: number, v: number, r: number) {
+    const air = (at: number, length: number, hz: number, end: number, level: number, q = 0.8) =>
+      this.hiss(t + at, length, 'bandpass', hz * r, level * v, end * r, q);
+    const hit = (at: number, length: number, hz: number, end: number, level: number) =>
+      this.tone(t + at, length, hz * r, level * v, end * r, 'sine', 0, 0.003);
+    const drops = (count: number, spread: number, level: number) => {
+      for (let i = 0; i < count; i++) {
+        const hz = 320 + Math.random() * 1120, at = (i + Math.random()) * spread / count;
+        hit(at, 0.04 + Math.random() * 0.06, hz, hz * 1.65, level * (1 - i / count));
+      }
+    };
+    switch (k) {
+      case 'light':
+        air(0, 0.21, 950, 5500, 0.11); air(0.063, 0.09, 4300, 2900, 0.14); hit(0.067, 0.06, 2380, 2030, 0.024); break;
+      case 'ignite':
+        air(0, 0.24, 3700, 700, 0.13); air(0.04, 0.78, 430, 1100, 0.32, 0.45); air(0.13, 0.94, 290, 110, 0.29);
+        for (let i = 0; i < 9; i++) air(0.1 + Math.random() * 0.73, 0.044, 3400, 920, 0.05 + Math.random() * 0.08);
+        break;
+      case 'splash':
+        air(0, 0.52, 360, 1300, 0.34, 0.45); air(0.065, 0.58, 2300, 510, 0.17); drops(15, 0.53, 0.034); break;
+      case 'water':
+        air(0, 0.26, 550, 1700, 0.17); air(0.064, 0.25, 2100, 550, 0.078); drops(5, 0.23, 0.021); break;
+      case 'pour':
+        air(0, 0.72, 870, 1850, 0.13); air(0.13, 0.67, 1450, 750, 0.09); drops(18, 0.62, 0.028); break;
+      case 'page':
+        air(0, 0.12, 4100, 2600, 0.054); air(0.047, 0.33, 1280, 5400, 0.115);
+        air(0.118, 0.24, 3600, 870, 0.077); air(0.206, 0.15, 860, 340, 0.14); hit(0.207, 0.08, 183, 97, 0.028); break;
+      case 'work': case 'build':
+        air(0, 0.22, 1050, 2680, 0.077);
+        for (const at of k === 'build' ? [0.1] : [0.092, 0.263]) {
+          const base = k === 'build' ? 155 : 315 + at * 200;
+          air(at, 0.093, 2890, 450, 0.16); hit(at, 0.17, base, base * 0.72, 0.12); hit(at, 0.074, base * 2.46, base * 2, 0.043);
+        }
+        break;
+      case 'boil':
+        air(0, 1.18, 440, 840, 0.14, 0.52); air(0.21, 0.94, 1900, 3300, 0.047);
+        for (let i = 0; i < 17; i++) {
+          const hz = 140 + Math.random() * 375, at = (i + Math.random()) * 0.055;
+          hit(at, 0.068, hz, hz * 1.54, 0.011 + Math.random() * 0.017);
+          air(at, 0.083, 870, 1950, 0.038);
+        }
+        break;
+      case 'metal':
+        air(0, 0.12, 4100, 1200, 0.16); hit(0, 0.14, 345, 258, 0.07);
+        hit(0, 0.43, 1610, 1590, 0.039); hit(0, 0.21, 2730, 2715, 0.02); break;
+      case 'drink':
+        air(0, 0.27, 1060, 550, 0.09); hit(0.06, 0.14, 275, 138, 0.058);
+        hit(0.145, 0.11, 165, 315, 0.055); drops(3, 0.12, 0.013); break;
+      case 'eat':
+        air(0, 0.13, 1380, 440, 0.16); air(0.11, 0.15, 920, 530, 0.095);
+        for (let i = 0; i < 6; i++) air(Math.random() * 0.081, 0.045, 3200, 1160, 0.066);
+        break;
+      case 'pet':
+        air(0, 0.45, 740, 2140, 0.086); air(0.24, 0.48, 1650, 480, 0.069); break;
+      case 'sow':
+        for (let i = 0; i < 7; i++) air(Math.random() * 0.32, 0.063, 2400, 720, 0.072);
+        break;
+      case 'equip':
+        air(0, 0.42, 765, 2850, 0.1); air(0.12, 0.26, 1660, 490, 0.11);
+        hit(0.2, 0.053, 970, 690, 0.034); air(0.21, 0.072, 2500, 950, 0.077); break;
+      case 'sleep': case 'wake': case 'sit': case 'roll': {
+        const speed = k === 'roll' ? 0.47 : k === 'sit' ? 0.69 : 1;
+        air(0, 0.52 * speed, 530, 1870, 0.107);
+        air(0.18 * speed, 0.6 * speed, 1460, 370, 0.094);
+        if (k !== 'wake') hit(0.24 * speed, 0.21, 108, 52, k === 'roll' ? 0.13 : 0.069);
+        if (k === 'sleep' || k === 'wake') air(0.4, 1.1, k === 'sleep' ? 930 : 520, k === 'sleep' ? 440 : 1320, 0.063);
+        break;
+      }
+      case 'cook':
+        air(0, 0.91, 3800, 2750, 0.066); drops(8, 0.49, 0.015);
+        for (let i = 0; i < 10; i++) air(Math.random() * 0.53, 0.056, 5100, 2100, 0.043);
+        break;
+      case 'dig':
+        hit(0, 0.13, 161, 62, 0.076); air(0, 0.33, 750, 2450, 0.19); air(0.14, 0.29, 2400, 750, 0.1); break;
+      case 'treat': case 'skin':
+        air(0, 0.38, 890, 3560, 0.104); air(0.145, 0.26, 2780, 590, 0.098); break;
+      case 'cast':
+        air(0, 0.45, 420, 4600, 0.145); air(0.08, 0.45, 4700, 1200, 0.049); air(0.43, 0.21, 700, 2400, 0.16); hit(0.43, 0.123, 366, 890, 0.056); break;
+      case 'reel':
+        for (let i = 0; i < 8; i++) air(i * 0.043, 0.048, 2700, 920, 0.12, 2);
+        break;
+      default: return false;
+    }
+    return true;
+  }
   play(k: string, far = 0) {
     const ac = this.ac; if (!ac || far >= 1) return; const t = ac.currentTime + 0.005, v = (1 - far) ** 1.6, r = 0.9 + Math.random() * 0.2;
+    if (this.foley(k, t, v, r)) return;
     switch (k) {
-      case 'sand': this.hiss(t, 0.13, 'lowpass', 900 * r, 0.09 * v, 300); break;
-      case 'grass': this.hiss(t, 0.12, 'bandpass', 2400 * r, 0.05 * v, 1300, 0.7); this.hiss(t, 0.08, 'lowpass', 260, 0.08 * v); break;
-      case 'reeds': this.hiss(t, 0.26, 'bandpass', 3400 * r, 0.075 * v, 2000, 0.6); break;
-      case 'rock': this.hiss(t, 0.06, 'bandpass', 1500 * r, 0.1 * v, 700, 1.2); this.tone(t, 0.05, 190 * r, 0.05 * v, 110); break;
-      case 'snow': this.hiss(t, 0.17, 'bandpass', 1300 * r, 0.11 * v, 700, 2.2); break;
-      case 'board': this.tone(t, 0.09, 150 * r, 0.13 * v, 95, 'triangle'); this.hiss(t, 0.05, 'lowpass', 700, 0.05 * v); break;
-      case 'water': this.hiss(t, 0.3, 'bandpass', 700 * r, 0.13 * v, 1500, 0.8); break;
+      case 'sand': case 'grass': case 'reeds': case 'rock': case 'snow': case 'board': {
+        // A cushioned heel, followed by a longer brush as the foot rolls forward.
+        const [hz, scuff, level] = ({
+          sand: [410, 1250, 0.058], grass: [355, 1750, 0.039], reeds: [355, 2200, 0.046],
+          rock: [590, 1020, 0.043], snow: [460, 1650, 0.063], board: [380, 820, 0.042],
+        } as const)[k];
+        this.hiss(t, 0.23, 'lowpass', hz * r, v * 0.105, 160, 0.42, 0.032);
+        this.hiss(t + 0.054, 0.29, 'bandpass', scuff * r, level * v, 460, 0.6, 0.051);
+        if (k === 'board') this.tone(t, 0.21, 122 * r, v * 0.037, 83, 'sine', 0, 0.026);
+        break;
+      }
       case 'chop': this.hiss(t, 0.09, 'bandpass', 950 * r, 0.42 * v, 380, 0.9); this.tone(t, 0.12, 170 * r, 0.3 * v, 85, 'triangle'); break;
       case 'mine': this.tone(t, 0.32, 1850 * r, 0.07 * v, 1700, 'triangle', 0.3); this.hiss(t, 0.07, 'highpass', 1500, 0.22 * v); this.tone(t, 0.06, 240, 0.18 * v, 120); break;
-      case 'pick': case 'pet': this.hiss(t, 0.14, 'bandpass', 2100 * r, 0.08 * v, 1200, 0.7); break;
-      case 'work': this.tone(t, 0.06, 330 * r, 0.1 * v, 200, 'triangle'); this.hiss(t + 0.05, 0.1, 'bandpass', 1700 * r, 0.06 * v, 900); break;
+      case 'pick': this.hiss(t, 0.14, 'bandpass', 2100 * r, 0.08 * v, 1200, 0.7); break;
       case 'fall': this.hiss(t, 1.1, 'lowpass', 1500, 0.2 * v, 200); this.tone(t + 0.75, 0.4, 90, 0.42 * v, 42, 'triangle'); break;
       case 'got': this.tone(t, 0.1, 520, 0.05, 780, 'sine', 0.2); break;
       case 'wood': this.tone(t, 0.08, 210 * r, 0.16, 120, 'triangle'); this.hiss(t + 0.04, 0.12, 'highpass', 1800, 0.05); break;
-      case 'ignite': this.hiss(t, 0.9, 'lowpass', 500, 0.3 * v, 1500); break;
-      case 'eat': this.hiss(t, 0.09, 'bandpass', 1100 * r, 0.14 * v, 600, 1.4); break;
-      case 'drink': this.tone(t, 0.09, 330 * r, 0.1 * v, 520); break;
+
       case 'done': this.pluck(t, 392, 0.09); this.pluck(t + 0.11, 523, 0.09); break;
       case 'no': this.tone(t, 0.1, 190, 0.09, 150, 'triangle'); break;
       case 'click': this.hiss(t, 0.03, 'bandpass', 2300, 0.06, 1500, 2); break;
-      case 'page': this.hiss(t, 0.2, 'bandpass', 1900, 0.08, 4200, 0.6); break;
       case 'swing': this.hiss(t, 0.19, 'bandpass', 700, 0.13 * v, 2100, 1.4); break;
       case 'bow': this.tone(t, 0.16, 240, 0.15 * v, 130, 'triangle'); this.hiss(t, 0.22, 'highpass', 2600, 0.07 * v); break;
       case 'shot': this.hiss(t, 0.09, 'highpass', 1200, 0.6 * v); this.hiss(t, 0.5, 'lowpass', 2600, 0.75 * v, 160); this.tone(t, 0.3, 120, 0.6 * v, 34, 'triangle', 0.6); for (const d of [0.32, 0.7]) this.hiss(t + d, 0.9, 'lowpass', 700, 0.16 * v, 90); break;
@@ -56,7 +142,6 @@ export class Sound {
       case 'whistle': this.tone(t, 0.22, 1500, 0.08, 2100, 'sine', 0.6); this.tone(t + 0.27, 0.3, 2100, 0.08, 1600, 'sine', 0.6); break;
       case 'howl': this.tone(t, 1.0, 300, 0.09 * v, 520, 'triangle', 1, 0.3); this.tone(t + 0.9, 1.9, 520, 0.09 * v, 330, 'triangle', 1, 0.1); break;
       case 'growl': for (let i = 0; i < 7; i++) this.tone(t + i * 0.055, 0.07, 78 + Math.random() * 25, 0.17 * v, 62, 'sawtooth'); break;
-      case 'splash': this.hiss(t, 0.6, 'bandpass', 500, 0.28 * v, 2400, 0.6); break;
       case 'thunder': this.hiss(t, 0.25, 'lowpass', 2400, 0.4 * v, 400); this.hiss(t + 0.1, 3.4, 'lowpass', 260, 0.75 * v, 45); break;
       case 'friend': [392, 494, 587, 784, 988].forEach((f, i) => this.pluck(t + i * 0.17, f, 0.12)); break;
       case 'place': [294, 440, 587].forEach((f, i) => this.pluck(t + i * 0.26, f, 0.08)); break;

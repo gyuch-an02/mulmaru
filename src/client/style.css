@@ -145,3 +145,15 @@ kbd { font: 700 12px/1 "Gowun Batang", serif; color: #2b211a; background: var(--
 .dial { width: 54px; pointer-events: auto; color: #efe6d2; opacity: 0.85; } .dial svg { display: block; overflow: visible; }
 .tag.left { font-size: 13px; opacity: 0.92; } .tag.left .ic { font-size: 20px; } .tag.left.low { color: #f0a08c; }
 .nap .dial { width: 210px; margin: 0 auto 14px; opacity: 1; }
+.mirror .stand { position:relative }
+.mirror .future { position:absolute; top:24px; left:26px; padding:12px 16px; background:#1c1813cc; border:1px solid #dfc89842; border-radius:8px; cursor:default }
+.mirror .future-title { display:flex; align-items:center; justify-content:space-between; font-size:17px }
+.mirror .future small,.mirror .look-note { display:block; margin:9px 0 0; font-size:13px; color:#ddcfb9 }
+.mirror .look-options { display:flex; gap:5px; margin-top:8px }
+.title .mirror .look-options button,.title .mirror [data-natural] { font:inherit; font-size:15px; width:auto; flex:1; padding:6px 9px; background:#e9e0cd1f; border-radius:4px; white-space:nowrap }
+.title .mirror [data-natural] { flex:none; margin-left:16px; color:#ffdf9e }
+.title .mirror .look-options button.on { background:#eadfc8; color:#30251a }
+.title .mirror [data-tips] { width:28px; height:28px }
+.title .mirror [data-clear=true] { background:linear-gradient(135deg,#ffffff18 46%,#e4dbc3 47% 53%,#ffffff18 54%); border:1px solid #d6cbb8 }
+.mirror summary { cursor:pointer; padding:14px 0; margin-top:14px; border-top:1px solid #dfc89842 }
+@media (max-aspect-ratio: 3/2) { .mirror .future { top:6px; left:6px; transform:scale(.78); transform-origin:top left } }
