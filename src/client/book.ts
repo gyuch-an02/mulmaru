@@ -1,15 +1,15 @@
 // The full screens behind the Tab key: body, clothes, pack, making, building, know-how. Each is a page of one book,
 // laid out as survival games do: what there is on the left, the thing itself in the middle, what it needs or does on the right.
 import { count, has, weight, type Stack } from '../sim/bag.ts';
-import { BONDS, BUILDS, DEEDS, HOTBAR, ITEMS, LINES, PARTS_OF_BODY, PERKS, RECIPES, SKILL, SKILLS, type Item, type Part, type Recipe, type Skill, type Slot } from '../sim/data.ts';
+import { BONDS, BUILDS, DEEDS, FIRE, HOTBAR, ITEMS, LINES, PARTS_OF_BODY, PERKS, RECIPES, REGIONS, MOBS, SKILL, SKILLS, type Item, type Part, type Recipe, type Skill, type Slot } from '../sim/data.ts';
 import { carry, knows, level, reached, scent, scraps, slip, spoils } from '../sim/skills.ts';
 import { FEATS, TRAITS, WORKS } from '../sim/person.ts';
 import { clamp } from '../sim/rng.ts';
 import { brushed, icon, thing } from './icons.ts';
 import type { View } from './ui.ts';
 
-export type PageId = 'self' | 'wear' | 'bag' | 'make' | 'build' | 'know' | 'map';
-export const PAGES: [PageId, string, string][] = [['self', 'person', '몸 상태'], ['wear', 'coat', '옷'], ['bag', 'bag', '가방'], ['make', 'axe', '만들기'], ['build', 'house', '짓기'], ['know', 'hand', '솜씨'], ['map', 'flag', '지도']];
+export type PageId = 'self' | 'wear' | 'bag' | 'make' | 'build' | 'know' | 'days' | 'map';
+export const PAGES: [PageId, string, string][] = [['self', 'person', '몸 상태'], ['wear', 'coat', '옷'], ['bag', 'bag', '가방'], ['make', 'axe', '만들기'], ['build', 'house', '짓기'], ['know', 'hand', '솜씨'], ['days', 'letter', '일지'], ['map', 'flag', '지도']];
 /** The parts of the pack. */
 const CATS: [string, string, string][] = [['all', 'bag', '모두'], ['fire', 'fire', '불 피우기'], ['food', 'food', '먹을 것'], ['care', 'bandage', '치료'], ['wear', 'coat', '옷'], ['tool', 'axe', '도구'], ['stuff', 'log', '재료']];
 export const GROUPS: [string, string, string][] = [['basic', 'rope', '기본'], ['tool', 'axe', '도구'], ['food', 'soup', '음식'], ['care', 'bandage', '치료'], ['wear', 'coat', '옷']];
@@ -24,8 +24,10 @@ export function partOf(k: string): string { const it: Item = ITEMS[k]!, t = it.t
 /** How sound a thing is, 0 to 1: its wear, or how fresh it is. */
 export const soundness = (s: Stack, hour: number) => (s.d !== undefined ? s.d : s.t !== undefined && ITEMS[s.k]!.keeps ? clamp((s.t - hour) / ITEMS[s.k]!.keeps!) : 1);
 
+/** A day in the journal: its number and what was counted in it. */
+export interface Day { day: number; n: Record<string, number> }
 /** Everything a page is drawn from. */
-export interface Leaf { v: View; hour: number; diff: string; page: PageId; cat: string; group: string; pick: string; times: number; perk: string; spot: { src: 'bag' | 'wear'; i: number; slot: Slot }; known: Set<string>; near(at: Recipe['at']): boolean; doll: string; why: string; air: { temp: number; wind: number } }
+export interface Leaf { v: View; hour: number; diff: string; page: PageId; cat: string; group: string; pick: string; times: number; perk: string; spot: { src: 'bag' | 'wear'; i: number; slot: Slot }; known: Set<string>; near(at: Recipe['at']): boolean; doll: string; why: string; air: { temp: number; wind: number }; days: Day[]; dayAt: number; part: string }
 export interface Making { key: string; k: string; in: Record<string, number>; r?: Recipe }
 
 /** What can be made or built, as far as its materials have been seen. */
@@ -60,10 +62,10 @@ const life = (l: Leaf) => { const v = l.v.me.body.hp / 100; return `<div class="
 
 const LIMBS: [Part, string][] = [['head', 'M50 5c8 0 12 7 12 15s-5 15-12 15-12-7-12-15 4-15 12-15Z'], ['body', 'M35 41c7-3 23-3 30 0l4 7-3 26 3 31c-11 5-27 5-38 0l3-31-3-26Z'], ['armR', 'M30 43c-6 2-8 8-9 15l-4 27-6 24c-1 5 5 7 7 3l9-25 6-26Z'], ['armL', 'M70 43c6 2 8 8 9 15l4 27 6 24c1 5-5 7-7 3l-9-25-6-26Z'], ['legR', 'M31 109c5 3 12 4 17 4l-2 38-2 45c-1 4-10 5-12 1l-1-45Z'], ['legL', 'M69 109c-5 3-12 4-17 4l2 38 2 45c1 4 10 5 12 1l1-45Z']];
 /** Where it hurts, on a body facing the reader, and what that does. */
-function sores(m: Pick<Leaf['v']['me'], 'hurts' | 'bound' | 'bag'>, wound: boolean, use = 'cure'): string {
-  const list = (Object.entries(m.hurts) as [Part, number][]).filter(([, v]) => v > 0.005).sort((a, b) => b[1] - a[1]), cure = m.bag.findIndex((s) => s && ITEMS[s.k]!.cures?.includes('bleed')), open = list.some(([k]) => !m.bound.includes(k));
-  return `<div class="sores"><svg viewBox="0 0 100 202">${LIMBS.map(([k, d]) => { const v = m.hurts[k] ?? 0, on = m.bound.includes(k); return `<path d="${d}" class="${v > 0.005 ? 'hurt' : ''} ${on ? 'bound' : ''}" style="--v:${v.toFixed(2)}" data-name="${PARTS_OF_BODY[k].name}${v > 0.005 ? ` ${pct(v)}. ${PARTS_OF_BODY[k].tell}` : ''}"/>`; }).join('')}</svg>
-    <div>${list.length ? list.slice(0, 4).map(([k, v]) => `<p><b>${PARTS_OF_BODY[k].name} <span>${pct(v)}</span></b>${m.bound.includes(k) ? '붕대 감음' : PARTS_OF_BODY[k].tell}</p>`).join('') + (open && cure >= 0 ? `<button data-${use}="${cure}" data-name="가장 심한 부위에 사용">${thing(m.bag[cure]!.k)}붕대 감기</button>` : '') : wound ? '' : '<p>다친 곳 없음</p>'}</div></div>`;
+function sores(m: Pick<Leaf['v']['me'], 'hurts' | 'bound' | 'bag'>, ills: string[], picked = '', use = 'cure'): string {
+  const list = (Object.entries(m.hurts) as [Part, number][]).filter(([, v]) => v > 0.005).sort((a, b) => b[1] - a[1]), part = (LIMBS.find(([k]) => k === picked) ?? [list.find(([k]) => !m.bound.includes(k))?.[0] ?? list[0]?.[0]])[0], v = part ? m.hurts[part] ?? 0 : 0, sore = v > 0.005, bound = !!part && m.bound.includes(part), helps = (it: Item) => !it.eat && !!it.cures?.some((c) => (c === 'bleed' ? sore && !bound : ills.includes(c) && (c === 'sprain' ? part === 'legL' || part === 'legR' : sore))), seen = new Set<string>(), cures = m.bag.map((s, i) => [s, i] as const).filter(([s]) => s && helps(ITEMS[s.k]!) && !seen.has(s.k) && seen.add(s.k));
+  return `<div class="sores"><svg viewBox="0 0 100 202">${LIMBS.map(([k, d]) => { const v = m.hurts[k] ?? 0, on = m.bound.includes(k); return `<path d="${d}" data-part="${k}" class="${v > 0.005 ? 'hurt' : ''} ${on ? 'bound' : ''} ${k === part ? 'on' : ''}" style="--v:${v.toFixed(2)}" data-name="${PARTS_OF_BODY[k].name}${v > 0.005 ? ` ${pct(v)}. ${PARTS_OF_BODY[k].tell}` : ''}"/>`; }).join('')}</svg>
+    <div>${part ? `<p><b>${PARTS_OF_BODY[part].name}${sore ? ` <span>${pct(v)}</span>` : ''}</b>${sore ? PARTS_OF_BODY[part].tell : '다치지 않음'}${bound ? '. 붕대 감음, 회복 빨라짐' : ''}</p>${cures.map(([s, i]) => `<button data-${use}="${i}" data-at="${part}">${thing(s!.k)}<span>${ITEMS[s!.k]!.name}</span><b>${s!.n}</b></button>`).join('')}${sore && !bound && !cures.length ? `<p class="lack">${thing('bandage')}붕대 필요</p>` : ''}${list.length > 1 ? '<p class="more">그림에서 다친 곳 고르기</p>' : ''}` : ills.length ? '' : '<p>다친 곳 없음</p>'}</div></div>`;
 }
 /** Who the player was before the island, as pictures. */
 const past = (m: Leaf['v']['me']) => { const w = WORKS[m.made.work]!, l: [string, string, string][] = [[w.icon, w.name, m.made.work === 'none' ? '' : w.tell], ...m.made.traits.map((k): [string, string, string] => [TRAITS[k]!.icon, TRAITS[k]!.name, TRAITS[k]!.tell]), ...m.made.feats.map((k): [string, string, string] => [FEATS[k]!.icon, FEATS[k]!.name, FEATS[k]!.tell])]; return `<div class="past">${l.map(([ic, n, t]) => `<span data-name="${n}${t ? `. ${t}` : ''}">${icon(ic)}</span>`).join('')}</div>`; };
@@ -72,16 +74,16 @@ function selfPage(l: Leaf): string {
   return `<section class="pane">${row('warm', '체온', b.warm)}${row('rest', '기운', b.rest)}${row('thirst', '목마름', b.water)}${row('food', '배고픔', b.food)}
     <div class="air"><div>${icon('sun')}<span>기온</span>${deg(l.air.temp)}</div><div>${icon('storm')}<span>바람</span>${deg(-l.air.wind)}</div><div>${icon('coat')}<span>옷</span>${deg(warm)}</div><div>${icon('wet')}<span>젖음</span><b class="${m.wet > 0.3 ? 'bad' : ''}">${pct(m.wet)}</b></div><div class="sum">${icon('warm')}<span>체감 온도</span>${deg(m.feels)}</div></div><p class="why">${l.why}</p>${past(m)}${l.v.pl.map((p) => [p.name, bonds(p.bond)] as const).filter(([, b]) => b).map(([n, b]) => `<h4>${n.replace(/[&<>"]/g, '')}님과 함께한 일</h4><div class="deeds">${b}</div>`).join('')}</section>
     <section class="mid">${doll(l)}${life(l)}</section>
-    <section class="pane right"><h4>상처와 병</h4>${sores(m, ills.length > 0)}${ills.length ? ills.map((k) => { const cure = m.bag.findIndex((s) => s && ITEMS[s.k]!.cures?.includes(k as never)); return `<div class="ill">${icon(k)}<p><b>${ILLS[k]?.[0]}</b>${ILLS[k]?.[1]}</p>${cure >= 0 ? `<button data-cure="${cure}" data-name="${ITEMS[m.bag[cure]!.k]!.name}">${thing(m.bag[cure]!.k)}</button>` : ''}</div>`; }).join('') : ''}
+    <section class="pane right"><h4>상처와 병</h4>${sores(m, ills, l.part)}${ills.length ? ills.map((k) => { const cure = m.bag.findIndex((s) => s && ITEMS[s.k]!.cures?.includes(k as never)); return `<div class="ill">${icon(k)}<p><b>${ILLS[k]?.[0]}</b>${ILLS[k]?.[1]}</p>${cure >= 0 ? `<button data-cure="${cure}" data-name="${ITEMS[m.bag[cure]!.k]!.name}">${thing(m.bag[cure]!.k)}</button>` : ''}</div>`; }).join('') : ''}
     <h4>달성한 업적</h4><div class="deeds">${Object.entries(DEEDS).map(([k, d]) => { const n = m.deeds[k] ?? 0; return `<div class="slot ${n >= d.n ? 'done' : 'none'}" data-name="${d.name}${n < d.n && d.n > 1 ? ` ${n}/${d.n}` : ''}">${icon(d.icon)}</div>`; }).join('')}</div></section>`;
 }
 /** What two have done together, most telling first. */
 const bonds = (b: Record<string, number>) => Object.entries(BONDS).filter(([k, d]) => (b[k] ?? 0) >= d.from).map(([k, d]) => `<div class="slot done" data-name="${d.name} ${b[k]}${d.unit}">${icon(d.icon)}</div>`).join('');
 /** A friend's body, as close as one's own: what ails them and what in the pack would help. */
-export function matePage(v: View, p: View['pl'][number]): string {
+export function matePage(v: View, p: View['pl'][number], part = ''): string {
   const row = (k: string, name: string, n: number) => `<div class="need-row ${n < 25 ? 'low' : ''}">${icon(k)}<span>${name}</span>${bar(n / 100)}<b>${n}%</b></div>`, [warm, rest, water, food] = p.body4 as [number, number, number, number], bag = v.me.bag, eats = bag.map((s, i) => [s, i] as const).filter(([s]) => s && ITEMS[s.k]!.eat), done = bonds(p.bond);
   return `<div class="side mate"><div class="head"><h3>${p.name.replace(/[&<>"]/g, '')}</h3></div>${row('hp', '생명력', p.hp)}${row('warm', '체온', warm)}${row('rest', '기운', rest)}${row('thirst', '목마름', water)}${row('food', '배고픔', food)}${done ? `<h4>함께한 일</h4><div class="deeds">${done}</div>` : ''}</div>
-  <div class="side mate"><h4>상처와 병</h4>${sores({ hurts: p.hurts, bound: p.bound, bag }, p.wounds.length > 0, 'care')}${p.wounds.map((k) => { const cure = bag.findIndex((s) => s && ITEMS[s.k]!.cures?.includes(k as never)); return `<div class="ill">${icon(k)}<p><b>${ILLS[k]?.[0]}</b>${ILLS[k]?.[1]}</p>${cure >= 0 ? `<button data-care="${cure}" data-name="${ITEMS[bag[cure]!.k]!.name}">${thing(bag[cure]!.k)}</button>` : ''}</div>`; }).join('')}
+  <div class="side mate"><h4>상처와 병</h4>${sores({ hurts: p.hurts, bound: p.bound, bag }, p.wounds, part, 'care')}${p.wounds.map((k) => { const cure = bag.findIndex((s) => s && ITEMS[s.k]!.cures?.includes(k as never)); return `<div class="ill">${icon(k)}<p><b>${ILLS[k]?.[0]}</b>${ILLS[k]?.[1]}</p>${cure >= 0 ? `<button data-care="${cure}" data-name="${ITEMS[bag[cure]!.k]!.name}">${thing(bag[cure]!.k)}</button>` : ''}</div>`; }).join('')}
   <h4>먹여 주기</h4>${eats.length ? `<div class="grid feed">${eats.map(([s, i]) => `<div class="slot" data-care="${i}" data-src="bag" data-i="${i}">${thing(s!.k)}${s!.n > 1 ? `<b>${s!.n}</b>` : ''}</div>`).join('')}</div>` : '<p class="empty">먹을 것 없음</p>'}</div>`;
 }
 function wearPage(l: Leaf): string {
@@ -110,7 +112,28 @@ function knowPage(l: Leaf): string {
     <div class="lore"><div><h3>${p.name}</h3><p>${p.tell}</p><p class="tell">${knows(m, k) ? '익힘' : `${need}에 저절로 익힘. 지금 ${reached(m, k)}단계`}</p></div></div></section>`;
 }
 
+/** What a day is told by: the counts shown as marks. */
+const COUNTS: [string, string, string, (n: number) => string][] = [['km', 'boots', '걸은 거리', (n) => `${n.toFixed(1)}km`], ['box', 'open', '열어 본 상자', (n) => `${n}곳`], ['made', 'bench', '만든 물건', (n) => `${n}개`], ['kill', 'spear', '사냥', (n) => `${n}마리`], ['fish', 'fish', '낚은 물고기', (n) => `${n}마리`], ['read', 'book', '읽은 책', (n) => `${n}권`]];
+/** What happened, a line for each kind of thing. */
+const TOLD: [string, string, string, (k: string) => string | undefined, boolean][] = [['to', 'flag', '처음 간 곳', (k) => REGIONS.find((r) => r.id === k)?.name, false], ['built', 'house', '지은 것', (k) => BUILDS[k]?.name, true], ['kill', 'spear', '잡은 짐승', (k) => MOBS[k]?.name, true], ['hurt', 'bleed', '나를 다치게 한 짐승', (k) => MOBS[k]?.name, true]];
+function daysPage(l: Leaf): string {
+  const list = [...l.days].reverse(), d = list.find((q) => q.day === l.dayAt) ?? list[0], today = Math.floor(l.hour / 24) + 1; if (!d) return '<section class="pane"><p class="empty">아직 적힌 것 없음</p></section>'; const far = Math.max(1, ...list.map((q) => q.n.km ?? 0)), sum = (k: string) => list.reduce((s, q) => s + (q.n[k] ?? 0), 0), big = (n: Record<string, number>) => COUNTS.map(([k, ic, name, f]) => `<div class="${n[k] ? '' : 'none'}">${icon(ic)}<b>${f(n[k] ?? 0)}</b><span>${name}</span></div>`).join('');
+  const lines = TOLD.map(([k, ic, name, of, many]) => { const w = Object.entries(d.n).filter(([q]) => q.startsWith(`${k}:`)).map(([q, n]) => { const t = of(q.slice(k.length + 1)); return t && `${t}${many && n > 1 ? ` ${n}` : ''}`; }).filter(Boolean); return w.length ? `<p>${icon(ic)}<b>${name}</b><span>${w.join(', ')}</span></p>` : ''; }).join('') + (d.n.fell ? `<p>${icon('help')}<b>쓰러짐</b><span>${d.n.fell}번</span></p>` : '');
+  return `<section class="dates">${list.map((q) => `<button data-day="${q.day}" class="${q === d ? 'on' : ''}"><b>${q.day}일</b>${bar((q.n.km ?? 0) / far)}<span>${['fell', 'hurt', 'kill', 'to', 'built'].filter((k) => q.n[k] || Object.keys(q.n).some((n) => n.startsWith(`${k}:`))).slice(0, 3).map((k) => icon({ fell: 'help', hurt: 'bleed', kill: 'spear', to: 'flag', built: 'house' }[k]!)).join('')}</span></button>`).join('')}</section>
+    <section class="day-of"><h3>${d.day}일${d.day === today ? '<em>오늘</em>' : ''}</h3><div class="counts">${big(d.n)}</div><div class="told">${lines || '<p class="empty">조용한 하루</p>'}</div><h4>지금까지</h4><div class="counts sum">${big(Object.fromEntries(COUNTS.map(([k]) => [k, sum(k)])))}</div></section>`;
+}
+/** What the sheet for lighting a fire is drawn from. */
+export interface Hearth { fuel: number; chance: number; wind: number; rain: number; wet: number; resin: number; tool: number; pitch: boolean; ember: number }
+/** Laying and lighting a fire: what strikes the spark, what feeds it, and what the odds are made of. */
+export function hearthPage(v: View, f: Hearth): string {
+  const bag = v.me.bag, tools = bag.map((s, i) => [s, i] as const).filter(([s]) => s && ITEMS[s.k]!.tool?.kind === 'fire'), seen = new Set<string>(), fuels = bag.map((s, i) => [s, i] as const).filter(([s]) => s && ITEMS[s.k]!.fuel && s.k !== 'fibre' && !seen.has(s.k) && !ITEMS[s.k]!.book && seen.add(s.k)), tinder = count(bag, 'fibre'), pitch = count(bag, 'resin'), hours = (n: number) => (n < 1 ? `${Math.round(n * 60)}분` : `${Math.floor(n)}시간${n % 1 > 0.08 ? ` ${Math.round((n % 1) * 60)}분` : ''}`), why = (ic: string, name: string, n: number) => (Math.abs(n) >= 0.005 ? `<div>${icon(ic)}<span>${name}</span><b class="${n < 0 ? 'bad' : ''}">${n > 0 ? '+' : '−'}${pct(Math.abs(n))}</b></div>` : ''), can = tools.length > 0 && tinder >= FIRE.tinder && f.fuel > 0;
+  return `<div class="hearth"><div><h4>불씨</h4><div class="cells">${tools.map(([s, i]) => `<div class="cell ${i === f.tool ? 'on' : ''}" data-tool="${i}" data-name="${ITEMS[s!.k]!.name}">${thing(s!.k)}<small><span>${s!.d === undefined ? '' : pct(s!.d)}</span></small></div>`).join('') || `<p class="lack">${thing('drill')}불피우개 필요</p>`}</div>
+    <h4>부싯깃</h4><div class="req ${tinder < FIRE.tinder ? 'short' : ''}">${thing('fibre')}<span>${ITEMS.fibre!.name} ${tinder}/${FIRE.tinder}</span></div>${pitch ? `<button class="toggle ${f.pitch ? 'on' : ''}" data-pitch>${thing('resin')}<span>송진 넣기</span><b>${pitch}</b></button>` : ''}</div>
+    <div class="odd"><h3>불 피우기</h3><strong class="${f.chance < 0.4 ? 'bad' : ''}">${tools.length ? pct(f.chance) : '0%'}</strong><span>붙을 확률</span><div class="air">${why('storm', '바람', -f.wind)}${why('rain', '비와 안개', -f.rain)}${why('wet', '젖은 손', -f.wet)}${why('fire', '송진', f.resin) || ''}${f.wind + f.rain + f.wet + f.resin < 0.005 ? '<p>방해하는 것 없음</p>' : ''}</div><button data-kindle class="${can ? '' : 'cold'}">불 붙이기<kbd>E</kbd></button></div>
+    <div><h4>땔감<span>${hours(f.fuel)}</span></h4><u><i style="width:${clamp(f.fuel / FIRE.max) * 100}%"></i></u><div class="fuels">${fuels.map(([s, i]) => { const n = ITEMS[s!.k]!.fuel! * f.ember; return `<button data-fuel="${i}" class="${f.fuel + n > FIRE.max ? 'cold' : ''}">${thing(s!.k)}<span>${ITEMS[s!.k]!.name} ${count(bag, s!.k)}</span><b>+${hours(n)}</b></button>`; }).join('') || '<p class="empty">넣을 땔감 없음</p>'}</div></div></div>`;
+}
+
 /** The row over every page: its name, the load carried, and the way to the other pages. */
 export function head(l: Pick<Leaf, 'v' | 'page'>): string { const m = l.v.me, lift = carry(m), kg = weight(m.bag); return `<header><div class="ttl"><h2>${PAGES.find(([k]) => k === l.page)![2]}</h2><div class="load ${kg > lift.free ? 'over' : ''}" data-name="${lift.free}kg 초과 시 느려짐"><u><i style="width:${Math.min(100, kg / lift.max * 100)}%"></i><s style="left:${lift.free / lift.max * 100}%"></s></u><span>${kg.toFixed(1)} / ${lift.free}kg</span></div></div><nav class="pages">${PAGES.map(([k, ic, name]) => `<button data-page="${k}" class="${k === l.page ? 'on' : ''}" data-name="${name}">${brushed(ic)}</button>`).join('')}</nav><button class="shut-book" data-close>닫기<kbd>${l.page === 'map' ? 'M' : 'Tab'}</kbd></button></header>`; }
 /** The whole book, open at one page. */
-export function draw(l: Leaf): string { return `${head(l)}<main class="p-${l.page}">${{ self: selfPage, wear: wearPage, bag: bagPage, make: makePage, build: makePage, know: knowPage, map: () => '' }[l.page](l)}</main>`; }
+export function draw(l: Leaf): string { return `${head(l)}<main class="p-${l.page}">${{ self: selfPage, wear: wearPage, bag: bagPage, make: makePage, build: makePage, know: knowPage, days: daysPage, map: () => '' }[l.page](l)}</main>`; }

@@ -108,6 +108,8 @@ The user asked for these on 2026-12-27.
   14 seconds here. `Stage.ahead` builds them side by side.
 - `asar extract-file` writes into the current folder: run on an app here it replaced `package.json`. Read an app with grep.
 - A local `npm run app` has no `releases` address, so that app never updates itself: set `version` and `releases` for a copy the user keeps.
+- With one mouse button held, the browser reports the other only as `mousedown`, never `pointerdown`: aiming on the right and firing on the left needs mouse events.
+- What a friend should see must be in `say` in `game.ts` too, or it is not sent while standing still.
 
 ## Look After Every Change
 
