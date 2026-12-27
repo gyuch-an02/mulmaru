@@ -6,12 +6,13 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { networkInterfaces } from 'node:os';
 import { extname, join, normalize, sep } from 'node:path';
 import type { Duplex } from 'node:stream';
+import type { Saved } from '../net/isles.ts';
 import { attachCoop, CODE } from '../net/server.ts';
 
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.glb': 'model/gltf-binary', '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.webp': 'image/webp', '.webm': 'video/webm', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json' };
 const ASK = /^mulmaru find ([A-Z]{4})$/, HERE = /^mulmaru here ([A-Z]{4}) (\d{1,5})$/, FIND = { tries: 5, every: 350 };
 export interface HostOptions { /** the built page */ pages: string; saves: string; /** the page's own port, on this computer only */ port: number; /** the port friends use, for the game and for finding it */ lanPort: number; /** which network card to open; a check keeps to 127.0.0.1 */ bind?: string }
-export interface Host { url: string; openLan(): Promise<string[]>; find(code: string): Promise<string | null>; close(): Promise<void> }
+export interface Host { url: string; openLan(): Promise<string[]>; find(code: string): Promise<string | null>; rooms(key: string): Saved[]; drop(code: string): boolean; close(): Promise<void> }
 
 /** This computer's addresses on the home network, and where each network hears everyone. */
 export function networks(): { address: string; all: string }[] { return Object.values(networkInterfaces()).flat().filter((n) => n && n.family === 'IPv4' && !n.internal).map((n) => { const m = n!.netmask.split('.').map(Number); return { address: n!.address, all: n!.address.split('.').map((q, i) => (Number(q) | (~m[i]! & 255))).join('.') }; }); }
@@ -33,7 +34,7 @@ export async function startHost({ pages, saves, port, lanPort, bind = '0.0.0.0' 
     await new Promise<void>((ok) => { e.once('error', () => ok()); e.bind(p, bind, () => { ear = e; ok(); }); }); return networks().map((n) => (p === 47322 ? n.address : `${n.address}:${p}`));
   })().catch((e: unknown) => { opening = null; throw e; }));
   return {
-    url: `http://127.0.0.1:${at}/`, openLan,
+    url: `http://127.0.0.1:${at}/`, openLan, rooms: coop.list, drop: coop.drop,
     find: async (raw) => {
       const code = raw.toUpperCase(); if (!CODE.test(code)) return null; if (coop.has(code)) { await openLan(); return `127.0.0.1:${at}`; }
       const s = createSocket('udp4'); try { return await new Promise<string | null>((ok) => { s.on('error', () => ok(null)); s.on('message', (m, from) => { const h = HERE.exec(m.toString('latin1')); if (h && h[1] === code && Number(h[2]) < 65536) ok(`${from.address}:${h[2]}`); });

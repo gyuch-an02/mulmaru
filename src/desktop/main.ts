@@ -1,6 +1,6 @@
 // The Windows app: a window on the game and the co-op server behind it.
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, shell } from 'electron';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startHost, type Host } from './host.ts';
 import { look, settled, type Fresh } from './update.ts';
@@ -19,11 +19,12 @@ else {
 async function open() {
   host = await startHost({ pages: join(__dirname, 'dist'), saves: join(app.getPath('userData'), 'saves'), port: Number(env.MULMARU_PORT) || 47321, lanPort: Number(env.MULMARU_LAN) || 47322, bind: env.MULMARU_BIND });
   const { url } = host, mine = (e: Electron.IpcMainInvokeEvent) => e.senderFrame?.url.startsWith(url) ?? false;
-  ipcMain.handle('open', (e) => (mine(e) ? host!.openLan() : [])); ipcMain.handle('find', (e, code: unknown) => (mine(e) ? host!.find(String(code)) : null)); ipcMain.handle('quit', (e) => { if (mine(e)) app.quit(); });
+  ipcMain.handle('open', (e) => (mine(e) ? host!.openLan() : [])); ipcMain.handle('find', (e, code: unknown) => (mine(e) ? host!.find(String(code)) : null)); ipcMain.handle('rooms', (e, key: unknown) => (mine(e) ? host!.rooms(String(key)) : [])); ipcMain.handle('drop', (e, code: unknown) => (mine(e) ? host!.drop(String(code)) : false)); ipcMain.handle('full', (e) => { if (mine(e)) win!.setFullScreen(!win!.isFullScreen()); }); ipcMain.handle('quit', (e) => { if (mine(e)) app.quit(); });
   const fresh: Promise<Fresh | null> = base ? look({ base, dir: updates(), version: me.version, electron: process.versions.electron, get: (to, init) => net.fetch(to, init) }).catch((e: unknown) => { console.warn('no update', e); return null; }) : Promise.resolve(null);
   ipcMain.handle('fresh', (e) => (mine(e) ? fresh : null)); ipcMain.handle('renew', async (e) => { const f = mine(e) && (await fresh); if (!f) return; if (f.ready) { app.relaunch(); app.quit(); } else await shell.openExternal(`${base}/latest`); });
-  Menu.setApplicationMenu(null); win = new BrowserWindow({ width: 1280, height: 760, minWidth: 960, minHeight: 600, show: false, backgroundColor: '#14100d', title: '물마루', webPreferences: { preload: join(__dirname, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: !env.MULMARU_HIDDEN } });
+  /* a file beside the saves remembers a filled screen */ const filled = join(app.getPath('userData'), 'fullscreen'); Menu.setApplicationMenu(null); win = new BrowserWindow({ width: 1280, height: 760, minWidth: 960, minHeight: 600, show: false, backgroundColor: '#14100d', title: '물마루', webPreferences: { preload: join(__dirname, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: !env.MULMARU_HIDDEN } });
   win.webContents.setWindowOpenHandler(({ url: to }) => { if (to.startsWith('https://')) void shell.openExternal(to); return { action: 'deny' }; }); win.webContents.on('will-navigate', (e, to) => { if (!to.startsWith(url)) e.preventDefault(); }); win.webContents.session.setPermissionRequestHandler((_, __, ok) => ok(false));
   win.webContents.on('before-input-event', (e, k) => { if (k.type === 'keyDown' && (k.key === 'F11' || (k.key === 'Enter' && k.alt))) { win!.setFullScreen(!win!.isFullScreen()); e.preventDefault(); } });
-  if (!env.MULMARU_HIDDEN) win.once('ready-to-show', () => { win!.maximize(); win!.show(); }); await win.loadURL(url + (env.MULMARU_QUERY ?? '')); settled(updates(), me.version);
+  win.on('enter-full-screen', () => writeFileSync(filled, '')); win.on('leave-full-screen', () => rmSync(filled, { force: true }));
+  if (!env.MULMARU_HIDDEN) win.once('ready-to-show', () => { win!.maximize(); win!.show(); if (existsSync(filled)) win!.setFullScreen(true); }); await win.loadURL(url + (env.MULMARU_QUERY ?? '')); settled(updates(), me.version);
 }

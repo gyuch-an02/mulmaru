@@ -11,26 +11,27 @@ import { vec } from './client/gfx/shape.ts';
 import { photograph } from './client/gfx/wares.ts';
 import { Stage } from './client/gfx/stage.ts';
 import { readLevel } from './client/quality.ts';
-import { beenIn, title, type Choice } from './client/ui.ts';
+import { title, type Choice } from './client/ui.ts';
 import { install, manual, params, seedFrom } from './hook.ts';
 import type { Model } from './client/mirror.ts';
 import { CLEAR } from './client/films.ts';
 import { figure } from './client/gfx/figure.ts';
 import { POSE, TIPS } from './sim/data.ts';
 import type { Look } from './sim/look.ts';
-import { playAlone, playTogether, savedGame, type Link } from './net/link.ts';
+import { isles, keepRoom } from './net/isles.ts';
+import { playAlone, playTogether, type Link } from './net/link.ts';
 import { FIELDS } from './sim/land.ts';
 
 const kept = JSON.parse(localStorage.getItem('mulmaru.set') ?? '{}') as Partial<Settings>, settings: Settings = { vol: kept.vol ?? 0.7, level: readLevel(kept), auto: kept.auto ?? true }, sound = new Sound(), stage = new Stage(document.getElementById('game') as HTMLCanvasElement), loading = document.querySelector<HTMLElement>('.loading')!, SUNSET = 18.35;
 const apply = () => { sound.vol = settings.vol; stage.setLevel(settings.level, settings.auto); localStorage.setItem('mulmaru.set', JSON.stringify(settings)); }; sound.vol = settings.vol; stage.setLevel(settings.level, settings.auto);
-const save = savedGame(), seed = seedFrom(save?.seed ?? Math.floor(Math.random() * 2 ** 31)); let scene: Scene, game: Game | null = null, menu: HTMLElement | null = null, frames = 0, then = performance.now();
+const save = isles().find((i) => i.seed !== undefined), seed = seedFrom(save?.seed ?? Math.floor(Math.random() * 2 ** 31)); let scene: Scene, game: Game | null = null, menu: HTMLElement | null = null, frames = 0, then = performance.now();
 
 const sceneFor = (s: number, lay: number) => { if (scene.seed !== s || scene.land.lay !== lay) { stage.clear(); scene = new Scene(stage, s, lay); } return scene; };
 const quit = (why = '') => { game?.close(); if (why) sessionStorage.setItem('mulmaru.why', why); location.href = location.pathname; };
 function begin(c: Choice) {
-  sound.wake(); const g = new Game(stage, sound, settings, apply, () => quit(), sceneFor); g.opens = params.has('film') || (!manual && !params.has('scene')); let link: Link; const hear: typeof g.hear = (e) => { if (e.e === 'refused') { quit(String(e.why)); return; } g.hear(e); if (e.e === 'room' && !beenIn().includes(String(e.code))) localStorage.setItem('mulmaru.rooms', JSON.stringify([...beenIn(), String(e.code)].slice(-20))); if (e.e === 'hello' && !game) { game = g; menu?.remove(); menu = null; } };
+  sound.wake(); const g = new Game(stage, sound, settings, apply, () => quit(), sceneFor); g.opens = params.has('film') || (!manual && !params.has('scene')); let link: Link; const hear: typeof g.hear = (e) => { if (e.e === 'refused') { quit(String(e.why)); return; } g.hear(e); if (e.e === 'room') keepRoom(String(e.code)); if (e.e === 'hello' && !game) { game = g; menu?.remove(); menu = null; } };
   const early: Parameters<typeof hear>[0][] = []; let ready = false; const gate: typeof hear = (e) => { if (ready) hear(e); else early.push(e); };
-  link = c.how === 'load' ? playAlone(null, gate) : c.how === 'new' ? playAlone(c.diff, gate, seedFrom(save ? Math.floor(Math.random() * 2 ** 31) : seed), c.made) : playTogether(c.how === 'join' ? { code: c.code, at: c.at } : { diff: c.diff }, c.name, gate, c.made); g.link = link; ready = true; early.forEach(hear);
+  link = c.how === 'load' ? playAlone({ key: c.key }, gate) : c.how === 'new' ? playAlone({ diff: c.diff, seed: seedFrom(save ? Math.floor(Math.random() * 2 ** 31) : seed), made: c.made }, gate) : playTogether(c.how === 'join' ? { code: c.code, at: c.at, last: c.last } : { diff: c.diff }, c.name, gate, c.made); g.link = link; ready = true; early.forEach(hear);
 }
 // Behind the title the dog sits in the reeds at sunset, waiting.
 const [fx, fz] = FIELDS[0]!, wait = vec(fx, 0, fz); function idle(t: number, dt: number) { const { land, things } = scene; wait.y = land.at(fx, fz); things.hero.root.visible = false; things.dogTo(fx, fz, 2.75 + Math.sin(t * 0.1) * 0.3, 'sit'); stage.goal = 11; stage.pitch = 5.5; stage.turnGoal = 2.1 + Math.sin(t * 0.05) * 0.12; scene.draw(t, dt, SUNSET, vec(fx + 1.1, wait.y + 0.55, fz + 1.9), { hp: 100, warm: 100 }, 0.5, 200); }
@@ -42,7 +43,7 @@ function pose(t: number, dt: number, p: NonNullable<typeof posing>) {
   nearness += ((p.head ? 1 : 0) - nearness) * Math.min(1, dt * 6); const k = nearness * nearness * (3 - 2 * nearness), far = POSE.whole + (POSE.head - POSE.whole) * k, up = POSE.middle + (hero.headAt() + 0.04 - POSE.middle) * k, aside = Math.tan(stage.camera.fov * Math.PI / 360) * stage.camera.aspect * far * POSE.aside; stage.aim(far, POSE.pitch, POSE.turn, vec(at.x + Math.cos(POSE.turn) * aside, y + up, at.z - Math.sin(POSE.turn) * aside)); scene.draw(t, dt, POSE.hour, at, { hp: 100, warm: 100 }, 0, 200);
 }
 /** The first pictures are up: the loading screen goes and the title comes. */
-function open() { /* what is left to paint goes on in a hurry, then the picture melts into the view it shows */ const film = loading.querySelector('video')!, left = manual || film.paused || film.ended ? 0 : film.duration - film.currentTime, melt = () => { loading.classList.add('ready'); setTimeout(() => loading.remove(), 1600); }; if (left > 0) { film.playbackRate = Math.min(8, Math.max(1, left / 1.4)); film.onended = melt; setTimeout(melt, 1900); } else melt(); const why = sessionStorage.getItem('mulmaru.why') ?? ''; sessionStorage.removeItem('mulmaru.why'); const pick = params.get('scene'); if (pick) begin({ how: 'new', diff: pick }); else { menu = title(save, begin, location.protocol !== 'file:', why, model); document.body.append(menu); /* the painted name moves onto the real one, so the two never show side by side */ const at = menu.querySelector('h1')?.getBoundingClientRect(); if (at) for (const h of loading.querySelectorAll('h1')) Object.assign(h.style, { left: `${at.left}px`, top: `${at.top + at.height / 2}px` }); } }
+function open() { /* what is left to paint goes on in a hurry, then the picture melts into the view it shows */ const film = loading.querySelector('video')!, left = manual || film.paused || film.ended ? 0 : film.duration - film.currentTime, melt = () => { loading.classList.add('ready'); setTimeout(() => loading.remove(), 1600); }; if (left > 0) { film.playbackRate = Math.min(8, Math.max(1, left / 1.4)); film.onended = melt; setTimeout(melt, 1900); } else melt(); const why = sessionStorage.getItem('mulmaru.why') ?? ''; sessionStorage.removeItem('mulmaru.why'); const pick = params.get('scene'); if (pick) begin({ how: 'new', diff: pick }); else { menu = title(begin, location.protocol !== 'file:', why, model); document.body.append(menu); /* the painted name moves onto the real one, so the two never show side by side */ const at = menu.querySelector('h1')?.getBoundingClientRect(); if (at) for (const h of loading.querySelectorAll('h1')) Object.assign(h.style, { left: `${at.left}px`, top: `${at.top + at.height / 2}px` }); } }
 function frame(now: number, dt: number) { if (game) { game.frame(dt); } else if (posing) pose(now, dt, posing); else idle(now, dt); if (++frames === 3) open(); }
 
 loading.querySelector('p')!.textContent = TIPS[Math.floor(Math.random() * TIPS.length)]!;
