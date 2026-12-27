@@ -262,7 +262,7 @@ export class Game {
     // Picture: when the dog makes a friend the eye sinks to the grass for a while, until the player moves on
     if (this.gaze) { const on = this.gaze > t && !l; stage.pitch = on ? 11 : 0; if (on) stage.goal = 13; else { this.gaze = 0; stage.goal = ZOOM.start; } }
     const danger = m.down ? { hp: 5, warm: 100 } : { hp: m.body.hp, warm: m.body.warm }; this.scene.draw(t, dt, this.hour, hero.root.position, danger, this.happy / 4, stage.pitch ? 200 : 0);
-    this.solid(dt);
+    
     // Words that float over the world
     if (this.target && this.acts.length) { const [x, sy] = this.screen(this.target.x, land.floor(this.target.x, this.target.z) + this.target.y, this.target.z); ui.offer(this.acts, clamp(x + 16, 10, innerWidth - 170), clamp(sy - 20, 60, innerHeight - 190)); } else ui.offer([], 0, 0);
     if (this.busy && this.busy.secs > 0.7 && !m.asleep && this.busy.what !== 'fish') { const b = this.busy, own = b.x === me.x && b.z === me.z, [x, sy] = this.screen(own ? me.x : b.x, (own ? me.y + 2.2 : land.floor(b.x, b.z) + b.y), own ? me.z : b.z); ui.progress(clamp((t - b.at) / b.secs), x, sy, ['make', 'cook'].includes(b.what) ? ui.making : '', ui.queue.length + 1); this.work(b, t); } else if (this.drawn() > 0) { const [x, sy] = this.screen(me.x, me.y + 2.2, me.z); ui.progress(this.drawn(), x, sy); } else ui.progress(null, 0, 0);
@@ -273,11 +273,6 @@ export class Game {
     this.hearAir(dt, sea);
   }
   private plan() { const b = this.build!, m = this.me, p = this.point(); if (p) { const d = Math.hypot(p.x - m.x, p.z - m.z), r = clamp(d, 1.2, 6.5) / Math.max(d, 0.01); b.x = m.x + (p.x - m.x) * r; b.z = m.z + (p.z - m.z) * r; } b.ok = World.prototype.canBuild.call({ land: this.scene.land, objs: this.scene.things.objs, gone: this.scene.ground.gone } as unknown as World, b.k, b.x, b.z); this.scene.things.preview(b.k, b.x, b.z, b.ry, b.ok); }
-  /** The tree in reach stays whole while it is worked on, unless it stands between the eye and the player. */
-  private solid(dt: number) {
-    const k = G.keep.value, at = this.busy?.what === 'chop' ? this.busy : this.target, p = at && this.scene.land.propsNear(at.x, at.z, 0.3).find((q) => PROPS[q.kind]!.tool?.kind === 'axe'), a = this.stage.turn, { me } = this, hides = p && ((p.x - me.x) * Math.sin(a) + (p.z - me.z) * Math.cos(a)) / (Math.hypot(p.x - me.x, p.z - me.z) || 1) > 0.6;
-    if (p && !hides) { if (Math.hypot(k.x - p.x, k.y - p.z) > 0.1) k.z = 0; k.set(p.x, p.z, Math.min(1, k.z + dt * 6)); } else k.z = Math.max(0, k.z - dt * 3);
-  }
   private work(b: NonNullable<Game['busy']>, t: number) { const n = Math.floor((t - b.at) / 0.97 + 0.35); if (n <= b.beat) return; b.beat = n; const s: Record<string, string> = { chop: 'chop', mine: 'mine', dig: 'grass', sow: 'grass', pour: 'water', read: 'page', pick: 'pick', eat: 'eat', drink: 'drink', fill: 'water', skin: 'pick', pet: 'pet', fish: '' }; const k = s[b.what] ?? 'work'; if (k) this.sound.play(k); if (b.what === 'chop' || b.what === 'mine' || b.what === 'pick') { const { land, ground } = this.scene, at = land.propsNear(b.x, b.z, 0.3)[0]; if (at) ground.shaking.set(at.id, performance.now() + 260); if (b.what !== 'pick') this.stage.shake = Math.max(this.stage.shake, 0.1); } }
   private steps(speed: number, dt: number, dep: number) { const n = this.scene.things.hero.steps; if (n === this.walked || speed < 0.3) return; this.walked = n; const { land, things } = this.scene, { x, z } = this.me, y = land.at(x, z), id = land.regionAt(x, z).id; this.sound.play(dep > 0.12 ? 'water' : things.roofed(x, z) ? 'board' : land.fieldAt(x, z) > 0.35 ? 'reeds' : y < 2.3 ? 'sand' : id === 'summit' || id === 'ice' ? 'snow' : id === 'ridge' ? 'rock' : 'grass', this.sneak ? 0.6 : 0.15); }
   private hearAir(dt: number, sea: number) {

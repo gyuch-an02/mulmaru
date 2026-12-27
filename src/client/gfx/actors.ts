@@ -4,7 +4,7 @@ import { cadence, foot, glance, keys, leg, paw } from './gait.ts';
 import { skinMat, type Rig } from './flesh.ts';
 import { creature, KINDS, loadBeasts, portrait } from './beasts.ts';
 import { clothing, survivor, type Outfit } from './hero.ts';
-import { rockGeo, Build, THREE, vec, type V3 } from './shape.ts';
+import { rockGeo, Build, shade, THREE, vec, type V3 } from './shape.ts';
 
 const X = vec(1, 0, 0), ease = (a: number, b: number, k: number) => a + (b - a) * k;
 /** The plain material for things held or worn, which are ordinary meshes. */
@@ -50,10 +50,13 @@ const SWIM = { rate: 0.68,
   arm: [[0, -2.95, 0.04, -0.06], [0.24, -2.9, 0.06, -0.06], [0.42, -2.4, 0.95, -0.35], [0.54, -1.75, 0.8, -1.25], [0.64, -1.35, 0.12, -2.05], [0.72, -1.85, 0.02, -1.75], [0.86, -2.8, 0.03, -0.35], [1, -2.95, 0.04, -0.06]],
   leg: [[0, 0.04, 0.03, 0.06, 0.95], [0.46, 0.02, 0.05, 0.12, 0.9], [0.68, -0.7, 0.3, 1.75, -0.1], [0.75, -0.66, 0.48, 1.65, -0.35], [0.86, -0.12, 0.5, 0.45, 0.1], [0.96, 0.05, 0.05, 0.03, 0.8], [1, 0.04, 0.03, 0.06, 0.95]],
   body: [[0, 1.44, 0, -0.72, -0.98, 0.07], [0.28, 1.4, -0.02, -0.85, -0.97, 0], [0.6, 1.14, -0.2, -0.72, -0.94, -0.07], [0.76, 1.24, -0.1, -0.85, -0.95, -0.06], [0.92, 1.42, 0.02, -0.72, -0.98, 0.05], [1, 1.44, 0, -0.72, -0.98, 0.07]] };
+
+/** The colour each player shows in when something hides them. */
+const WASH = ['#f0b45e', '#7fc4cf', '#a8cf7a', '#d99bc4'];
 export class Person implements Actor {
   root = new THREE.Group(); private r!: Rig; private key = ''; /** How high the hip joint and the ankle are at rest. */ private hip = 0.93; private ankle = 0.1; private item = ''; private inHand: THREE.Object3D | null = null; private phase = 0; private cur: Record<string, THREE.Euler> = {}; private lift = 0; swing = 0; /** set to 1 when something hurts */ flinch = 0; light: THREE.Vector3 | null = null; private blend = 0; private go = 0; private stroke = 0; private surge = 0;
-  dress(o: Outfit) { const key = `${o.tint}|${o.body}|${o.head}`; if (key === this.key) return; this.key = key; if (this.r) this.root.remove(this.r.root); this.r = survivor(o); this.root.add(this.r.root); this.r.root.scale.setScalar(1.06); const y = (n: string): number => { let h = 0; for (let q: THREE.Object3D | null = this.r.bones[n]!; q && (q as THREE.Bone).isBone; q = q.parent) h += q.position.y; return h; }; this.hip = y('legL'); this.ankle = y('footL'); this.item = ''; this.inHand = null; }
-  hold(k: string) { if (k === this.item) return; this.item = k; if (this.inHand) this.inHand.removeFromParent(); this.inHand = inHand(k); if (this.inHand) { this.inHand.position.set(...GRIP); this.r.bones.handR!.add(this.inHand); } }
+  dress(o: Outfit) { const key = `${o.tint}|${o.body}|${o.head}`; if (key === this.key) return; this.key = key; if (this.r) this.root.remove(this.r.root); this.r = survivor(o); shade(this.r.root, WASH[o.tint] ?? WASH[0]!); this.root.add(this.r.root); this.r.root.scale.setScalar(1.06); const y = (n: string): number => { let h = 0; for (let q: THREE.Object3D | null = this.r.bones[n]!; q && (q as THREE.Bone).isBone; q = q.parent) h += q.position.y; return h; }; this.hip = y('legL'); this.ankle = y('footL'); this.item = ''; this.inHand = null; }
+  hold(k: string) { if (k === this.item) return; this.item = k; if (this.inHand) this.inHand.removeFromParent(); this.inHand = inHand(k); if (this.inHand) { this.inHand.traverse((o) => { o.renderOrder = 2; }); this.inHand.position.set(...GRIP); this.r.bones.handR!.add(this.inHand); } }
   /** Where the flame of a torch or lantern is, or null. */
   lamp(out: THREE.Vector3): boolean { if (!this.inHand?.visible || (this.item !== 'torch' && this.item !== 'lantern')) return false; this.inHand.updateWorldMatrix(true, false); out.set(0, this.item === 'torch' ? 0 : -0.22, this.item === 'torch' ? 0.5 : 0).applyMatrix4(this.inHand.matrixWorld); return true; }
   private yaw = 0; private spin = 0; private acc = 0; private was = 0; private doing = ''; private since = 0; private grip = 0; private seed = Math.random() * 9;
@@ -147,7 +150,7 @@ const flank = (r: Rig) => { r.mesh.geometry.computeBoundingBox(); return r.mesh.
 
 export class Beastie implements Actor {
   root: THREE.Group = new THREE.Group(); private r: Rig; private phase = Math.random() * 6; private gait = 0; private a: { h: number; flop: boolean; mass: boolean; paws: boolean; d: number }; private cur: Record<string, V3> = {}; private y = 0; wag = 0; private kind: string; private was = ''; private since = 0; private side: number;
-  constructor(kind: string) { this.kind = LIKE[kind] ?? kind; this.r = creature(kind); const { upFL, upBL } = this.r.rest; this.a = { h: upFL!.y + this.r.rest.body!.y, flop: kind === 'dog', mass: this.kind === 'bear', paws: ['dog', 'wolf', 'bear'].includes(this.kind), d: -upBL!.z - this.r.rest.loin!.z }; this.side = flank(this.r); this.root.add(this.r.root); }
+  constructor(kind: string) { this.kind = LIKE[kind] ?? kind; this.r = creature(kind); if (kind === 'dog') shade(this.r.root, '#d9a45c'); const { upFL, upBL } = this.r.rest; this.a = { h: upFL!.y + this.r.rest.body!.y, flop: kind === 'dog', mass: this.kind === 'bear', paws: ['dog', 'wolf', 'bear'].includes(this.kind), d: -upBL!.z - this.r.rest.loin!.z }; this.side = flank(this.r); this.root.add(this.r.root); }
   private yaw = 0; private spin = 0; private wet = 0; private seed = Math.random() * 9;
   update(t: number, dt: number, { speed, pose, wade = 0 }: Frame) {
     if (pose !== this.was) { this.was = pose; this.since = t; } const at = t - this.since, { a } = this, b = this.r.bones, P: Record<string, V3> = {}, set = (n: string, x: number, y = 0, z = 0) => { P[n] = [x, y, z]; }, add = (n: string, x: number, y = 0, z = 0) => { const q = P[n]!; q[0] += x; q[1] += y; q[2] += z; }, dog = this.kind === 'dog', w = this.wag, ry = this.root.rotation.y, turned = ((ry - this.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; this.yaw = ry; this.spin = ease(this.spin, clamp(turned / Math.max(dt, 1e-3), -8, 8), Math.min(1, dt * 7));
