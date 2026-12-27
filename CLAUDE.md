@@ -117,6 +117,9 @@ The user asked for these on 2026-12-27.
 - Water is drawn only where its bank holds it (`Land.settle`), and houses stand on ground that `Land.level` made flat: ask `land.at`, never add a height of your own.
 - `landOf` is shared by every world: change ground only on a copy from `own()`.
 - `$()` in `ui.ts` gives an element whose `parentNode` is already set (the template's fragment): test `isConnected`. The day and the wind were never on the screen because of this.
+- `useObj` answers each kind of building in its own block: end a block with `if (how !== 'break') return`, or it can never be taken down (`bottle.test.ts` tries them all).
+- A class name is shared by every screen (`.loading`, `.lines`): grep `style.css` for a new one first.
+- Doing something from a page closes the page and shows the body at work with the ring over its head.
 - What a friend should see must be in `say` in `game.ts` too, or it is not sent while standing still.
 
 ## Look After Every Change

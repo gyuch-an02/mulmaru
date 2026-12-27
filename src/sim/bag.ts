@@ -1,5 +1,5 @@
 // Stacks and slots.
-import { ITEMS } from './data.ts';
+import { ARROWS, gunOf, ITEMS } from './data.ts';
 /** `n` how many, `d` condition 0..1 for tools and clothes, `t` the hour it spoils, `q` how finely it is made. */
 export interface Stack { k: string; n: number; d?: number; t?: number; q?: number }
 export type Bag = (Stack | null)[];
@@ -26,3 +26,5 @@ export function move(from: Bag, i: number, to: Bag, j: number, n?: number): void
 export function sort(b: Bag, from: number) { const order = Object.keys(ITEMS), l = b.slice(from).filter((s): s is Stack => !!s).sort((a, c) => order.indexOf(a.k) - order.indexOf(c.k)); b.fill(null, from); const rest = b.slice(from); for (const s of l) if (s.d !== undefined && !ITEMS[s.k]!.lasts) rest[rest.indexOf(null)] = s; else add(rest, s); rest.sort((a, c) => (a ? order.indexOf(a.k) : 1e9) - (c ? order.indexOf(c.k) : 1e9)); rest.forEach((s, i) => { b[from + i] = s; }); }
 /** Whether every stack goes in. It fills the bag it is given, so pass a copy. */
 export const fits = (b: Bag, l: Stack[]) => l.every((s) => add(b, s) === 0);
+/** Shots left in a pack for the bow or gun `k`. */
+export const quiver = (bag: Bag, k: string) => (k === 'bow' ? ARROWS : [gunOf(k).ammo]).reduce((n, a) => n + count(bag, a), 0);
