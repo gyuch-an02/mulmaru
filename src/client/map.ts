@@ -1,6 +1,6 @@
 // The map: a parchment that fills in only where someone has been.
 import { REGIONS } from '../sim/data.ts';
-import { SIZE, type Land } from '../sim/land.ts';
+import { POOL, SIZE, type Land } from '../sim/land.ts';
 import type { Mark } from '../sim/sim.ts';
 import { clamp, hash } from '../sim/rng.ts';
 import { brushed } from './icons.ts';
@@ -33,7 +33,7 @@ export class Chart {
       if (i === N - 1 || j === N - 1) continue; const e = H[k + 1]!, f = H[k + N + 1]!, g = H[k + N]!, lo = Math.min(y, e, f, g), hi = Math.max(y, e, f, g); for (const v of LEVELS) { if (v <= lo || v > hi) continue; const at: number[] = [], cut = (a: number, c: number, x0: number, z0: number, x1: number, z1: number) => { if (a < v !== c < v) { const t = (v - a) / (c - a); at.push((i + 0.5 + x0 + (x1 - x0) * t) * FINE, (j + 0.5 + z0 + (z1 - z0) * t) * FINE); } }; cut(y, e, 0, 0, 1, 0); cut(e, f, 1, 0, 1, 1); cut(f, g, 1, 1, 0, 1); cut(g, y, 0, 1, 0, 0); const p = stroke(v ? v < 0 ? 'wave' : 'rise' : `shore${Math.round(1.5 + 1.5 * Math.sin(i * 0.09 + Math.sin(j * 0.07) * 2))}`); for (let n = 0; n + 3 < at.length; n += 4) { p.moveTo(at[n]!, at[n + 1]!); p.lineTo(at[n + 2]!, at[n + 3]!); } }
     } }
     s.putImageData(d, 0, 0); const c = document.createElement('canvas'); c.width = c.height = N * FINE; const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(small, 0, 0, N * FINE, N * FINE); g.lineCap = g.lineJoin = 'round'; for (const [k, p] of Object.entries(lines)) { const shore = k.startsWith('shore'); g.strokeStyle = shore ? INK : k === 'wave' ? '#5d7c7a80' : '#4a362630'; g.lineWidth = shore ? 3 + Number(k.slice(5)) * 1.3 : 2; g.stroke(p); yield; }
-    const at = (v: number) => ((v + SIZE / 2) / M) * FINE; for (const wash of [false, true]) for (const r of land.rivers) for (let i = 1; i < r.length; i++) { const a = r[i - 1]!, b = r[i]!; g.strokeStyle = wash ? pool : INK; g.lineWidth = b.w * 1.7 / M * FINE + (wash ? 0 : 5); g.beginPath(); g.moveTo(at(a.x), at(a.z)); g.lineTo(at(b.x), at(b.z)); g.stroke(); } g.strokeStyle = INK; g.lineWidth = 4; for (const l of land.lakes) { g.beginPath(); g.ellipse(at(l.x), at(l.z), l.r / M * 0.94 * FINE, l.r / M * 0.88 * FINE, 0, 0, 7); g.fillStyle = l.ice ? '#dfe9ea' : pool; g.fill(); g.stroke(); }
+    const at = (v: number) => ((v + SIZE / 2) / M) * FINE; for (const wash of [false, true]) for (const r of land.rivers) for (let i = 1; i < r.length; i++) { const a = r[i - 1]!, b = r[i]!; g.strokeStyle = wash ? pool : INK; g.lineWidth = b.w * 1.7 / M * FINE + (wash ? 0 : 5); g.beginPath(); g.moveTo(at(a.x), at(a.z)); g.lineTo(at(b.x), at(b.z)); g.stroke(); } g.strokeStyle = INK; g.lineWidth = 4; for (const l of land.lakes) { const q = l.pool!, s = POOL / M * FINE; g.beginPath(); for (let j = 0; j < q.n; j++) for (let i = 0; i < q.n; i++) if (q.wet[j * q.n + i]) { const x = at(q.x + i * POOL), z = at(q.z + j * POOL); g.moveTo(x + s, z); g.arc(x, z, s, 0, 7); } g.lineWidth = 8; g.stroke(); g.fillStyle = l.ice ? '#dfe9ea' : pool; g.fill(); }
     // Trees, tufts and peaks in a few strokes of the brush, from the back row to the front, so nearer ones cover farther ones.
     const STEP = 15, line = (w: number, ...v: number[]) => { g.lineWidth = w; g.beginPath(); g.moveTo(v[0]!, v[1]!); for (let n = 2; n < v.length; n += 2) g.lineTo(v[n]!, v[n + 1]!); g.stroke(); };
     for (let j = 0; j < SIZE / STEP; j++) { yield; for (let i = 0; i < SIZE / STEP; i++) {
@@ -92,5 +92,5 @@ export class Chart {
     }
     settle(tags, spots, side).forEach((p, i) => { const e = named[i]!; e.style.display = p ? '' : 'none'; if (p) { e.style.left = `${p.x}px`; e.style.top = `${p.y}px`; } });
   }
-  private draw() { const h = SIZE / 2 * (1 - 1 / this.zoom); this.x = clamp(this.x, -h, h); this.z = clamp(this.z, -h, h); this.blit(this.view.getContext('2d')!, VIEW, this.x, this.z, N / this.zoom, Math.round(2.6 * this.zoom)); this.place(); }
+  private draw() { /* The page stops at the edges of the picture as the screen cuts it: a wide screen hides its north and south, also with the whole island in view. */ const side = Math.max(innerWidth, innerHeight), far = (px: number) => SIZE / 2 * (1 - px / side / this.zoom), hx = far(innerWidth), hz = far(innerHeight); this.x = clamp(this.x, -hx, hx); this.z = clamp(this.z, -hz, hz); this.blit(this.view.getContext('2d')!, VIEW, this.x, this.z, N / this.zoom, Math.round(2.6 * this.zoom)); this.place(); }
 }
