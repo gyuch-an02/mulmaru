@@ -12,6 +12,8 @@ import { G, T, THREE, vec, fractal, noise } from './shape.ts';
 
 const LENS = 28;
 export const ZOOM = { min: 2.8, max: 150, start: 28 };
+/** The lowest and highest the player can tip the view, in degrees above level. */
+const LEAN = { low: 5, top: 78 };
 const CELLS = SIZE / SIGHT.cell;
 /** Ground mist: how high the layer stands and how far the view is followed through it, in metres; steps along the way; how thick. */
 const MIST = { height: 8, reach: 45, steps: 5, thick: 0.24 };
@@ -108,6 +110,10 @@ export class Stage {
   /** Weather takes hold at once in the next picture instead of drifting in. */
   quick = false;
   /** The angle the eye rests at for a zoom. */
+  /** How far the player has tipped the view from where it rests at this distance, in degrees: below 0 looks towards the sky. */
+  lean = 0;
+  /** Tips the view, no lower than the grass and no higher than straight above. */
+  leanTo(to: number) { const r = this.rest(this.goal); this.lean = Math.min(LEAN.top, Math.max(LEAN.low, r + to)) - r; }
   rest(zoom: number) { return zoom < 12 ? lerp(9, 24, step(ZOOM.min, 12, zoom)) : lerp(24, 50, step(20, ZOOM.max, zoom)); }
   /** Puts the eye exactly here, for a scripted scene. */
   aim(zoom: number, pitch: number, turn: number, at: THREE.Vector3) { this.zoom = this.goal = zoom; this.pitch = this.tilt = pitch; this.turn = this.turnGoal = turn; this.focus.copy(at); this.fixed = true; }
@@ -129,7 +135,7 @@ export class Stage {
   draw(time: number, dt: number, hero: THREE.Vector3) {
     if (this.coverMoving) { const d = this.coverTex.image.data as Uint8Array; this.coverMoving = false; for (let i = 0; i < this.cover.length; i++) if (this.cover[i] && this.coverNow[i]! < 1) { this.coverNow[i] = Math.min(1, this.coverNow[i]! + dt * 0.9); d[i] = this.coverNow[i]! * 255; if (this.coverNow[i]! < 1) this.coverMoving = true; } else if (this.coverNow[i] === 1) d[i] = 255; this.coverTex.needsUpdate = true; }
     this.zoom += (this.goal - this.zoom) * Math.min(1, dt * 7); const dt2 = this.turnGoal - this.turn; this.turn += dt2 * Math.min(1, dt * 8); if (this.fixed) this.fixed = false; else { this.focus.lerp(vec(hero.x, hero.y + lerp(1.35, 1, step(3, 9, this.zoom)), hero.z), Math.min(1, dt * 9)); if (this.focus.distanceTo(hero) > 25) this.focus.copy(hero); }
-    const aim = Math.max(this.pitch || this.rest(this.zoom), this.clearOf()), e = (this.tilt += (aim - this.tilt) * Math.min(1, dt * (aim > this.tilt ? 3 : 1.6))) * Math.PI / 180, c = this.camera, j = this.shake; this.shake = Math.max(0, j - dt * 2.4); c.position.set(this.focus.x + Math.sin(this.turn) * Math.cos(e) * this.zoom, this.focus.y + Math.sin(e) * this.zoom, this.focus.z + Math.cos(this.turn) * Math.cos(e) * this.zoom); c.lookAt(this.focus); const near = this.sights; this.sightsU.value = near; if (near > 0) { c.position.lerp(this.eye.at, near); c.quaternion.slerp(this.look.setFromEuler(this.tip.set(this.eye.pitch, this.eye.yaw + Math.PI, 0)), near); } c.fov = lerp(LENS, this.eye.lens, near); if (j > 0) { const by = j * lerp(0.5, 0.06, near); c.position.x += (Math.random() - 0.5) * by; c.position.y += (Math.random() - 0.5) * by; } c.near = lerp(Math.max(0.35, this.zoom * 0.08), SIGHTS.near, step(0.5, 0.95, near)); c.far = lerp(this.zoom * 3 + 220, 420, near); c.updateProjectionMatrix(); c.updateMatrixWorld();
+    const aim = Math.max(this.pitch || Math.min(LEAN.top, Math.max(LEAN.low, this.rest(this.zoom) + this.lean)), this.clearOf()), e = (this.tilt += (aim - this.tilt) * Math.min(1, dt * (aim > this.tilt ? 3 : 1.6))) * Math.PI / 180, c = this.camera, j = this.shake; this.shake = Math.max(0, j - dt * 2.4); c.position.set(this.focus.x + Math.sin(this.turn) * Math.cos(e) * this.zoom, this.focus.y + Math.sin(e) * this.zoom, this.focus.z + Math.cos(this.turn) * Math.cos(e) * this.zoom); c.lookAt(this.focus); const near = this.sights; this.sightsU.value = near; if (near > 0) { c.position.lerp(this.eye.at, near); c.quaternion.slerp(this.look.setFromEuler(this.tip.set(this.eye.pitch, this.eye.yaw + Math.PI, 0)), near); } c.fov = lerp(LENS, this.eye.lens, near); if (j > 0) { const by = j * lerp(0.5, 0.06, near); c.position.x += (Math.random() - 0.5) * by; c.position.y += (Math.random() - 0.5) * by; } c.near = lerp(Math.max(0.35, this.zoom * 0.08), SIGHTS.near, step(0.5, 0.95, near)); c.far = lerp(this.zoom * 3 + 220, 420, near); c.updateProjectionMatrix(); c.updateMatrixWorld();
     G.film.value = this.pitch || near > 0.3 ? 1 : 0; G.time.value = time; G.eye.value.copy(c.position); /* The place kept clear of grass lies just ahead of the eyes. */ G.hero.value.set(hero.x + Math.sin(this.eye.yaw) * 0.8 * near, hero.y + 1, hero.z + Math.cos(this.eye.yaw) * 0.8 * near); const k = LEVELS[this.level].scale * (this.auto ? this.pacer.scale : 1); if (k !== this.size) { this.size = k; this.resize3d(k); } if (!this.blind) (k < 1 ? this.pipeUp : this.pipe).render();
   }
 }
