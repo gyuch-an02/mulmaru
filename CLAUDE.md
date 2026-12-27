@@ -95,7 +95,7 @@ The user asked for these on 2026-12-27.
 - Never write days in native Korean words: 9일, 12일.
 - Whatever tells the player something is a polite sentence ("탄이 걸렸습니다", "불가로 피하십시오"): notices, story,
   map notes, first-day hints, loading tips, joining, versions, errors. What describes a thing (items, perks, conditions,
-  numbers, buttons) is a short noun phrase ("짐 한도 증가"). "~했다" and "~해요" were turned down. Settle a tone with samples before writing it.
+  numbers, buttons) is a short noun phrase ("짐 한도 증가"). Item descriptions (`about.ts`) end in "~한다" or a plain noun, never "~이다" or "~함". They never explain what everybody knows ("멀리서 사냥하는 무기"): say what it is made of, its character and its worth ("동물의 힘줄로 만든 조잡한 활. 내구도는 낮지만 나름 쓸 만하다"). "~해요" was turned down. Settle a tone with samples before writing it.
 - Shapes of a body: check that the skin, the clothes and the hair all move, and pose each body about its own joints.
   Look at every slider end, both sexes, from behind and in motion before calling a person done.
 - Smoothing that lags behind flattens fast motion: a gallop needs none.
@@ -114,6 +114,8 @@ The user asked for these on 2026-12-27.
 - A film for a page must be VP8 (`tools/ui/film.mjs`): the graphics card refused our VP9 and it stood still on its first picture. It must also be playing before the island is built.
 - What floats over the game in `.root` needs `pointer-events: auto`, or clicks fall through to what is under it.
 - What `hello` creates must be cleared on a reconnect, or it is there twice (two maps).
+- Water is drawn only where its bank holds it (`Land.settle`), and houses stand on ground that `Land.level` made flat: ask `land.at`, never add a height of your own.
+- `landOf` is shared by every world: change ground only on a copy from `own()`.
 - What a friend should see must be in `say` in `game.ts` too, or it is not sent while standing still.
 
 ## Look After Every Change
