@@ -69,7 +69,7 @@ export class Stage {
   /** Takes the island away and keeps the sky. */
   clear() { for (const o of [...this.scene.children]) if (!this.own.has(o)) this.scene.remove(o); }
   /** Goes through a picture without drawing it, so the graphics card builds all its shaders at once, side by side, instead of one after another. three.js's own compileAsync waits for each in turn and skips shadows. */
-  private async ahead(picture: () => void) {
+  async ahead(picture: () => void) {
     const b = this.renderer.backend as unknown as { isWebGPUBackend?: boolean; draw?: unknown; pipelineUtils: { createRenderPipeline?: unknown } }; if (!b.isWebGPUBackend) return; const u = b.pipelineUtils, make = u.createRenderPipeline as (o: unknown, wait: Promise<void>[]) => void, wait: Promise<void>[] = [];
     u.createRenderPipeline = (o: unknown) => make.call(u, o, wait); b.draw = () => {}; try { picture(); } finally { delete u.createRenderPipeline; delete b.draw; } await Promise.all(wait);
   }

@@ -4,7 +4,7 @@ import { weight } from './bag.ts';
 import { BONDS, HUNT, ITEMS, MOBS, REACH, TOGETHER } from './data.ts';
 import type { Land } from './land.ts';
 import { clamp } from './rng.ts';
-import { carry, practise } from './skills.ts';
+import { burden, carry, heft, practise } from './skills.ts';
 import type { Command, MobAt, Obj, Player, World } from './sim.ts';
 import { barred, walk } from './walk.ts';
 
@@ -60,10 +60,10 @@ export const logsNear = (w: World, p: Spot) => yard(w, p).reduce((s, o) => s + (
 export function takeLogs(w: World, p: Spot, n: number) { for (const o of yard(w, p)) { if (!n) break; const q = Math.min(n, o.n ?? 0); n -= q; o.n = (o.n ?? 0) - q; if (o.n) w.changed(o); else w.remove(o.id); } return n; }
 /** A felled tree whose logs would weigh its feller down stays on the ground in one piece. Returns what goes into the pack. */
 export function leaveTrunk<S extends { k: string; n: number }>(w: World, p: Player, at: Spot, got: S[]): S[] {
-  const log = got.find((s) => s.k === 'log'); if (!log || weight(p.bag) + log.n * ITEMS.log!.kg <= carry(p).free) return got; const ry = Math.atan2(at.x - p.x, at.z - p.z), to = walk(w.land, w.objs.values(), w.gone, at, Math.sin(ry) * 1.95, Math.cos(ry) * 1.95, true); w.put({ k: 'trunk', x: to.x, z: to.z, ry, n: log.n, due: w.hour + T.lies }); w.did(p, 'trunk', 'log'); return got.filter((s) => s !== log);
+  const log = got.find((s) => s.k === 'log'); if (!log || burden(p) + log.n * heft(p, 'log') <= carry(p).free) return got; const ry = Math.atan2(at.x - p.x, at.z - p.z), to = walk(w.land, w.objs.values(), w.gone, at, Math.sin(ry) * 1.95, Math.cos(ry) * 1.95, true); w.put({ k: 'trunk', x: to.x, z: to.z, ry, n: log.n, due: w.hour + T.lies }); w.did(p, 'trunk', 'log'); return got.filter((s) => s !== log);
 }
 /** Shoulders as many logs of a trunk as one can still carry. */
-export function takeTrunk(w: World, p: Player, o: Obj) { const n = Math.min(o.n ?? 0, Math.floor((carry(p).max - weight(p.bag)) / ITEMS.log!.kg)); if (n < 1) return w.no(p, 'load'); for (const q of hands(w, `o${o.id}`)) letGo(w, q); o.n! -= n; if (o.n) w.changed(o); else w.remove(o.id); w.give(p, [{ k: 'log', n }]); }
+export function takeTrunk(w: World, p: Player, o: Obj) { const n = Math.min(o.n ?? 0, Math.floor((carry(p).max - burden(p)) / heft(p, 'log'))); if (n < 1) return w.no(p, 'load'); for (const q of hands(w, `o${o.id}`)) letGo(w, q); o.n! -= n; if (o.n) w.changed(o); else w.remove(o.id); w.give(p, [{ k: 'log', n }]); }
 
 // ---- up a steep slope ------------------------------------------------------------------------------
 /** Whether someone at `up` can pull a friend at `down` up a slope too steep to climb. A rope reaches farther. */

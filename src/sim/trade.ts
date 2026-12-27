@@ -1,6 +1,7 @@
 // The ferryman and swaps between friends. Rules in design/gdd/farming-and-trade.md.
 import { add, fits, make, type Bag, type Stack } from './bag.ts';
 import { TRADER, WORTH } from './data.ts';
+import { base } from './mix.ts';
 import { lerp } from './rng.ts';
 import type { Command, Player, World } from './sim.ts';
 import { better, deed } from './skills.ts';
@@ -10,7 +11,7 @@ export interface Trader { x: number; z: number; ry: number; here: boolean; until
 export interface Swap { a: string; b: string; give: Record<string, [number, number][]>; ok: Record<string, boolean> }
 export const noTrader = (): Trader => ({ x: 0, z: 0, ry: 0, here: false, until: 0, next: TRADER.first, stock: [], ask: 'pearl', trust: 0 });
 /** The price of `n` from a stack, in the ferryman's eyes. */
-export const worth = (s: Stack, n: number, hour: number, ask = '') => (WORTH[s.k] ?? 1) * n * (s.d === undefined ? 1 : 0.3 + 0.7 * s.d) * better(s) * (s.t !== undefined && hour > s.t ? 0.1 : 1) * (s.k === ask ? TRADER.wants : 1);
+export const worth = (s: Stack, n: number, hour: number, ask = '') => (WORTH[base(s.k)] ?? 1) * n * (s.d === undefined ? 1 : 0.3 + 0.7 * s.d) * better(s) * (s.t !== undefined && hour > s.t ? 0.1 : 1) * (s.k === ask ? TRADER.wants : 1);
 /** What the ferryman asks on top of a thing's worth. */
 export const markup = (trust: number, price: number) => Math.max(TRADER.least, TRADER.price - trust * TRADER.perDeal) * price;
 

@@ -25,7 +25,7 @@ describe('water and fire', () => {
 describe('skill and luck', () => {
   it('practice_raises_levels_and_announces_them', () => { practise(w, p, 'fish', SKILL.xp[0]!); expect(level(p, 'fish')).toBe(1); expect(w.drain().some((o) => o.ev.e === 'skill')).toBe(true); });
   it('charms_raise_luck_once_each_and_quality_follows', () => { const a = luck(p, 'normal'); give('clover'); give('clover'); expect(luck(p, 'normal')).toBeCloseTo(a + 0.05); const n = (f: () => void) => { f(); let q = 0; for (let i = 0; i < 3000; i++) if (quality(w, p)) q++; return q; }; const low = n(() => {}); expect(n(() => { p.skill.craft = 999; })).toBeGreaterThan(low * 1.5); });
-  it('a_pack_frame_carries_more', () => { const a = carry(p).free; p.wear.back = make('frame', 1, 0); expect(carry(p).free).toBe(a + 12); });
+  it('a_pack_frame_carries_more', () => { const a = carry(p).free; p.wear.back = make('frame', 1, 0); expect(carry(p).free).toBe(a + ITEMS.frame!.wear!.carry!); });
 });
 
 describe('happenings', () => {
