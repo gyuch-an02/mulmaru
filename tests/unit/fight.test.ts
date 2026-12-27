@@ -1,0 +1,33 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { add, count, make } from '../../src/sim/bag.ts';
+import { FIGHT, FISHING, MOBS } from '../../src/sim/data.ts';
+import { rng } from '../../src/sim/rng.ts';
+import { World, type MobAt, type Player } from '../../src/sim/sim.ts';
+
+let w: World, p: Player;
+const run = (secs: number, dt = 0.05) => { for (let t = 0; t < secs; t += dt) w.tick(dt); };
+const give = (k: string, n = 1) => add(p.bag, make(k, n, w.hour));
+const wield = (k: string) => { give(k); p.sel = p.bag.findIndex((s) => s?.k === k); };
+/** An animal in front of the player on flat ground. */
+const front = (k: string, d: number): MobAt => { const m = w.addMob(k, p.x, p.z - d); m.ry = 0; return m; };
+beforeEach(() => { w = new World(7, 'normal', rng(5)); p = w.join('a', '하나'); w.nextEvent = 1e9; const s = w.land.start; p.x = s.x; p.z = s.z - 8; p.ry = Math.PI; p.body.hp = 100; w.mobs.clear(); w.drain(); });
+
+describe('fight', () => {
+  it('a_bite_is_wound_up_and_a_roll_in_time_escapes_it', () => {
+    const m = front('wolf', 1.2); m.mad = p.id; let ready = false; for (let i = 0; i < 60 && !ready; i++) { w.tick(0.05); ready = m.mode === 'ready'; } expect(ready).toBe(true); expect(p.body.hp).toBeGreaterThan(99);
+    while (m.wind - w.clock > 0.2) w.tick(0.05); w.act(p.id, { c: 'roll' }); expect(p.breath).toBeLessThan(100); run(0.4); expect(p.body.hp).toBeGreaterThan(99); expect(w.drain().some((o) => o.ev.e === 'dodged')).toBe(true); run(8); expect(p.body.hp).toBeLessThan(90);
+  });
+  it('a_heavy_blow_hurts_more_staggers_and_costs_breath', () => { wield('spear'); const light = front('bear', 2); light.mad = p.id; w.rand = () => 0.5; const a = light.hp; w.act(p.id, { c: 'hit', ry: Math.PI, hold: 0 }); const soft = a - light.hp; run(2); light.x = p.x; light.z = p.z - 2; const b = light.hp, br = p.breath; w.act(p.id, { c: 'hit', ry: Math.PI, hold: 1 }); expect(b - light.hp).toBeGreaterThan(soft * 1.6); expect(p.breath).toBeLessThan(br - 20); expect(light.stun).toBeGreaterThan(w.clock); });
+  it('surprise_doubles_the_blow', () => { wield('spear'); w.rand = () => 0.5; const m = front('boar', 2), a = m.hp; w.act(p.id, { c: 'hit', ry: Math.PI, hold: 0 }); expect(a - m.hp).toBeGreaterThan(40); });
+  it('arrows_fly_hit_and_come_back_with_the_carcass', () => { wield('bow'); give('arrow', 5); w.rand = () => 0.5; const m = front('deer', 9); m.ry = Math.PI; m.hp = 20; w.act(p.id, { c: 'hit', ry: Math.PI, hold: 1 }); expect(m.hp).toBe(20); run(0.8); expect(w.mobs.has(m.id)).toBe(false); const c = [...w.objs.values()].find((o) => o.k === 'corpse')!; expect(c.bag!.some((s) => s?.k === 'arrow')).toBe(true); expect(count(p.bag, 'arrow')).toBe(4); });
+  it('a_missed_arrow_can_be_picked_up', () => { wield('bow'); give('arrow', 1); w.rand = () => 0.5; w.act(p.id, { c: 'hit', ry: Math.PI, hold: 0.2 }); run(2); const o = [...w.objs.values()].find((q) => q.k === 'shot')!; expect(o).toBeTruthy(); p.x = o.x; p.z = o.z; w.act(p.id, { c: 'obj', id: o.id }); expect(count(p.bag, 'arrow')).toBe(1); });
+  it('a_hurt_animal_bleeds_a_trail', () => { const m = front('deer', 20); m.bleed = w.clock + FIGHT.bleedSecs; run(9); expect(w.drain().filter((o) => o.ev.e === 'blood').length).toBeGreaterThan(2); expect(m.hp).toBeLessThan(MOBS.deer!.hp); });
+  it('armour_softens_and_spikes_wound', () => { p.wear.body = make('scale_vest', 1, 0); w.rand = () => 0.99; const m = front('bear', 1.5); m.mad = p.id; run(2); const soft = 100 - p.body.hp; expect(soft).toBeGreaterThan(5); expect(soft).toBeLessThan(MOBS.bear!.hurt * 0.85); w.mobs.clear(); const q = front('boar', 8), hp = q.hp; q.mad = p.id; w.put({ k: 'spikes', x: p.x, z: p.z - 4, ry: 0, hp: 5 }); run(4); expect(q.hp).toBeLessThan(hp); });
+  it('a_lord_waits_at_its_lair_and_stays_gone_once_slain', () => { const l = w.land.places.find((q) => q.id === 'den')!; p.x = l.x + 40; p.z = l.z; run(4); const m = [...w.mobs.values()].find((q) => q.k === 'old_bear')!; expect(m).toBeTruthy(); wield('star_spear'); m.hp = 1; p.x = m.x; p.z = m.z + 1.5; w.act(p.id, { c: 'hit', ry: Math.PI, hold: 0 }); expect(w.mobs.has(m.id)).toBe(false); w.mobs.clear(); p.x = l.x + 40; p.z = l.z; run(6); expect([...w.mobs.values()].some((q) => q.k === 'old_bear')).toBe(false); });
+});
+
+describe('fishing', () => {
+  const atSea = () => { const s = w.land.shore.find((q) => { const r = Math.hypot(q.x, q.z); return w.land.depth(q.x * (1 + 5 / r), q.z * (1 + 5 / r), 0) > 0.8; })!; p.x = s.x; p.z = s.z; p.ry = Math.atan2(s.x, s.z); wield('rod'); };
+  it('answering_the_bite_lands_something', () => { atSea(); w.rand = () => 0.3; w.act(p.id, { c: 'fish' }); let bit = false; for (let i = 0; i < 400 && !bit; i++) { w.tick(0.05); bit = w.drain().some((o) => o.ev.e === 'nibble'); } expect(bit).toBe(true); w.act(p.id, { c: 'reel' }); expect(count(p.bag, 'fish')).toBeGreaterThan(0); });
+  it('too_early_or_too_late_loses_it', () => { atSea(); w.rand = () => 0.3; w.act(p.id, { c: 'fish' }); run(0.5); w.act(p.id, { c: 'reel' }); expect(p.busy).toBeNull(); w.act(p.id, { c: 'fish' }); run(FISHING.wait[1] + 3); expect(count(p.bag, 'fish')).toBe(0); expect(p.busy).toBeNull(); });
+});

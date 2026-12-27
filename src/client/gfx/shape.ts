@@ -1,0 +1,163 @@
+// Making shapes in code: a collector that merges coloured parts into one mesh, the shared painted material,
+// and Crowd, which draws every copy of a model in one call.
+import * as THREE from 'three/webgpu';
+import * as TSL from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { clamp, lerp, noise2, rng, step } from '../../sim/rng.ts';
+
+// ponytail: node chains are typed as any; @types/three cannot follow them and the shader compiler checks them.
+export const T = TSL as any; // eslint-disable-line
+export { THREE };
+export type V3 = [number, number, number];
+export const vec = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const UP = vec(0, 1, 0), bumps = noise2(5);
+
+/** Values every material reads; the stage keeps them up to date. */
+export const G = {
+  time: T.uniform(0), wind: T.uniform(0.3), hero: T.uniform(new THREE.Vector3()), eye: T.uniform(new THREE.Vector3()), wet: T.uniform(0), snow: T.uniform(0), night: T.uniform(0), sea: T.uniform(0),
+};
+
+// One block of ready-made noise replaces the long sums the graphics card would otherwise have to prepare and repeat.
+// It wraps every 16 units; the second block holds the distance to the nearest of a scatter of points.
+const WRAP = 16;
+let blocks: [THREE.Data3DTexture, THREE.Data3DTexture] | null = null;
+function noiseBlocks() {
+  if (blocks) return blocks; const r = rng(4242), L = WRAP, id = (x: number, y: number, z: number) => ((z & (L - 1)) * L + (y & (L - 1))) * L + (x & (L - 1)), G3 = new Float32Array(L ** 3 * 3), dots = new Float32Array(L ** 3 * 3); for (let i = 0; i < L ** 3; i++) { const z = r() * 2 - 1, a = r() * 6.2832, q = Math.sqrt(1 - z * z); G3.set([Math.cos(a) * q, Math.sin(a) * q, z], i * 3); dots.set([r(), r(), r()], i * 3); }
+  const make = (n: number, f: (x: number, y: number, z: number) => number) => { const d = new Uint16Array(n ** 3); let o = 0; for (let k = 0; k < n; k++) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) d[o++] = THREE.DataUtils.toHalfFloat(f((i + 0.5) * L / n, (j + 0.5) * L / n, (k + 0.5) * L / n)); const t = new THREE.Data3DTexture(d, n, n, n); t.format = THREE.RedFormat; t.type = THREE.HalfFloatType; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; }, ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
+  const perlin = (x: number, y: number, z: number) => { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), u = x - i, v = y - j, w = z - k, eu = ease(u), ev = ease(v), ew = ease(w); let sum = 0; for (let c = 0; c < 8; c++) { const a = c & 1, b = (c >> 1) & 1, e = c >> 2, o = id(i + a, j + b, k + e) * 3; sum += (a ? eu : 1 - eu) * (b ? ev : 1 - ev) * (e ? ew : 1 - ew) * (G3[o]! * (u - a) + G3[o + 1]! * (v - b) + G3[o + 2]! * (w - e)); } return sum * 1.35; };
+  const near = (x: number, y: number, z: number) => { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z); let m = 9; for (let c = -1; c < 2; c++) for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const o = id(i + a, j + b, k + c) * 3; m = Math.min(m, (i + a + dots[o]! - x) ** 2 + (j + b + dots[o + 1]! - y) ** 2 + (k + c + dots[o + 2]! - z) ** 2); } return Math.sqrt(m); };
+  return blocks = [make(96, perlin), make(64, near)];
+}
+/** Smooth noise, about -1 to 1. */
+export const noise = (v: any): any => T.texture3D(noiseBlocks()[0], T.vec3(v).div(WRAP)).level(0).r;
+/** Layers of noise, each half the size and strength of the last. */
+export const fractal = (v: any, n = 3): any => { const p = T.vec3(v); let s = noise(p); for (let i = 1; i < n; i++) s = s.add(noise(p.mul(2 ** i).add(i * 5.3)).mul(0.5 ** i)); return s; };
+/** Distance to the nearest scattered point. */
+export const cells = (v: any): any => T.texture3D(noiseBlocks()[1], T.vec3(v).div(WRAP)).level(0).r;
+
+export interface Part { p?: V3; r?: V3; s?: number | V3; m?: THREE.Matrix4 | null; vary?: number; flat?: boolean; shade?: ((x: number, y: number, z: number, i: number) => number) | null; /** how much wind moves it; below zero it is bark */ w?: number | ((x: number, y: number, z: number) => number); /** where each corner sits on the leaf sheet */ uv?: number[] }
+export class Build {
+  private g: THREE.BufferGeometry[] = []; r: () => number;
+  constructor(seed = 1) { this.r = rng(seed); }
+  add(geo: THREE.BufferGeometry, col: string, { p = [0, 0, 0], r = [0, 0, 0], s = 1, m = null, vary = 0.05, flat = false, shade = null, w = 0, uv }: Part = {}): this {
+    const g = geo.index ? geo.toNonIndexed() : geo.clone(); g.applyMatrix4(m ?? new THREE.Matrix4().compose(vec(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), Array.isArray(s) ? vec(...s) : vec(s, s, s)));
+    if (flat || !g.attributes.normal) g.computeVertexNormals(); const c = new THREE.Color(col), P = g.attributes.position!, n = P.count, k = 1 + (this.r() - 0.5) * 2 * vary, a = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) { const f = k * (shade ? shade(P.getX(i), P.getY(i), P.getZ(i), i) : 1); a[i * 4] = c.r * f; a[i * 4 + 1] = c.g * f; a[i * 4 + 2] = c.b * f; a[i * 4 + 3] = typeof w === 'number' ? w : w(P.getX(i), P.getY(i), P.getZ(i)); }
+    const out = new THREE.BufferGeometry(); out.setAttribute('position', P); out.setAttribute('normal', g.attributes.normal!); out.setAttribute('tone', new THREE.BufferAttribute(a, 4)); out.setAttribute('uv', new THREE.BufferAttribute(uv ? new Float32Array(uv) : new Float32Array(n * 2).fill(-1), 2)); this.g.push(out); return this;
+  }
+  box(w: number, h: number, d: number, col: string, o: Part & { round?: number } = {}) { return this.add(softBox(w, h, d, o.round ?? Math.min(w, h, d) * 0.14), col, o); }
+  ball(r: number, col: string, o: Part = {}) { return this.add(new THREE.SphereGeometry(r, 14, 10), col, o); }
+  /** A tapering limb along points. */
+  limb(pts: V3[], r0: number, r1: number, col: string, { sides = 7, seg = pts.length * 4, end = '#c9a878', ...o }: Part & { sides?: number; seg?: number; /** colour of the cut ends */ end?: string } = {}) {
+    const c = new THREE.CatmullRomCurve3(pts.map((q) => vec(...q))), g = new THREE.TubeGeometry(c, seg, 1, sides), P = g.attributes.position!, q = vec(0, 0, 0);
+    for (let i = 0; i <= seg; i++) { const t = i / seg, ctr = c.getPointAt(t), rad = lerp(r0, r1, t); for (let j = 0; j <= sides; j++) { const k = i * (sides + 1) + j; q.fromBufferAttribute(P, k).sub(ctr).multiplyScalar(rad).add(ctr); P.setXYZ(k, q.x, q.y, q.z); } }
+    g.computeVertexNormals(); this.add(g, col, o);
+    // Cut ends are closed so a log does not look like a pipe.
+    for (const [q0, q1, rad] of [[pts[0]!, pts[1]!, r0], [pts[pts.length - 1]!, pts[pts.length - 2]!, r1]] as const) if (rad > 0.05) { const d = vec(q0[0] - q1[0], q0[1] - q1[1], q0[2] - q1[2]).normalize(), m = new THREE.Matrix4().compose(vec(...q0), new THREE.Quaternion().setFromUnitVectors(vec(0, 0, 1), d), vec(1, 1, 1)); if (o.m) m.premultiply(o.m); this.add(new THREE.CircleGeometry(rad, sides), end, { m, vary: 0.02 }); } return this;
+  }
+  /** A board that follows points. */
+  strip(pts: V3[], w: number, thick: number, col: string, side: THREE.Vector3 = UP, o: Part = {}) {
+    const P: number[] = [], I: number[] = []; pts.forEach((q, i) => { const a = pts[Math.max(0, i - 1)]!, b = pts[Math.min(pts.length - 1, i + 1)]!, t = vec(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(), s = side.clone(), n = t.clone().cross(s).normalize(); for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) P.push(q[0] + s.x * w * x / 2 + n.x * thick * y / 2, q[1] + s.y * w * x / 2 + n.y * thick * y / 2, q[2] + s.z * w * x / 2 + n.z * thick * y / 2); if (i) for (let j = 0; j < 4; j++) { const k = (i - 1) * 4, l = (j + 1) % 4; I.push(k + j, k + 4 + j, k + l, k + l, k + 4 + j, k + 4 + l); } });
+    const e = (pts.length - 1) * 4; I.push(0, 1, 2, 0, 2, 3, e, e + 2, e + 1, e, e + 3, e + 2); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); return this.add(g, col, { flat: true, ...o });
+  }
+  /** Loose triangles with given normals: leaves, needles, thatch. */
+  tris(P: number[], N: number[], col: string, o: Part = {}) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); return this.add(g, col, o); }
+  geo(): THREE.BufferGeometry { return mergeGeometries(this.g); }
+}
+
+/** A box with rounded edges and corners, so light catches them. */
+export function softBox(w: number, h: number, d: number, r: number): THREE.BufferGeometry {
+  const n = 3, g = new THREE.BoxGeometry(w, h, d, n + 2, n + 2, n + 2), P = g.attributes.position!, N = g.attributes.normal!, v = vec(0, 0, 0), c = vec(0, 0, 0), hw = w / 2, hh = h / 2, hd = d / 2; r = Math.min(r, hw, hh, hd);
+  const at = (x: number, half: number) => { const t = Math.round((x / half + 1) / 2 * (n + 2)), e = [0, 0.35, 1][Math.min(t, n + 2 - t)] ?? 1; return t * 2 < n + 2 ? -half + e * r : half - e * r; };
+  for (let i = 0; i < P.count; i++) { v.set(at(P.getX(i), hw), at(P.getY(i), hh), at(P.getZ(i), hd)); c.set(clamp(v.x, -hw + r, hw - r), clamp(v.y, -hh + r, hh - r), clamp(v.z, -hd + r, hd - r)); const e = v.clone().sub(c); if (e.lengthSq() > 1e-9) { const l = Math.max(Math.abs(e.x), Math.abs(e.y), Math.abs(e.z)); if (l > r * 0.99) e.normalize().multiplyScalar(r); else e.setLength(r); v.copy(c).add(e); e.normalize(); N.setXYZ(i, e.x, e.y, e.z); } P.setXYZ(i, v.x, v.y, v.z); } return g;
+}
+/** A boulder: a ball planed by a few flat cuts, with soft edges between them. */
+export function rockGeo(seed: number, squash = 0.75, cuts = 9, detail = 3): THREE.BufferGeometry {
+  const r = rng(seed), g = new THREE.IcosahedronGeometry(1, detail), P = g.attributes.position!, N = new Float32Array(P.count * 3), v = vec(0, 0, 0), pl = [...Array(cuts)].map(() => [vec(r() * 2 - 1, r() * 1.7 - 0.5, r() * 2 - 1).normalize(), 0.52 + r() * 0.3] as const);
+  const f = (q: THREE.Vector3) => { q.normalize(); for (const [n, d] of pl) { const o = q.dot(n) - d; if (o > 0) q.addScaledVector(n, -o * 0.92); } const k = 1 + bumps.n(q.x * 1.6 + seed * 3, q.z * 1.6 + q.y) * 0.1; q.set(q.x * k, q.y * k * squash, q.z * k); return q; }, e = 0.05, a = vec(0, 0, 0), b = vec(0, 0, 0);
+  // Normals come from the shape itself: the ball has no shared corners to average.
+  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).normalize(); const t = vec(-v.z, 0.001, v.x).normalize(), s = v.clone().cross(t), c = f(v.clone()); a.copy(f(v.clone().addScaledVector(t, e))).sub(c); b.copy(f(v.clone().addScaledVector(s, e))).sub(c); a.cross(b).normalize(); if (a.dot(v) < 0) a.negate(); N.set([a.x, a.y, a.z], i * 3); P.setXYZ(i, c.x, c.y, c.z); } g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); return g;
+}
+export const rockShade = (x: number, y: number, z: number) => 0.72 + 0.34 * step(-0.6, 0.8, y) + bumps.n(x * 2, z * 2 + y * 3) * 0.12;
+
+/** Foliage: cards of drawn leaves turned every way, shaded as one mass with gaps the sky shows through. */
+export function clump(b: Build, [x, y, z]: V3, R: number, n: number, col: string, { size = R * 0.62, flatY = 0.72, vary = 0.12, w = 1, cell = 0, up = 0.3 } = {}) {
+  const r = b.r, d = vec(0, 0, 0), k = [] as Card[]; for (let i = 0; i < n; i++) { d.set(r() * 2 - 1, r() * 1.9 - 0.8, r() * 2 - 1).normalize(); const rad = R * (0.35 + r() * 0.6), face = d.clone().add(vec(r() - 0.5, r() * 0.9, r() - 0.5).multiplyScalar(1.1)).normalize(), u = vec(r() - 0.5, r() - 0.5, r() - 0.5).cross(face).normalize(); k.push({ at: vec(x + d.x * rad, y + d.y * rad * flatY, z + d.z * rad), u: u.multiplyScalar(size * (0.75 + r() * 0.5)), v: face.clone().cross(u).normalize().multiplyScalar(size * (0.75 + r() * 0.5)), n: vec(d.x * 0.8, d.y * 0.8 + up, d.z * 0.8).normalize(), tone: (0.62 + 0.5 * step(-R * flatY, R * flatY, d.y * rad * flatY)) * (0.72 + 0.4 * rad / R) * (1 + (r() - 0.5) * 2 * vary) }); }
+  return cards(b, k, col, cell, w);
+}
+/** A flat leaf card: middle, half width, half height, normal for the light, brightness. */
+export interface Card { at: THREE.Vector3; u: THREE.Vector3; v: THREE.Vector3; n: THREE.Vector3; tone: number }
+/** Lays cards from one quarter of the leaf sheet: 0 broad leaves, 1 needles, 2 a palm frond, 3 small bush leaves. */
+export function cards(b: Build, list: Card[], col: string, cell: number, w = 1) {
+  const P: number[] = [], N: number[] = [], uv: number[] = [], S: number[] = [], cx = (cell % 2) / 2, cy = (cell >> 1) / 2; for (const c of list) for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]] as const) { P.push(c.at.x + c.u.x * s + c.v.x * t, c.at.y + c.u.y * s + c.v.y * t, c.at.z + c.u.z * s + c.v.z * t); N.push(c.n.x, c.n.y, c.n.z); uv.push(cx + 0.004 + (s + 1) * 0.246, cy + 0.004 + (1 - t) * 0.246); S.push(c.tone); }
+  return b.tris(P, N, col, { vary: 0, w, uv, shade: (_, __, ___, i) => S[i]! });
+}
+
+let sheet: THREE.CanvasTexture | null = null;
+/** Leaves drawn once on a canvas: grey for light and dark, greener than red where a leaf is yellowing. */
+export function leafSheet(): THREE.CanvasTexture {
+  if (sheet) return sheet; const S = 1024, H = S / 2, c = document.createElement('canvas'); c.width = c.height = S * 1; const g = c.getContext('2d')!, r = rng(77), grey = (v: number, old = 0) => `rgb(${v | 0},${(v + old) | 0},${v | 0})`;
+  const leafAt = (x: number, y: number, a: number, l: number, w: number, v: number, old = 0) => { g.save(); g.translate(x, y); g.rotate(a); const f = g.createLinearGradient(0, -w, 0, w); f.addColorStop(0, grey(v * 1.12, old)); f.addColorStop(0.49, grey(v * 0.98, old)); f.addColorStop(0.51, grey(v * 0.76, old)); f.addColorStop(1, grey(v * 0.86, old)); g.fillStyle = f; g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(l * 0.25, -w, l * 0.7, -w * 0.8, l, 0); g.bezierCurveTo(l * 0.7, w * 0.8, l * 0.25, w, 0, 0); g.fill(); g.strokeStyle = grey(v * 1.3, old); g.lineWidth = Math.max(0.7, w * 0.07); g.beginPath(); g.moveTo(0, 0); g.lineTo(l * 0.92, 0); g.stroke(); g.restore(); };
+  const inCell = (i: number, f: () => void) => { g.save(); g.beginPath(); g.rect((i % 2) * H, (i >> 1) * H, H, H); g.clip(); g.translate((i % 2) * H, (i >> 1) * H); f(); g.restore(); };
+  const sprig = (n: number, l: number, w: number) => { for (let s = 0; s < 6; s++) { const a0 = -Math.PI / 2 + (s - 2.5) * 0.5 + (r() - 0.5) * 0.2, L = H * (0.5 + r() * 0.22); let x = H / 2, y = H * 0.8; g.strokeStyle = grey(58); g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); const pts: [number, number, number][] = []; for (let q = 1; q <= n; q++) { const a = a0 + Math.sin(q * 0.5 + s) * 0.2; x += Math.cos(a) * L / n; y += Math.sin(a) * L / n; g.lineTo(x, y); pts.push([x, y, a]); } g.stroke(); pts.forEach(([px, py, a], q) => { for (const k of [-1, 1]) leafAt(px, py, a + k * (0.65 + r() * 0.55), l * (0.7 + r() * 0.5), w * (0.75 + r() * 0.5), 84 + r() * 70 + q * 2, r() < 0.08 ? 26 : 0); }); const e = pts[n - 1]!; leafAt(e[0], e[1], e[2], l, w, 150); } };
+  inCell(0, () => sprig(9, 50, 14)); inCell(3, () => sprig(13, 28, 9));
+  // A flat spray of needles that grows from the bottom edge, side twigs shortening to the tip.
+  inCell(1, () => { const needle = (x: number, y: number, a: number, L: number) => { const n = Math.round(L / 2.6); g.strokeStyle = grey(70); g.lineWidth = 2.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); for (let i = 0; i < n; i++) { const t = i / n, px = x + Math.cos(a) * L * t, py = y + Math.sin(a) * L * t; for (const k of [-1, 1]) { const b = a + k * (0.75 + r() * 0.35), l = 19 * (1 - t * 0.3) * (0.75 + r() * 0.5); g.strokeStyle = grey(70 + r() * 75 + t * 34); g.lineWidth = 1.9; g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(b) * l, py + Math.sin(b) * l); g.stroke(); } } }; needle(H / 2, H - 2, -Math.PI / 2, H * 0.93); for (let i = 0; i < 15; i++) { const t = (i + r() * 0.8) / 15, y = H * (0.95 - t * 0.85); for (const k of [-1, 1]) if (r() > 0.1) needle(H / 2, y + r() * 14, -Math.PI / 2 + k * (0.85 + r() * 0.35 - t * 0.3), H * (0.46 - t * 0.38) * (0.45 + r() * 0.6)); } });
+  // Half a frond is never seen alone: a midrib with long blades to both sides.
+  inCell(2, () => { for (let i = 0; i < 62; i++) { const t = i / 62, y = H * (0.99 - t * 0.95), l = H * 0.47 * Math.sin(Math.PI * (0.16 + t * 0.74)); for (const k of [-1, 1]) leafAt(H / 2, y, -Math.PI / 2 + k * (1.12 - t * 0.55 + (r() - 0.5) * 0.12), l * (0.85 + r() * 0.2), 5.2, 88 + r() * 62, r() < 0.12 ? 24 : 0); } g.strokeStyle = grey(165, 14); g.lineWidth = 6; g.beginPath(); g.moveTo(H / 2, H); g.lineTo(H / 2, H * 0.05); g.stroke(); });
+  // Clear pixels take the colour of leaves, so edges do not darken in the distance.
+  const d = g.getImageData(0, 0, S, S); for (let i = 0; i < d.data.length; i += 4) if (d.data[i + 3]! < 8) { d.data[i] = d.data[i + 1] = d.data[i + 2] = 105; d.data[i + 3] = 1; } g.putImageData(d, 0, 0);
+  sheet = new THREE.CanvasTexture(c); sheet.flipY = false; sheet.colorSpace = THREE.NoColorSpace; sheet.anisotropy = 8; sheet.generateMipmaps = true; sheet.minFilter = THREE.LinearMipmapLinearFilter; return sheet;
+}
+
+/** Height of the fine surface, about -1 to 1: furrowed bark and grain, or cracked stone. */
+export function relief(g: any, grain: 0 | 1 | 2, bark: any = T.float(0)): any {
+  if (!grain) return T.float(0); if (grain === 2) { const a = fractal(g.mul(2.3), 4), rift = noise(g.mul(1.5).add(9)).abs(); return a.mul(0.9).sub(T.smoothstep(0.07, 0, rift).mul(0.4)).add(noise(g.mul(24)).mul(0.22)); }
+  const furrow = noise(g.mul(T.vec3(15, 2.1, 15))).abs().mul(-2.2).add(0.55), wood = noise(g.mul(T.vec3(21, 5, 21))).mul(0.5).add(noise(g.mul(55)).mul(0.3)); return T.mix(wood, furrow.add(wood.mul(0.4)), bark);
+}
+/** Tilts a world normal by a height field, whatever way the surface was turned. */
+export function bumped(P: any, n: any, h: any): any { const sx = P.dFdx(), sy = P.dFdy(), r1 = sy.cross(n), r2 = n.cross(sx), det = sx.dot(r1), k = det.sign(); return n.mul(det.abs()).sub(r1.mul(h.dFdx()).add(r2.mul(h.dFdy())).mul(k)).normalize(); 
+}
+
+/** Years of weather on a surface: faded colour, damp stains, scratches and grit. `g` is a position where about 1 is a hand's work across. */
+export function worn(c: any, g: any): any {
+  const stain = T.smoothstep(0.02, 0.5, fractal(g.mul(2.1), 3)), nick = T.smoothstep(0.045, 0, noise(g.mul(T.vec3(4, 31, 4)).add(noise(g.mul(3)))).abs()).mul(T.smoothstep(0.05, 0.4, noise(g.mul(4.3).add(7)))), grit = noise(g.mul(19)).mul(0.6).add(noise(g.mul(47)).mul(0.4));
+  const faded = T.mix(T.vec3(T.luminance(c)), c, 0.7); return T.mix(T.mix(faded, faded.mul(T.vec3(0.44, 0.39, 0.33)), stain.mul(0.72)), faded.mul(1.5).add(0.035), nick.mul(0.5)).mul(grit.mul(0.34).add(0.96));
+}
+
+export interface PaintOpts { /** has leaf cards */ leaf?: boolean; /** surface relief: 1 for timber and cloth, 2 for stone, 0 for smooth */ grain?: 0 | 1 | 2; rough?: number; metal?: number; glow?: number; /** hides what stands between the eye and the player */ cut?: boolean; snow?: number; moss?: number; both?: boolean }
+/** Rotates, scales and places a copy, bends it in the wind and hides it when it covers the player. */
+export function paint({ rough = 0.86, metal = 0, glow = 0, cut = false, snow = 1, moss = 0, both = false, leaf = false, grain = 1 }: PaintOpts = {}): THREE.MeshStandardNodeMaterial {
+  const m = new THREE.MeshStandardNodeMaterial({ side: both ? THREE.DoubleSide : THREE.FrontSide, metalness: metal }), a = T.attribute('ia', 'vec4'), b = T.attribute('ib', 'vec4'), tone = T.attribute('tone', 'vec4'), turn = (v: any) => T.vec3(v.x.mul(b.x).add(v.z.mul(b.y)), v.y, v.z.mul(b.x).sub(v.x.mul(b.y)));
+  const g = T.positionGeometry, ph = G.time.mul(1.4).add(a.x.mul(0.21)).add(a.z.mul(0.17)), lift = g.y.max(0).mul(0.14), sway = T.vec3(T.sin(ph).mul(0.5).add(T.sin(ph.mul(2.7).add(g.x.mul(1.7))).mul(0.22)).add(0.45), T.float(0), T.cos(ph.mul(0.8)).mul(0.3)).mul(G.wind).mul(lift.mul(lift).add(lift.mul(0.35))).mul(tone.w.abs());
+  m.positionNode = turn(g).mul(a.w).add(a.xyz).add(sway).add(T.vec3(T.sin(G.time.mul(38)), 0, T.cos(G.time.mul(31))).mul(b.w).mul(g.y.mul(0.012).add(0.012)));
+  const n = turn(T.normalGeometry).toVarying('vN'), P = T.positionWorld, spot = noise(P.mul(0.9)).toVar(), isBark = T.step(tone.w.toVarying('vW'), -0.01), card = T.attribute('uv', 'vec2').toVarying('vCard'), sheet = leaf ? T.texture(leafSheet(), card.max(0)) : null, onCard = T.step(0, card.x);
+  const fade = T.smoothstep(0.05, 0.012, P.fwidth().length()).toVar(), h = relief(g, grain, isBark).mul(leaf ? isBark : 1).mul(fade).toVar(); m.normalNode = T.transformNormalToView(bumped(P, n.normalize(), h.mul(grain === 2 ? 0.075 : leaf ? 0.035 : 0.012))).normalize();
+  let c = tone.rgb.toVarying('vTone').mul(b.z.toVarying('vTint')).mul(spot.mul(0.1).add(1)).mul(h.mul(grain === 2 ? 0.5 : 0.45).add(1).clamp(0.45, 1.4));
+  if (!leaf && grain === 1) c = worn(c, g);
+  if (sheet) c = c.mul(T.mix(T.float(1), sheet.r.mul(2.1), onCard)).mul(T.mix(T.vec3(1), T.vec3(1.12, 1.02, 0.7), sheet.g.sub(sheet.r).mul(4).clamp(0, 1).mul(onCard)));
+  if (moss) c = T.mix(c, T.color('#5a6b35').mul(spot.mul(0.3).add(0.9)), T.smoothstep(0.35, 0.8, n.y.add(spot.mul(0.4))).mul(moss));
+  if (snow) { const s = T.smoothstep(0.3, 0.62, n.y.add(spot.mul(0.25))).mul(snowAt(P)).mul(snow); c = T.mix(c, T.color('#eaf1f8'), s); }
+  m.colorNode = c.mul(T.mix(T.float(1), T.float(0.72), G.wet.mul(snow ? 1 : 0))); m.roughnessNode = T.mix(T.float(rough), T.float(rough * 0.55), G.wet); if (glow) m.emissiveNode = tone.rgb.mul(glow);
+  if (cut) { const ray = G.hero.sub(G.eye), len = ray.length(), dir = ray.div(len), to = P.sub(G.eye), along = to.dot(dir), off = to.sub(dir.mul(along)).length(), open = T.smoothstep(1.5, 3.4, off.sub(along.sub(len.sub(9)).max(0).mul(0.12))).add(T.smoothstep(len.sub(leaf ? 0.3 : 1.9), len.add(leaf ? 0.6 : -1.1), along)); m.maskNode = open.greaterThan(T.interleavedGradientNoise(T.screenCoordinate.xy).mul(0.9).add(0.05)); m.maskShadowNode = T.bool(true); }
+  if (sheet) { const solid = onCard.lessThan(0.5).or(sheet.a.greaterThan(0.42)); m.maskNode = m.maskNode ? T.and(m.maskNode, solid) : solid; m.maskShadowNode = solid; }
+  return m;
+}
+/** How much snow lies at a point: the region's own and the high ground's. Filled in by the ground. */
+export let snowAt: (p: any) => any = () => T.float(0);
+export function setSnow(f: (p: any) => any) { snowAt = f; }
+
+export interface Copy { x: number; y: number; z: number; ry: number; s: number; tint?: number; shake?: number }
+const mats = new Map<string, THREE.MeshStandardNodeMaterial>();
+/** The same material for the same options, so the graphics card prepares each only once. */
+export const painted = (o: PaintOpts = {}) => { const k = JSON.stringify(Object.entries(o).sort()); let m = mats.get(k); if (!m) mats.set(k, m = paint(o)); return m; };
+
+/** Every copy of one model, drawn together. */
+export class Crowd {
+  mesh: THREE.Mesh; private a: THREE.InstancedBufferAttribute; private b: THREE.InstancedBufferAttribute; private geo: THREE.InstancedBufferGeometry;
+  constructor(geo: THREE.BufferGeometry, mat: THREE.Material, readonly max: number, scene: THREE.Object3D, cast = true) {
+    this.geo = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'tone', 'uv']) this.geo.setAttribute(k, geo.attributes[k]!); this.a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.b = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4);
+    this.a.setUsage(THREE.DynamicDrawUsage); this.b.setUsage(THREE.DynamicDrawUsage); this.geo.setAttribute('ia', this.a); this.geo.setAttribute('ib', this.b); this.geo.instanceCount = 0; this.mesh = new THREE.Mesh(this.geo, mat); this.mesh.frustumCulled = false; this.mesh.castShadow = cast; this.mesh.receiveShadow = true; this.mesh.visible = false; scene.add(this.mesh);
+  }
+  set(list: Copy[]) { const n = Math.min(this.max, list.length), a = this.a.array as Float32Array, b = this.b.array as Float32Array; for (let i = 0; i < n; i++) { const c = list[i]!, k = i * 4; a[k] = c.x; a[k + 1] = c.y; a[k + 2] = c.z; a[k + 3] = c.s; b[k] = Math.cos(c.ry); b[k + 1] = Math.sin(c.ry); b[k + 2] = c.tint ?? 1; b[k + 3] = c.shake ?? 0; } this.a.needsUpdate = this.b.needsUpdate = true; this.geo.instanceCount = n; this.mesh.visible = n > 0; }
+}

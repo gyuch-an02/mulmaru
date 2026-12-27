@@ -1,0 +1,102 @@
+// The land as seen: painted ground, water, and everything that grows, streamed around the player.
+import { PROPS } from '../../sim/data.ts';
+import { CHUNK, SIZE, type Land, type PropAt } from '../../sim/land.ts';
+import { clamp, hash, lerp, rng, step } from '../../sim/rng.ts';
+import { MODELS } from './models.ts';
+import { Crowd, G, paint, painted, setSnow, T, THREE, vec, type Copy, cells, fractal, noise } from './shape.ts';
+import { spline, type Stage } from './stage.ts';
+
+interface Look { sand: string; grass: string; soil: string; rock: string; water: string; murk: number; thick: number; snow: number; light: string; mist: number }
+/** Colours of each region, in REGIONS order. */
+export const LOOK: Look[] = [
+  { sand: '#8c8272', grass: '#666845', soil: '#7d6d55', rock: '#7f7a70', water: '#46747a', murk: 0.42, thick: 0.75, snow: 0.06, light: '#fffcf6', mist: 0 },
+  { sand: '#c2b79f', grass: '#707748', soil: '#a08d6b', rock: '#968c7b', water: '#4f938f', murk: 0.3, thick: 0.45, snow: 0, light: '#fffdf4', mist: 0 },
+  { sand: '#5f5644', grass: '#525b3a', soil: '#4b4133', rock: '#767566', water: '#5c7f5c', murk: 1, thick: 0.9, snow: 0, light: '#eefaf0', mist: 1 },
+  { sand: '#8f8776', grass: '#4d5644', soil: '#4b463b', rock: '#74746e', water: '#4f7a78', murk: 0.45, thick: 0.62, snow: 0.06, light: '#f4f8f8', mist: 0.42 },
+  { sand: '#857c70', grass: '#716b50', soil: '#6d655b', rock: '#686560', water: '#4a7478', murk: 0.35, thick: 0.35, snow: 0.06, light: '#fff3e4', mist: 0 },
+  { sand: '#a19e97', grass: '#6c735c', soil: '#7a736a', rock: '#7b7e86', water: '#5c8c9c', murk: 0.3, thick: 0.12, snow: 0.95, light: '#f1f7ff', mist: 0 },
+  { sand: '#c8d2dc', grass: '#b9c7c4', soil: '#aebac4', rock: '#959fb0', water: '#6796a6', murk: 0.25, thick: 0, snow: 1, light: '#f3f2ff', mist: 0.1 },
+];
+const TN = 256, TREES = new Set(['pine', 'birch', 'palm', 'mangrove', 'dead']);
+
+export class Ground {
+  private chunks = new Map<string, { mesh: THREE.Mesh; props: PropAt[] }>(); private crowds = new Map<string, Crowd[]>(); private grass: Crowd[]; private reeds: Crowd[]; private flowers: Crowd[]; private ferns: Crowd[]; private floes: Crowd[]; private mat: THREE.Material; private sea: THREE.Mesh; private at = vec(1e9, 0, 0); private zoomAt = 0; dirty = true; gone = new Set<string>(); shaking = new Map<string, number>(); private near = T.uniform(60); private reedFar = T.uniform(60); dog = T.uniform(new THREE.Vector3(0, -99, 0)); private lakes: THREE.Mesh[] = [];
+  constructor(readonly land: Land, private stage: Stage) {
+    const n = Math.round(Math.sqrt(land.h.length)), tex = (d: Uint8Array | Uint16Array, w: number, f: THREE.PixelFormat, t: THREE.TextureDataType) => { const x = new THREE.DataTexture(d as never, w, w, f, t); x.magFilter = x.minFilter = THREE.LinearFilter; x.needsUpdate = true; return x; }, height = tex(Uint16Array.from(land.h, (v) => THREE.DataUtils.toHalfFloat(v)), n, THREE.RedFormat, THREE.HalfFloatType);
+    const maps = ['sand', 'grass', 'soil', 'rock', 'water'].map(() => new Uint8Array(TN * TN * 4)), cols = LOOK.map((l) => [l.sand, l.grass, l.soil, l.rock, l.water].map((c) => new THREE.Color(c))), extra = [(l: Look) => l.mist, (l: Look) => l.thick, (l: Look) => l.snow, () => 0, (l: Look) => l.murk];
+    // Region colours, eight metres to a texel, stored as square roots so dark tones keep their steps.
+    for (let j = 0; j < TN; j++) for (let i = 0; i < TN; i++) { const x = ((i + 0.5) / TN - 0.5) * SIZE, z = ((j + 0.5) / TN - 0.5) * SIZE, w = land.mix(x, z), o = (j * TN + i) * 4; for (let m = 0; m < 5; m++) { let r = 0, g = 0, b = 0, a = 0; w.forEach((k, q) => { if (k < 0.004) return; const c = cols[q]![m]!; r += c.r * k; g += c.g * k; b += c.b * k; a += extra[m]!(LOOK[q]!) * k; }); if (m === 3) a = land.fieldAt(x, z); maps[m]!.set([Math.sqrt(r) * 255, Math.sqrt(g) * 255, Math.sqrt(b) * 255, clamp(a) * 255], o); } }
+    const M = maps.map((d) => tex(d, TN, THREE.RGBAFormat, THREE.UnsignedByteType)), uvOf = (p: any) => p.xz.div(SIZE).add(0.5), read = (k: number, p: any) => { const v = T.texture(M[k], uvOf(p)); return T.vec4(v.rgb.mul(v.rgb), v.a); };
+    setSnow((p) => { const v = this.lying(read(2, p).a); return T.smoothstep(0.25, 0.75, v.add(p.y.sub(40).div(120).max(0).mul(v))); });
+    const bed = (p: any) => spline(height, p.xz.add(SIZE / 2).div(4).add(0.5).div(n), n).r;
+    this.mat = this.groundMat(read); const grassMat = this.bladeMat(read, this.near, 0.5), reedMat = this.bladeMat(read, this.reedFar, 1);
+    const make = (k: string, max: number, mat: THREE.Material = painted(MODELS[k]!.mat), cast = false) => [...Array(MODELS[k]!.n ?? 1)].map((_, i) => new Crowd(MODELS[k]!.make(i * 13 + 3).geo(), mat, max, stage.scene, cast));
+    this.grass = make('grass', 7000, grassMat); this.reeds = make('reeds', 6500, reedMat, true); this.flowers = make('flower', 500); this.ferns = make('fern', 700); this.floes = make('floe', 160);
+    for (const k of [...Object.keys(PROPS), 'stump']) { const m = MODELS[k]!, mat = painted(m.mat), big = TREES.has(k); this.crowds.set(k, [...Array(m.n ?? 1)].flatMap((_, i) => { const a = new Crowd(m.make(i * 17 + 5).geo(), mat, big ? 700 : 260, stage.scene, m.cast ?? true); return m.far ? [a, new Crowd(m.far(i * 17 + 5).geo(), mat, 1800, stage.scene, true)] : [a]; })); }
+    const water = this.waterMat(bed, read, false); this.sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900, 90, 90).rotateX(-Math.PI / 2), water); this.sea.frustumCulled = false; this.sea.receiveShadow = true; this.sea.renderOrder = 1; stage.scene.add(this.sea);
+    const lakeMat = this.waterMat(bed, read, true), ice = new THREE.MeshStandardNodeMaterial({ roughness: 0.22 }), p = T.positionWorld, crack = T.smoothstep(0.07, 0.0, cells(T.vec3(p.x.mul(0.25), p.z.mul(0.25), 0)).sub(0.62).abs()); ice.colorNode = T.mix(T.color('#a9d3e6'), T.color('#f2f9fd'), noise(p.mul(0.3)).mul(0.5).add(0.5).mul(0.6).add(crack.mul(0.5)));
+    for (const l of land.lakes) { const m = new THREE.Mesh(new THREE.CircleGeometry(l.r * 1.25, 40).rotateX(-Math.PI / 2), l.ice ? ice : lakeMat); m.position.set(l.x, l.y, l.z); m.receiveShadow = true; m.renderOrder = 1; stage.scene.add(m); this.lakes.push(m); }
+  }
+
+  /** Snow on the ground by region, with what winter adds wherever it can freeze. */
+  private lying(a: any) { return a.max(T.smoothstep(0.01, 0.05, a).mul(G.snow).mul(0.82)).toVar(); }
+  private groundMat(read: (k: number, p: any) => any) {
+    const m = new THREE.MeshStandardNodeMaterial(), p = T.positionWorld, y = p.y, up = T.normalWorldGeometry.y, big = fractal(p.mul(0.045), 2).toVar(), mid = noise(p.mul(0.33)).toVar(), fine = fractal(p.mul(T.vec3(2.6, 1, 2.6)), 2).toVar(), warp = p.add(T.vec3(mid, 0, big).mul(7));
+    const sand = read(0, warp), grass = read(1, warp), soil = read(2, warp), rock = read(3, warp), field = rock.a;
+    const lush = T.smoothstep(0.34, 0.62, grass.a.add(big.mul(0.42)).add(mid.mul(0.14))).toVar(); let c = T.mix(soil.rgb, grass.rgb.mul(big.mul(0.28).add(mid.mul(0.1)).add(0.98)), lush); c = T.mix(c, T.color('#a8905c'), field.mul(0.8));
+    c = T.mix(c, T.mix(sand.rgb.mul(mid.mul(0.12).add(1.02)), soil.rgb.mul(0.85), T.smoothstep(0.02, 0.42, fractal(p.mul(T.vec3(0.13, 0.13, 0.21)), 3)).mul(0.72)).mul(noise(p.mul(T.vec3(7, 1, 7))).mul(0.09).add(noise(p.mul(T.vec3(1.1, 1, 1.7))).mul(0.1)).add(0.98)), T.smoothstep(2.75, 1.75, y.add(mid.mul(0.45)).add(big.mul(0.5)))); const strata = noise(T.vec3(p.x.mul(0.12), y.mul(0.85).add(mid.mul(0.5)), p.z.mul(0.12))); c = T.mix(c, rock.rgb.mul(strata.mul(0.24).add(1)), T.smoothstep(0.86, 0.74, up.add(mid.mul(0.05))));
+    const snow = this.lying(soil.a), white = T.smoothstep(0.12, 0.42, snow.add(y.sub(45).div(140).max(0).mul(snow)).add(big.mul(0.12)).sub(0.22)).mul(T.smoothstep(0.62, 0.8, up.add(mid.mul(0.07)))).mul(T.smoothstep(0.5, 1.6, y)).toVar(); c = T.mix(c, T.mix(T.color('#dfe9f4'), T.color('#f8fbfe'), mid.mul(0.5).add(0.5)), white);
+    c = c.mul(fine.mul(0.075).add(1)); const wet = T.smoothstep(G.sea.add(0.55), G.sea.add(0.08), y.add(mid.mul(0.12))).toVar(); c = c.mul(T.mix(T.float(1), T.float(0.66), wet.max(G.wet.mul(0.6).mul(white.oneMinus()))));
+    m.colorNode = c; m.roughnessNode = T.mix(T.float(0.95), T.float(0.42), wet.max(G.wet.mul(0.45))); const near = T.smoothstep(0.06, 0.015, p.fwidth().length()), grit = fractal(p.mul(T.vec3(11, 4, 11)), 3).mul(near).toVar(), pebble = T.smoothstep(0.16, 0.05, cells(T.vec3(p.x.mul(3.1), p.z.mul(3.1), 1))).mul(T.smoothstep(0.1, 0.5, mid.add(fine.mul(0.5)))).mul(near).mul(white.oneMinus()).toVar(); m.colorNode = T.mix(c.mul(grit.mul(0.3).add(1)), c.mul(T.vec3(0.62, 0.61, 0.62)), pebble.mul(0.75)); m.normalNode = T.bumpMap(fine.mul(0.05).add(grit.mul(0.045)).add(pebble.mul(0.05)).add(mid.mul(0.1)).add(strata.mul(T.smoothstep(0.86, 0.7, up)).mul(0.5)), 1); return m;
+  }
+  /** Blades take the colour of the ground they grow from, lean with the wind and part around whoever walks through. */
+  private bladeMat(read: (k: number, p: any) => any, far: any, tall: number) {
+    const m = paint(MODELS.grass!.mat), a = T.attribute('ia', 'vec4'), b = T.attribute('ib', 'vec4'), g = T.positionGeometry, root = a.xyz, d = root.xz.sub(G.hero.xz).length(), size = a.w.mul(T.smoothstep(far, far.mul(0.78), d)), h = g.y.mul(size).toVar();
+    const gust = noise(T.vec3(root.x.mul(0.055).sub(G.time.mul(0.75)), root.z.mul(0.055), G.time.mul(0.12))).mul(0.8).add(0.45).toVar(), flutter = T.sin(G.time.mul(3.1).add(root.x.mul(1.3)).add(root.z)).mul(0.07), bend = h.mul(h).mul(tall === 1 ? 0.62 : 1.3); let off = T.vec3(gust.add(flutter), 0, gust.mul(0.25).add(flutter)).mul(G.wind.add(0.15)).mul(bend);
+    const part = (q: any, r: number) => { const v = root.xz.sub(q.xz), l = v.length().max(0.05), k = T.smoothstep(r, 0.15, l).mul(T.smoothstep(3, 1, root.y.sub(q.y).abs())); return T.vec3(v.x.div(l), T.float(-0.42), v.y.div(l)).mul(k).mul(h).mul(0.85); }; off = off.add(part(G.hero, 1.35)).add(part(this.dog, 1.9));
+    m.positionNode = T.vec3(g.x.mul(b.x).add(g.z.mul(b.y)), g.y, g.z.mul(b.x).sub(g.x.mul(b.y))).mul(size).add(root).add(off); const t = T.attribute('tone', 'vec4'), tip = T.smoothstep(0.1, tall === 1 ? 1.7 : 0.5, g.y).toVarying('vTip'), here = read(1, T.positionWorld), base = tall === 1 ? T.mix(T.color('#b59a55'), T.color('#f7e2a8'), tip) : T.mix(here.rgb, T.color('#b39c60'), read(3, T.positionWorld).a.mul(0.8)).mul(tip.mul(0.85).add(0.62)); const shine = gust.toVarying('vGust');
+    const frost = T.smoothstep(0.2, 0.7, this.lying(read(2, T.positionWorld).a)).mul(tip.mul(0.35).add(0.3)); m.colorNode = T.mix(base, T.color('#dfe7ee'), frost).mul(t.rgb.toVarying('vT')).mul(b.z.toVarying('vI')).mul(shine.mul(tall === 1 ? 0.2 : 0.1).add(0.95)); m.normalNode = T.transformNormalToView(T.vec3(0, 1, 0)); m.roughnessNode = T.float(0.8);
+    // Low sun shines through the heads.
+    if (tall === 1) m.emissiveNode = T.color('#ffd27a').mul(tip.mul(tip)).mul(t.r.toVarying('vT2')).mul(this.gold).mul(0.95).mul(shine.mul(0.5).add(0.7)); return m;
+  }
+  gold = T.uniform(0);
+
+  private waterMat(bed: (p: any) => any, read: (k: number, p: any) => any, lake: boolean) {
+    const p = T.positionWorld, q = p.xz, m = new THREE.MeshStandardNodeMaterial({ transparent: true }), t = G.time, chop = G.wind.mul(lake ? 0.35 : 0.9).add(lake ? 0.12 : 0.3), wave = (v: any) => noise(T.vec3(v.x.mul(0.28), v.y.mul(0.42), t.mul(0.3))).mul(0.42).add(noise(T.vec3(v.x.mul(0.95).add(5), v.y.mul(1.2), t.mul(0.55))).mul(0.13)).add(noise(T.vec3(v.x.mul(3), v.y.mul(3.6), t.mul(0.9))).mul(0.028));
+    const e = 0.08, h0 = wave(q).toVar(), N = T.vec3(h0.sub(wave(q.add(T.vec2(e, 0)))).div(e).mul(chop), 1, h0.sub(wave(q.add(T.vec2(0, e)))).div(e).mul(chop)).normalize().toVar(), depth = p.y.sub(bed(p)).max(0).toVar(), tint = read(4, p), behind = T.viewportSharedTexture(T.screenUV.add(N.xz.mul(0.03).mul(T.smoothstep(0, 1.2, depth)))).rgb;
+    const clear = T.mix(T.float(0.3), T.float(1.5), tint.a), through = T.vec3(1.6, 0.55, 0.5).mul(depth.mul(clear).negate()).exp().toVar(), deep = T.mix(T.color('#17343f'), T.color('#2c4a3c'), T.smoothstep(0.5, 1, tint.a)), body = T.mix(tint.rgb, deep, T.smoothstep(0.3, 7, depth)).mul(through.g.oneMinus());
+    const wob = noise(T.vec3(q.x.mul(0.22), q.y.mul(0.22), t.mul(0.12))), lace = T.smoothstep(0.3, 0.75, cells(T.vec3(q.x.mul(0.75).add(wob), q.y.mul(0.75), t.mul(0.18)))).toVar(), roll = T.fract(depth.mul(0.85).add(t.mul(0.11)).add(wob.mul(0.42))), crest = T.smoothstep(0.76, 0.95, roll).mul(T.smoothstep(1, 0.96, roll)), shore = T.smoothstep(1.7, 0.1, depth);
+    let f = T.smoothstep(lake ? 0.05 : 0.13, 0, depth.add(wob.mul(0.05))).mul(lake ? 0.35 : 0.9); if (!lake) { f = f.add(crest.mul(shore).mul(lace.mul(0.75).add(0.3))); f = f.add(T.smoothstep(0.24, 0.5, noise(T.vec3(q.x.mul(0.13), q.y.mul(0.3), t.mul(0.25)))).mul(lace).mul(T.smoothstep(0.65, 0.98, G.wind)).mul(0.8)); } f = f.clamp(0, 1).toVar();
+    const V = G.eye.sub(p).normalize(), fres = N.dot(V).max(0).oneMinus().pow(3).mul(0.62).add(0.03); m.normalNode = T.transformNormalToView(N); m.roughnessNode = T.mix(T.float(0.22), T.float(0.9), f); m.colorNode = T.mix(body, T.color('#fdfefd'), f); m.emissiveNode = behind.mul(through).add(this.skyTint.mul(fres)).mul(f.mul(0.92).oneMinus());
+    if (!lake) m.positionNode = T.positionLocal.add(T.vec3(0, T.sin(p.x.mul(0.2).add(t.mul(0.8))).mul(0.6).add(T.sin(p.z.mul(0.27).sub(t))).mul(0.035), 0)); return m;
+  }
+  skyTint = T.uniform(new THREE.Color('#b9c6cf'));
+
+  private chunk(cx: number, cz: number) {
+    const S = 32, V = S + 1, P = new Float32Array(V * V * 3), N = new Float32Array(V * V * 3), I: number[] = [], d = CHUNK / S, H = new Float32Array((V + 2) * (V + 2)); for (let j = -1; j <= V; j++) for (let i = -1; i <= V; i++) H[(j + 1) * (V + 2) + i + 1] = this.land.at(cx * CHUNK + i * d, cz * CHUNK + j * d);
+    for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) { const k = (j * V + i) * 3, q = (j + 1) * (V + 2) + i + 1, dx = H[q - 1]! - H[q + 1]!, dz = H[q - V - 2]! - H[q + V + 2]!, l = Math.hypot(dx, 2 * d, dz); P[k] = i * d; P[k + 1] = H[q]!; P[k + 2] = j * d; N[k] = dx / l; N[k + 1] = 2 * d / l; N[k + 2] = dz / l; if (i < S && j < S) { const a = j * V + i; I.push(a, a + V, a + 1, a + 1, a + V, a + V + 1); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setIndex(I); g.computeBoundingSphere(); const mesh = new THREE.Mesh(g, this.mat); mesh.position.set(cx * CHUNK, 0, cz * CHUNK); mesh.receiveShadow = true; mesh.castShadow = true; this.stage.scene.add(mesh); return { mesh, props: this.land.props(cx, cz) };
+  }
+  /** Loads what is near, drops what is far. Builds everything at once the first time, then a chunk a frame. */
+  update(x: number, z: number, zoom: number, sea: number, far = 0) {
+    const R = Math.max(far, clamp(zoom * 1.25 + 45, 85, 215)), first = !this.chunks.size, c0 = Math.floor(x / CHUNK), d0 = Math.floor(z / CHUNK), n = Math.ceil(R / CHUNK) + 1; let made = 0; const want: [number, number, number][] = [];
+    for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const cx = c0 + i, cz = d0 + j, d = Math.hypot(Math.max(0, Math.abs((cx + 0.5) * CHUNK - x) - 32), Math.max(0, Math.abs((cz + 0.5) * CHUNK - z) - 32)); if (d < R && !this.chunks.has(`${cx}_${cz}`)) want.push([d, cx, cz]); } want.sort((a, b) => a[0] - b[0]); for (const [, cx, cz] of want) { if (!first && made >= 2) break; this.chunks.set(`${cx}_${cz}`, this.chunk(cx, cz)); made++; } if (made) this.dirty = true;
+    for (const [k, c] of this.chunks) if (Math.hypot(c.mesh.position.x + 32 - x, c.mesh.position.z + 32 - z) > R + 150) { this.stage.scene.remove(c.mesh); c.mesh.geometry.dispose(); this.chunks.delete(k); }
+    this.sea.position.set(Math.round(x / 10) * 10, sea, Math.round(z / 10) * 10); G.sea.value = sea; if (this.shaking.size) this.dirty = true;
+    const moved = Math.hypot(this.at.x - x, this.at.z - z) > 5 || Math.abs(Math.log(zoom / (this.zoomAt || 1))) > 0.12; if (moved || this.dirty) this.plant(x, z, zoom); if (moved) { this.at.set(x, 0, z); this.zoomAt = zoom; this.sow(x, z, zoom); } this.dirty = false;
+  }
+  private plant(x: number, z: number, zoom: number) {
+    const R = clamp(zoom * 1.25 + 45, 85, 215), nearR = zoom > 80 ? 0 : 62, lists = new Map<string, Copy[][]>(); for (const [k, c] of this.crowds) lists.set(k, c.map(() => [])); const now = performance.now(); for (const [k, t] of this.shaking) if (now > t) this.shaking.delete(k);
+    for (const c of this.chunks.values()) for (const p of c.props) { const d = Math.hypot(p.x - x, p.z - z); if (d > R) continue; if (!PROPS[p.kind]!.r && d > Math.max(60, R * 0.6)) continue; const cut = this.gone.has(p.id), kind = cut ? (TREES.has(p.kind) ? 'stump' : '') : p.kind; if (!kind) continue; const L = lists.get(kind)!, far = MODELS[kind]!.far, v = MODELS[kind]!.n ?? 1, i = hash(1, p.x * 10, p.z * 10) % v; (far ? L[i * 2 + (d > nearR ? 1 : 0)]! : L[i]!).push({ x: p.x, y: p.y - 0.05, z: p.z, ry: p.ry, s: p.s, tint: 0.9 + ((p.ry * 7) % 1) * 0.2, shake: this.shaking.has(p.id) ? 1 : 0 }); }
+    for (const [k, c] of this.crowds) c.forEach((q, i) => q.set(lists.get(k)![i]!));
+  }
+  // Grass, reeds, flowers and drifting ice stand on a fixed jittered grid, so they stay put as the player moves.
+  private sow(x: number, z: number, zoom: number) {
+    const { land } = this, spread = (R: number, gap: number, salt: number, f: (x: number, z: number, r: () => number) => void) => { for (let j = Math.floor((z - R) / gap); j <= (z + R) / gap; j++) for (let i = Math.floor((x - R) / gap); i <= (x + R) / gap; i++) { const h = hash(salt, i, j), a = (h & 1023) / 1023, b = ((h >>> 10) & 1023) / 1023, px = (i + a) * gap, pz = (j + b) * gap; if (Math.hypot(px - x, pz - z) < R) f(px, pz, rng(h)); } }, two = () => [[], []] as Copy[][], g = two(), r = two(), fl = two(), fe = two(), ic: Copy[][] = [[], [], []];
+    const R = clamp(zoom * 0.95, 24, 62), gap = clamp(zoom / 46, 0.62, 1.35), Rr = clamp(zoom * 1.15 + 8, 42, 120), rg = clamp(zoom / 48, 0.6, 2.2); this.near.value = R; this.reedFar.value = Rr; const clear = (a: number, b: number) => land.places.some((p) => p.kind !== 'wreck' && Math.hypot(p.x - a, p.z - b) < 4.2);
+    spread(R, gap, 3, (a, b, q) => { const y = land.at(a, b); if (y < 1.75) return; const L = LOOK[land.region[Math.round(b / 4 + 256) * 513 + Math.round(a / 4 + 256)]!]!, k = q(), tuft = 0.5 + 0.5 * Math.sin(a * 0.31 + Math.sin(b * 0.23) * 2) * Math.sin(b * 0.37 + Math.sin(a * 0.19) * 2); if (k > L.thick * 1.25 * lerp(0.35, 1, step(0.25, 0.6, tuft)) * (0.05 * step(1.75, 1.95, y) + 0.95 * step(2.05, 3.2, y)) || land.slope(a, b) > 0.7 || clear(a, b)) return; if (land.lakeAt(a, b, 0.4)) return; g[k > 0.35 ? 1 : 0]!.push({ x: a, y: y - 0.03, z: b, ry: q() * 6.28, s: (0.75 + q() * 0.6) * (gap / 0.62) ** 0.4, tint: 0.72 + q() * 0.42 }); if (q() < 0.022 && L.snow < 0.3 && L.mist < 0.5) fl[q() < 0.5 ? 0 : 1]!.push({ x: a, y, z: b, ry: q() * 6, s: 0.9 + q() * 0.6 }); if (L === LOOK[3] && q() < 0.045) fe[q() < 0.5 ? 0 : 1]!.push({ x: a, y, z: b, ry: q() * 6, s: 0.8 + q() * 0.6 }); });
+    spread(Rr, rg, 5, (a, b, q) => { const k = land.fieldAt(a, b); if (q() > k * 1.35 || k < 0.12 || land.lakeAt(a, b, 0.6) || clear(a, b)) return; r[q() < 0.5 ? 0 : 1]!.push({ x: a, y: land.at(a, b) - 0.05, z: b, ry: q() * 6.28, s: (0.5 + q() * 0.3) * lerp(0.6, 1, k) * (rg / 0.6) ** 0.25, tint: 0.88 + q() * 0.24 }); });
+    if (z < -300) spread(110, 9, 8, (a, b, q) => { const y = land.at(a, b); if (y > -0.7 || y < -9 || land.regionAt(a, b).id !== 'ice' || q() > 0.55) return; ic[Math.floor(q() * 3)]!.push({ x: a, y: 0.05, z: b, ry: q() * 6.28, s: 1 + q() * 2.4 }); });
+    this.grass.forEach((c, i) => c.set(g[i]!)); this.reeds.forEach((c, i) => c.set(r[i]!)); this.flowers.forEach((c, i) => c.set(fl[i]!)); this.ferns.forEach((c, i) => c.set(fe[i]!)); this.floes.forEach((c, i) => c.set(ic[i]!));
+  }
+}

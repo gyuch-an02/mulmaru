@@ -1,0 +1,34 @@
+// Co-op host. It rides on Vite's own web server, so `npm run dev` and `npm run coop` serve the game and its rooms
+// on one port. Rooms are kept in saves/ and come back when someone enters the code again.
+import { randomInt } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import type { Server } from 'node:http';
+import { join } from 'node:path';
+import { WebSocketServer } from 'ws';
+import { World, type Command } from '../sim/sim.ts';
+import { Room, TICK_MS } from './room.ts';
+
+const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', CODE = /^[B-DF-HJ-NP-TV-XZ]{4}$/, SAVE_EVERY = 30_000, MAX_ROOMS = 20, MESSAGES_PER_SECOND = 80;
+export function attachCoop(http: Server, dir = 'saves'): void {
+  const rooms = new Map<string, Room>(), file = (code: string) => join(dir, `${code}.json`), wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+  const save = (code: string, r: Room) => { try { mkdirSync(dir, { recursive: true }); writeFileSync(`${file(code)}.tmp`, r.world.save()); renameSync(`${file(code)}.tmp`, file(code)); } catch (e) { console.error(`[coop] could not save ${code}:`, e); } };
+  const open = (code: string): Room | null => { const had = rooms.get(code); if (had) return had; if (!existsSync(file(code)) || rooms.size >= MAX_ROOMS) return null; try { const r = new Room(World.load(readFileSync(file(code), 'utf8'))); rooms.set(code, r); return r; } catch (e) { console.error(`[coop] could not load ${code}:`, e); return null; } };
+  http.on('upgrade', (req, socket, head) => { if (new URL(req.url ?? '/', 'http://x').pathname === '/coop') wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req)); });
+  wss.on('connection', (ws) => {
+    let code = '', id = '', budget = MESSAGES_PER_SECOND, last = Date.now(); const say = (t: string) => { if (ws.readyState === ws.OPEN) ws.send(t); };
+    ws.on('message', (raw) => {
+      const now = Date.now(); budget = Math.min(MESSAGES_PER_SECOND, budget + ((now - last) / 1000) * MESSAGES_PER_SECOND); last = now; if (--budget < 0) return;
+      let m: Command; try { m = JSON.parse(String(raw)) as Command; } catch { return; } if (!m || typeof m !== 'object') return;
+      try {
+        if (id) { rooms.get(code)?.hear(id, m); return; } const key = String(m.key ?? '').slice(0, 64), name = String(m.name ?? ''); if (key.length < 8) return;
+        if (m.c === 'host') { if (rooms.size >= MAX_ROOMS) return say('{"e":"refused","why":"busy"}'); do code = Array.from({ length: 4 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); while (rooms.has(code) || existsSync(file(code))); rooms.set(code, new Room(new World(randomInt(1, 2 ** 31), String(m.diff)))); }
+        else if (m.c === 'enter') { code = String(m.code ?? '').toUpperCase(); if (!CODE.test(code) || !open(code)) { code = ''; return say('{"e":"refused","why":"none"}'); } } else return;
+        const got = rooms.get(code)!.enter(key, name, say); if ('why' in got) return say(JSON.stringify({ e: 'refused', why: got.why })); id = got.id; say(JSON.stringify({ e: 'room', code })); save(code, rooms.get(code)!);
+      } catch (e) { console.error('[coop] message failed:', e); }
+    });
+    ws.on('error', () => ws.terminate());
+    ws.on('close', () => { const r = rooms.get(code); if (!r || !id) return; r.exit(id); if (!r.size) { save(code, r); rooms.delete(code); } });
+  });
+  let then = performance.now(); const beat = setInterval(() => { const now = performance.now(), dt = (now - then) / 1000; then = now; for (const [code, r] of rooms) try { r.tick(dt); } catch (e) { console.error(`[coop] ${code} failed to tick:`, e); } }, TICK_MS), keep = setInterval(() => { for (const [code, r] of rooms) save(code, r); }, SAVE_EVERY);
+  http.on('close', () => { clearInterval(beat); clearInterval(keep); for (const [code, r] of rooms) save(code, r); wss.close(); });
+}

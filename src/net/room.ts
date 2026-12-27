@@ -1,0 +1,21 @@
+// A running game: one world and whoever is in it. The page hosts one for itself when playing alone and the
+// server hosts many, so both modes play by exactly the same rules.
+import { World, type Command } from '../sim/sim.ts';
+
+export type Send = (text: string) => void;
+export const TICK_MS = 100;
+export const MAX_PLAYERS = 4;
+export class Room {
+  world: World; private seats = new Map<string, Send>(); paused = false;
+  constructor(world: World) { this.world = world; }
+  get size() { return this.seats.size; }
+  /** Seats a player and returns the id, or a reason it cannot be done. */
+  enter(key: string, name: string, send: Send): { id: string } | { why: string } {
+    const old = [...this.world.players.values()].find((p) => p.key === key); if (old?.over) return { why: 'over' }; if (old && this.seats.has(old.id)) return { why: 'twice' }; if (this.seats.size >= MAX_PLAYERS) return { why: 'full' };
+    const p = this.world.join(key, name); this.flush(); this.seats.set(p.id, send); send(JSON.stringify({ e: 'hello', ...this.world.hello(p.id) })); this.world.emit(null, { e: 'came', id: p.id, name: p.name }); return { id: p.id };
+  }
+  exit(id: string) { if (!this.seats.delete(id)) return; const p = this.world.players.get(id); this.world.leave(id); if (p) this.world.emit(null, { e: 'left', id, name: p.name }); }
+  hear(id: string, m: Command) { this.world.act(id, m); this.flush(); }
+  private flush() { for (const { to, ev } of this.world.drain()) { const text = JSON.stringify(ev); for (const [id, send] of this.seats) if (to === null || to === id) send(text); } }
+  tick(dt: number) { if (!this.seats.size || this.paused) return; this.world.tick(Math.min(dt, 0.5)); this.flush(); for (const [id, send] of this.seats) send(JSON.stringify({ e: 'view', ...this.world.view(id) })); }
+}

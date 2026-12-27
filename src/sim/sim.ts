@@ -1,0 +1,406 @@
+// The whole game without a picture: one World that a server (co-op) or the page itself (alone) ticks.
+// Players send Commands, the world answers with Events and snapshots. Nothing here touches the DOM or the network.
+import { add, count, fits, has, make, move, take, weight, type Bag, type Stack } from './bag.ts';
+import { BODY, BUILDS, DIFFICULTY, DOG, DRIP, DRYING, FIGHT, FIRE, FISHING, HOTBAR, ITEMS, LAIR, LAIRS, LOOT, LUCK, MOBS, MOVE, NEW_KIT, PROPS, REACH, RECIPES, SEASON, SECONDS_PER_HOUR, SIGHT, SKILL, SLOTS, SPAWN, STILL, TIDE, TOGETHER, TRADER, type Buff, type Recipe, type Skill, type Slot, type ToolKind } from './data.ts';
+import { fate, letter } from './events.ts';
+import { grow, tend } from './farm.ts';
+import { better, breathMax, carry, deed, guard, has as feels, level, luck, practise, quality, quick } from './skills.ts';
+import { checkSwaps, deal, endSwap, ferry, noTrader, stall, swap, type Swap, type Trader } from './trade.ts';
+import { CABIN, CAVE, FIELDS, landOf, SIZE, type Land } from './land.ts';
+import { clamp, hash, lerp, rng } from './rng.ts';
+import { airTemp, daylight, seaAt, tideIndex, weatherAt, winter, type Weather } from './weather.ts';
+
+export interface Body { warm: number; food: number; water: number; rest: number; hp: number }
+export interface Wounds { bleed: number; sprain: number; infect: number; poison: number }
+export interface Busy { what: string; until: number; secs: number; run: () => void; x: number; z: number; still: boolean; key?: string; helped?: boolean }
+export interface Player {
+  id: string; name: string; key: string; on: boolean; x: number; z: number; ry: number; pose: string; body: Body; wet: number; wounds: Wounds;
+  bag: Bag; wear: Record<Slot, Stack | null>; sel: number; busy: Busy | null; asleep: boolean; down: number; cause: string; over: boolean;
+  home: { x: number; z: number }; seen: string[]; born: number; open: number | null; feels: number; roof: boolean; fire: boolean; region: string; tint: number;
+  /** Short breath for blows and rolls, and the clock when it was last spent. */
+  breath: number; spent: number; rolled: number; buffs: Partial<Record<Buff, number>>; skill: Partial<Record<Skill, number>>; deeds: Record<string, number>; been: string[]; asks: string; nibble: number;
+}
+export interface Obj { id: number; k: string; x: number; z: number; ry: number; v?: string; bag?: Bag; fuel?: number; lit?: boolean; n?: number; hold?: string; due?: number; hp?: number; by?: string; /** a plot's water in hours, whether it was fed and whether it is dry */ wet?: number; rich?: boolean; dry?: boolean }
+export interface MobAt { id: number; k: string; x: number; z: number; ry: number; hp: number; mode: 'idle' | 'walk' | 'run' | 'bite' | 'ready' | 'stalk' | 'hurt'; tx: number; tz: number; next: number; mad: string; bite: number;
+  max: number; /** clock until it recovers from a blow */ stun: number; /** clock when the wound-up bite lands */ wind: number; /** clock until it circles */ back: number; bleed: number; drip: number; stuck: string[]; hunt: number; loot?: Stack; spiked: number }
+export interface Shot { x: number; z: number; ry: number; left: number; by: string; hurt: number; k: string }
+export interface DogAt { x: number; z: number; ry: number; mode: 'sit' | 'walk' | 'run' | 'dig' | 'lie' | 'bark'; friend: string; full: number; stay: boolean; find: number; pet: number; next: number; tx: number; tz: number; play: number }
+export type Command = Record<string, unknown> & { c: string };
+export type Event = Record<string, unknown> & { e: string };
+export interface Mark { x: number; z: number; by: string; k: string }
+
+const SKILL_MORE = SKILL.more, CELLS = SIZE / SIGHT.cell, dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : NaN);
+const int = (v: unknown, max: number): number => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < max ? (v as number) : -1);
+const BOXES = new Set(['box', 'cache', 'pack', 'corpse', 'wash']);
+
+export class World {
+  land: Land; seed: number; diff: string; hour = 7.5; players = new Map<string, Player>(); objs = new Map<number, Obj>(); mobs = new Map<number, MobAt>();
+  /** Harvested props: the hour they return. `h` marks one picked by hand, which still stands. */
+  gone = new Map<string, number>(); seen: Uint8Array = new Uint8Array(CELLS * CELLS); marks: Mark[] = []; dog: DogAt; nextId = 1; tide = 0; stormed = false; rate = 1;
+  nextEvent = 7.5 + 6; lastEvent = ''; shoal = 0; lairs: Record<string, number> = {}; trader: Trader = noTrader(); swaps: Swap[] = []; shots: Shot[] = [];
+  /** The action that is finishing now. */
+  private lastBusy: Busy | null = null; private sinceSpawn = 0; private sinceSight = 0; clock = 0; rand: () => number = Math.random; private out: { to: string | null; ev: Event }[] = [];
+  constructor(seed: number, diff: string, rand: () => number = Math.random) { this.seed = seed; this.diff = DIFFICULTY[diff] ? diff : 'normal'; this.land = landOf(seed); this.rand = rand; this.tide = tideIndex(this.hour); const [dx, dz] = FIELDS[0]!; this.dog = { x: dx, z: dz, ry: 0, mode: 'sit', friend: '', full: 0, stay: false, find: 0, pet: 0, next: 0, tx: dx, tz: dz, play: 0 }; this.fill(); }
+  get rule() { return DIFFICULTY[this.diff]!; }
+  get sky(): Weather { return weatherAt(this.seed, this.hour); }
+  get sea() { return seaAt(this.hour); }
+  get day() { return Math.floor(this.hour / 24) + 1; }
+  emit(to: string | null, ev: Event) { this.out.push({ to, ev }); }
+  /** Events since the last call, each for one player or for everyone. */
+  drain() { const o = this.out; this.out = []; return o; }
+
+  // ---- the first day ----------------------------------------------------------------------------
+  roll(table: string, r = this.rand): Stack[] { const t = LOOT[table]!, n = Math.floor(lerp(t.rolls[0], t.rolls[1] + 1, r() * 0.999)), sum = t.of.reduce((s, o) => s + o[1], 0), out: Stack[] = []; for (let i = 0; i < n; i++) { let p = r() * sum; for (const [k, w, a, b] of t.of) { p -= w; if (p <= 0) { const s = make(k, Math.floor(lerp(a, b + 1, r() * 0.999)), this.hour); if (s.d) s.d = 0.35 + r() * 0.5; out.push(s); break; } } } return out; }
+  bagOf(items: Stack[], size: number): Bag { const b: Bag = Array(size).fill(null); items.forEach((s) => add(b, s)); return b; }
+  put(o: Omit<Obj, 'id'>): Obj { const it = { ...o, id: this.nextId++ }; this.objs.set(it.id, it); this.emit(null, { e: 'obj', o: it }); return it; }
+  remove(id: number) { if (this.objs.delete(id)) this.emit(null, { e: 'gone', id }); }
+  changed(o: Obj) { this.emit(null, { e: 'obj', o }); }
+  private fill() {
+    const r = rng(hash(this.seed, 500)), at = (p: { x: number; z: number; ry: number }, dx: number, dz: number) => ({ x: p.x + dx * Math.cos(p.ry) + dz * Math.sin(p.ry), z: p.z - dx * Math.sin(p.ry) + dz * Math.cos(p.ry) });
+    for (const p of this.land.places) {
+      const cache = (dx: number, dz: number, table: string, v: string) => this.put({ k: 'cache', v, ...at(p, dx, dz), ry: p.ry + (r() - 0.5), bag: this.bagOf(this.roll(table, r), 12) });
+      if (p.kind === 'cabin') { cache(-1.8, -1.35, 'cabin', 'crate'); cache(1.9, 0.9, r() < 0.5 ? 'cabin' : 'barrel', 'barrel'); this.put({ k: 'cot', ...at(p, 1.5, -1.2), ry: p.ry }); /* Somebody left the fisherman's fire burning. */ const warm = p.id === 'fisher'; this.put({ k: 'stove', ...at(p, -0.2, -1.5), ry: p.ry, fuel: warm ? FIRE.max : 0, lit: warm }); }
+      if (p.kind === 'tower') { cache(3.6, 1.2, 'tower', 'crate'); cache(3.8, -0.6, 'barrel', 'barrel'); }
+      if (p.kind === 'mine') { cache(2.6, 2.4, 'mine', 'crate'); cache(-2.8, 1.6, 'mine', 'barrel'); }
+      if (p.kind === 'cave') { cache(-1.9, -1.5, 'cave', 'crate'); if (r() < 0.6) cache(2, -1.1, 'cave', 'bundle'); this.put({ k: 'pool', ...at(p, 0.3, -1.7), ry: p.ry, n: 2 }); }
+      if (p.kind === 'camp') { cache(2.2, -1.4, 'suitcase', 'suitcase'); cache(-2.4, 0.4, 'crate', 'crate'); this.put({ k: 'fire', ...at(p, 0, 1.6), ry: 0, fuel: 0, lit: false }); }
+      if (p.kind === 'wreck' || p.kind === 'icewreck') { cache(-9.5, 5, 'wreck', 'crate'); cache(-7, -5.2, 'wreck', 'barrel'); cache(-11.6, 1.6, 'suitcase', 'suitcase'); }
+    }
+    this.wash(TIDE.washPerTide * 2);
+  }
+  private wash(n: number) {
+    const kinds: [string, number][] = [['driftwood', 9], ['crate', 3], ['barrel', 2.5], ['net', 3], ['bottle', 4], ['suitcase', 1.4], ['sailcloth', 1.8]], sum = kinds.reduce((s, k) => s + k[1], 0);
+    for (let i = 0; i < n; i++) { const p = this.land.shore[Math.floor(this.rand() * this.land.shore.length)]!; let q = this.rand() * sum, v = 'driftwood'; for (const [k, w] of kinds) { q -= w; if (q <= 0) { v = k; break; } } this.put({ k: 'wash', v, x: p.x + (this.rand() - 0.5) * 7, z: p.z + (this.rand() - 0.5) * 7, ry: this.rand() * 6.28, bag: this.bagOf(this.roll(v), 6), due: this.hour + TIDE.washStays * (0.6 + this.rand() * 0.8) }); }
+  }
+
+  // ---- players ----------------------------------------------------------------------------------
+  join(key: string, name: string): Player {
+    const had = [...this.players.values()].find((q) => q.key === key); let p: Player; if (had) p = had; else { const id = `p${this.nextId++}`, s = this.land.start; p = { id, name, key, on: true, x: s.x + this.players.size * 1.4, z: s.z, ry: 0, pose: 'idle', body: { warm: 80, food: 62, water: 55, rest: 82, hp: 78 }, wet: 0.35, wounds: { bleed: 0, sprain: 0, infect: 0, poison: 0 }, bag: this.bagOf(NEW_KIT.map(([k, n]) => make(k, n, this.hour)), SLOTS), wear: { head: null, body: make('shirt', 1, 0), legs: make('trousers', 1, 0), feet: null, back: null }, sel: 0, busy: null, asleep: false, down: 0, cause: '', over: false, home: { x: s.x, z: s.z }, seen: ['bottle', 'bandage', 'can'], born: this.hour, open: null, feels: 15, roof: false, fire: false, region: '', tint: this.players.size % 4, breath: 100, spent: 0, rolled: -9, buffs: {}, skill: {}, deeds: {}, been: [], asks: '', nibble: 0 }; this.players.set(id, p); }
+    p.on = true; p.name = name.slice(0, 12) || '이름 없음'; p.asleep = false; p.busy = null; p.open = null; p.spent = p.nibble = 0; p.rolled = -9; p.asks = ''; this.sight(p); return p;
+  }
+  leave(id: string) { const p = this.players.get(id); if (p) { endSwap(this, p); p.on = false; p.busy = null; p.open = null; p.asleep = false; } }
+  here() { return [...this.players.values()].filter((p) => p.on && !p.over); }
+  held(p: Player) { const s = p.bag[p.sel]; return s ? { s, it: ITEMS[s.k]! } : null; }
+  tool(p: Player, kind: ToolKind, power = 1): Stack | null { let best: Stack | null = null; const h = p.bag[p.sel]; if (h && ITEMS[h.k]?.tool?.kind === kind && ITEMS[h.k]!.tool!.power >= power) return h; for (const s of p.bag) { const t = s && ITEMS[s.k]!.tool; if (s && t && t.kind === kind && t.power >= power && (!best || t.power > ITEMS[best.k]!.tool!.power)) best = s; } return best; }
+  wearDown(p: Player, s: Stack | null, uses = 1) { const t = s && ITEMS[s.k]!.tool; if (!s || !t || s.d === undefined) return; s.d -= uses / t.uses / LUCK.lasts[s.q ?? 0]!; if (s.d <= 0) { const i = p.bag.indexOf(s); if (i >= 0) p.bag[i] = null; this.emit(p.id, { e: 'broke', k: s.k }); } }
+  /** Gives items; what does not fit is laid at the player's feet. */
+  give(p: Player, items: Stack[]) { const got: [string, number][] = []; const rest: Stack[] = []; for (const s of items) { if (s.n <= 0) continue; got.push([s.k, s.n]); if (!p.seen.includes(s.k)) p.seen.push(s.k); const left = add(p.bag, s); if (left) rest.push({ ...s, n: left }); } if (rest.length) this.dropPack(p.x, p.z, rest, 48); this.emit(p.id, { e: 'got', items: got }); }
+  dropPack(x: number, z: number, items: Stack[], hours: number, v = 'bundle') { const near = [...this.objs.values()].find((o) => o.k === 'pack' && o.v === v && v === 'bundle' && Math.hypot(o.x - x, o.z - z) < 1.6); let left = items; if (near) { left = items.map((s) => ({ ...s, n: add(near.bag!, s) })).filter((s) => s.n); this.changed(near); } if (left.length) this.put({ k: 'pack', v, x, z, ry: this.rand() * 6, bag: this.bagOf(left, Math.max(12, left.length)), due: this.hour + hours }); }
+  yields(list: [string, number, number, number?][]): Stack[] { return list.filter((y) => y[3] === undefined || this.rand() < y[3]).map(([k, a, b]) => make(k, Math.floor(lerp(a, b + 1, this.rand() * 0.999)), this.hour)).filter((s) => s.n > 0); }
+
+  // ---- shelter, fire, warmth --------------------------------------------------------------------
+  roofAt(x: number, z: number): { warm: number } | null {
+    for (const p of this.land.places) { const d = Math.hypot(p.x - x, p.z - z); if (d > 9) continue; if (p.kind === 'cabin') { const c = Math.cos(p.ry), s = Math.sin(p.ry), dx = x - p.x, dz = z - p.z, lx = dx * c - dz * s, lz = dx * s + dz * c; if (Math.abs(lx) < CABIN.w && Math.abs(lz) < CABIN.d) return { warm: 9 }; } if (p.kind === 'tower' && d < 2.1) return { warm: 6 }; if (p.kind === 'mine' && d < 2.6) return { warm: 6 }; if (p.kind === 'cave') { const c = Math.cos(p.ry), s = Math.sin(p.ry), dx = x - p.x, dz = z - p.z; if (Math.abs(dx * c - dz * s) < CAVE.w && Math.abs(dx * s + dz * c) < CAVE.d) return { warm: 8 }; } if (p.kind === 'camp' && Math.hypot(p.x - Math.sin(p.ry) * 1.8 - x, p.z - Math.cos(p.ry) * 1.8 - z) < 1.7) return { warm: 4 }; }
+    for (const o of this.objs.values()) { const b = BUILDS[o.k]; if (b?.roof && Math.hypot(o.x - x, o.z - z) < b.roof) return { warm: b.warm! }; } return null;
+  }
+  fireNear(x: number, z: number, r = FIRE.reach): Obj | null { let best: Obj | null = null, d = r; for (const o of this.objs.values()) if ((o.k === 'fire' || o.k === 'stove') && o.lit) { const q = Math.hypot(o.x - x, o.z - z); if (q < d) { d = q; best = o; } } return best; }
+  private near(p: Player, k: string, r = 3.6) { return [...this.objs.values()].find((o) => o.k === k && dist(o, p) < r) ?? null; }
+
+  // ---- commands ---------------------------------------------------------------------------------
+  /** Begins an action. Friends busy with the same `key` finish together, and sooner. */
+  start(p: Player, what: string, secs: number, run: () => void, still = true, key?: string) {
+    let until = this.clock + secs, helped = false; if (key) for (const q of this.here()) if (q !== p && q.busy?.key === key && dist(p, q) < TOGETHER.near * 2) { helped = true; until = this.clock + Math.min(q.busy.until - this.clock, secs) * TOGETHER.faster; q.busy.until = until; q.busy.helped = true; this.emit(q.id, { e: 'hurry', secs: until - this.clock }); }
+    p.busy = { what, until, secs, run, x: p.x, z: p.z, still, key, helped }; this.emit(p.id, { e: 'busy', what, secs: until - this.clock });
+  }
+  no(p: Player, why: string, k?: string) { this.emit(p.id, { e: 'no', why, k }); }
+  /** Handles one message from a player. Everything in it is untrusted. */
+  act(id: string, m: Command): void {
+    const p = this.players.get(id); if (!p || !p.on || typeof m?.c !== 'string') return;
+    if (m.c === 'move') return this.moveTo(p, m);
+    if (m.c === 'say') { const text = String(m.text ?? '').trim().slice(0, 120); if (text) this.emit(null, { e: 'say', id, name: p.name, text }); return; }
+    if (m.c === 'ping') { const x = num(m.x), z = num(m.z); if (x === x && z === z) this.emit(null, { e: 'ping', id, x, z, k: String(m.k ?? '').slice(0, 12) }); return; }
+    if (m.c === 'wave') { this.emit(null, { e: 'wave', id, k: String(m.k ?? 'wave').slice(0, 6) }); return; }
+    if (m.c === 'mark') { const x = num(m.x), z = num(m.z); if (x !== x || z !== z) return; const i = this.marks.findIndex((k) => Math.hypot(k.x - x, k.z - z) < 22); if (i >= 0) this.marks.splice(i, 1); else if (this.marks.length < 60) this.marks.push({ x, z, by: p.id, k: String(m.k ?? 'x').slice(0, 8) }); this.emit(null, { e: 'marks', marks: this.marks }); return; }
+    if (m.c === 'giveup' && p.down) { p.down = 0.01; return; }
+    if (p.down || p.over) return;
+    if (m.c === 'wake') { this.wake(p); return; } if (p.asleep) return;
+    if (m.c === 'stop') { p.busy = null; return; }
+    if (m.c === 'close') { p.open = null; return; }
+    if (m.c === 'swapwith') return swap(this, p, m);
+    if (this.swaps.some((q) => q.a === id || q.b === id)) return;
+    if (m.c === 'roll') return this.dodge(p);
+    if (m.c === 'reel') return this.reel(p);
+    if (m.c === 'sel') { const i = int(m.i, HOTBAR); if (i >= 0) { p.sel = i; } return; }
+    if (m.c === 'swap') { const i = int(m.i, SLOTS), j = int(m.j, SLOTS); if (i >= 0 && j >= 0) move(p.bag, i, p.bag, j, m.n === undefined ? undefined : Math.max(1, int(m.n, 999))); return; }
+    if (m.c === 'drop') { const i = int(m.i, SLOTS), s = i >= 0 ? p.bag[i] : null; if (s) { const n = m.n === undefined ? s.n : clamp(int(m.n, 999), 1, s.n); this.dropPack(p.x + Math.sin(p.ry) * 0.7, p.z + Math.cos(p.ry) * 0.7, [{ ...s, n }], 48); s.n -= n; if (!s.n) p.bag[i] = null; } return; }
+    if (m.c === 'box') return this.boxMove(p, m);
+    if (p.busy) return;
+    switch (m.c) {
+      case 'prop': return this.harvest(p, String(m.id), m.tool === true);
+      case 'obj': return this.useObj(p, num(m.id), String(m.how ?? ''), m);
+      case 'use': return this.useItem(p, int(m.i, SLOTS));
+      case 'craft': return this.craft(p, int(m.i, RECIPES.length));
+      case 'build': return this.build(p, String(m.k), num(m.x), num(m.z), num(m.ry));
+      case 'hit': return this.swing(p, num(m.ry), clamp(num(m.hold) || 0));
+      case 'deal': return deal(this, p, m);
+      case 'stall': { if (this.trader.here && dist(this.trader, p) < 7) stall(this, p.id); return; }
+      case 'fill': return this.fillBottles(p);
+      case 'sip': { if (!this.land.lakeAt(p.x, p.z, 2.4)) return; return this.start(p, 'drink', 1.6, () => { p.body.water = Math.min(100, p.body.water + 26); if (this.rand() < 0.22) this.sicken(p); }); }
+      case 'fish': return this.fish(p);
+      case 'dog': return this.dogDo(p, String(m.how));
+      case 'fix': return this.fix(p, int(m.i, SLOTS));
+      case 'off': { const s = String(m.slot) as Slot, w = Object.hasOwn(p.wear, s) ? p.wear[s] : null; if (w && add(p.bag, w) === 0) p.wear[s] = null; return; }
+      case 'help': { const q = this.players.get(String(m.id)); if (q?.down && dist(p, q) < REACH) this.start(p, 'help', 5, () => { if (!q.down) return; q.down = 0; q.pose = 'idle'; q.body.hp = 24; q.wounds.bleed = 0; q.body.warm = Math.max(q.body.warm, 25); q.body.water = Math.max(q.body.water, 12); q.body.food = Math.max(q.body.food, 12); this.emit(null, { e: 'up', id: q.id, by: p.id }); }); return; }
+    }
+  }
+  private dogDo(p: Player, how: string) {
+    const g = this.dog, d = dist(g, p); if (how === 'call' && g.friend) { g.stay = false; if (d > 70) { g.x = p.x - Math.sin(p.ry) * 14; g.z = p.z - Math.cos(p.ry) * 14; } g.mode = 'run'; g.next = 0; this.emit(null, { e: 'whistle', id: p.id }); return; } if (d > REACH + 1) return;
+    if (how === 'feed') { const h = p.bag[p.sel], k = h && DOG.likes[h.k] ? h.k : Object.keys(DOG.likes).filter((q) => count(p.bag, q)).sort((a, b) => DOG.likes[a]! - DOG.likes[b]!)[0]; if (!k) return this.no(p, 'item', 'meat'); return this.start(p, 'pet', 1.8, () => { if (!take(p.bag, k, 1)) return; const back = ITEMS[k]!.eat?.back; if (back) add(p.bag, make(back, 1, this.hour)); g.full = Math.min(DOG.full, g.full + DOG.likes[k]!); g.stay = false; if (!g.friend) { g.friend = p.id; g.find = this.hour + DOG.findEvery; g.play = 14; deed(this, p, 'dog'); this.emit(null, { e: 'friend', id: p.id }); } else this.emit(null, { e: 'happy' }); }); }
+    if (!g.friend) return; if (how === 'pet') return this.start(p, 'pet', 2, () => { if (this.hour > g.pet) { g.pet = this.hour + DOG.petEvery; p.body.rest = Math.min(100, p.body.rest + DOG.pet); } this.emit(null, { e: 'happy' }); }); if (how === 'stay') { g.stay = !g.stay; this.emit(p.id, { e: 'dogstay', on: g.stay }); }
+  }
+  // The dog runs ahead in open reeds, sits when its person rests, digs things up, and warns of hunters.
+  private dogLives(dt: number, h: number, here: Player[]) {
+    const g = this.dog; g.full = Math.max(0, g.full - h); let p = here.find((q) => q.id === g.friend) ?? null; if (g.friend && !p) p = here.reduce<Player | null>((b, q) => (!b || dist(q, g) < dist(b, g) ? q : b), null); let speed = 0; const go = (x: number, z: number, v: number) => { g.tx = x; g.tz = z; speed = v; };
+    if (!g.friend) { const q = here.reduce<Player | null>((b, c) => (!b || dist(c, g) < dist(b, g) ? c : b), null), d = q ? dist(q, g) : 1e9; if (q && d < DOG.notices && d > DOG.shy) { go(q.x, q.z, d > 10 ? DOG.walk * 1.6 : DOG.walk); g.mode = 'walk'; } else { g.mode = 'sit'; if (q && d < DOG.notices) g.ry = Math.atan2(q.x - g.x, q.z - g.z); } }
+    else if (p) {
+      const d = dist(p, g), foe = [...this.mobs.values()].find((m) => (MOBS[m.k]!.mind === 'thief' || MOBS[m.k]!.mind === 'hunter' || MOBS[m.k]!.mind === 'temper' || MOBS[m.k]!.mind === 'ambush') && dist(m, g) < DOG.warns && dist(m, p!) < DOG.warns + 8), field = this.land.fieldAt(p.x, p.z) > 0.4; g.play = Math.max(0, g.play - dt);
+      if (g.stay) g.mode = this.clock % 40 > 20 ? 'lie' : 'sit';
+      else if (foe && d < 14 && !p.asleep) { g.ry = Math.atan2(foe.x - g.x, foe.z - g.z); g.mode = 'bark'; if (this.clock > g.next) { g.next = this.clock + 1.6; this.emit(null, { e: 'bark', x: g.x, z: g.z }); } }
+      else if (g.mode === 'dig') { if (this.clock > g.next) { g.mode = 'sit'; g.find = this.hour + DOG.findEvery * (0.7 + this.rand() * 0.6); let q = this.rand() * DOG.finds.reduce((s, f) => s + f[1], 0); for (const [k, w, a, b] of DOG.finds) { q -= w; if (q <= 0) { this.dropPack(g.x + Math.sin(g.ry) * 0.6, g.z + Math.cos(g.ry) * 0.6, [make(k, Math.floor(lerp(a, b + 1, this.rand() * 0.999)), this.hour)], 24); break; } } this.emit(null, { e: 'found', x: g.x, z: g.z }); } }
+      else if (g.full > 0 && this.hour > g.find && d < 12 && !p.asleep && this.land.depth(g.x, g.z, this.sea) < 0.05 && !this.roofAt(g.x, g.z)) { g.mode = 'dig'; g.next = this.clock + 4; }
+      else if (g.play > 0 || (field && p.pose === 'run')) { if (field) g.play = Math.max(g.play, 3); const off = p.pose === 'run' ? 4 : 0, a = this.clock * (off ? 0.85 : 1.5), R = off ? 6 + Math.sin(this.clock * 0.6) * 2.5 : 2.8 + Math.sin(this.clock * 0.9) * 0.6; go(p.x + Math.sin(p.ry) * off + Math.cos(a) * R, p.z + Math.cos(p.ry) * off + Math.sin(a) * R, off ? DOG.run : DOG.run * 0.7); g.mode = 'run'; }
+      else if (d > DOG.near * (g.mode === 'sit' || g.mode === 'lie' ? 2 : 1)) { const a = p.ry + 2.4; go(p.x + Math.sin(a) * 1.6, p.z + Math.cos(a) * 1.6, d > 9 ? DOG.run : d > 5 ? DOG.run * 0.72 : DOG.walk * 1.25); g.mode = d > 5 ? 'run' : 'walk'; if (d > 110) { g.x = p.x - Math.sin(p.ry) * 16; g.z = p.z - Math.cos(p.ry) * 16; } }
+      else { if (g.mode !== 'sit' && g.mode !== 'lie') { g.mode = 'sit'; g.next = this.clock + 12; } if (p.asleep || this.clock > g.next) g.mode = 'lie'; }
+    } else g.mode = 'lie';
+    if (!speed) return; const to = Math.atan2(g.tx - g.x, g.tz - g.z), turn = ((to - g.ry + Math.PI * 3) % (Math.PI * 2)) - Math.PI; g.ry += clamp(turn, -dt * 6, dt * 6); if (Math.hypot(g.tx - g.x, g.tz - g.z) < 0.4) { g.mode = 'sit'; return; } g.x = clamp(g.x + Math.sin(g.ry) * speed * dt, -1000, 1000); g.z = clamp(g.z + Math.cos(g.ry) * speed * dt, -1000, 1000);
+  }
+  private moveTo(p: Player, m: Command) {
+    const x = num(m.x), z = num(m.z), ry = num(m.ry); if (x !== x || z !== z || ry !== ry || p.down || p.asleep || p.over) return;
+    // The page moves its own player; a jump further than anyone can run is refused and corrected.
+    if (Math.hypot(x - p.x, z - p.z) > 4 || Math.abs(x) > SIZE / 2 - 30 || Math.abs(z) > SIZE / 2 - 30) { this.emit(p.id, { e: 'put', x: p.x, z: p.z }); return; }
+    p.x = x; p.z = z; p.ry = ry; p.pose = String(m.pose ?? 'idle').slice(0, 6); if (p.busy?.still && Math.hypot(p.busy.x - x, p.busy.z - z) > 0.7) { p.busy = null; this.emit(p.id, { e: 'busy', what: '', secs: 0 }); }
+  }
+  private harvest(p: Player, id: string, whole: boolean) {
+    const at = this.land.prop(id), d = at && PROPS[at.kind]; if (!at || !d || dist(at, p) > REACH + d.r || this.gone.has(id)) return;
+    const more = (k: Skill, list: Stack[], helped = false) => { if (list[0] && this.rand() < SKILL_MORE * level(p, k) + luck(p, this.diff) * 0.5 + (helped ? 0.5 : 0)) list[0].n++; return list; };
+    if (whole || !d.hand) {
+      const need = d.tool; if (!need) return; const t = this.tool(p, need.kind, need.power); if (!t) return this.no(p, 'tool', need.kind); const fast = ITEMS[t.k]!.tool!.power, sk: Skill = need.kind === 'axe' ? 'wood' : 'mine';
+      return this.start(p, need.kind === 'axe' ? 'chop' : 'mine', need.secs / [1, 1, 1.8, 2.8][fast]! * quick(p, sk), () => { if (this.gone.has(id)) return; const helped = this.lastBusy?.helped; this.gone.set(id, this.hour + d.regrow * this.slowGrowth); this.gone.delete(`${id}h`); this.emit(null, { e: 'cut', id }); this.wearDown(p, t, 4); this.tire(p, 1.6); practise(this, p, sk, 2); this.give(p, more(sk, this.yields(need.gives), helped)); }, true, id);
+    }
+    const stays = !!d.tool, key = stays ? `${id}h` : id; if (this.gone.has(key)) return this.no(p, 'picked');
+    this.start(p, 'pick', d.hand.secs * quick(p, 'forage'), () => { if (this.gone.has(key)) return; this.gone.set(key, this.hour + (stays ? 40 : d.regrow) * this.slowGrowth); this.emit(null, { e: 'cut', id: key }); practise(this, p, 'forage'); this.give(p, more('forage', this.yields(d.hand!.gives))); });
+  }
+  tire(p: Player, k: number) { p.body.rest = Math.max(0, p.body.rest - k); p.body.water = Math.max(0, p.body.water - k * 0.4); p.body.food = Math.max(0, p.body.food - k * 0.3); }
+  /** The chance that a fire catches, and what hinders it most. */
+  spark(p: Player, o: Obj, t: Stack): { chance: number; why: string } { const S = FIRE.spark, w = this.sky, out = o.k === 'fire' && !this.roofAt(o.x, o.z), wind = out ? w.wind * S.wind : 0, rain = out ? Math.min(1, w.rain + w.fog * 0.4) * S.rain : 0, wet = p.wet * S.wet, why = Math.max(wind, rain, wet) < 0.08 ? 'spark' : rain >= wind && rain >= wet ? 'damp' : wet >= wind ? 'wethands' : 'wind'; return { chance: clamp(ITEMS[t.k]!.tool!.power + this.rule.spark - wind - rain - wet + (count(p.bag, 'resin') ? S.resin : 0), S.least, 1), why }; }
+  private useObj(p: Player, id: number, how: string, m: Command) {
+    const o = this.objs.get(id); if (!o || dist(o, p) > REACH + 1) return; const b = BUILDS[o.k];
+    if (o.k === 'fire' || o.k === 'stove') {
+      if (how === 'light') { if (o.lit) return; if (!o.fuel) return this.no(p, 'fuel'); const t = this.tool(p, 'fire', 0); if (!t) return this.no(p, 'tool', 'fire'); if (count(p.bag, 'fibre') < FIRE.tinder) return this.no(p, 'item', 'fibre'); if (this.sky.rain > 0.75 && !this.roofAt(o.x, o.z) && o.k === 'fire') return this.no(p, 'rain');
+        return this.start(p, 'light', 4, () => { if (o.lit || !take(p.bag, 'fibre', FIRE.tinder)) return; const c = this.spark(p, o, t); if (count(p.bag, 'resin')) take(p.bag, 'resin', 1); this.wearDown(p, t); if (this.rand() > c.chance) return this.no(p, c.why); o.lit = true; deed(this, p, 'fire'); this.changed(o); }); }
+      if (how === 'fuel') { const i = int(m.i, SLOTS), s = i >= 0 ? p.bag[i] : p.bag.find((q) => q && (q.k === 'stick' || q.k === 'log')) ?? null, f = s && ITEMS[s.k]!.fuel; if (!s || !f) return this.no(p, 'fuel'); if ((o.fuel ?? 0) + f > FIRE.max) return this.no(p, 'full'); s.n--; if (!s.n) p.bag[p.bag.indexOf(s)] = null; o.fuel = (o.fuel ?? 0) + f; this.changed(o); this.emit(p.id, { e: 'snd', k: 'wood' }); return; }
+      if (how === 'take' && (o.n ?? 0) >= 1) { const n = Math.floor(o.n!); o.n = 0; this.give(p, [make('charcoal', n, this.hour)]); this.changed(o); } return;
+    }
+    if (o.k === 'plot' && how !== 'break') return tend(this, p, o, how, m);
+    if (o.k === 'mound') { const t = this.tool(p, 'dig'); return this.start(p, 'dig', t ? 5 : 16, () => { if (!this.objs.has(id)) return; this.remove(id); if (t) this.wearDown(p, t, 4); deed(this, p, 'dig'); this.emit(null, { e: 'dug', x: o.x, z: o.z, id: p.id }); this.give(p, this.roll('treasure')); }, true, `o${id}`); }
+    if (o.k === 'shot') { this.remove(id); this.give(p, [make(o.v!, 1, this.hour)]); return; }
+    if (o.k === 'signal' && how === 'light') { if (this.trader.here) return this.no(p, 'ferry'); if (o.due && this.hour < o.due) return this.no(p, 'burnt'); const t = this.tool(p, 'fire', 0); if (!t) return this.no(p, 'tool', 'fire'); if (!count(p.bag, 'resin')) return this.no(p, 'item', 'resin'); return this.start(p, 'light', 4, () => { if (!take(p.bag, 'resin', 1)) return; o.due = this.hour + 40; o.lit = true; o.fuel = 5; this.trader.next = Math.min(this.trader.next, this.hour + TRADER.signal); this.changed(o); this.emit(null, { e: 'smoke' }); }); }
+    if (how === 'open' && BOXES.has(o.k)) { const all = o.bag?.filter((q): q is Stack => !!q) ?? []; if (o.k === 'pack' && fits([...p.bag.map((q) => q && { ...q })], all)) { this.remove(id); this.give(p, all); return; } if (o.k === 'corpse') { const d = MOBS[o.v!]!, t = this.tool(p, 'knife'); return this.start(p, 'skin', quick(p, 'hunt') * d.size * (t ? (ITEMS[t.k]!.tool!.power > 1 ? 3 : 5) : 10), () => { if (!this.objs.has(id)) return; this.remove(id); if (t) this.wearDown(p, t, 2); practise(this, p, 'hunt'); if (o.bag) this.give(p, o.bag.filter((s): s is Stack => !!s)); this.give(p, this.yields(t ? d.gives : d.gives.map(([k, a, c]) => [k, MOBS[o.v!]!.lord && a === c && c === 1 ? 1 : Math.floor(a / 2), Math.ceil(c / 2)] as [string, number, number])));  }); }
+      if (o.k === 'wash') return this.start(p, 'pick', o.v === 'driftwood' || o.v === 'bottle' ? 1.2 : 2.4, () => { if (!this.objs.has(id)) return; this.remove(id); this.give(p, o.bag!.filter((s): s is Stack => !!s)); });
+      p.open = id; this.emit(p.id, { e: 'open', id }); return; }
+    if (how === 'sleep' && (b?.bed || o.k === 'cot')) { if (p.body.rest > 92) return this.no(p, 'awake'); p.asleep = true; p.home = { x: p.x, z: p.z }; p.pose = 'sleep'; p.ry = o.ry; this.emit(p.id, { e: 'sleep', on: true }); return; }
+    if ((o.k === 'catcher' || o.k === 'still' || o.k === 'pool') && how === 'take') { const n = Math.min(Math.floor(o.n ?? 0), count(p.bag, 'bottle')); if (!n) return this.no(p, (o.n ?? 0) >= 1 ? 'item' : 'empty', 'bottle'); take(p.bag, 'bottle', n); o.n! -= n; this.changed(o); this.give(p, [make('water', n, this.hour)]); return; }
+    if (o.k === 'rack') { if (how === 'take' && o.hold) { if (this.hour < o.due!) return this.no(p, 'wait'); const it = o.hold; o.hold = undefined; const n = o.n ?? 1; o.n = 0; this.changed(o); this.give(p, [make(DRYING[it]!.to, n, this.hour)]); return; }
+      if (how === 'hang' && !o.hold) { const k = Object.keys(DRYING).find((q) => count(p.bag, q)); if (!k) return this.no(p, 'item', 'hide'); const n = Math.min(3, count(p.bag, k)); take(p.bag, k, n); o.hold = k; o.n = n; o.due = this.hour + DRYING[k]!.hours; this.changed(o); } return; }
+    if ((o.k === 'snare' || o.k === 'trap') && how === 'take' && o.hold) { const k = o.hold; o.hold = undefined; o.due = this.hour + 10 + this.rand() * 22; this.changed(o); this.give(p, k === 'rabbit' ? this.yields(MOBS.rabbit!.gives) : [make('fish', 1 + Math.floor(this.rand() * 2), this.hour)]); return; }
+    if (how === 'break' && b && o.k !== 'spikes' && (!o.by || o.by === p.id || !this.players.get(o.by)?.on || o.k !== 'box')) { if (o.bag?.some(Boolean)) return this.no(p, 'inside'); return this.start(p, 'break', 3, () => { if (!this.objs.has(id)) return; this.remove(id); this.give(p, Object.entries(b.in).map(([k, n]) => make(k, Math.floor(n / 2), this.hour)).filter((s) => s.n)); }); }
+  }
+  private boxMove(p: Player, m: Command) {
+    const o = p.open === null ? null : this.objs.get(p.open); if (!o?.bag || dist(o, p) > REACH + 1.5) { p.open = null; return; } const from = m.from === 'box' ? o.bag : p.bag, to = m.from === 'box' ? p.bag : o.bag;
+    if (m.all) { for (let i = 0; i < o.bag.length; i++) { const s = o.bag[i]; if (s) { if (!p.seen.includes(s.k)) p.seen.push(s.k); const left = add(p.bag, s); o.bag[i] = left ? { ...s, n: left } : null; } } } else { const i = int(m.i, from.length), s = i >= 0 ? from[i] : null; if (!s) return; if (m.from === 'box' && !p.seen.includes(s.k)) p.seen.push(s.k); const j = m.j === undefined ? -1 : int(m.j, to.length); if (j >= 0) move(from, i, to, j); else { const left = add(to, s); from[i] = left ? { ...s, n: left } : null; } }
+    if (o.k === 'pack' && !o.bag.some(Boolean)) { p.open = null; this.remove(o.id); } else this.changed(o);
+  }
+  private useItem(p: Player, i: number) {
+    const s = i >= 0 ? p.bag[i] : null; if (!s) return; const it = ITEMS[s.k]!;
+    if (it.wear) { const old = p.wear[it.wear.slot]; p.wear[it.wear.slot] = s; p.bag[i] = old; return; }
+    if (s.k === 'letter') return this.start(p, 'read', 2, () => { if (p.bag[i] !== s || !letter(this, p)) return; s.n--; if (!s.n) p.bag[i] = null; this.give(p, [make('bottle', 1, this.hour)]); }, false); if (!it.eat && !it.cures) return; if (it.cures && !it.eat && !it.cures.some((c) => p.wounds[c] > 0)) return this.no(p, 'well');
+    this.start(p, it.cures && !it.eat ? 'treat' : it.eat!.water && !it.eat!.food ? 'drink' : 'eat', it.cures && !it.eat ? 3 : 1.8, () => {
+      if (p.bag[i] !== s) return; const bad = s.t !== undefined && this.hour > s.t; s.n--; if (!s.n) p.bag[i] = null; const e = it.eat, b = p.body;
+      if (e) { const k = bad ? 0.5 : 1; b.food = clamp(b.food + (e.food ?? 0) * k, 0, 100); b.water = clamp(b.water + (e.water ?? 0), 0, 100); b.warm = clamp(b.warm + (e.warm ?? 0), 0, 100); b.rest = clamp(b.rest + (e.rest ?? 0), 0, 100); if (this.rand() < (bad ? 0.7 : e.sick ?? 0)) this.sicken(p); if (e.buff && !bad) { p.buffs[e.buff[0]] = Math.max(p.buffs[e.buff[0]] ?? 0, e.buff[1]); this.emit(p.id, { e: 'buff', k: e.buff[0] }); } if (e.back) this.give(p, [make(e.back, 1, this.hour)]); }
+      for (const c of it.cures ?? []) if (p.wounds[c] > 0) { p.wounds[c] = c === 'sprain' ? Math.min(p.wounds[c], 6) : 0; this.emit(p.id, { e: 'cured', k: c }); }
+    }, false);
+  }
+  private sicken(p: Player) { p.wounds.poison = BODY.poisonHours; this.emit(p.id, { e: 'hurt', k: 'poison' }); }
+  /** The station a recipe needs is within reach. */
+  stationNear(p: Player, at: Recipe['at']) { return !at || (at === 'fire' ? !!this.fireNear(p.x, p.z, 3.6) : at === 'kiln' ? !!this.near(p, 'kiln') : !!this.near(p, 'bench')); }
+  private craft(p: Player, i: number) {
+    const r = RECIPES[i]; if (!r) return; if (!has(p.bag, r.in)) return this.no(p, 'item', Object.keys(r.in).find((k) => count(p.bag, k) < r.in[k]!)); if (!this.stationNear(p, r.at)) return this.no(p, 'near', r.at); const t = r.tool ? this.tool(p, r.tool) : null; if (r.tool && !t) return this.no(p, 'tool', r.tool);
+    const sk: Skill = r.at === 'fire' && r.group !== 'basic' ? 'cook' : 'craft'; this.start(p, r.at === 'fire' ? 'cook' : 'make', r.secs * quick(p, sk), () => { if (!has(p.bag, r.in)) return; for (const [k, n] of Object.entries(r.in)) take(p.bag, k, n); if (t) this.wearDown(p, t); const out = make(r.out, r.n ?? 1, this.hour), it = ITEMS[r.out]!; if ((it.tool && it.tool.kind !== 'light') || it.wear) { const q = quality(this, p); if (q) out.q = q; } else if (sk === 'cook' && this.rand() < 0.05 * level(p, 'cook')) out.n++; if (r.out.startsWith('star_')) deed(this, p, 'star'); practise(this, p, sk, it.tool || it.wear ? 4 : 1.5); this.give(p, [out, ...Object.entries(r.back ?? {}).map(([k, n]) => make(k, n, this.hour))]); if (out.q) this.emit(p.id, { e: 'fine', k: r.out, q: out.q }); });
+  }
+  /** Whether a building may stand here; the page uses it for the preview too. */
+  canBuild(k: string, x: number, z: number): boolean {
+    if (!Object.hasOwn(BUILDS, k)) return false; const b = BUILDS[k]!, y = this.land.at(x, z), dep = this.land.depth(x, z, 0); if (b.wet ? dep < 0.25 || dep > 1.8 : dep > 0.02 || y < 0.5) return false; if (!b.wet && this.land.slope(x, z) > (k === 'hut' ? 0.3 : 0.45)) return false; const rad = k === 'hut' ? 3.6 : k === 'leanto' ? 1.9 : Math.max(0.6, b.r);
+    for (const o of this.objs.values()) if (BUILDS[o.k] || o.k === 'cache' || o.k === 'cot') { const other = o.k === 'hut' ? 3.4 : o.k === 'leanto' ? 1.8 : 0.6, inside = (o.k === 'hut' || o.k === 'leanto') && !b.roof; if (!inside && Math.hypot(o.x - x, o.z - z) < rad + other) return false; if (inside && Math.hypot(o.x - x, o.z - z) < 0.5) return false; }
+    for (const p of this.land.places) if (p.kind !== 'camp' && Math.hypot(p.x - x, p.z - z) < (b.roof ? 9 : 0)) return false; return !this.land.propsNear(x, z, rad + 1).some((q) => PROPS[q.kind]!.r > 0 && !this.gone.has(q.id));
+  }
+  private build(p: Player, k: string, x: number, z: number, ry: number) {
+    const b = Object.hasOwn(BUILDS, k) ? BUILDS[k] : null; if (!b || x !== x || z !== z || ry !== ry || Math.hypot(x - p.x, z - p.z) > 8) return; if (!has(p.bag, b.in)) return this.no(p, 'item', Object.keys(b.in).find((q) => count(p.bag, q) < b.in[q]!)); if (!this.canBuild(k, x, z)) return this.no(p, 'place');
+    this.start(p, 'build', b.secs * quick(p, 'craft'), () => { if (!has(p.bag, b.in) || !this.canBuild(k, x, z)) return this.no(p, 'place'); for (const [q, n] of Object.entries(b.in)) take(p.bag, q, n); this.tire(p, b.secs * 0.2); practise(this, p, 'craft', 4); if (k === 'hut') deed(this, p, 'house'); if (b.bed) p.home = { x, z: z + 1.5 };
+      this.put({ k, x, z, ry, by: p.id, ...(b.box ? { bag: Array(b.box).fill(null) as Bag } : {}), ...(k === 'fire' ? { fuel: FIRE.start, lit: false } : {}), ...(k === 'snare' || k === 'trap' ? { due: this.hour + 8 + this.rand() * 18 } : {}), ...(k === 'catcher' || k === 'still' || k === 'plot' ? { n: 0 } : {}), ...(k === 'plot' ? { wet: 6 } : {}), ...(k === 'spikes' ? { hp: FIGHT.spikes.uses } : {}) }); });
+  }
+  private fillBottles(p: Player) { const l = this.land.lakeAt(p.x, p.z, 2.4), salt = !l && [0, 1.5, 3].some((r) => this.land.depth(p.x + Math.sin(p.ry) * r, p.z + Math.cos(p.ry) * r, this.sea) > 0.15), snow = !l && this.land.climate(p.x, p.z).temp < -2 && !!this.fireNear(p.x, p.z); if (!l && !snow && !salt) return; const n = count(p.bag, 'bottle'); if (!n) return this.no(p, 'item', 'bottle'); this.start(p, 'fill', 1.5 + n * 0.4, () => { const q = count(p.bag, 'bottle'); if (take(p.bag, 'bottle', q)) this.give(p, [make(salt && !snow ? 'water_s' : 'water_d', q, this.hour)]); }); }
+  private fish(p: Player) {
+    const t = this.tool(p, 'rod'); if (!t) return this.no(p, 'tool', 'rod'); if (![2, 4, 6].some((r) => this.land.depth(p.x + Math.sin(p.ry) * r, p.z + Math.cos(p.ry) * r, this.sea) > 0.4)) return this.no(p, 'place');
+    const h = this.hour % 24, dusk = Math.abs(h - 6.5) < 2 || Math.abs(h - 18.5) < 2, bait = count(p.bag, 'bait') > 0, wait = lerp(FISHING.wait[0], FISHING.wait[1], this.rand()) * (dusk ? 0.7 : 1) * (bait ? FISHING.bait : 1) * (this.hour < this.shoal ? 0.4 : 1) * quick(p, 'fish');
+    this.start(p, 'fish', wait, () => { p.nibble = this.clock + FISHING.answer; this.start(p, 'fish', FISHING.answer, () => { p.nibble = 0; if (bait) take(p.bag, 'bait', 1); this.wearDown(p, t); this.no(p, 'miss'); }); this.emit(p.id, { e: 'nibble', secs: FISHING.answer }); });
+  }
+  /** Pulls the line in. In time it brings something up; too early it scares the fish. */
+  private reel(p: Player) {
+    if (p.busy?.what !== 'fish') return; const t = this.tool(p, 'rod'), on = p.nibble > this.clock; p.busy = null; p.nibble = 0; this.emit(p.id, { e: 'busy', what: '', secs: 0 }); if (!on || !t) return this.no(p, 'early'); this.wearDown(p, t); take(p.bag, 'bait', 1); if (this.rand() < FISHING.snag * (1 - level(p, 'fish') * 0.15)) return this.no(p, 'miss');
+    const l = luck(p, this.diff) + level(p, 'fish') * 0.03, list = FISHING.of.map(([k, w, a, b]) => [k, w * (FISHING.rare.includes(k) ? 1 + l * 8 : 1), a, b] as const); let q = this.rand() * list.reduce((s, o) => s + o[1], 0); for (const [k, w, a, b] of list) { q -= w; if (q <= 0) { const s = make(k, Math.floor(lerp(a, b + 1, this.rand() * 0.999)), this.hour); if (s.d) s.d = 0.4; if (k === 'fish' || k === 'snapper') deed(this, p, 'fish'); practise(this, p, 'fish', 3); this.emit(p.id, { e: 'caught', k }); this.give(p, [s]); break; } }
+  }
+  private fix(p: Player, i: number) { const s = i >= 0 ? p.bag[i] : null, it = s && ITEMS[s.k]!, mat = it?.tool?.fix ?? it?.wear?.fix; if (!s || !mat || s.d === undefined || s.d > 0.95) return; if (!count(p.bag, mat)) return this.no(p, 'item', mat); this.start(p, 'make', 3, () => { if (p.bag[i] === s && take(p.bag, mat, 1)) s.d = Math.min(1, s.d! + (it!.tool?.kind === 'light' ? 1 : 0.45)); }); }
+
+  // ---- fighting ---------------------------------------------------------------------------------
+  private spend(p: Player, n: number) { p.breath = Math.max(0, p.breath - n); p.spent = this.clock; }
+  /** A roll: for a moment nothing can touch the player. */
+  private dodge(p: Player) { if (this.clock < p.rolled + FIGHT.rollGap || p.breath < FIGHT.roll || p.wounds.sprain > 0) return this.no(p, 'breath'); if (p.busy) { p.busy = null; this.emit(p.id, { e: 'busy', what: '', secs: 0 }); } this.spend(p, FIGHT.roll); p.rolled = this.clock; this.emit(null, { e: 'roll', id: p.id }); }
+  private swing(p: Player, ry: number, hold: number) {
+    if (ry !== ry) return; p.ry = ry; const h = this.held(p), t = h?.it.tool, bow = t?.kind === 'bow', heavy = !bow && hold >= 0.95 && p.breath >= FIGHT.heavy, tired = p.breath < FIGHT.light; const q = better(h?.s) * (tired ? 0.5 : 1) * (1 + level(p, 'hunt') * 0.03);
+    if (bow) { const k = ['iron_arrow', 'arrow'].find((a) => count(p.bag, a)); if (!k) return this.no(p, 'item', 'arrow'); take(p.bag, k, 1); this.spend(p, FIGHT.light); this.wearDown(p, h!.s, 1); const off = (this.rand() - 0.5) * 0.16 * (1 - hold); this.shots.push({ x: p.x, z: p.z, ry: ry + off, left: FIGHT.arrow.range * (0.45 + 0.55 * hold), by: p.id, hurt: (t!.hurt + ITEMS[k]!.tip!) * (0.45 + 0.55 * hold) * q, k }); this.emit(null, { e: 'swing', id: p.id, bow, x: p.x, z: p.z, ry: ry + off, far: FIGHT.arrow.range * (0.45 + 0.55 * hold) }); p.busy = { what: 'swing', until: this.clock + 0.7, secs: 0.5, run: () => {}, x: p.x, z: p.z, still: false }; return; }
+    this.spend(p, heavy ? FIGHT.heavy : FIGHT.light); this.emit(null, { e: 'swing', id: p.id, bow, heavy }); this.tire(p, heavy ? 0.4 : 0.2); p.busy = { what: 'swing', until: this.clock + (heavy ? 0.8 : 0.5), secs: 0.5, run: () => {}, x: p.x, z: p.z, still: false };
+    const reach = t?.kind === 'spear' ? 3.5 : t?.kind === 'club' || t?.kind === 'axe' ? 2.7 : 2.5, wide = heavy ? 1.05 : 0.75, hits: [MobAt, number][] = []; for (const m of this.mobs.values()) { const d = dist(m, p), size = MOBS[m.k]!.size, a = Math.abs(((Math.atan2(m.x - p.x, m.z - p.z) - ry + Math.PI * 3) % (Math.PI * 2)) - Math.PI); if (d < reach + size * 0.5 && a < wide + (size * 0.55) / Math.max(1, d)) hits.push([m, d]); } if (!hits.length) return;
+    hits.sort((a, b) => a[1] - b[1]); if (h) this.wearDown(p, h.s, 1); for (const [m] of heavy ? hits.slice(0, 3) : hits.slice(0, 1)) this.wound(m, (t?.hurt ?? 5) * (0.8 + this.rand() * 0.4) * (heavy ? FIGHT.heavyHurt : 1) * q, p, (heavy ? FIGHT.stagger.heavy : FIGHT.stagger.light) * (t?.kind === 'club' ? FIGHT.stagger.club : 1));
+  }
+  /** Arrows fly on until they meet a body, a trunk or the end of their strength. */
+  private fly(dt: number) {
+    for (const s of [...this.shots]) { let go = Math.min(s.left, FIGHT.arrow.speed * dt); while (go > 0) { const step = Math.min(0.7, go); go -= step; s.left -= step; s.x += Math.sin(s.ry) * step; s.z += Math.cos(s.ry) * step; const p = this.players.get(s.by), hit = [...this.mobs.values()].find((m) => dist(m, s) < MOBS[m.k]!.size * 0.55 + 0.3);
+      if (hit && p) { this.shots.splice(this.shots.indexOf(s), 1); if (this.rand() < FIGHT.arrow.keep) hit.stuck.push(s.k); hit.bleed = Math.max(hit.bleed, this.clock + FIGHT.bleedSecs); this.wound(hit, s.hurt * (0.85 + this.rand() * 0.3), p, FIGHT.stagger.light); break; }
+      if (s.left <= 0.01 || this.land.propsNear(s.x, s.z, 1.2).some((q) => PROPS[q.kind]!.r > 0 && !this.gone.has(q.id) && dist(q, s) < PROPS[q.kind]!.r * q.s)) { this.shots.splice(this.shots.indexOf(s), 1); if (this.land.depth(s.x, s.z, this.sea) < 0.3 && this.rand() < FIGHT.arrow.keep) this.put({ k: 'shot', v: s.k, x: s.x, z: s.z, ry: s.ry, due: this.hour + FIGHT.arrow.hold }); break; } } }
+  }
+  /** How much stronger the island's beasts have grown by now. */
+  get threat() { return 1 + Math.min(FIGHT.threatMax, (this.day - 1) * FIGHT.threatPerDay); }
+  private wound(m: MobAt, hurt: number, p: Player, stagger: number) {
+    const d = MOBS[m.k]!, calm = (m.mode === 'idle' || m.mode === 'walk') && !m.mad, crit = this.rand() < FIGHT.crit + level(p, 'hunt') * 0.02 + luck(p, this.diff) * 0.5; m.hp -= hurt * (calm ? FIGHT.sneakHurt : 1) * (crit ? FIGHT.critHurt : 1); this.emit(null, { e: 'struck', id: m.id, x: m.x, z: m.z, crit: crit || calm, by: p.id }); if (m.loot) { this.dropPack(m.x, m.z, [m.loot], 24); m.loot = undefined; }
+    if (m.hp <= 0) return this.die(m, p); if (hurt > d.hp * 0.12) m.bleed = Math.max(m.bleed, this.clock + FIGHT.bleedSecs * 0.5);
+    const hold = stagger / Math.max(0.7, d.size) * (d.lord ? 0.35 : 1); if (hold > 0.2 && this.clock > m.stun + 0.8) { m.stun = this.clock + hold; m.wind = 0; m.mode = 'hurt'; }
+    if (d.mind === 'prey' || d.mind === 'thief') { m.next = this.clock + 7; const a = Math.atan2(m.x - p.x, m.z - p.z); m.tx = m.x + Math.sin(a) * 60; m.tz = m.z + Math.cos(a) * 60; if (!hold || hold <= 0.2) m.mode = 'run'; } else m.mad = p.id;
+  }
+  private die(m: MobAt, p: Player | null) {
+    const d = MOBS[m.k]!; this.mobs.delete(m.id); if (p) { practise(this, p, 'hunt', 2 + d.size * 5); if (m.k !== 'crab') deed(this, p, 'hunt'); } if (d.lord) { const l = LAIRS.find((q) => q.mob === m.k); if (l) this.lairs[l.at] = this.hour + LAIR.again; for (const q of this.here()) if (dist(q, m) < 60) deed(this, q, 'lords'); this.emit(null, { e: 'slain', k: m.k }); }
+    if (m.k === 'crab' && p) return this.give(p, this.yields(d.gives)); this.put({ k: 'corpse', v: m.k, x: m.x, z: m.z, ry: m.ry, due: this.hour + 30, ...(m.stuck.length ? { bag: this.bagOf(m.stuck.map((k) => make(k, 1, this.hour)), 6) } : {}) });
+  }
+  /** Damage to a player. `cause` is kept to explain a death. */
+  harm(p: Player, hp: number, cause: string) { if (p.down || p.over) return; p.body.hp -= hp; p.cause = cause; if (p.body.hp <= 0) this.fall(p); }
+  private fall(p: Player) { p.body.hp = 0; p.busy = null; p.asleep = false; p.open = null; p.pose = 'down'; endSwap(this, p); /* The beasts lose interest in someone who no longer moves. */ for (const m of this.mobs.values()) if (m.mad === p.id) { const b = Math.atan2(m.x - p.x, m.z - p.z); m.mad = ''; m.hunt = 0; m.wind = 0; m.mode = 'run'; m.tx = m.x + Math.sin(b) * 90; m.tz = m.z + Math.cos(b) * 90; m.bite = this.clock + 14; m.next = this.clock + 12; } const help = this.here().some((q) => q !== p && !q.down); p.down = help ? this.rule.downSecs : this.rule.aloneSecs; this.emit(null, { e: 'down', id: p.id, cause: p.cause, secs: p.down, help }); }
+  private lost(p: Player) {
+    p.down = 0; if (this.rule.ends) { p.over = true; const all = [...p.bag, ...Object.values(p.wear)].filter((s): s is Stack => !!s); if (all.length) this.dropPack(p.x, p.z, all, 96, 'lost'); p.bag.fill(null); this.emit(null, { e: 'over', id: p.id, cause: p.cause, days: Math.floor((this.hour - p.born) / 24) }); return; }
+    const full = p.bag.map((s, i) => (s ? i : -1)).filter((i) => i >= 0).sort(() => this.rand() - 0.5), out = full.slice(0, Math.ceil(full.length * this.rule.loses)).map((i) => { const s = p.bag[i]!; p.bag[i] = null; return s; }); if (out.length) this.dropPack(p.x, p.z, out, 72, 'lost');
+    p.x = p.home.x; p.z = p.home.z; p.pose = 'idle'; p.wet = 0; p.buffs = {}; p.breath = 60; p.wounds = { bleed: 0, sprain: 0, infect: 0, poison: 0 }; p.body = { warm: 60, food: 40, water: 40, rest: 50, hp: 50 }; this.emit(p.id, { e: 'put', x: p.x, z: p.z }); this.emit(p.id, { e: 'back', cause: p.cause, lost: out.map((s) => [s.k, s.n]), at: out.length });
+  }
+  wake(p: Player) { if (!p.asleep) return; p.asleep = false; p.pose = 'idle'; this.emit(p.id, { e: 'sleep', on: false }); }
+
+  // ---- time -------------------------------------------------------------------------------------
+  /** Advances the world by dt real seconds. */
+  tick(dt: number): void {
+    this.clock += dt; const here = this.here(), awake = here.filter((p) => !p.down); this.rate = awake.length > 0 && awake.every((p) => p.asleep) ? BODY.sleepRate : 1;
+    const h = (dt / SECONDS_PER_HOUR) * this.rate, w = this.sky, before = Math.floor(this.hour / 0.25); this.hour += h; for (const p of here) this.live(p, h, dt, w);
+    const n = tideIndex(this.hour); if (w.kind === 'storm') this.stormed = true; if (n !== this.tide) { this.tide = n; this.wash(TIDE.washPerTide + (this.stormed ? TIDE.washAfterStorm : 0)); this.stormed = false; }
+    this.burn(h, w); if (Math.floor(this.hour / 0.25) !== before) this.slow(w); this.sinceSight += dt; if (this.sinceSight > 0.4) { this.sinceSight = 0; here.forEach((p) => this.sight(p)); } fate(this); ferry(this); checkSwaps(this); this.fly(dt); this.herd(dt, here); this.dogLives(dt, h, here); this.sinceSpawn += dt; if (this.sinceSpawn > SPAWN.everySecs) { this.sinceSpawn = 0; this.spawn(here); }
+  }
+  private live(p: Player, h: number, dt: number, w: Weather) {
+    if (p.down) { p.down -= dt; if (p.down <= 0) this.lost(p); return; }
+    if (p.busy && this.clock >= p.busy.until) { const b = p.busy; p.busy = null; this.lastBusy = b; b.run(); this.lastBusy = null; }
+    const b = p.body, D = this.rule.drain, W = p.wounds, roof = this.roofAt(p.x, p.z), fire = this.fireNear(p.x, p.z), dep = this.land.depth(p.x, p.z, this.sea), lake = this.land.lakeAt(p.x, p.z), run = p.pose === 'run', load = weight(p.bag), kg = carry(p), hot = lake?.hot && dep > 0.2; p.roof = !!roof; p.fire = !!fire; p.region = this.land.regionAt(p.x, p.z).id;
+    let warm = 0, dry = 0; for (const s of Object.values(p.wear)) if (s) { const k = 0.4 + 0.6 * (s.d ?? 1); warm += ITEMS[s.k]!.wear!.warm * k * better(s); dry += ITEMS[s.k]!.wear!.dry * k; }
+    const air = airTemp(this.land, w, p.x, p.z, this.hour), wetRain = air > 0.5 ? w.rain : w.rain * 0.35; if (dep > 0.5 && !hot) p.wet = Math.min(1, p.wet + h * 60); else if (dep > 0.15 && !hot) p.wet = Math.min(1, Math.max(p.wet, Math.min(p.wet + h * 3, 0.45))); if (!roof && wetRain > 0.05) p.wet = Math.min(1, p.wet + h * BODY.soak * wetRain * (1 - Math.min(0.85, dry))); else if (dep < 0.15) p.wet = Math.max(0, p.wet - h * (fire ? BODY.dryFire : BODY.dry * (roof ? 1.3 : 1)));
+    const torch = this.held(p)?.s.k === 'torch' ? 3 : 0, glow = fire ? FIRE.warmth * (1 - dist(fire, p) / FIRE.reach) : 0; p.feels = air + warm * (1 - p.wet * 0.55) + (roof?.warm ?? 0) + (p.asleep && this.dog.friend && dist(this.dog, p) < 4 ? DOG.warmth : 0) + glow + torch + (feels(p, 'hot') ? 6 : 0) + (hot ? 26 : 0) + (run ? 3 : 0) - p.wet * BODY.wetCold - (roof ? 0 : w.wind * BODY.windCold * this.land.climate(p.x, p.z).wind * (1 - Math.min(0.7, dry)));
+    const gap = p.feels - BODY.comfort; b.warm = clamp(b.warm + h * (gap < 0 ? -Math.min(BODY.maxChill, -gap * BODY.chill) * D : Math.min(BODY.maxWarm, gap * BODY.warmUp)), 0, 100);
+    const z = p.asleep ? BODY.sleepSlow : 1, sick = W.poison > 0 ? 1.8 : 1; b.food = clamp(b.food - h * D * z * (feels(p, 'fed') ? 0.45 : 1) * (BODY.food + (run ? BODY.runFood : 0) + (gap < 0 ? 0.8 : 0)), 0, 100); b.water = clamp(b.water - h * D * z * sick * (BODY.water + (run ? BODY.runWater : 0) + Math.max(0, p.feels - 30) * BODY.heatWater), 0, 100);
+    b.rest = clamp(b.rest + h * (p.asleep ? BODY.sleepRest * (roof ? 1 : 0.8) : -D * (BODY.rest + (run ? BODY.runRest : 0) + (load > kg.free ? 3 : 0))), 0, 100);
+    for (const k of Object.keys(p.buffs) as Buff[]) { p.buffs[k]! -= h; if (p.buffs[k]! <= 0) delete p.buffs[k]; } if (this.clock > p.spent + FIGHT.refillAfter) p.breath = Math.min(breathMax(p), p.breath + dt * FIGHT.refill * (feels(p, 'brisk') ? 1.5 : 1) * (b.rest < 15 ? 0.5 : 1) * (run ? 0.4 : 1));
+    if (!p.been.includes(p.region)) { p.been.push(p.region); deed(this, p, 'regions', p.been.length); } deed(this, p, 'days', Math.floor((this.hour - p.born) / 24));
+    let lose = 0, why = ''; const pain = (k: number, c: string) => { lose += k; if (k > 0) why = c; }; if (b.rest <= 0) pain(BODY.hurtRest, 'rest'); if (b.food <= 0) pain(BODY.hurtFood, 'food'); if (W.infect > 0) pain(BODY.infect, 'infect'); if (W.poison > 0) pain(BODY.poison * (b.water > 40 ? 0.55 : 1), 'poison'); if (b.water <= 0) pain(BODY.hurtWater, 'water'); if (W.bleed > 0) pain(BODY.bleed, 'bleed'); if (b.warm <= 0) pain(BODY.hurtCold, 'cold');
+    if (dep > 1.5 && b.rest <= 2) pain(200, 'drown');
+    if (W.bleed > 0) { W.bleed += h; if (W.bleed > BODY.infectAfter && !W.infect) { W.infect = 1; W.bleed = 0; this.emit(p.id, { e: 'hurt', k: 'infect' }); } } for (const k of ['sprain', 'poison'] as const) if (W[k] > 0) { W[k] = Math.max(0, W[k] - h * (p.asleep ? 1.6 : 1)); if (!W[k]) this.emit(p.id, { e: 'cured', k }); }
+    if (lose) this.harm(p, lose * h * D, why); else if (b.warm > 20 && b.food > 20 && b.water > 20) b.hp = Math.min(100, b.hp + h * BODY.healOk * (p.asleep ? BODY.healSleep : 1));
+    for (const s of Object.values(p.wear)) if (s?.d) s.d = Math.max(0.05, s.d - h * 0.0025); const L = p.bag[p.sel]; if (L && ITEMS[L.k]!.tool?.kind === 'light') { L.d = (L.d ?? 1) - h / (L.k === 'torch' ? 2.2 : 12); if (L.d <= 0) { if (L.k === 'torch') { L.n--; L.d = 1; if (!L.n) p.bag[p.sel] = null; this.emit(p.id, { e: 'broke', k: 'torch' }); } else L.d = 0; } }
+    if (p.asleep && (b.rest >= 100 || b.warm < 8 || b.water < 3 || b.food < 1 || lose > 10)) this.wake(p);
+  }
+  private burn(h: number, w: Weather) { for (const o of this.objs.values()) if (o.lit && o.fuel !== undefined) { const open = o.k === 'fire' && w.rain > 0.1 && !this.roofAt(o.x, o.z); o.fuel -= h * (open ? FIRE.rain * (w.rain + 0.4) : 1); o.n = Math.min(12, (o.n ?? 0) + h * FIRE.charcoalPerHour); if (o.fuel <= 0) { o.fuel = 0; o.lit = false; this.changed(o); } } }
+  // Things that need looking at only a few times an hour.
+  /** Everything grows back more slowly in winter. */
+  private get slowGrowth() { return 1 + winter(this.hour) * SEASON.regrow; }
+  private slow(w: Weather) {
+    { const a = winter(this.hour - 0.25) > SEASON.falls, b = winter(this.hour) > SEASON.falls; if (a !== b) this.emit(null, { e: 'season', k: b ? 'winter' : 'thaw' }); }
+    for (const [id, t] of this.gone) if (this.hour > t) { this.gone.delete(id); this.emit(null, { e: 'grow', id }); }
+    for (const o of [...this.objs.values()]) { if (o.k === 'plot') grow(this, o, 0.25, w); if (o.k === 'still' && (o.n ?? 0) < STILL.holds) { const was = Math.floor(o.n ?? 0); o.n = (o.n ?? 0) + STILL.perHour * 0.25 * 1.6 * daylight(this.hour) * (1 - w.cloud * 0.75); if (Math.floor(o.n) !== was) this.changed(o); } if (o.k === 'pool' && (o.n ?? 0) < DRIP.holds) { o.n = (o.n ?? 0) + DRIP.perHour * 0.25; this.changed(o); } if (o.k === 'catcher' && w.rain > 0.1 && (o.n ?? 0) < 8) { o.n = (o.n ?? 0) + w.rain * 0.35; this.changed(o); } if ((o.k === 'snare' || o.k === 'trap') && !o.hold && this.hour > (o.due ?? 0)) { o.hold = o.k === 'snare' ? 'rabbit' : 'fish'; this.changed(o); } if ((o.k === 'wash' || o.k === 'pack' || o.k === 'corpse' || o.k === 'shot' || o.k === 'cache') && this.hour > (o.due ?? 1e9)) this.remove(o.id); }
+  }
+  private sight(p: Player) {
+    const w = this.sky, up = Math.max(0, this.land.at(p.x, p.z) - 6), r = Math.min(SIGHT.max, (SIGHT.base + up * SIGHT.perMetreUp) * lerp(SIGHT.night, 1, daylight(this.hour)) * lerp(1, SIGHT.fog, w.fog) * (w.kind === 'storm' ? SIGHT.storm : 1)), c = SIGHT.cell, ci = Math.floor((p.x + SIZE / 2) / c), cj = Math.floor((p.z + SIZE / 2) / c), a = Math.ceil(r / c), fresh: number[] = [];
+    for (let j = Math.max(0, cj - a); j <= Math.min(CELLS - 1, cj + a); j++) for (let i = Math.max(0, ci - a); i <= Math.min(CELLS - 1, ci + a); i++) { const k = j * CELLS + i; if (!this.seen[k] && Math.hypot(i - ci, j - cj) * c < r) { this.seen[k] = 1; fresh.push(k); } } if (fresh.length) this.emit(null, { e: 'seen', cells: fresh });
+  }
+
+  // ---- animals ----------------------------------------------------------------------------------
+  private spawn(here: Player[]) {
+    for (const m of this.mobs.values()) if (!here.some((p) => dist(p, m) < SPAWN.drop)) this.mobs.delete(m.id); const night = 1 - daylight(this.hour);
+    for (const l of LAIRS) { const q = this.land.places.find((c) => c.id === l.at); if (!q || this.hour < (this.lairs[l.at] ?? 0) || [...this.mobs.values()].some((m) => m.k === l.mob) || !here.some((p) => dist(p, q) < LAIR.near && dist(p, q) > 24)) continue; const x = q.x + Math.sin(q.ry) * LAIR.out, z = q.z + Math.cos(q.ry) * LAIR.out; this.addMob(l.mob, x, z); }
+    for (const p of here) { if ([...this.mobs.values()].filter((m) => dist(m, p) < SPAWN.drop).length >= SPAWN.perPlayer) continue; const a = this.rand() * 6.283, r = lerp(SPAWN.near, SPAWN.far, this.rand()), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; if (Math.abs(x) > 1000 || Math.abs(z) > 1000 || here.some((q) => Math.hypot(q.x - x, q.z - z) < SPAWN.near)) continue;
+      const y = this.land.at(x, z), g = this.land.regionAt(x, z), beach = y > 0.3 && y < 2.2, list = Object.entries(g.mobs).filter(([k]) => (k === 'crab' || k === 'seal' ? beach : k === 'croc' ? y < 1.6 && y > -0.8 : y > 1.5)).map(([k, v]) => [k, v * (k === 'wolf' || k === 'bear' ? this.rule.wolves * (0.5 + night) : 1)] as const); let q = this.rand() * list.reduce((s, l) => s + l[1], 0); if (!list.length) continue;
+      for (const [k, v] of list) { q -= v; if (q <= 0) { const pack = k === 'wolf' ? 1 + Math.floor(this.rand() * 2 * this.rule.wolves) : k === 'deer' || k === 'seal' || k === 'goat' ? 1 + Math.floor(this.rand() * 3) : 1; for (let i = 0; i < pack; i++) this.addMob(k, x + i * 2.2, z + (i % 2) * 2.5); break; } } }
+  }
+  addMob(k: string, x: number, z: number): MobAt {
+    const d = MOBS[k]!, tough = d.mind === 'hunter' || d.mind === 'temper' || d.mind === 'ambush', hp = d.hp * (tough ? this.threat * (1 + TOGETHER.mobHp * Math.max(0, this.here().filter((p) => Math.hypot(p.x - x, p.z - z) < 160).length - 1)) : 1);
+    const m: MobAt = { id: this.nextId++, k, x, z, ry: this.rand() * 6.28, hp, max: hp, mode: 'idle', tx: x, tz: z, next: 0, mad: '', bite: 0, stun: 0, wind: 0, back: 0, bleed: 0, drip: 0, stuck: [], hunt: 0, spiked: 0 }; this.mobs.set(m.id, m); return m;
+  }
+  /** The wound-up bite lands, unless its target has rolled or stepped away. */
+  private bite(m: MobAt, p: Player, pd: number) {
+    const d = MOBS[m.k]!; m.wind = 0; m.bite = this.clock + FIGHT.rest; m.mode = 'bite'; if (d.mind === 'hunter') m.back = this.clock + FIGHT.rest + this.rand() * 1.4;
+    if (pd > 1.9 + d.size * 0.8 || this.clock < p.rolled + FIGHT.free) { this.emit(p.id, { e: 'dodged', by: m.k }); return; }
+    const hard = d.hurt * this.rule.hurt * this.threat * (0.8 + this.rand() * 0.4) * (1 - guard(p)); this.emit(null, { e: 'bite', id: p.id, by: m.k }); this.wake(p); if (p.busy?.still) { p.busy = null; this.emit(p.id, { e: 'busy', what: '', secs: 0 }); } for (const s of Object.values(p.wear)) if (s?.d && ITEMS[s.k]!.wear!.guard) s.d = Math.max(0.05, s.d - 0.02);
+    if (!p.wounds.bleed && this.rand() < 0.35) { p.wounds.bleed = 0.01; this.emit(p.id, { e: 'hurt', k: 'bleed' }); } else if (!p.wounds.sprain && this.rand() < 0.12) { p.wounds.sprain = BODY.sprainHours; this.emit(p.id, { e: 'hurt', k: 'sprain' }); } this.harm(p, hard, m.k);
+    if (m.hp < m.max * 0.3 && d.mind === 'hunter' && !d.lord) { const a = Math.atan2(m.x - p.x, m.z - p.z); m.tx = m.x + Math.sin(a) * 60; m.tz = m.z + Math.cos(a) * 60; m.mode = 'run'; m.mad = ''; m.hunt = 0; m.next = this.clock + 9; m.back = 0; m.bite = this.clock + 12; }
+  }
+  /** A fox looks for food left lying in a box, a bundle or a sleeper's bag. */
+  private steal(m: MobAt, here: Player[]): boolean {
+    const eats = (b?: Bag) => b?.findIndex((s) => s && ITEMS[s.k]!.eat?.food && !ITEMS[s.k]!.eat!.back) ?? -1; let best: { x: number; z: number } | null = null, bag: Bag | null = null, o: Obj | null = null, d = 60; for (const q of this.objs.values()) if ((q.k === 'box' || q.k === 'pack') && eats(q.bag) >= 0) { const e = dist(q, m); if (e < d) { d = e; best = q; bag = q.bag!; o = q; } } for (const q of here) if (!q.down && (q.asleep || q.pose !== 'run') && eats(q.bag) >= 0) { const e = dist(q, m) + (q.asleep ? 0 : 6); if (e < d) { d = e; best = q; bag = q.bag; o = null; } }
+    if (!best || !bag) return false; m.tx = best.x; m.tz = best.z; m.mode = 'walk'; if (dist(best, m) < 1.5) { const i = eats(bag), s = bag[i]!, n = Math.min(s.n, 3); m.loot = { ...s, n }; s.n -= n; if (!s.n) bag[i] = null; if (o) this.changed(o); m.next = this.clock + 14; m.mode = 'run'; const a = Math.atan2(m.x, m.z) + Math.PI + (this.rand() - 0.5); m.tx = m.x + Math.sin(a) * 90; m.tz = m.z + Math.cos(a) * 90; this.emit(null, { e: 'stole', k: s.k, x: m.x, z: m.z }); } return true;
+  }
+  private herd(dt: number, here: Player[]) {
+    const night = 1 - daylight(this.hour), sea = this.sea, now = this.clock, spikes = [...this.objs.values()].filter((o) => o.k === 'spikes');
+    for (const m of [...this.mobs.values()]) {
+      const d = MOBS[m.k]!; if (m.bleed > now) { m.hp -= dt * FIGHT.bleedPerSec * (m.bleed > 1e8 ? 0.15 : 1); if (now > m.drip) { m.drip = now + FIGHT.bloodEvery; this.emit(null, { e: 'blood', x: m.x, z: m.z }); } if (m.hp <= 0) { this.die(m, here.reduce<Player | null>((b, q) => (!b || dist(q, m) < dist(b, m) ? q : b), null)); continue; } }
+      let p: Player | null = null, pd = 1e9; for (const q of here) if (!q.down) { const e = dist(q, m); if (e < pd) { pd = e; p = q; } } const hunted = m.hunt > this.hour ? here.find((q) => q.id === m.mad && !q.down) : undefined; if (hunted && dist(hunted, m) < pd + 12) { p = hunted; pd = dist(p, m); }
+      const quiet = p ? 1 - Object.values(p.wear).reduce((s, w) => s + (w ? ITEMS[w.k]!.wear!.quiet ?? 0 : 0), 0) : 1, sneak = (p?.pose === 'sneak' ? 0.5 : p?.pose === 'run' ? 1.35 : 1) * quiet, guarded = p && this.dog.friend && dist(this.dog, p) < 12 ? DOG.calms : 1, sees = d.sees * sneak * (d.mind === 'hunter' ? guarded : 1);
+      const away = (x: number, z: number, r: number) => { const a = Math.atan2(m.x - x, m.z - z) + (this.rand() - 0.5) * 0.7; m.tx = m.x + Math.sin(a) * r; m.tz = m.z + Math.cos(a) * r; }; let speed = 0; const tough = d.mind === 'hunter' || d.mind === 'temper' || d.mind === 'ambush', fire = tough && !d.lord ? this.fireNear(m.x, m.z, 9) : null, torch = p && pd < 7 && !d.lord && this.held(p)?.s.k === 'torch', near = 1.1 + d.size * 0.8;
+      if (now < m.stun) { m.mode = 'hurt'; continue; } if (m.mode === 'hurt') m.mode = tough ? 'run' : m.next > now ? 'run' : 'idle';
+      if (m.wind) { if (p) { m.tx = p.x; m.tz = p.z; } m.mode = 'ready'; if (now >= m.wind) { if (p) this.bite(m, p, pd); else m.wind = 0; } }
+      else if (fire || (torch && d.mind === 'hunter')) { const f = fire ?? p!; away(f.x, f.z, 24); m.mode = 'run'; if (!hunted) m.mad = ''; m.next = now + 2; }
+      else if (d.mind === 'thief' && !m.loot && m.next <= now && !(p && pd < 4 && p.pose === 'run') && !(this.dog.friend && dist(this.dog, m) < 9) && this.steal(m, here)) { /* on its way */ }
+      else if (p && (d.mind === 'prey' || d.mind === 'crab' || d.mind === 'thief') && !m.loot && pd < sees) { if (now > m.next - 4 || m.mode !== 'run') { if (m.k === 'seal') { const c = Math.hypot(m.x, m.z); m.tx = m.x + (m.x / c) * 40; m.tz = m.z + (m.z / c) * 40; } else away(p.x, p.z, 45); } m.mode = 'run'; m.next = now + 5; }
+      else if (p && now >= m.bite - FIGHT.rest + 0.01 && (hunted || (d.mind === 'hunter' && pd < sees * (d.lord ? 1 : 0.55 + night * 0.6)) || ((d.mind === 'temper' || d.mind === 'ambush') && pd < sees * 0.62) || (m.mad === p.id && pd < 45))) {
+        // Hunters circle between bites and take turns.
+        const busy = d.mind === 'hunter' && [...this.mobs.values()].some((q) => q !== m && q.k === m.k && q.wind > 0 && dist(q, m) < 14); m.mad = p.id;
+        if (now < m.back || (busy && pd < FIGHT.circle + 2)) { const a = Math.atan2(m.x - p.x, m.z - p.z) + (m.id % 2 ? 0.7 : -0.7); m.tx = p.x + Math.sin(a) * FIGHT.circle; m.tz = p.z + Math.cos(a) * FIGHT.circle; m.mode = 'stalk'; }
+        else { m.tx = p.x; m.tz = p.z; if (pd < near + 0.25) { if (now > m.bite) { m.wind = now + FIGHT.ready * (0.8 + d.size * 0.25); m.mode = 'ready'; this.emit(p.id, { e: 'ready', by: m.k, id: m.id }); } else m.mode = 'stalk'; } else m.mode = 'run'; } m.next = now + 1.5;
+      }
+      else if (now > m.next) { if (m.loot) { this.mobs.delete(m.id); continue; } if (!hunted) m.mad = ''; if (m.mode === 'idle' && this.rand() < 0.6) { m.mode = 'walk'; const a = this.rand() * 6.283, r = 5 + this.rand() * 14; m.tx = m.x + Math.sin(a) * r; m.tz = m.z + Math.cos(a) * r; } else m.mode = 'idle'; m.next = now + 3 + this.rand() * 7; }
+      if (m.mode === 'walk') speed = d.walk; else if (m.mode === 'run') speed = d.run * (m.hp < m.max * 0.4 ? 0.72 : 1); else if (m.mode === 'stalk') speed = pd < near ? 0 : d.walk * 1.7;
+      const to = Math.atan2(m.tx - m.x, m.tz - m.z); if (speed || m.mode === 'bite' || m.mode === 'ready' || m.mode === 'stalk') { const turn = ((to - m.ry + Math.PI * 3) % (Math.PI * 2)) - Math.PI, k = m.mode === 'ready' ? 2.2 : 7; m.ry += clamp(turn, -dt * k, dt * k); } if (!speed) continue; if (Math.hypot(m.tx - m.x, m.tz - m.z) < 0.6) { if (m.mode !== 'stalk') m.mode = 'idle'; continue; }
+      const sp = spikes.find((o) => dist(o, m) < FIGHT.spikes.r); if (sp && d.size > 0.42) { if (now > m.spiked) { m.spiked = now + 1.2; m.hp -= FIGHT.spikes.hurt; m.stun = now + 0.5; sp.hp = (sp.hp ?? 1) - 1; this.emit(null, { e: 'struck', id: m.id, x: m.x, z: m.z }); if (sp.hp <= 0) this.remove(sp.id); if (m.hp <= 0) { this.die(m, null); continue; } } speed *= 0.35; }
+      const nx = m.x + Math.sin(m.ry) * speed * dt, nz = m.z + Math.cos(m.ry) * speed * dt, dep = this.land.depth(nx, nz, sea), swims = d.mind === 'ambush' || m.k === 'seal'; if ((dep > 0.7 && !swims) || (swims && dep > 5) || (d.mind === 'ambush' && this.land.at(nx, nz) > 3.4) || this.land.slope(nx, nz) > 1.6 || Math.abs(nx) > 1000 || Math.abs(nz) > 1000 || (d.size > 0.6 && this.roofAt(nx, nz))) { if (swims && dep > 5) this.mobs.delete(m.id); m.tx = m.x + (this.rand() - 0.5) * 30; m.tz = m.z + (this.rand() - 0.5) * 30; m.mode = m.mode === 'run' ? 'run' : 'idle'; continue; } m.x = nx; m.z = nz;
+    }
+  }
+
+  // ---- views and saving -------------------------------------------------------------------------
+  /** What one player needs ten times a second. */
+  view(id: string) {
+    const p = this.players.get(id)!, r = (v: number) => Math.round(v * 100) / 100; return { hour: r(this.hour), rate: this.rate, day: this.day,
+      me: { x: r(p.x), z: r(p.z), body: Object.fromEntries(Object.entries(p.body).map(([k, v]) => [k, r(v)])) as unknown as Body, wet: r(p.wet), wounds: p.wounds, bag: p.bag, wear: p.wear, sel: p.sel, asleep: p.asleep, down: r(p.down), over: p.over, open: p.open, feels: r(p.feels), roof: p.roof, fire: p.fire, region: p.region, seen: p.seen.length, busy: p.busy ? p.busy.what : '', breath: r(p.breath / breathMax(p)), buffs: Object.keys(p.buffs), skill: p.skill, deeds: p.deeds, luck: r(luck(p, this.diff)) },
+      pl: [...this.players.values()].filter((q) => q.on && q.id !== id).map((q) => ({ id: q.id, name: q.name, x: r(q.x), z: r(q.z), ry: r(q.ry), pose: q.pose, busy: q.busy?.what ?? '', held: q.bag[q.sel]?.k ?? '', body: q.wear.body?.k ?? '', head: q.wear.head?.k ?? '', tint: q.tint, down: r(q.down), over: q.over, hp: Math.round(q.body.hp) })),
+      mobs: [...this.mobs.values()].filter((m) => dist(m, p) < 200).map((m) => [m.id, m.k, r(m.x), r(m.z), r(m.ry), m.mode, r(m.hp / m.max)] as const), dog: { x: r(this.dog.x), z: r(this.dog.z), ry: r(this.dog.ry), mode: this.dog.mode, friend: this.dog.friend, full: r(this.dog.full / DOG.full), stay: this.dog.stay }, trader: this.trader.here ? { x: r(this.trader.x), z: r(this.trader.z), ry: r(this.trader.ry) } : null };
+  }
+  /** Everything a page needs when it enters. */
+  hello(id: string) { const p = this.players.get(id)!; return { id, seed: this.seed, diff: this.diff, hour: this.hour, tint: p.tint, known: p.seen, born: p.born, objs: [...this.objs.values()], gone: [...this.gone.keys()], seen: pack(this.seen), marks: this.marks }; }
+  save(): string { return JSON.stringify({ v: 1, seed: this.seed, diff: this.diff, hour: this.hour, tide: this.tide, stormed: this.stormed, dog: { ...this.dog, next: 0 }, nextEvent: this.nextEvent, lastEvent: this.lastEvent, shoal: this.shoal, lairs: this.lairs, trader: this.trader, nextId: this.nextId, players: [...this.players.values()].map((p) => ({ ...p, busy: null, on: false, open: null, asleep: false })), objs: [...this.objs.values()], gone: [...this.gone], seen: pack(this.seen), marks: this.marks }); }
+  static load(text: string, rand?: () => number): World {
+    const d = JSON.parse(text) as { v: number; seed: number; diff: string; hour: number; tide: number; stormed: boolean; dog: DogAt; nextId: number; players: Player[]; objs: Obj[]; gone: [string, number][]; seen: string; marks: Mark[]; nextEvent?: number; lastEvent?: string; shoal?: number; lairs?: Record<string, number>; trader?: Trader }; if (d.v !== 1) throw new Error(`unknown save version ${d.v}`);
+    const w = new World(d.seed, d.diff, rand); w.hour = d.hour; w.tide = d.tide; w.stormed = d.stormed; w.dog = d.dog; w.nextId = d.nextId; w.players = new Map(d.players.map((p) => [p.id, { ...p, wear: { ...p.wear, back: p.wear.back ?? null }, breath: 100, spent: 0, rolled: -9, buffs: p.buffs ?? {}, skill: p.skill ?? {}, deeds: p.deeds ?? {}, been: p.been ?? [], asks: '', nibble: 0 }])); w.nextEvent = d.nextEvent ?? d.hour + 6; w.lastEvent = d.lastEvent ?? ''; w.shoal = d.shoal ?? 0; w.lairs = d.lairs ?? {}; w.trader = d.trader ?? { ...noTrader(), next: d.hour + 12 }; w.objs = new Map(d.objs.map((o) => [o.id, o])); w.gone = new Map(d.gone); w.seen = unpack(d.seen); w.marks = d.marks; w.out = []; return w;
+  }
+}
+/** Run lengths of the explored map, as text. */
+export function pack(a: Uint8Array): string { const out: string[] = []; let v = 0, n = 0; for (const c of a) { if (c === v) n++; else { out.push(n.toString(36)); v = c; n = 1; } } out.push(n.toString(36)); return out.join(','); }
+export function unpack(s: string): Uint8Array { const a = new Uint8Array(CELLS * CELLS); let i = 0, v = 0; for (const t of s.split(',')) { const n = parseInt(t, 36); if (v) a.fill(1, i, i + n); i += n; v ^= 1; } return a; }
+/** Walking speed in metres a second for this state of the body. */
+export function pace(p: { bag: Bag; body: Body; wounds: Wounds; wear?: Record<string, Stack | null>; deeds?: Record<string, number> }, run: boolean, depth: number): number { const kg = weight(p.bag), C = carry(p); let v = depth > 1.25 ? MOVE.swim : run && p.body.rest > 4 && kg < C.max ? MOVE.run : MOVE.walk; if (depth > 0.35 && depth <= 1.25) v *= MOVE.wade; if (p.wounds.sprain > 0) v *= MOVE.sprain; if (p.body.rest < 8) v *= MOVE.exhausted; if (kg > C.free) v *= clamp(1 - (kg - C.free) / (C.max - C.free) * 0.65, 0.3, 1); return v; }

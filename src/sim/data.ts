@@ -1,0 +1,439 @@
+// Every tunable value of the game. Rationale: design/gdd/*.md. Times are game hours unless named otherwise;
+// one game hour is SECONDS_PER_HOUR real seconds.
+
+export const SECONDS_PER_HOUR = 60;
+export const REACH = 3.4;
+export const SLOTS = 24;
+export const HOTBAR = 5;
+export const CARRY = { free: 24, max: 42 };
+
+export type Slot = 'head' | 'body' | 'legs' | 'feet' | 'back';
+export type ToolKind = 'knife' | 'axe' | 'pick' | 'spear' | 'bow' | 'rod' | 'fire' | 'light' | 'dig' | 'club';
+/** Lasting goods: fed slows hunger, hot warms, brisk refills breath faster. */
+export type Buff = 'fed' | 'hot' | 'brisk';
+export interface Item {
+  name: string; kg: number; stack: number;
+  /** What eating or drinking it gives; `sick` is the chance of food poisoning. */
+  eat?: { food?: number; water?: number; warm?: number; rest?: number; sick?: number; back?: string; /** a lasting good and its hours */ buff?: [Buff, number] };
+  /** Hours until it spoils. */
+  keeps?: number;
+  tool?: { kind: ToolKind; power: number; hurt: number; uses: number; fix: string };
+  /** Hours it burns in a fire. */
+  fuel?: number;
+  wear?: { slot: Slot; warm: number; dry: number; fix: string; /** share of a blow it stops */ guard?: number; /** extra kilograms carried */ carry?: number; /** how much less animals notice you */ quiet?: number };
+  /** Carried luck. */
+  luck?: number;
+  /** Uncommon things are named in gold. */
+  rare?: boolean;
+  /** Damage added to the bow by this arrow. */
+  tip?: number;
+  cures?: ('bleed' | 'sprain' | 'infect' | 'poison')[];
+  builds?: string;
+}
+
+const t = (kind: ToolKind, power: number, hurt: number, uses: number, fix: string) => ({ kind, power, hurt, uses, fix });
+export const ITEMS: Record<string, Item> = {
+  // Taken from the land by hand
+  stick: { name: '나뭇가지', kg: 0.3, stack: 30, fuel: 0.4 },
+  log: { name: '통나무', kg: 4, stack: 6, fuel: 3 },
+  stone: { name: '돌', kg: 0.6, stack: 20 },
+  flint: { name: '부싯돌', kg: 0.2, stack: 20 },
+  fibre: { name: '풀섬유', kg: 0.05, stack: 50, fuel: 0.05 },
+  resin: { name: '송진', kg: 0.1, stack: 20, fuel: 0.6 },
+  clay: { name: '찰흙', kg: 1, stack: 12 },
+  shell: { name: '조개껍데기', kg: 0.05, stack: 30 },
+  feather: { name: '깃털', kg: 0.01, stack: 50 },
+  coal: { name: '석탄', kg: 0.5, stack: 20, fuel: 4 },
+  ore: { name: '철광석', kg: 1.2, stack: 12 },
+  obsidian: { name: '흑요석', kg: 0.4, stack: 12 },
+  charcoal: { name: '숯', kg: 0.1, stack: 30, fuel: 1 },
+  salt: { name: '소금', kg: 0.05, stack: 30 },
+  compost: { name: '거름', kg: 0.5, stack: 12 },
+  // Finds
+  pearl: { name: '진주', kg: 0.01, stack: 20, rare: true },
+  clover: { name: '네잎클로버', kg: 0.01, stack: 1, luck: 0.05, rare: true },
+  letter: { name: '병 속 편지', kg: 0.1, stack: 5, rare: true },
+  star: { name: '별쇠', kg: 1, stack: 6, rare: true },
+  white_pelt: { name: '흰 늑대 가죽', kg: 1.8, stack: 1, rare: true },
+  claw: { name: '늙은 곰의 발톱', kg: 0.2, stack: 1, rare: true },
+  scale: { name: '늙은 악어 비늘', kg: 1.5, stack: 1, rare: true },
+  charm: { name: '발톱 부적', kg: 0.2, stack: 1, luck: 0.08, rare: true },
+  // Seeds
+  seed_b: { name: '보리 씨앗', kg: 0.01, stack: 40 },
+  seed_p: { name: '호박 씨앗', kg: 0.01, stack: 40 },
+  // Only from the sea and the ruins
+  cloth: { name: '천', kg: 0.1, stack: 20 },
+  sail: { name: '돛천', kg: 0.8, stack: 6 },
+  nails: { name: '못', kg: 0.02, stack: 60 },
+  scrap: { name: '고철', kg: 0.7, stack: 12 },
+  // Made or worked
+  rope: { name: '밧줄', kg: 0.2, stack: 20 },
+  plank: { name: '널빤지', kg: 1.2, stack: 12, fuel: 0.9 },
+  iron: { name: '쇳덩이', kg: 0.8, stack: 10 },
+  hide: { name: '생가죽', kg: 1.2, stack: 6 },
+  leather: { name: '말린 가죽', kg: 0.8, stack: 10 },
+  fur: { name: '두꺼운 모피', kg: 1.6, stack: 6 },
+  gut: { name: '힘줄', kg: 0.05, stack: 20 },
+  bone: { name: '뼈', kg: 0.3, stack: 20 },
+  fat: { name: '기름', kg: 0.3, stack: 10, fuel: 1.5 },
+  // Food
+  berry: { name: '산딸기', kg: 0.05, stack: 30, keeps: 60, eat: { food: 4, water: 2 } },
+  mushroom: { name: '버섯', kg: 0.05, stack: 20, keeps: 60, eat: { food: 5, sick: 0.25 } },
+  mushroom_c: { name: '구운 버섯', kg: 0.05, stack: 20, keeps: 90, eat: { food: 9 } },
+  coconut: { name: '코코넛', kg: 1, stack: 6, keeps: 400, eat: { food: 14, water: 22 } },
+  seaweed: { name: '미역', kg: 0.1, stack: 20, keeps: 80, eat: { food: 4, water: -3 } },
+  egg: { name: '새알', kg: 0.06, stack: 12, keeps: 120, eat: { food: 7, sick: 0.2 } },
+  egg_c: { name: '구운 알', kg: 0.06, stack: 12, keeps: 72, eat: { food: 13 } },
+  crab: { name: '게', kg: 0.4, stack: 8, keeps: 24, eat: { food: 8, sick: 0.5 } },
+  crab_c: { name: '구운 게', kg: 0.3, stack: 8, keeps: 48, eat: { food: 20 } },
+  fish: { name: '생선', kg: 0.7, stack: 8, keeps: 24, eat: { food: 12, sick: 0.35 } },
+  fish_c: { name: '구운 생선', kg: 0.5, stack: 8, keeps: 60, eat: { food: 30 } },
+  meat: { name: '고기', kg: 0.8, stack: 8, keeps: 30, eat: { food: 14, sick: 0.6 } },
+  meat_c: { name: '구운 고기', kg: 0.6, stack: 8, keeps: 72, eat: { food: 38 } },
+  jerky: { name: '말린 고기', kg: 0.2, stack: 20, keeps: 900, eat: { food: 22, water: -5 } },
+  can: { name: '통조림', kg: 0.4, stack: 8, eat: { food: 34, water: 6, back: 'scrap' } },
+  soup: { name: '따뜻한 국', kg: 0.6, stack: 4, keeps: 30, eat: { food: 42, water: 22, warm: 30, back: 'bottle' } },
+  snapper: { name: '참돔', kg: 2.2, stack: 3, keeps: 24, eat: { food: 26, sick: 0.35 }, rare: true },
+  snapper_c: { name: '구운 참돔', kg: 1.6, stack: 3, keeps: 60, eat: { food: 62, buff: ['fed', 6] } },
+  potato: { name: '감자', kg: 0.2, stack: 20, keeps: 700, eat: { food: 6, sick: 0.15 } },
+  potato_c: { name: '구운 감자', kg: 0.18, stack: 20, keeps: 90, eat: { food: 18, warm: 6 } },
+  barley: { name: '보리', kg: 0.05, stack: 40, keeps: 2000 },
+  bread: { name: '보리빵', kg: 0.3, stack: 10, keeps: 200, eat: { food: 30, buff: ['fed', 4] } },
+  pumpkin: { name: '호박', kg: 1.8, stack: 4, keeps: 900, eat: { food: 14, water: 6 } },
+  porridge: { name: '호박죽', kg: 0.6, stack: 4, keeps: 40, eat: { food: 44, water: 20, warm: 26, back: 'bottle', buff: ['hot', 6] } },
+  stew: { name: '든든한 스튜', kg: 0.7, stack: 4, keeps: 40, eat: { food: 68, water: 18, warm: 30, back: 'bottle', buff: ['fed', 10] } },
+  pine_tea: { name: '솔잎차', kg: 0.6, stack: 4, eat: { water: 30, warm: 18, rest: 8, back: 'bottle', buff: ['brisk', 5] } },
+  // Water
+  water_s: { name: '바닷물', kg: 0.6, stack: 6, eat: { water: -14, sick: 0.3, back: 'bottle' } },
+  bottle: { name: '빈 물병', kg: 0.1, stack: 6 },
+  water_d: { name: '흐린 물', kg: 0.6, stack: 6, eat: { water: 34, sick: 0.45, back: 'bottle' } },
+  water: { name: '맑은 물', kg: 0.6, stack: 6, eat: { water: 38, back: 'bottle' } },
+  // Care
+  herb: { name: '톱풀', kg: 0.02, stack: 30, keeps: 240 },
+  moss: { name: '이끼', kg: 0.02, stack: 30 },
+  bandage: { name: '붕대', kg: 0.05, stack: 10, cures: ['bleed'] },
+  dressing: { name: '이끼 붕대', kg: 0.08, stack: 10, cures: ['bleed', 'infect'] },
+  splint: { name: '부목', kg: 0.4, stack: 5, cures: ['sprain'] },
+  tea: { name: '톱풀 차', kg: 0.6, stack: 4, cures: ['poison', 'infect'], eat: { water: 25, warm: 22, rest: 5, back: 'bottle' } },
+  // Tools
+  knife: { name: '돌칼', kg: 0.3, stack: 1, tool: t('knife', 1, 9, 60, 'flint') },
+  axe: { name: '돌도끼', kg: 1.2, stack: 1, tool: t('axe', 1, 14, 70, 'stone') },
+  pick: { name: '돌곡괭이', kg: 1.5, stack: 1, tool: t('pick', 1, 12, 60, 'stone') },
+  spear: { name: '창', kg: 1, stack: 1, tool: t('spear', 1, 22, 50, 'flint') },
+  bow: { name: '활', kg: 0.8, stack: 1, tool: t('bow', 1, 34, 80, 'gut') },
+  arrow: { name: '화살', kg: 0.05, stack: 30, tip: 0 },
+  iron_arrow: { name: '쇠촉 화살', kg: 0.07, stack: 30, tip: 16 },
+  club: { name: '몽둥이', kg: 1.6, stack: 1, tool: t('club', 1, 18, 70, 'stick') },
+  shovel: { name: '삽', kg: 1.4, stack: 1, tool: t('dig', 1, 12, 80, 'stick') },
+  bait: { name: '미끼', kg: 0.02, stack: 30 },
+  rod: { name: '낚싯대', kg: 0.6, stack: 1, tool: t('rod', 1, 3, 40, 'rope') },
+  drill: { name: '불피우개', kg: 0.3, stack: 1, tool: t('fire', 0.75, 2, 15, 'stick') },
+  striker: { name: '부싯돌과 쇠', kg: 0.3, stack: 1, tool: t('fire', 0.9, 2, 60, 'flint') },
+  lighter: { name: '라이터', kg: 0.05, stack: 1, tool: t('fire', 1, 1, 12, 'fat') },
+  torch: { name: '횃불', kg: 0.5, stack: 4, tool: t('light', 1, 10, 1, 'resin') },
+  lantern: { name: '등불', kg: 0.9, stack: 1, tool: t('light', 2, 4, 1, 'fat') },
+  iron_knife: { name: '쇠칼', kg: 0.3, stack: 1, tool: t('knife', 2, 15, 200, 'iron') },
+  iron_axe: { name: '쇠도끼', kg: 1.6, stack: 1, tool: t('axe', 2, 24, 260, 'iron') },
+  iron_pick: { name: '쇠곡괭이', kg: 2, stack: 1, tool: t('pick', 2, 20, 220, 'iron') },
+  glass_spear: { name: '흑요석 창', kg: 1.1, stack: 1, tool: t('spear', 2, 38, 70, 'obsidian') },
+  iron_spear: { name: '쇠창', kg: 1.4, stack: 1, tool: t('spear', 3, 48, 200, 'iron') },
+  star_axe: { name: '별쇠 도끼', kg: 1.4, stack: 1, tool: t('axe', 3, 44, 900, 'star'), rare: true },
+  star_spear: { name: '별쇠 창', kg: 1.2, stack: 1, tool: t('spear', 4, 66, 700, 'star'), rare: true },
+  // Clothes
+  frame: { name: '지게', kg: 1.5, stack: 1, wear: { slot: 'back', warm: 0, dry: 0, fix: 'rope', carry: 12 } },
+  palm_hat: { name: '야자 모자', kg: 0.2, stack: 1, wear: { slot: 'head', warm: 0.5, dry: 0.25, fix: 'fibre' } },
+  wool_hat: { name: '털모자', kg: 0.2, stack: 1, wear: { slot: 'head', warm: 2.5, dry: 0, fix: 'cloth' } },
+  fur_hat: { name: '모피 모자', kg: 0.5, stack: 1, wear: { slot: 'head', warm: 4.5, dry: 0.15, fix: 'leather' } },
+  shirt: { name: '낡은 셔츠', kg: 0.3, stack: 1, wear: { slot: 'body', warm: 1.5, dry: 0, fix: 'cloth' } },
+  raincoat: { name: '돛천 비옷', kg: 1.1, stack: 1, wear: { slot: 'body', warm: 3.5, dry: 0.65, fix: 'sail' } },
+  coat: { name: '선원 외투', kg: 1.8, stack: 1, wear: { slot: 'body', warm: 7, dry: 0.3, fix: 'cloth', guard: 0.06 } },
+  fur_coat: { name: '모피 외투', kg: 3, stack: 1, wear: { slot: 'body', warm: 13, dry: 0.3, fix: 'leather', guard: 0.15 } },
+  scale_vest: { name: '비늘 갑옷', kg: 4, stack: 1, wear: { slot: 'body', warm: 6, dry: 0.4, fix: 'leather', guard: 0.4 }, rare: true },
+  white_cloak: { name: '흰 늑대 망토', kg: 2.6, stack: 1, wear: { slot: 'body', warm: 16, dry: 0.45, fix: 'fur', guard: 0.2, quiet: 0.3 }, rare: true },
+  trousers: { name: '낡은 바지', kg: 0.5, stack: 1, wear: { slot: 'legs', warm: 1.5, dry: 0, fix: 'cloth' } },
+  hide_trousers: { name: '가죽 바지', kg: 1.3, stack: 1, wear: { slot: 'legs', warm: 6, dry: 0.25, fix: 'leather', guard: 0.1 } },
+  boots: { name: '낡은 장화', kg: 0.9, stack: 1, wear: { slot: 'feet', warm: 2, dry: 0.15, fix: 'leather' } },
+  fur_boots: { name: '모피 장화', kg: 1.2, stack: 1, wear: { slot: 'feet', warm: 5, dry: 0.25, fix: 'leather' } },
+};
+
+export interface Recipe {
+  out: string; n?: number; in: Record<string, number>; secs: number;
+  /** Things left over. */
+  back?: Record<string, number>;
+  /** A tool of this kind in the pack; it is not used up but it wears. */
+  tool?: ToolKind;
+  at?: 'fire' | 'bench' | 'kiln';
+  group: 'basic' | 'tool' | 'food' | 'care' | 'wear' | 'build';
+}
+export const RECIPES: Recipe[] = [
+  { out: 'rope', in: { fibre: 4 }, secs: 2, group: 'basic' },
+  { out: 'plank', n: 3, in: { log: 1 }, tool: 'axe', secs: 4, group: 'basic' },
+  { out: 'stick', n: 5, in: { log: 1 }, secs: 3, tool: 'axe', group: 'basic' },
+  { out: 'nails', n: 8, in: { scrap: 1 }, secs: 5, at: 'fire', group: 'basic' },
+  { out: 'iron', in: { ore: 2, coal: 1 }, secs: 8, at: 'kiln', group: 'basic' },
+  { out: 'iron', in: { scrap: 3, charcoal: 2 }, secs: 8, at: 'kiln', group: 'basic' },
+  { out: 'cloth', n: 4, in: { sail: 1 }, secs: 3, tool: 'knife', group: 'basic' },
+  { out: 'compost', n: 2, in: { seaweed: 4, fibre: 4 }, secs: 4, group: 'basic' },
+  { out: 'knife', in: { flint: 1, stick: 1, fibre: 2 }, secs: 4, group: 'tool' },
+  { out: 'axe', in: { stone: 2, stick: 1, rope: 1 }, secs: 5, group: 'tool' },
+  { out: 'pick', in: { stone: 3, stick: 2, rope: 1 }, secs: 6, group: 'tool' },
+  { out: 'spear', in: { stick: 2, flint: 1, rope: 1 }, secs: 5, group: 'tool' },
+  { out: 'drill', in: { stick: 2, fibre: 3 }, secs: 4, group: 'tool' },
+  { out: 'striker', in: { flint: 1, scrap: 1 }, secs: 5, group: 'tool' },
+  { out: 'club', in: { stick: 3, stone: 1, rope: 1 }, secs: 5, group: 'tool' },
+  { out: 'shovel', in: { stick: 2, stone: 1, rope: 1 }, secs: 5, group: 'tool' },
+  { out: 'bait', n: 4, in: { shell: 2, seaweed: 1 }, secs: 3, group: 'tool' },
+  { out: 'bait', n: 6, in: { crab: 1 }, secs: 3, group: 'tool' },
+  { out: 'torch', in: { stick: 1, fibre: 4, resin: 1 }, secs: 3, group: 'tool' },
+  { out: 'rod', in: { stick: 2, rope: 1, bone: 1 }, secs: 5, group: 'tool' },
+  { out: 'rod', in: { stick: 2, rope: 1, nails: 1 }, secs: 5, group: 'tool' },
+  { out: 'bow', in: { stick: 3, gut: 2 }, secs: 8, tool: 'knife', group: 'tool' },
+  { out: 'arrow', n: 4, in: { stick: 2, flint: 1, feather: 2 }, secs: 5, tool: 'knife', group: 'tool' },
+  { out: 'iron_arrow', n: 6, in: { stick: 3, iron: 1, feather: 3 }, secs: 7, at: 'bench', group: 'tool' },
+  { out: 'iron_spear', in: { iron: 2, stick: 2, leather: 1 }, secs: 10, at: 'bench', group: 'tool' },
+  { out: 'star_axe', in: { star: 2, stick: 1, leather: 2 }, secs: 14, at: 'bench', group: 'tool' },
+  { out: 'star_spear', in: { star: 2, stick: 2, gut: 2 }, secs: 14, at: 'bench', group: 'tool' },
+  { out: 'glass_spear', in: { obsidian: 2, stick: 2, gut: 1 }, secs: 7, at: 'bench', group: 'tool' },
+  { out: 'iron_knife', in: { iron: 1, bone: 1, leather: 1 }, secs: 9, at: 'bench', group: 'tool' },
+  { out: 'iron_axe', in: { iron: 2, stick: 1, leather: 1 }, secs: 10, at: 'bench', group: 'tool' },
+  { out: 'iron_pick', in: { iron: 3, stick: 2, leather: 1 }, secs: 10, at: 'bench', group: 'tool' },
+  { out: 'lantern', in: { scrap: 2, bottle: 1, fat: 1 }, secs: 8, at: 'bench', group: 'tool' },
+  { out: 'water', in: { water_d: 1 }, secs: 5, at: 'fire', group: 'food' },
+  { out: 'water', in: { water_s: 2 }, back: { salt: 1, bottle: 1 }, secs: 8, at: 'fire', group: 'food' },
+  { out: 'jerky', in: { meat: 1, salt: 1 }, secs: 4, tool: 'knife', group: 'food' },
+  { out: 'jerky', in: { fish: 1, salt: 1 }, secs: 4, tool: 'knife', group: 'food' },
+  { out: 'snapper_c', in: { snapper: 1 }, secs: 7, at: 'fire', group: 'food' },
+  { out: 'potato_c', in: { potato: 1 }, secs: 4, at: 'fire', group: 'food' },
+  { out: 'bread', n: 2, in: { barley: 6, water: 1 }, back: { bottle: 1 }, secs: 8, at: 'fire', group: 'food' },
+  { out: 'porridge', n: 2, in: { pumpkin: 1, water: 2 }, secs: 9, at: 'fire', group: 'food' },
+  { out: 'stew', in: { meat: 1, potato: 2, salt: 1, water: 1 }, secs: 10, at: 'fire', group: 'food' },
+  { out: 'pine_tea', in: { resin: 1, berry: 3, water: 1 }, secs: 5, at: 'fire', group: 'food' },
+  { out: 'seed_p', n: 4, in: { pumpkin: 1 }, secs: 2, group: 'food' },
+  { out: 'seed_b', n: 2, in: { barley: 1 }, secs: 1, group: 'food' },
+  { out: 'fish_c', in: { fish: 1 }, secs: 5, at: 'fire', group: 'food' },
+  { out: 'meat_c', in: { meat: 1 }, secs: 6, at: 'fire', group: 'food' },
+  { out: 'crab_c', in: { crab: 1 }, secs: 4, at: 'fire', group: 'food' },
+  { out: 'egg_c', in: { egg: 1 }, secs: 3, at: 'fire', group: 'food' },
+  { out: 'mushroom_c', in: { mushroom: 1 }, secs: 3, at: 'fire', group: 'food' },
+  { out: 'soup', in: { meat: 1, mushroom: 2, water: 1 }, secs: 8, at: 'fire', group: 'food' },
+  { out: 'soup', in: { fish: 1, seaweed: 2, water: 1 }, secs: 8, at: 'fire', group: 'food' },
+  { out: 'bandage', n: 2, in: { cloth: 1 }, secs: 2, group: 'care' },
+  { out: 'dressing', in: { bandage: 1, moss: 2 }, secs: 3, group: 'care' },
+  { out: 'splint', in: { stick: 2, cloth: 1 }, secs: 3, group: 'care' },
+  { out: 'tea', in: { herb: 2, water: 1 }, secs: 5, at: 'fire', group: 'care' },
+  { out: 'palm_hat', in: { fibre: 12 }, secs: 5, group: 'wear' },
+  { out: 'frame', in: { stick: 6, rope: 3, cloth: 2 }, secs: 8, group: 'wear' },
+  { out: 'wool_hat', in: { cloth: 3 }, secs: 5, group: 'wear' },
+  { out: 'raincoat', in: { sail: 2, rope: 1, resin: 3 }, secs: 8, group: 'wear' },
+  { out: 'coat', in: { cloth: 10, leather: 2, gut: 2 }, secs: 10, at: 'bench', group: 'wear' },
+  { out: 'hide_trousers', in: { leather: 3, gut: 2 }, secs: 9, at: 'bench', group: 'wear' },
+  { out: 'fur_hat', in: { leather: 1, fur: 1, gut: 1 }, secs: 8, at: 'bench', group: 'wear' },
+  { out: 'fur_boots', in: { leather: 2, fur: 1, gut: 2 }, secs: 9, at: 'bench', group: 'wear' },
+  { out: 'fur_coat', in: { fur: 4, leather: 2, gut: 4 }, secs: 14, at: 'bench', group: 'wear' },
+  { out: 'white_cloak', in: { white_pelt: 1, leather: 2, gut: 3 }, secs: 14, at: 'bench', group: 'wear' },
+  { out: 'scale_vest', in: { scale: 1, leather: 3, gut: 4 }, secs: 14, at: 'bench', group: 'wear' },
+  { out: 'charm', in: { claw: 1, pearl: 1, rope: 1 }, secs: 8, group: 'wear' },
+];
+
+/** Things that stand in the world. `r` blocks walking; `roof` is the sheltered radius. */
+export interface Build { name: string; in: Record<string, number>; secs: number; r: number; roof?: number; warm?: number; bed?: boolean; box?: number; wet?: boolean; hp?: number }
+export const BUILDS: Record<string, Build> = {
+  fire: { name: '모닥불', in: { stone: 5, stick: 4 }, secs: 4, r: 0.6 },
+  leanto: { name: '기댄 움막', in: { stick: 12, fibre: 14, rope: 2 }, secs: 8, r: 0, roof: 2.3, warm: 5, bed: true },
+  bedroll: { name: '잠자리', in: { fibre: 16, cloth: 2 }, secs: 5, r: 0, bed: true },
+  box: { name: '보관함', in: { plank: 5, rope: 1 }, secs: 6, r: 0.55, box: 20 },
+  catcher: { name: '빗물받이', in: { stick: 4, sail: 1, rope: 1 }, secs: 6, r: 0.8 },
+  rack: { name: '건조대', in: { stick: 6, rope: 2 }, secs: 6, r: 0.6 },
+  snare: { name: '올가미', in: { stick: 2, rope: 1 }, secs: 4, r: 0 },
+  trap: { name: '통발', in: { stick: 8, rope: 3 }, secs: 7, r: 0, wet: true },
+  still: { name: '태양 증류기', in: { stone: 6, sail: 1, bottle: 1 }, secs: 7, r: 0.6 },
+  plot: { name: '밭', in: { stick: 4, compost: 1 }, secs: 8, r: 0 },
+  scarecrow: { name: '허수아비', in: { stick: 4, fibre: 8, cloth: 1 }, secs: 5, r: 0.2 },
+  spikes: { name: '나무 가시', in: { stick: 8, rope: 1 }, secs: 6, r: 0.7 },
+  signal: { name: '봉화', in: { log: 4, stone: 6, resin: 2 }, secs: 9, r: 0.8 },
+  bench: { name: '작업대', in: { log: 2, plank: 4, stone: 2 }, secs: 9, r: 0.9 },
+  kiln: { name: '가마', in: { clay: 8, stone: 14 }, secs: 12, r: 0.9 },
+  hut: { name: '통나무집', in: { log: 14, plank: 10, nails: 12, rope: 4 }, secs: 20, r: 0, roof: 2.5, warm: 10, bed: true },
+};
+export const FIRE = { start: 1.5, max: 14, warmth: 34, reach: 7.5, rain: 3, charcoalPerHour: 0.5, tinder: 2, /** what lowers the chance of a spark */ spark: { wind: 0.25, rain: 0.45, wet: 0.25, resin: 0.25, least: 0.08 } };
+/** Drinking water made per hour of full sun, and how much a still or a cave pool holds. */
+export const STILL = { perHour: 0.17, holds: 3 }, DRIP = { perHour: 0.3, holds: 4 };
+export const DRYING: Record<string, { to: string; hours: number }> = { hide: { to: 'leather', hours: 20 }, meat: { to: 'jerky', hours: 14 }, fish: { to: 'jerky', hours: 12 } };
+
+/** Growing or lying things. `hand` needs nothing; `tool` needs a tool and takes the whole thing away. */
+type Yield = [item: string, min: number, max: number, chance?: number];
+export interface Prop { name: string; r: number; regrow: number; hand?: { secs: number; gives: Yield[] }; tool?: { kind: ToolKind; power?: number; secs: number; gives: Yield[] } }
+export const PROPS: Record<string, Prop> = {
+  pine: { name: '소나무', r: 0.35, regrow: 240, hand: { secs: 2.5, gives: [['stick', 2, 3], ['resin', 1, 1, 0.45]] }, tool: { kind: 'axe', secs: 7, gives: [['log', 2, 3], ['stick', 2, 4], ['resin', 1, 2, 0.6]] } },
+  birch: { name: '자작나무', r: 0.28, regrow: 200, hand: { secs: 2.5, gives: [['stick', 2, 4], ['fibre', 1, 2]] }, tool: { kind: 'axe', secs: 6, gives: [['log', 2, 2], ['stick', 3, 5]] } },
+  palm: { name: '야자나무', r: 0.28, regrow: 160, hand: { secs: 3, gives: [['coconut', 1, 2], ['fibre', 2, 3]] }, tool: { kind: 'axe', secs: 6, gives: [['log', 1, 2], ['fibre', 5, 8], ['coconut', 0, 2]] } },
+  mangrove: { name: '맹그로브', r: 0.5, regrow: 220, hand: { secs: 2.5, gives: [['stick', 2, 4]] }, tool: { kind: 'axe', secs: 8, gives: [['log', 2, 3], ['stick', 3, 5]] } },
+  dead: { name: '죽은 나무', r: 0.25, regrow: 200, hand: { secs: 2, gives: [['stick', 3, 5]] }, tool: { kind: 'axe', secs: 5, gives: [['log', 1, 2], ['stick', 2, 4]] } },
+  boulder: { name: '바위', r: 0.95, regrow: 300, tool: { kind: 'pick', secs: 7, gives: [['stone', 6, 9], ['flint', 1, 2, 0.5]] } },
+  coal: { name: '석탄층', r: 0.8, regrow: 400, tool: { kind: 'pick', secs: 8, gives: [['coal', 3, 5]] } },
+  ore: { name: '철광맥', r: 0.8, regrow: 500, tool: { kind: 'pick', secs: 9, gives: [['ore', 2, 4], ['stone', 1, 2]] } },
+  glass: { name: '흑요석', r: 0.7, regrow: 500, tool: { kind: 'pick', secs: 8, gives: [['obsidian', 2, 3]] } },
+  stones: { name: '돌무더기', r: 0, regrow: 72, hand: { secs: 1.2, gives: [['stone', 2, 3], ['flint', 1, 1, 0.55]] } },
+  sticks: { name: '떨어진 가지', r: 0, regrow: 48, hand: { secs: 1, gives: [['stick', 2, 4]] } },
+  drift: { name: '떠밀려온 나무', r: 0, regrow: 60, hand: { secs: 1.8, gives: [['stick', 3, 5], ['log', 1, 1, 0.3]] } },
+  reed: { name: '갈대', r: 0, regrow: 60, hand: { secs: 1.5, gives: [['fibre', 3, 5], ['seed_b', 1, 2, 0.12]] } },
+  berry: { name: '산딸기 덤불', r: 0, regrow: 90, hand: { secs: 1.8, gives: [['berry', 4, 7], ['fibre', 0, 2]] } },
+  herb: { name: '톱풀', r: 0, regrow: 90, hand: { secs: 1.2, gives: [['herb', 1, 3], ['clover', 1, 1, 0.012]] } },
+  moss: { name: '이끼 낀 돌', r: 0, regrow: 90, hand: { secs: 1.4, gives: [['moss', 2, 3]] } },
+  mushroom: { name: '버섯', r: 0, regrow: 70, hand: { secs: 1.2, gives: [['mushroom', 2, 4]] } },
+  clay: { name: '찰흙', r: 0, regrow: 120, hand: { secs: 2.6, gives: [['clay', 2, 4]] } },
+  shell: { name: '조개', r: 0, regrow: 40, hand: { secs: 1, gives: [['shell', 1, 3], ['seaweed', 0, 1], ['pearl', 1, 1, 0.02]] } },
+  weed: { name: '밀려온 미역', r: 0, regrow: 30, hand: { secs: 1, gives: [['seaweed', 2, 4]] } },
+  nest: { name: '바닷새 둥지', r: 0, regrow: 96, hand: { secs: 1.6, gives: [['egg', 1, 3], ['feather', 2, 5]] } },
+};
+
+export interface Region {
+  id: string; name: string; at: [number, number][]; temp: number; swing: number;
+  /** Chance of each prop per attempt; a chunk makes PROP_TRIES attempts. */
+  props: Record<string, number>; mobs: Record<string, number>; damp: number; wind: number;
+  /** Extra attempts per chunk that only plant trees: a real wood. */
+  woods?: number;
+}
+export const REGIONS: Region[] = [
+  { id: 'coast', name: '표류 해안', at: [[0, 700], [-250, 640], [260, 660]], temp: 17, swing: 5, damp: 0.4, wind: 1, props: { birch: 0.13, pine: 0.05, sticks: 0.09, stones: 0.1, reed: 0.11, berry: 0.06, herb: 0.03, boulder: 0.04, dead: 0.02 }, mobs: { rabbit: 4, deer: 1, crab: 3, fox: 0.5 } },
+  { id: 'palm', name: '야자 곶', at: [[640, 470], [760, 250]], temp: 27, swing: 4, damp: 0.25, wind: 0.8, props: { palm: 0.26, sticks: 0.05, stones: 0.06, reed: 0.12, boulder: 0.04, berry: 0.02 }, mobs: { boar: 2, crab: 4, rabbit: 1 } },
+  { id: 'marsh', name: '안개 습지', at: [[-640, 440], [-760, 220]], temp: 20, swing: 3, damp: 0.8, wind: 0.3, props: { mangrove: 0.24, reed: 0.24, moss: 0.08, herb: 0.08, clay: 0.08, mushroom: 0.05, sticks: 0.06, dead: 0.05 }, mobs: { croc: 3, rabbit: 1, crab: 1 } },
+  { id: 'forest', name: '깊은 숲', woods: 150, at: [[-60, 230], [-330, 60], [240, 180], [-620, -130]], temp: 11, swing: 6, damp: 0.5, wind: 0.5, props: { pine: 0.42, birch: 0.09, dead: 0.04, sticks: 0.08, mushroom: 0.05, berry: 0.05, moss: 0.04, stones: 0.04, boulder: 0.03, herb: 0.02 }, mobs: { deer: 4, wolf: 2, rabbit: 3, bear: 0.35, fox: 0.8 } },
+  { id: 'ridge', name: '잿빛 등성이', at: [[600, -120], [470, -380]], temp: 15, swing: 10, damp: 0.15, wind: 1.3, props: { boulder: 0.17, stones: 0.14, coal: 0.05, ore: 0.045, glass: 0.022, dead: 0.06, reed: 0.03 }, mobs: { goat: 3, wolf: 1.4 } },
+  { id: 'summit', name: '눈마루', at: [[-20, -210], [-250, -330]], temp: -4, swing: 5, damp: 0.4, wind: 1.6, props: { boulder: 0.12, pine: 0.05, dead: 0.03, stones: 0.05, ore: 0.03, moss: 0.02 }, mobs: { goat: 3, wolf: 2 } },
+  { id: 'ice', name: '유빙 해안', at: [[0, -700], [-420, -620], [380, -680]], temp: -11, swing: 4, damp: 0.5, wind: 1.4, props: { boulder: 0.07, stones: 0.04, dead: 0.025, pine: 0.02, coal: 0.012 }, mobs: { seal: 5, bear: 0.8, wolf: 0.8 } },
+];
+export const PROP_TRIES = 125, MAX_WOODS = 150;
+
+export interface Mob { name: string; hp: number; walk: number; run: number; hurt: number; size: number; mind: 'prey' | 'hunter' | 'temper' | 'ambush' | 'crab' | 'thief'; /** lord of a lair: fears no fire, never flees */ lord?: boolean; sees: number; gives: Yield[] }
+export const MOBS: Record<string, Mob> = {
+  crab: { name: '게', hp: 4, walk: 0.7, run: 2, hurt: 0, size: 0.4, mind: 'crab', sees: 5, gives: [['crab', 1, 1], ['shell', 0, 1]] },
+  rabbit: { name: '토끼', hp: 8, walk: 1, run: 6.6, hurt: 0, size: 0.45, mind: 'prey', sees: 11, gives: [['meat', 1, 1], ['hide', 0, 1], ['gut', 0, 1], ['bone', 1, 1]] },
+  deer: { name: '사슴', hp: 42, walk: 1.2, run: 8, hurt: 0, size: 1, mind: 'prey', sees: 19, gives: [['meat', 4, 6], ['hide', 2, 2], ['gut', 2, 3], ['bone', 2, 4], ['fat', 1, 1]] },
+  goat: { name: '산양', hp: 38, walk: 1.1, run: 6.6, hurt: 8, size: 0.85, mind: 'prey', sees: 14, gives: [['meat', 3, 4], ['fur', 1, 1], ['hide', 1, 1], ['gut', 1, 2], ['bone', 2, 3]] },
+  boar: { name: '멧돼지', hp: 60, walk: 1.2, run: 6.2, hurt: 15, size: 0.9, mind: 'temper', sees: 7, gives: [['meat', 5, 6], ['hide', 2, 2], ['fat', 2, 3], ['bone', 2, 3], ['gut', 1, 2]] },
+  wolf: { name: '늑대', hp: 52, walk: 1.6, run: 6.4, hurt: 13, size: 0.85, mind: 'hunter', sees: 26, gives: [['meat', 2, 3], ['fur', 1, 2], ['bone', 2, 2], ['gut', 1, 2]] },
+  bear: { name: '곰', hp: 150, walk: 1.2, run: 6.5, hurt: 34, size: 1.5, mind: 'temper', sees: 13, gives: [['meat', 9, 12], ['fur', 4, 5], ['fat', 4, 6], ['bone', 4, 5], ['gut', 3, 4]] },
+  croc: { name: '악어', hp: 85, walk: 0.6, run: 5.2, hurt: 26, size: 1.2, mind: 'ambush', sees: 9, gives: [['meat', 4, 6], ['hide', 3, 4], ['bone', 2, 3], ['fat', 1, 2]] },
+  fox: { name: '여우', hp: 18, walk: 1.5, run: 7.2, hurt: 0, size: 0.5, mind: 'thief', sees: 12, gives: [['meat', 1, 1], ['fur', 1, 1], ['bone', 1, 1]] },
+  white_wolf: { name: '흰 늑대', hp: 215, walk: 1.7, run: 6.9, hurt: 26, size: 1.05, mind: 'hunter', lord: true, sees: 24, gives: [['white_pelt', 1, 1], ['meat', 3, 4], ['bone', 3, 3], ['gut', 3, 4]] },
+  old_bear: { name: '늙은 곰', hp: 330, walk: 1.2, run: 6.1, hurt: 42, size: 1.8, mind: 'temper', lord: true, sees: 17, gives: [['claw', 1, 1], ['meat', 12, 15], ['fur', 6, 7], ['fat', 6, 8], ['bone', 5, 6]] },
+  old_croc: { name: '늙은 악어', hp: 260, walk: 0.7, run: 5.4, hurt: 36, size: 1.6, mind: 'ambush', lord: true, sees: 12, gives: [['scale', 1, 1], ['meat', 7, 9], ['hide', 4, 5], ['fat', 3, 4]] },
+  seal: { name: '물범', hp: 36, walk: 0.5, run: 2.1, hurt: 0, size: 0.9, mind: 'prey', sees: 9, gives: [['meat', 3, 4], ['fur', 2, 2], ['fat', 3, 5], ['gut', 1, 2]] },
+};
+/** The golden retriever that waits in the reeds. It befriends whoever shares food, and nothing can hurt it.
+ *  Hours for `full`, `find` and `pet`; metres for the rest. */
+export const DOG = { likes: { meat_c: 20, meat: 16, fish_c: 18, fish: 14, jerky: 14, can: 16, crab_c: 12, egg_c: 8, soup: 20 } as Record<string, number>, full: 30, notices: 24, shy: 2.4, near: 2.6, run: 7.6, walk: 2.6, warns: 28, warmth: 5, calms: 0.6, findEvery: 5, pet: 3, petEvery: 1.5, finds: [['stick', 6, 2, 4], ['bone', 3, 1, 1], ['feather', 2, 1, 3], ['berry', 3, 3, 6], ['cloth', 1, 1, 2], ['shell', 2, 1, 3], ['flint', 2, 1, 2]] as [string, number, number, number][] };
+export const SPAWN = { near: 95, far: 160, drop: 230, perPlayer: 9, everySecs: 3 };
+
+/** Loot rolls: [item, weight, min, max]. */
+export const LOOT: Record<string, { rolls: [number, number]; of: [string, number, number, number][] }> = {
+  crate: { rolls: [2, 4], of: [['cloth', 5, 1, 3], ['nails', 5, 4, 10], ['can', 3, 1, 2], ['bottle', 3, 1, 2], ['rope', 4, 1, 2], ['scrap', 3, 1, 2], ['bandage', 2, 1, 2]] },
+  barrel: { rolls: [1, 3], of: [['fat', 3, 1, 3], ['scrap', 4, 1, 3], ['can', 2, 1, 2], ['water', 2, 1, 2], ['sail', 2, 1, 1]] },
+  net: { rolls: [1, 2], of: [['rope', 6, 1, 3], ['fish', 2, 1, 2], ['seaweed', 3, 1, 3]] },
+  suitcase: { rolls: [2, 3], of: [['cloth', 6, 2, 4], ['wool_hat', 2, 1, 1], ['lighter', 1, 1, 1], ['boots', 1, 1, 1], ['bandage', 2, 1, 2]] },
+  bottle: { rolls: [1, 1], of: [['bottle', 5, 1, 1], ['letter', 3, 1, 1]] },
+  driftwood: { rolls: [1, 1], of: [['stick', 5, 3, 5], ['log', 3, 1, 1], ['plank', 3, 1, 3]] },
+  boat: { rolls: [6, 8], of: [['can', 5, 2, 3], ['water', 4, 1, 3], ['bandage', 3, 2, 3], ['rope', 3, 2, 3], ['sail', 3, 1, 2], ['striker', 1.5, 1, 1], ['lantern', 1, 1, 1], ['seed_p', 2, 2, 4], ['seed_b', 2, 4, 8], ['potato', 3, 3, 6], ['letter', 1.5, 1, 1], ['coat', 0.8, 1, 1]] },
+  treasure: { rolls: [4, 6], of: [['pearl', 5, 1, 4], ['iron', 4, 1, 3], ['star', 1, 1, 1], ['cloth', 3, 3, 6], ['iron_knife', 1, 1, 1], ['iron_axe', 0.8, 1, 1], ['glass_spear', 1, 1, 1], ['nails', 3, 10, 20], ['clover', 0.8, 1, 1], ['seed_p', 2, 3, 5], ['can', 3, 2, 3]] },
+  meteor: { rolls: [2, 2], of: [['star', 3, 1, 2], ['obsidian', 2, 2, 4], ['ore', 1, 2, 3]] },
+  cave: { rolls: [3, 5], of: [['obsidian', 3, 1, 2], ['bone', 4, 2, 4], ['moss', 3, 2, 4], ['coal', 3, 2, 4], ['pearl', 1, 1, 2], ['letter', 1.2, 1, 1], ['iron_arrow', 1.5, 3, 6], ['torch', 3, 1, 2], ['mushroom', 3, 2, 5]] },
+  sailcloth: { rolls: [1, 1], of: [['sail', 1, 1, 2]] },
+  wreck: { rolls: [4, 6], of: [['sail', 4, 1, 2], ['nails', 5, 6, 14], ['plank', 5, 2, 4], ['rope', 4, 1, 3], ['bottle', 4, 1, 2], ['can', 4, 1, 2], ['scrap', 3, 1, 3], ['bandage', 2, 1, 2]] },
+  cabin: { rolls: [4, 7], of: [['can', 5, 1, 3], ['cloth', 4, 1, 3], ['bandage', 3, 1, 2], ['coat', 1, 1, 1], ['nails', 3, 4, 10], ['lighter', 1, 1, 1], ['bottle', 3, 1, 2], ['iron_knife', 0.4, 1, 1], ['wool_hat', 1.5, 1, 1], ['coal', 2, 1, 3], ['potato', 3, 2, 5], ['seed_b', 2, 4, 8], ['salt', 2, 1, 3], ['iron_arrow', 1, 2, 5]] },
+  tower: { rolls: [3, 5], of: [['fat', 4, 1, 3], ['scrap', 4, 1, 3], ['lantern', 1, 1, 1], ['can', 3, 1, 2], ['coat', 0.7, 1, 1], ['rope', 3, 1, 2]] },
+  mine: { rolls: [3, 5], of: [['coal', 5, 2, 5], ['ore', 4, 1, 3], ['iron_pick', 0.5, 1, 1], ['scrap', 4, 1, 3], ['iron', 1.5, 1, 1]] },
+};
+/** The year in days: winter grows from a quarter of it, is deepest at the middle and gone by three quarters. `cold` is what it takes
+ *  off the air at its worst, `regrow` how much longer things take to grow back then. */
+export const SEASON = { year: 28, cold: 18, regrow: 1.2, falls: 0.35 };
+export const TIDE = { height: 0.65, period: 12.4, washPerTide: 26, washAfterStorm: 30, washStays: 26 };
+
+export interface Difficulty { name: string; drain: number; hurt: number; downSecs: number; aloneSecs: number; loses: number; ends: boolean; wolves: number; /** weight of dangerous events */ trouble: number; luck: number; spark: number; price: number }
+/** `loses` is the share of the pack left behind after a failed rescue; `ends` closes the record instead. */
+export const DIFFICULTY: Record<string, Difficulty> = {
+  easy: { name: '여행자', drain: 0.65, hurt: 0.6, downSecs: 120, aloneSecs: 6, loses: 0.15, ends: false, wolves: 0.5, trouble: 0.6, luck: 0.06, spark: 0.15, price: 0.9 },
+  normal: { name: '표류자', drain: 1, hurt: 1, downSecs: 75, aloneSecs: 6, loses: 0.5, ends: false, wolves: 1, trouble: 1, luck: 0.03, spark: 0, price: 1 },
+  hard: { name: '조난자', drain: 1.35, hurt: 1.4, downSecs: 40, aloneSecs: 6, loses: 1, ends: true, wolves: 1.5, trouble: 1.4, luck: 0, spark: -0.05, price: 1.15 },
+};
+
+/** Change per game hour. */
+export const BODY = {
+  food: 2.6, water: 3.9, rest: 3.4, runFood: 2, runWater: 3, runRest: 5, heatWater: 0.18,
+  sleepRest: 13, sleepSlow: 0.55, comfort: 9, chill: 1.25, warmUp: 2.6, maxChill: 45, maxWarm: 60,
+  wetCold: 9, windCold: 5, dry: 0.45, dryFire: 2.6, soak: 1.3,
+  healOk: 2.2, healSleep: 2, hurtCold: 14, hurtWater: 7, hurtFood: 3.5, hurtRest: 2.5,
+  bleed: 9, infect: 3, poison: 4.5, infectAfter: 7, sprainHours: 30, poisonHours: 12, sleepRate: 30,
+};
+export const MOVE = { walk: 3.4, run: 5.7, swim: 1.5, wade: 0.7, sprain: 0.6, exhausted: 0.72, turn: 12 };
+export const SIGHT = { base: 66, night: 0.6, fog: 0.5, storm: 0.7, perMetreUp: 0.55, max: 150, cell: 8 };
+export const NEW_KIT: [string, number][] = [['bottle', 1], ['bandage', 1], ['can', 1]];
+
+/** Fighting. `ready` is the wind-up before a bite and `free` the untouchable part of a roll, in seconds. */
+export const FIGHT = {
+  breath: 100, light: 9, heavy: 26, roll: 24, refill: 24, refillAfter: 0.7, heavyHurt: 1.8, sneakHurt: 2, critHurt: 1.7, crit: 0.08,
+  ready: 0.6, rest: 1.5, free: 0.5, rollGap: 0.75, stagger: { light: 0.25, heavy: 1, club: 1.4 }, guardMax: 0.6,
+  threatPerDay: 0.02, threatMax: 0.5, circle: 5.5, bleedPerSec: 0.9, bleedSecs: 14, bloodEvery: 2.6,
+  arrow: { speed: 34, range: 42, keep: 0.7, hold: 24 }, spikes: { hurt: 14, r: 1.4, uses: 14 },
+};
+/** Lairs: the place, its lord, and the hours until another takes it. */
+export const LAIRS: { at: string; mob: string }[] = [{ at: 'den', mob: 'old_bear' }, { at: 'icecave', mob: 'white_wolf' }, { at: 'stilt', mob: 'old_croc' }];
+export const LAIR = { again: 192, near: 85, out: 16 };
+
+/** Fishing: seconds to a bite, seconds to answer it, and what may be on the hook [item, weight, min, max]. */
+export const FISHING = { wait: [4, 11] as [number, number], answer: 1.5, bait: 0.5, snag: 0.12, of: [['fish', 62, 1, 1], ['fish', 14, 2, 2], ['snapper', 9, 1, 1], ['seaweed', 7, 1, 3], ['bottle', 4, 1, 1], ['letter', 2, 1, 1], ['pearl', 1.4, 1, 1], ['boots', 0.8, 1, 1]] as [string, number, number, number][], rare: ['snapper', 'letter', 'pearl'] };
+
+/** Crops: hours to ripen with water, the coldest it grows at, and what a tended plot gives. */
+export interface Crop { name: string; seed: string; hours: number; coldest: number; gives: Yield[] }
+export const CROPS: Record<string, Crop> = {
+  potato: { name: '감자', seed: 'potato', hours: 60, coldest: 3, gives: [['potato', 5, 8]] },
+  barley: { name: '보리', seed: 'seed_b', hours: 80, coldest: 1, gives: [['barley', 9, 14], ['seed_b', 1, 3]] },
+  pumpkin: { name: '호박', seed: 'seed_p', hours: 100, coldest: 8, gives: [['pumpkin', 2, 3], ['seed_p', 1, 2]] },
+};
+export const FARM = { perWater: 20, holds: 40, rain: 6, compost: 1.6, nibble: 0.012, scare: 16 };
+
+/** Doing a thing makes you better at it. `xp` is what each level needs. */
+export const SKILLS = { wood: '벌목', mine: '채굴', forage: '채집', hunt: '사냥', fish: '낚시', cook: '요리', craft: '손재주', farm: '농사' } as const;
+export type Skill = keyof typeof SKILLS;
+export const SKILL = { xp: [15, 45, 100, 190, 320], faster: 0.07, more: 0.08 };
+export const LUCK = { most: 0.25, fine: 0.08, perCraft: 0.04, superb: 0.25, quality: [1, 1.15, 1.3], lasts: [1, 1.4, 1.9] };
+
+/** Things that happen by themselves. `bad` ones wait for day three and are heard before they are seen. */
+export interface Happening { say: string; icon: string; weight: number; bad?: boolean; from?: number; night?: boolean }
+export const EVENTS: Record<string, Happening> = {
+  boat: { say: '바닷가에 구명정이 떠밀려 왔어요', icon: 'boat', weight: 3 },
+  shoal: { say: '물고기 떼가 해안으로 몰려왔어요', icon: 'fish', weight: 2.5 },
+  meteor: { say: '하늘에서 빛이 떨어졌어요', icon: 'star', weight: 1.6, night: true },
+  deer: { say: '다친 사슴이 가까이에 있어요. 핏자국을 찾아봐요', icon: 'bleed', weight: 2 },
+  crabs: { say: '게 떼가 뭍으로 올라오고 있어요', icon: 'crab', weight: 2 },
+  fox: { say: '여우가 짐 냄새를 맡고 다가와요', icon: 'fox', weight: 2, from: 2 },
+  wolves: { say: '늑대 울음이 점점 가까워져요. 불가로 가요', icon: 'wolf', weight: 2.4, bad: true, night: true, from: 3 },
+  bear: { say: '고기 냄새를 맡은 곰이 다가와요', icon: 'bear', weight: 1.3, bad: true, from: 5 },
+};
+export const EVENT = { every: [9, 17] as [number, number], first: 6, near: 55, far: 90, stays: 30, shoal: 6 };
+
+/** The ferryman. Hours between visits, how long the boat stays, and how the price eases with trust. */
+export const TRADER = { first: 50, every: [60, 84] as [number, number], stays: 20, signal: 5, price: 1.35, least: 1.05, perDeal: 0.03, wants: 2, slots: 12, reach: 4.5, arrives: [7, 11] as [number, number],
+  stock: [['nails', 4, 10, 24], ['iron', 3, 1, 3], ['cloth', 4, 3, 8], ['salt', 4, 3, 8], ['seed_b', 3, 6, 12], ['seed_p', 3, 3, 6], ['potato', 3, 5, 10], ['bread', 3, 2, 5], ['can', 3, 2, 4], ['bandage', 3, 2, 5], ['tea', 2, 1, 2], ['lighter', 1.2, 1, 1], ['striker', 2, 1, 1], ['lantern', 1.2, 1, 1], ['iron_arrow', 2.5, 6, 12], ['iron_knife', 1, 1, 1], ['iron_axe', 0.8, 1, 1], ['iron_spear', 0.8, 1, 1], ['coat', 1, 1, 1], ['boots', 1, 1, 1], ['wool_hat', 1.5, 1, 1], ['clover', 0.5, 1, 1], ['letter', 1.5, 1, 1], ['star', 0.4, 1, 1], ['frame', 1, 1, 1], ['bottle', 2, 2, 4]] as [string, number, number, number][],
+  asks: ['pearl', 'fur', 'leather', 'jerky', 'obsidian', 'feather', 'herb', 'iron', 'snapper', 'bread', 'pumpkin', 'coconut', 'resin', 'bone'] };
+/** What a thing is worth in a trade. */
+export const WORTH: Record<string, number> = {
+  stick: 0.3, log: 2, stone: 0.4, flint: 1, fibre: 0.2, resin: 1.5, clay: 1, shell: 0.5, feather: 0.8, coal: 2, ore: 3, obsidian: 5, charcoal: 0.8, salt: 2, compost: 1.5,
+  pearl: 18, clover: 40, letter: 14, star: 50, white_pelt: 90, claw: 90, scale: 90, charm: 120, seed_b: 0.8, seed_p: 2,
+  cloth: 3, sail: 9, nails: 0.6, scrap: 3, rope: 1.5, plank: 1.5, iron: 12, hide: 4, leather: 8, fur: 12, gut: 2, bone: 1, fat: 3,
+  berry: 0.4, mushroom: 0.6, mushroom_c: 1, coconut: 2, seaweed: 0.3, egg: 1.2, egg_c: 2, crab: 1.5, crab_c: 3, fish: 2.5, fish_c: 4, meat: 3, meat_c: 5, jerky: 4, can: 6, soup: 8, snapper: 8, snapper_c: 11,
+  potato: 1, potato_c: 2, barley: 0.6, bread: 4, pumpkin: 5, porridge: 8, stew: 12, pine_tea: 5, bottle: 3, water_s: 3, water_d: 3, water: 4,
+  herb: 1.5, moss: 0.8, bandage: 2, dressing: 4, splint: 4, tea: 7, knife: 3, axe: 4, pick: 4, spear: 4, bow: 10, arrow: 1, iron_arrow: 3, club: 3, shovel: 4, bait: 0.4, rod: 5, drill: 2, striker: 9, lighter: 16, torch: 2.5, lantern: 20,
+  iron_knife: 24, iron_axe: 34, iron_pick: 42, iron_spear: 36, glass_spear: 16, star_axe: 130, star_spear: 130, frame: 14, palm_hat: 3, wool_hat: 9, fur_hat: 24, shirt: 2, raincoat: 24, coat: 40, fur_coat: 75, scale_vest: 130, white_cloak: 140, trousers: 2, hide_trousers: 32, boots: 10, fur_boots: 36,
+};
+/** Friends working side by side finish sooner. */
+export const TOGETHER = { near: 4, faster: 0.65, mobHp: 0.35 };
+
+/** Things worth having done. The number is how often; each gives a little for good. */
+export const DEEDS: Record<string, { name: string; icon: string; n: number }> = {
+  fire: { name: '첫 불을 지폈다', icon: 'fire', n: 1 }, days: { name: '일곱 밤을 넘겼다', icon: 'moon', n: 7 }, regions: { name: '일곱 지역을 모두 밟았다', icon: 'map', n: 7 }, dog: { name: '개와 친구가 되었다', icon: 'dog', n: 1 },
+  fish: { name: '물고기 스무 마리를 낚았다', icon: 'fish', n: 20 }, hunt: { name: '짐승 열다섯을 잡았다', icon: 'spear', n: 15 }, lords: { name: '세 우두머리를 쓰러뜨렸다', icon: 'claw', n: 3 }, dig: { name: '묻힌 상자 셋을 파냈다', icon: 'shovel', n: 3 },
+  crop: { name: '밭에서 다섯 번 거두었다', icon: 'potato', n: 5 }, deal: { name: '뱃사공과 다섯 번 거래했다', icon: 'pearl', n: 5 }, house: { name: '내 집을 지었다', icon: 'house', n: 1 }, star: { name: '별쇠로 만든 것을 들었다', icon: 'star', n: 1 },
+};
+/** Kilograms and share of breath each finished deed adds. */
+export const DEED = { carry: 0.8, breath: 2 };

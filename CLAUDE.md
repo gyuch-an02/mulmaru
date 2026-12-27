@@ -5,20 +5,23 @@ Each agent owns a specific domain, enforcing separation of concerns and quality.
 
 ## Technology Stack
 
-- **Engine**: [CHOOSE: Web / Godot 4 / Unity / Unreal Engine 5]
-- **Language**: [CHOOSE: TypeScript / GDScript / C# / C++ / Blueprint]
+- **Engine**: Web (Vite 8.3.8, TypeScript 7.0.2, three.js 0.186.1 with WebGPU and TSL)
+- **Language**: TypeScript
 - **Version Control**: Git with trunk-based development
-- **Build System**: [SPECIFY after choosing engine]
-- **Asset Pipeline**: [SPECIFY after choosing engine]
+- **Build System**: Vite: `npm run dev` to play and host co-op, `npm run build` for `dist/`
+- **Asset Pipeline**: people come from `tools/hero/` (Blender and MPFB, see its `make.sh`) as
+  `assets/models/hero.glb`, animals from `tools/beasts/make.sh`; everything else is made in code. Record every file in `assets/provenance.yaml`
 
-> **Note**: Engine-specialist agents exist for Godot, Unity, and Unreal with
-> dedicated sub-specialists. Use the set matching your engine.
+Before finishing any feature, compare it with `design/genre-basics.md`: the player should
+never have to ask for a convention of the genre.
 
 ## Project Structure
 
 @.claude/docs/directory-structure.md
 
 ## Engine Version Reference
+
+@docs/engine-reference/web/VERSION.md
 
 <!-- ENGINE-REFERENCE-IMPORT: the line under this comment is engine-specific,
      and there is none until an engine is set. /setup-engine, the grow's record
@@ -66,6 +69,44 @@ See `docs/COLLABORATIVE-DESIGN-PRINCIPLE.md` for full protocol and examples.
 ## Coding Standards
 
 @.claude/docs/coding-standards.md
+
+## Four Working Rules
+
+The user asked for these on 2026-12-27.
+
+1. **No code on a guess.** When what to make, why, or how it should behave is unclear,
+   ask and settle the plan first. Genre conventions and small details are not unclear.
+2. **Do not just agree.** Before building, name the problems with an idea, the user's or
+   your own, and offer a better way. This is not asking permission for every step.
+3. **Passing tests is not done.** Play the change and look at the picture and the motion.
+   Say what only the user can judge by playing.
+4. **Do not repeat a mistake.** Add one line below when something is learned, and merge
+   lines that say the same.
+
+### Learned
+
+- People and animals carved from numbers in code look ugly: start from a real sculpted
+  body (MPFB). Terrain, trees, buildings and tools are fine in code.
+- Judge a body at close range and beside the concept picture before calling it good.
+- An effect that cannot be seen in the picture is not working: draw its value to check.
+- Time the first start with an empty browser profile: shaders built one after another cost
+  14 seconds here. `Stage.ahead` builds them side by side.
+
+## Look After Every Change
+
+After every change to the game that a player could see or feel, run it in the hidden
+Chrome with `tools/play.mjs`, press the keys that reach the change, then open the
+pictures with Read and look at them. Fix what looks wrong and shoot again before
+calling the change done. A run with no errors is not a look.
+
+```
+node tools/play.mjs http://localhost:5173 wait:1000 shot:before hold:KeyW:800 shot:after fps
+```
+
+- `node tools/play.mjs --help` lists the steps. Working pictures go to `.scratch/shots/`
+  (ignored by git); evidence for a story goes to `production/qa/evidence/` with `--out`.
+- Exit code 1 means the page had errors: fix them, do not explain them away.
+- Use this for the web game instead of `page-shot.sh`, which cannot act between pictures.
 
 ## Context Management
 

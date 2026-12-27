@@ -1,0 +1,32 @@
+// Sky, tide and air temperature as pure functions of the seed and the hour.
+import { SEASON, TIDE } from './data.ts';
+import type { Land } from './land.ts';
+import { clamp, hash, lerp, rng, step } from './rng.ts';
+
+export type Sky = 'clear' | 'cloud' | 'rain' | 'storm' | 'fog';
+export interface Weather { kind: Sky; cloud: number; rain: number; fog: number; wind: number; chill: number }
+const LOOK: Record<Sky, Omit<Weather, 'kind'>> = { clear: { cloud: 0.12, rain: 0, fog: 0, wind: 0.25, chill: 0 }, cloud: { cloud: 0.75, rain: 0, fog: 0.05, wind: 0.4, chill: -2 }, rain: { cloud: 0.95, rain: 0.6, fog: 0.15, wind: 0.5, chill: -4 }, storm: { cloud: 1, rain: 1, fog: 0.2, wind: 1, chill: -7 }, fog: { cloud: 0.6, rain: 0, fog: 1, wind: 0.08, chill: -2 } };
+export const SPELL = 6;
+/** The day has a mood and each quarter of it draws from that mood, so days differ from one another. */
+export function skyOf(seed: number, spell: number): Sky {
+  const day = Math.floor(spell / 4), d = rng(hash(seed, day, 11))(), q = rng(hash(seed, spell, 12))();
+  // The first evening is always clear: a golden sunset is how the island says hello.
+  if (day === 0) return 'clear';
+  if (d < 0.4) return q < 0.72 ? 'clear' : q < 0.94 ? 'cloud' : 'fog';
+  if (d < 0.6) return q < 0.6 ? 'cloud' : q < 0.8 ? 'fog' : 'clear';
+  if (d < 0.86) return q < 0.5 ? 'rain' : q < 0.85 ? 'cloud' : 'fog';
+  return day < 2 ? 'rain' : q < 0.55 ? 'storm' : q < 0.85 ? 'rain' : 'cloud';
+}
+export function weatherAt(seed: number, hour: number): Weather {
+  const s = Math.floor(hour / SPELL), k = step(SPELL - 1.2, SPELL, hour - s * SPELL), a = skyOf(seed, s), b = skyOf(seed, s + 1), A = LOOK[a], B = LOOK[b], m = (f: keyof typeof A) => lerp(A[f], B[f], k);
+  return { kind: k > 0.5 ? b : a, cloud: m('cloud'), rain: m('rain'), fog: m('fog'), wind: m('wind'), chill: m('chill') };
+}
+export const seaAt = (hour: number) => Math.sin((hour / TIDE.period) * Math.PI * 2) * TIDE.height;
+export const tideIndex = (hour: number) => Math.floor(hour / TIDE.period - 0.25);
+/** 0 at night, 1 in full day, with about an hour of dusk. */
+export const daylight = (hour: number) => { const h = ((hour % 24) + 24) % 24; return step(5.2, 7, h) * (1 - step(18.6, 20.4, h)); };
+/** How deep in winter the island is, 0 to 1. */
+export const winter = (hour: number) => Math.max(0, -Math.cos((hour / 24 / SEASON.year) * Math.PI * 2));
+export function airTemp(land: Land, w: Weather, x: number, z: number, hour: number): number {
+  const c = land.climate(x, z), h = hour % 24, sun = Math.cos(((h - 14.5) / 24) * Math.PI * 2); return c.temp + sun * c.swing + w.chill - winter(hour) * SEASON.cold - clamp((land.at(x, z) - 30) / 100) * 6;
+}

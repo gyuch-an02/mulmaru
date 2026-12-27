@@ -1,0 +1,14 @@
+# 시스템 목록
+
+| 시스템 | 문서 | 코드 | 상태 |
+|---|---|---|---|
+| 몸과 생존 | survival.md | src/sim/sim.ts | 구현됨 |
+| 지역과 날씨 | regions.md | src/sim/land.ts, weather.ts | 구현됨 |
+| 물건과 만들기 | items-and-crafting.md | src/sim/data.ts, bag.ts | 구현됨 |
+| 동물과 리트리버 | wildlife.md | src/sim | 구현됨 |
+| 함께하기 | co-op.md | src/net | 구현됨, 이 PC에서만 |
+| 싸움, 사냥, 낚시 | combat.md | src/sim/sim.ts | 구현됨 |
+| 사건과 운 | events-and-luck.md | src/sim/events.ts, skills.ts | 구현됨 |
+| 밭과 거래 | farming-and-trade.md | src/sim/farm.ts, trade.ts | 구현됨 |
+| 화면과 지도 | interface.md | src/client | 구현됨 |
+| 이야기 | 없음 | 없음 | 나중에 정함 |

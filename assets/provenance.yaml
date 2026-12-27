@@ -1,0 +1,25 @@
+# Where each file in assets/ came from, one entry per file, added with it. The field names are the
+# same as a one-shot's provenance record, so a grown game's entries carry over.
+# The game imports its assets in the code, so this file never enters a build.
+# - path: assets/hit.wav      # relative to the project root
+#   origin: ai                # ai | bought | cc0 | you | outsourced | template | plugin | licensed | code | unknown
+#   tool: "what made or fetched it: the generator, or the script for code"
+#   model: "the model ID, when a model made it or an AI wrote its code"
+#   source: {vendor: "who made or sold it", product: "its name", url: "where from"}   # a download
+#   licence: {id: CC0-1.0}    # a download: the SPDX id where one exists
+#   date: 2026-01-31
+#   ships: true               # false for a file only the build uses
+#   placeholder: true         # until it is replaced, with _ph before the extension; leave the line out otherwise
+- path: assets/models/hero.glb
+  origin: cc0
+  tool: "tools/hero/make.sh (Blender 4.5.10, MPFB 2.0.18); beard, wear, pack, hats and pose are ours"
+  source: {vendor: "MakeHuman community", product: "MakeHuman system assets, shoes01 (culturalibre_hero_boots_2)", url: "https://static.makehumancommunity.org/assets/assetpacks.html"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-27
+  ships: true
+- path: assets/models/beasts/    # dog wolf deer bear boar goat rabbit seal croc crab white_wolf old_bear old_croc fox, .glb each
+  origin: ai
+  tool: "tools/beasts/make.sh (Blender 4.5.10): bodies sculpted by our code; coats painted from design/concepts/4-animals.png, our own AI picture; seal, croc and crab painted by code alone"
+  model: "claude-opus-5-6 wrote the code"
+  date: 2026-12-27
+  ships: true

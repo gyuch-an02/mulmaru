@@ -1,0 +1,110 @@
+// Camera, light, sky, weather in the air, and the finishing pass with the cloud that covers unexplored land.
+import { ao } from 'three/addons/tsl/display/GTAONode.js';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
+import { SIGHT } from '../../sim/data.ts';
+import { SIZE } from '../../sim/land.ts';
+import { clamp, lerp, step } from '../../sim/rng.ts';
+import { daylight, winter, type Weather } from '../../sim/weather.ts';
+import { G, T, THREE, vec, fractal, noise } from './shape.ts';
+
+export const ZOOM = { min: 20, max: 150, start: 28 };
+const CELLS = SIZE / SIGHT.cell;
+/** Ground mist: how high the layer stands and how far the view is followed through it, in metres; steps along the way; how thick. */
+const MIST = { height: 8, reach: 45, steps: 5, thick: 0.24 };
+/** Focus: where the softness starts and is full, in camera distances past the player; its radius as a share of the picture's height; samples. */
+const FOCUS = { from: 0.1, to: 0.8, size: 0.0085, taps: 18 };
+
+/** Reads a texture smoothly through a cubic B-spline, the same curve the land uses for its height. */
+export function spline(tex: THREE.Texture, at: any, n: number): any {
+  const p = at.mul(n).sub(0.5), i = p.floor(), f = p.sub(i), g = f.oneMinus(), w0 = g.mul(g).mul(g).div(6), w1 = f.mul(f).mul(f.mul(3).sub(6)).add(4).div(6), w3 = f.mul(f).mul(f).div(6), w2 = T.vec2(1).sub(w0).sub(w1).sub(w3), s0 = w0.add(w1), s1 = w2.add(w3), a = i.sub(0.5).add(w1.div(s0)).div(n), b = i.add(1.5).add(w3.div(s1)).div(n), t = T.texture(tex);
+  return T.mix(T.mix(t.sample(b), t.sample(T.vec2(a.x, b.y)), s0.x), T.mix(t.sample(T.vec2(b.x, a.y)), t.sample(a), s0.x), s0.y);
+}
+
+/** Light through the day: a low warm sun over cool, greyed air. The evening keeps its gold. */
+const KEYS: [hour: number, sun: string, power: number, sky: string, ground: string, fill: number, haze: string][] = [
+  [0, '#8fa8e0', 0.95, '#48608f', '#2a3346', 1.05, '#1b2636'], [4.8, '#8fa8e0', 0.85, '#566f9c', '#2d3647', 1.05, '#293647'], [6.2, '#ffc096', 3.4, '#93a4bd', '#5d5550', 1.2, '#c4b0a2'], [8, '#ffdcb4', 4.2, '#9bb0c6', '#55503f', 1.75, '#a3b0ba'], [12.5, '#ffe6c6', 4.6, '#a3b6c9', '#5a5543', 1.9, '#a8b4bc'], [16.5, '#ffd5a2', 4.5, '#9fb3c8', '#584f3f', 1.75, '#abb2b4'], [18.7, '#ffb878', 4.4, '#a4abc4', '#7a6555', 1.8, '#dcb08a'], [19.5, '#ff9468', 2.3, '#8088b0', '#51495f', 1.3, '#a87a80'], [20.3, '#a9a6e0', 0.85, '#56648f', '#2c2d40', 0.85, '#3b3e54'], [24, '#8fa8e0', 0.95, '#48608f', '#2a3346', 1.05, '#1b2636'],
+];
+
+export class Stage {
+  /** True while a check steps the game without drawing it. */ blind = false;
+  renderer: THREE.WebGPURenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(28, 1, 1, 900); sun = new THREE.DirectionalLight('#fff', 3); hemi = new THREE.HemisphereLight('#fff', '#888', 1);
+  zoom = ZOOM.start; goal = ZOOM.start; turn = 0; turnGoal = 0; focus = vec(0, 0, 0); cover: Uint8Array; private coverNow: Float32Array; private coverTex: THREE.DataTexture; private coverMoving = false;
+  private pipe!: THREE.RenderPipeline; private haze = T.uniform(new THREE.Color()); private hazeFrom = T.uniform(90); private hazeTo = T.uniform(260); private hazeMax = T.uniform(0.5); private mist = T.uniform(0); private grade = T.uniform(new THREE.Color('#fff')); private sat = T.uniform(1.06); private cloudLit = T.uniform(1); private danger = T.uniform(0); private cold = T.uniform(0); private rains: THREE.Mesh; private snows: THREE.Mesh; private motes: THREE.Mesh; private moteI = T.uniform(0); /** Drifting seeds in the low light, 0 to 1. */ seeds = 0; private rainI = T.uniform(0); private snowI = T.uniform(0); private box = T.uniform(40); private flash = 0; private shaft = T.uniform(0); private shaftDir = T.uniform(new THREE.Vector2(-1, 0.4)); private shaftTint = T.uniform(new THREE.Color()); private tint = new THREE.Color('#fff'); shake = 0; low = false; /** Degrees above the horizon for a scene seen from low down; 0 leaves it to the zoom. */ pitch = 0; private tilt = 42; private zen = T.uniform(new THREE.Color()); private sunAt = T.uniform(new THREE.Vector3(0, 0.1, -1)); private glare = T.uniform(0); private lowCam = T.uniform(0); private zoomU = T.uniform(28);
+  constructor(canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.sun.castShadow = true; this.sun.shadow.mapSize.set(3072, 3072); this.sun.shadow.bias = -0.0005; this.sun.shadow.normalBias = 0.08; this.sun.shadow.radius = 2.5; Object.assign(this.sun.shadow.camera, { near: 1, far: 420 }); this.scene.add(this.sun, this.sun.target, this.hemi);
+    this.cover = new Uint8Array(CELLS * CELLS); this.coverNow = new Float32Array(CELLS * CELLS); this.coverTex = new THREE.DataTexture(new Uint8Array(CELLS * CELLS), CELLS, CELLS, THREE.RedFormat); this.coverTex.magFilter = this.coverTex.minFilter = THREE.LinearFilter; this.coverTex.needsUpdate = true;
+    this.rains = this.drops(2600, 0.022, 1.1, vec(-2.5, -26, 1), '#cfe0ee', this.rainI.mul(0.42), 0); this.snows = this.drops(3200, 0.1, 0.1, vec(-1.6, -2.6, 0.7), '#ffffff', this.snowI.mul(0.9), 0.6); this.motes = this.drops(700, 0.085, 0.085, vec(-1.1, 0.05, 0.25), '#ffe9b0', this.moteI.mul(0.85), 0.9); this.scene.children.forEach((o) => this.own.add(o));
+  }
+  async start() { await this.renderer.init(); this.resize(); addEventListener('resize', () => this.resize()); this.finish(); }
+  /** The height of the land, so the view can climb over a hill that stands before the player. */
+  hill: ((x: number, z: number) => number) | null = null;
+  /** Degrees the eye must rise for the ground not to hide the player. */
+  private clearOf(): number { if (!this.hill || this.pitch) return 0; const f = this.focus, n = 16, far = Math.min(this.zoom, 70); let up = 0; for (let i = 1; i <= n; i++) { const d = (far * i) / n; up = Math.max(up, Math.atan2(this.hill(f.x + Math.sin(this.turn) * d, f.z + Math.cos(this.turn) * d) + 0.7 - f.y, d)); } return up > 0.1 ? Math.min(74, up * 57.3 + 7) : 0; }
+  resize() { this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.low ? 0.75 : 1.25)); this.renderer.setSize(innerWidth, innerHeight); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); }
+
+  /** Covers everything again, for another island. */
+  forget() { this.cover.fill(0); this.coverNow.fill(0); (this.coverTex.image.data as Uint8Array).fill(0); this.coverTex.needsUpdate = true; }
+  private own = new Set<THREE.Object3D>();
+  /** Takes the island away and keeps the sky. */
+  clear() { for (const o of [...this.scene.children]) if (!this.own.has(o)) this.scene.remove(o); }
+  /** Goes through a picture without drawing it, so the graphics card builds all its shaders at once, side by side, instead of one after another. three.js's own compileAsync waits for each in turn and skips shadows. */
+  private async ahead(picture: () => void) {
+    const b = this.renderer.backend as unknown as { isWebGPUBackend?: boolean; draw?: unknown; pipelineUtils: { createRenderPipeline?: unknown } }; if (!b.isWebGPUBackend) return; const u = b.pipelineUtils, make = u.createRenderPipeline as (o: unknown, wait: Promise<void>[]) => void, wait: Promise<void>[] = [];
+    u.createRenderPipeline = (o: unknown) => make.call(u, o, wait); b.draw = () => {}; try { picture(); } finally { delete u.createRenderPipeline; delete b.draw; } await Promise.all(wait);
+  }
+  /** Draws one of everything behind the loading picture, so nothing has to be prepared during play. */
+  async warm(eye: THREE.Vector3) { const undo: (() => void)[] = []; this.scene.traverse((o) => { const v = o.visible, m = o as THREE.Mesh, g = m.geometry as THREE.InstancedBufferGeometry | undefined; if (o.userData.idle) return; if (g?.isInstancedBufferGeometry && g.instanceCount === 0) { g.instanceCount = 1; undo.push(() => { g.instanceCount = 0; }); } o.visible = true; undo.push(() => { o.visible = v; }); }); await this.ahead(() => this.draw(0, 0.016, eye)); this.draw(0, 0.016, eye); await (this.renderer.backend as unknown as { device?: GPUDevice }).device?.queue.onSubmittedWorkDone(); undo.reverse().forEach((f) => f()); }
+  /** Marks cells as explored; the cloud then drifts off them. `at once` for a loaded game. */
+  reveal(cells: Iterable<number>, atOnce = false) { for (const c of cells) { this.cover[c] = 1; if (atOnce) this.coverNow[c] = 1; } this.coverMoving = true; }
+  private drops(n: number, w: number, l: number, v: THREE.Vector3, tint: string, alpha: any, drift: number): THREE.Mesh {
+    const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.setIndex(q.index); g.setAttribute('position', q.attributes.position!); g.setAttribute('uv', q.attributes.uv!); g.instanceCount = n; const off = new Float32Array(n * 4); for (let i = 0; i < off.length; i++) off[i] = Math.random(); g.setAttribute('off', new THREE.InstancedBufferAttribute(off, 4));
+    const o = T.attribute('off', 'vec4'), B = T.vec3(this.box, this.box.mul(0.6), this.box), base = G.hero.add(T.vec3(0, this.box.mul(0.22), 0)), vel = T.vec3(v.x, v.y, v.z), c = T.fract(o.xyz.add(vel.mul(G.time).div(B)).sub(base.div(B))).sub(0.5).mul(B).add(base), wob = T.vec3(T.sin(G.time.add(o.w.mul(40))), 0, T.cos(G.time.mul(0.8).add(o.w.mul(60)))).mul(drift), m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    const side = T.cross(T.normalize(G.eye.sub(G.hero)), T.vec3(0, 1, 0)).normalize(), long = l > w ? T.vec3(...v.clone().normalize().toArray()) : T.cross(side, T.normalize(G.eye.sub(G.hero))), k = this.box.div(40).mul(o.w.mul(0.7).add(0.65)); m.positionNode = c.add(wob).add(side.mul(T.positionGeometry.x.mul(w).mul(k))).add(long.mul(T.positionGeometry.y.mul(l).mul(l > w ? 1 : k))); m.colorNode = T.color(tint).mul(this.cloudLit); const r = T.uv().sub(0.5).length().mul(2); m.opacityNode = (l > w ? T.smoothstep(0, 0.4, T.uv().y) : T.smoothstep(1, 0.4, r)).mul(alpha); const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 6; mesh.visible = false; this.scene.add(mesh); return mesh;
+  }
+
+  private finish() {
+    this.pipe = new THREE.RenderPipeline(this.renderer); const sp = T.pass(this.scene, this.camera), col = sp.getTextureNode(), dep = sp.getTextureNode('depth'), occ: any = ao(dep, null as never, this.camera); occ.radius.value = 0.9; occ.thickness.value = 1.2; occ.distanceExponent.value = 1.3; occ.resolutionScale = 0.5;
+    const uv = T.screenUV, inv = T.uniform(this.camera.projectionMatrixInverse), wm = T.uniform(this.camera.matrixWorld), world = wm.mul(T.vec4(T.getViewPosition(uv, dep.sample(uv).r, inv), 1)).xyz.toVar(), ray = world.sub(G.eye).normalize().toVar();
+    const air = dep.sample(uv).r.greaterThanEqual(0.99999).toVar(), toSun = ray.dot(this.sunAt).max(0).toVar(), wisp = fractal(T.vec3(ray.x.div(ray.y.abs().add(0.16)).mul(1.1).add(G.time.mul(0.006)), ray.z.div(ray.y.abs().add(0.16)).mul(3.2), 4), 4), skyC = T.mix(this.haze, this.zen, T.smoothstep(0, 0.26, ray.y)).add(this.shaftTint.mul(toSun.pow(7).mul(0.34).add(toSun.pow(60).mul(0.6)).add(T.smoothstep(0.9989, 0.9993, toSun).mul(2.6))).mul(this.glare)).add(T.mix(this.haze, this.shaftTint, toSun.pow(3).mul(this.glare)).mul(T.smoothstep(0.1, 0.6, wisp).mul(T.smoothstep(0.01, 0.12, ray.y)).mul(0.3)));
+    let c = col.sample(uv).rgb.mul(T.mix(T.float(1), occ.getTextureNode().sample(uv).r, 0.8)); 
+    // Mist lies in a shallow layer and drifts in banks: a few steps through it along the view, clear around the player.
+    const base = G.hero.y.sub(2.5), top0 = base.add(MIST.height), run = top0.sub(world.y).div(ray.y.negate().max(0.04)).clamp(0, MIST.reach).min(world.sub(G.eye).length()).toVar(), jit = T.rand(uv.add(T.fract(G.time))) as any; let bank: any = T.float(0);
+    for (let i = 0; i < MIST.steps; i++) { const p = world.sub(ray.mul(run.mul(jit.add(i).div(MIST.steps)))), wind = G.time.mul(0.035); bank = bank.add(T.smoothstep(0.3, 0.72, noise(T.vec3(p.x.mul(0.03).add(wind), p.y.mul(0.09), p.z.mul(0.03).sub(wind.mul(0.4)))).mul(0.75).add(noise(T.vec3(p.x.mul(0.11).add(wind.mul(2)), p.y.mul(0.2), p.z.mul(0.11))).mul(0.25))).mul(top0.sub(p.y).div(MIST.height).clamp(0, 1)).mul(T.smoothstep(4, 34, p.xz.sub(G.hero.xz).length()))); }
+    const low = bank.div(MIST.steps).mul(run).mul(this.mist).mul(MIST.thick).negate().exp().oneMinus(); c = T.mix(c, T.mix(this.haze, this.shaftTint.mul(1.05), toSun.pow(5).mul(this.glare).mul(0.6)), T.smoothstep(this.hazeFrom, this.hazeTo, world.sub(G.eye).length().sub(G.hero.sub(G.eye).length())).mul(this.hazeMax).add(low).clamp(0, 0.985)); c = T.mix(c, skyC, air.toFloat());
+    // The unexplored: a bank of paper-coloured cloud seen on a plane above the ground, so nothing under it shows through.
+    const at = world.xz.div(SIZE).add(0.5), top = G.eye.add(ray.mul(G.eye.y.sub(G.hero.y.add(5)).div(ray.y.negate().max(0.05)))), q = T.vec3(top.x.mul(0.021).add(G.time.mul(0.012)), G.time.mul(0.02), top.z.mul(0.021)), n = fractal(q, 4).toVar(), n2 = noise(q.mul(4.6)), seen = spline(this.coverTex, at, CELLS).r.toVar(), open = T.smoothstep(0.3, 0.72, seen.add(n.mul(0.22)).add(n2.mul(0.05))).max(air.toFloat()).toVar();
+    const edge = T.smoothstep(0.0, 0.5, open).mul(T.smoothstep(1, 0.5, open)), puff = n.mul(0.5).add(n2.mul(0.14)).add(0.52).clamp(0, 1), cloud = T.mix(T.color('#7f8587'), T.color('#c3c7c4'), puff).mul(edge.mul(0.12).add(0.94)).mul(this.cloudLit); c = T.mix(T.mix(cloud, T.mix(this.haze, this.shaftTint, toSun.pow(5).mul(this.glare).mul(0.6)), this.lowCam), c, open);
+    // Low sun: a warm veil from its side of the picture, broken into slow shafts.
+    const su = uv.sub(0.5).mul(T.vec2(1.6, -1)), along = su.dot(this.shaftDir), across = su.dot(T.vec2(this.shaftDir.y.negate(), this.shaftDir.x)), beam = noise(T.vec3(across.mul(3.4).add(along.mul(0.35)), G.time.mul(0.05), 2)).mul(0.6).add(noise(T.vec3(across.mul(9), G.time.mul(0.08), 8)).mul(0.3)).add(0.55).max(0); c = c.add(this.shaftTint.mul(T.smoothstep(-0.35, 1.1, along)).mul(beam).mul(this.shaft));
+    const glow: any = bloom(col, 0.28, 0.5, 1.15); c = c.add(glow.rgb.mul(open)); const l = T.luminance(c); c = T.mix(T.vec3(l), c, this.sat).max(0).mul(this.grade).mul(T.mix(T.color('#c9d8f4'), T.color('#ffedd2'), T.smoothstep(0.02, 0.6, l))); c = c.div(0.18).pow(1.13).mul(0.18);
+    const d = uv.sub(0.5).mul(T.vec2(1, 1.1)).length(), v = T.smoothstep(0.42, 0.95, d); c = c.mul(v.mul(0.5).oneMinus()); c = T.mix(c, T.vec3(0.35, 0.02, 0.01), T.smoothstep(0.3, 0.75, d).mul(this.danger)); const rime = noise(T.vec3(uv.x.mul(22), uv.y.mul(14), 3)).mul(0.12); c = T.mix(c, T.vec3(0.75, 0.88, 1), T.smoothstep(0.42, 0.78, d.add(rime)).mul(this.cold));
+    // Focus: sharp around the player, softer with distance and for what hangs right in front of the lens. Each pixel carries its own blur in alpha.
+    const past = world.sub(G.eye).length().sub(G.hero.sub(G.eye).length()), soft = T.max(T.smoothstep(this.zoomU.mul(FOCUS.from).add(4), this.zoomU.mul(FOCUS.to).add(14), past), T.smoothstep(0.5, 0.85, past.negate().div(G.hero.sub(G.eye).length())).mul(0.8)), sharp: any = T.convertToTexture(T.vec4(c, soft));
+    const mine = sharp.sample(uv), size = T.vec2(T.screenSize.y.div(T.screenSize.x), 1).mul(mine.a).mul(FOCUS.size), spin = jit.mul(6.283); let sum: any = mine.rgb, n0: any = T.float(1);
+    for (let i = 0; i < FOCUS.taps; i++) { const g = spin.mul(0.35).add(i * 2.39996), q = sharp.sample(uv.add(T.vec2(T.cos(g), T.sin(g)).mul(Math.sqrt((i + 0.5) / FOCUS.taps)).mul(size))), k = T.smoothstep(0, 0.25, q.a.sub(mine.a.mul(0.5)).add(0.05)); sum = sum.add(q.rgb.min(6).mul(k)); n0 = n0.add(k); }
+    c = sum.div(n0);
+    this.pipe.outputColorTransform = false; this.pipe.outputNode = T.vec4((fxaa(T.renderOutput(T.vec4(c, 1), THREE.AgXToneMapping, THREE.SRGBColorSpace) as never) as any).rgb.add((T.rand(uv.add(T.fract(G.time))) as any).sub(0.5).mul(0.02)), 1);
+  }
+
+  zap() { this.flash = 1; }
+  /** Sets the light of this hour, weather and region. */
+  sky(hour: number, w: Weather, tint: string, freezing: boolean, marsh: number, ill: { hp: number; warm: number }, dt: number) {
+    const h = ((hour % 24) + 24) % 24; let i = 0; while (KEYS[i + 1]![0] < h) i++; const A = KEYS[i]!, B = KEYS[i + 1]!, t = (h - A[0]) / (B[0] - A[0]), mixc = (a: string, b: string) => new THREE.Color(a).lerp(new THREE.Color(b), t), day = daylight(hour), k = 1 - w.cloud * 0.72; this.flash = Math.max(0, this.flash - dt * 3.2);
+    const arc = day > 0.02 ? clamp((h - 5.6) / 14.4, 0.06, 0.94) : ((h + 4) % 24) / 9.6, a = clamp(arc, 0.06, 0.94) * Math.PI, from = vec(Math.cos(a) * 0.95, Math.sin(a) * 0.46 + 0.24, 0.62).normalize(); this.sun.color.copy(mixc(A[1], B[1])).lerp(new THREE.Color('#dfe6ee'), w.cloud * 0.6); this.sun.intensity = lerp(A[2], B[2], t) * k + this.flash * 5;
+    const grey = new THREE.Color('#aebccb').multiplyScalar(0.35 + day * 0.65); this.hemi.color.copy(mixc(A[3], B[3])).lerp(grey, w.cloud * 0.5); this.hemi.groundColor.copy(mixc(A[4], B[4])); this.hemi.intensity = lerp(A[5], B[5], t) * (1 + w.cloud * 0.18) * (1 + (1 - day) * 0.5) + this.flash * 2;
+    const low = Math.max(Math.exp(-(((h - 18.6) / 1.1) ** 2)), Math.exp(-(((h - 6.5) / 0.9) ** 2)) * 0.8); this.shaft.value = low * (1 - w.cloud) * (1 - w.rain) * 0.4; this.shaftTint.value.set('#ffb066'); { const yaw = Math.atan2(from.x, from.z) - this.turn; this.shaftDir.value.set(Math.sin(yaw), 0.42).normalize(); }
+    const reach = clamp(this.zoom * 0.95, 26, 125), px = (reach * 2) / this.sun.shadow.mapSize.x, s = this.sun.shadow.camera; s.left = -reach; s.right = reach; s.top = reach; s.bottom = -reach; s.updateProjectionMatrix();
+    const f = this.focus.clone().addScaledVector(vec(-Math.sin(this.turn), 0, -Math.cos(this.turn)), reach * 0.22), sunAt = vec(from.x, lerp(0.42, 0.05, low), -Math.abs(from.z) * (h > 12 ? -1 : 1)).normalize(), right = vec(0, 1, 0).cross(from).normalize(), up = from.clone().cross(right), snap = (v: number) => Math.round(v / px) * px, u = snap(f.dot(right)), v = snap(f.dot(up)), o = right.multiplyScalar(u).add(up.multiplyScalar(v)).add(from.clone().multiplyScalar(f.dot(from))); this.sun.target.position.copy(o); this.sun.position.copy(o).addScaledVector(from, 200);
+    this.haze.value.copy(mixc(A[6], B[6])).lerp(grey, w.cloud * 0.55); const fog = Math.max(w.fog, marsh * 0.35); this.hazeFrom.value = lerp(0, -6, fog); this.hazeTo.value = lerp(this.zoom * 0.75 + 26, 46, Math.max(fog, w.rain * 0.4)); this.hazeMax.value = lerp(0.74, 0.92, fog); this.zen.value.copy(mixc(A[3], B[3])).lerp(grey, w.cloud * 0.7).multiplyScalar(lerp(0.35, 0.8, day)); this.glare.value = day * (1 - w.cloud); this.sunAt.value.copy(sunAt); { const lowCam = step(22, 12, this.tilt); this.lowCam.value = lowCam; this.hazeFrom.value = lerp(this.hazeFrom.value, 34, lowCam); this.hazeTo.value = lerp(this.hazeTo.value, 210, lowCam); this.hazeMax.value = lerp(this.hazeMax.value, 1, lowCam); } this.zoomU.value = this.zoom; const dawn = Math.exp(-(((h - 6.4) / 1.5) ** 2)); this.mist.value = Math.max(0.12 + low * 0.14 + dawn * 0.3, marsh * 0.42, w.fog * 0.5); this.tint.lerp(new THREE.Color(tint), Math.min(1, dt * 0.8)); this.grade.value.copy(this.tint); this.sat.value = lerp(1.1, 0.88, w.cloud) + low * 0.45 * (1 - w.cloud); this.cloudLit.value = 0.16 + day * 0.84; this.scene.background = this.haze.value;
+    G.snow.value = Math.min(1, Math.max(0, (winter(hour) - 0.12) / 0.5)); const snow = freezing ? 1 : 0, near = (n: any, to: number) => { n.value += (to - n.value) * Math.min(1, dt); }; near(this.rainI, w.rain * (1 - snow)); near(this.snowI, w.rain * snow); this.rains.visible = this.rainI.value > 0.02; this.snows.visible = this.snowI.value > 0.02; this.box.value = clamp(this.zoom * 1.1, 26, 110); near(this.moteI, this.seeds * (1 - w.rain)); this.motes.visible = this.moteI.value > 0.02; near(this.danger, ill.hp < 30 ? (1 - ill.hp / 30) * 0.55 : 0); near(this.cold, ill.warm < 25 ? (1 - ill.warm / 25) * 0.7 : 0); near(G.wet, snow ? 0 : clamp(w.rain * 1.4)); near(G.wind, 0.22 + w.wind * 0.75); G.night.value = 1 - day; this.renderer.toneMappingExposure = 1.5;
+  }
+  /** Frames the player and draws. */
+  draw(time: number, dt: number, hero: THREE.Vector3) {
+    if (this.coverMoving) { const d = this.coverTex.image.data as Uint8Array; this.coverMoving = false; for (let i = 0; i < this.cover.length; i++) if (this.cover[i] && this.coverNow[i]! < 1) { this.coverNow[i] = Math.min(1, this.coverNow[i]! + dt * 0.9); d[i] = this.coverNow[i]! * 255; if (this.coverNow[i]! < 1) this.coverMoving = true; } else if (this.coverNow[i] === 1) d[i] = 255; this.coverTex.needsUpdate = true; }
+    this.zoom += (this.goal - this.zoom) * Math.min(1, dt * 7); const dt2 = this.turnGoal - this.turn; this.turn += dt2 * Math.min(1, dt * 8); this.focus.lerp(vec(hero.x, hero.y + 1, hero.z), Math.min(1, dt * 9)); if (this.focus.distanceTo(hero) > 25) this.focus.copy(hero);
+    const t = step(ZOOM.min, ZOOM.max, this.zoom), aim = Math.max(this.pitch || lerp(24, 50, t), this.clearOf()), e = (this.tilt += (aim - this.tilt) * Math.min(1, dt * (aim > this.tilt ? 3 : 1.6))) * Math.PI / 180, c = this.camera, j = this.shake; this.shake = Math.max(0, j - dt * 2.4); c.position.set(this.focus.x + Math.sin(this.turn) * Math.cos(e) * this.zoom, this.focus.y + Math.sin(e) * this.zoom, this.focus.z + Math.cos(this.turn) * Math.cos(e) * this.zoom); c.lookAt(this.focus); if (j > 0) { c.position.x += (Math.random() - 0.5) * j * 0.5; c.position.y += (Math.random() - 0.5) * j * 0.5; } c.near = Math.max(1, this.zoom * 0.08); c.far = this.zoom * 3 + 220; c.updateProjectionMatrix(); c.updateMatrixWorld();
+    G.time.value = time; G.eye.value.copy(c.position); G.hero.value.set(hero.x, hero.y + 1, hero.z); if (!this.blind) this.pipe.render();
+  }
+}
