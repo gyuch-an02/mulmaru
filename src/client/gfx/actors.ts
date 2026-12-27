@@ -30,12 +30,7 @@ const CORD = new THREE.CylinderGeometry(0.0014, 0.0014, 1, 4).translate(0, 0.5, 
 const held = new Map<string, THREE.Object3D | null>();
 /** What a person carries in the hand, as seen from outside. Held along -y from the palm, business end forward. */
 export function inHand(k: string): THREE.Object3D | null {
-  if (held.has(k)) return held.get(k)?.clone() ?? null; const b = new Build(2); let any = true;
-  if (k === 'pistol') { b.limb([[0, -0.075, -0.045], [0, 0.01, -0.005]], 0.019, 0.018, '#4a3426', { sides: 8, seg: 2 }).box(0.026, 0.034, 0.2, '#524d45', { p: [0, 0.035, 0.065], round: 0.006 }).box(0.022, 0.016, 0.12, '#403c36', { p: [0, 0.014, 0.05], round: 0.004 }).limb([[0, 0.038, 0.16], [0, 0.038, 0.185]], 0.009, 0.009, '#222426', { seg: 1, sides: 8 }).add(new THREE.TorusGeometry(0.018, 0.003, 5, 12), '#35383a', { p: [0, -0.005, 0.035], r: [0, Math.PI / 2, 0] }).box(0.004, 0.009, 0.008, '#2a2723', { p: [0, 0.056, 0.155] }); for (const x of [-0.007, 0.007]) b.box(0.005, 0.009, 0.007, '#2a2723', { p: [x, 0.056, -0.025] }); }
-  else if (k === 'rifle') { // A break-action hunting rifle: walnut stock worn pale at the grip, a long dull barrel, a strip of cloth round the wrist.
-    const wood = '#6b4429'; b.limb([[0, -0.115, -0.4], [0, -0.085, -0.24], [0, -0.03, -0.08], [0, -0.012, 0.03]], 0.047, 0.026, wood, { sides: 9, seg: 5 }); b.box(0.036, 0.135, 0.03, '#2d2320', { p: [0, -0.12, -0.415], round: 0.008 }); b.box(0.042, 0.066, 0.17, '#5a554c', { p: [0, 0.008, 0.1], round: 0.012 }); b.limb([[0, -0.02, 0.18], [0, -0.012, 0.52]], 0.026, 0.02, wood, { sides: 8, seg: 1 });
-    b.limb([[0, 0.02, 0.15], [0, 0.02, 0.98]], 0.0155, 0.012, '#4a463f', { sides: 10, seg: 1 }); b.box(0.006, 0.02, 0.016, '#2b2d2f', { p: [0, 0.04, 0.96] }); for (const x of [-0.009, 0.009]) b.box(0.007, 0.016, 0.012, '#2e2b27', { p: [x, 0.046, 0.2] }); b.add(new THREE.TorusGeometry(0.03, 0.004, 5, 14), '#3d4043', { p: [0, -0.038, 0.055], r: [0, Math.PI / 2, 0], s: [1, 0.8, 1] }); b.limb([[0, -0.02, 0.05], [0, -0.05, 0.06]], 0.004, 0.003, '#2b2d2f', { seg: 1, sides: 4 }); for (const z of [-0.12, -0.1, -0.08]) b.add(new THREE.TorusGeometry(0.036, 0.007, 5, 11), '#a3957a', { p: [0, -0.035, z] }); }
-  else any = tool(b, k);
+  if (held.has(k)) return held.get(k)?.clone() ?? null; const b = new Build(2), any = tool(b, k);
   const m = any ? lump(b) : null; held.set(k, m); return m?.clone() ?? null;
 }
 

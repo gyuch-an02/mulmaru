@@ -64,7 +64,7 @@ const OWN = new Set(['eat', 'drink', 'treat', 'read', 'make', 'cook', 'reload'])
 const AIM = { in: 0.32, out: 0.42, turn: 0.0021, up: 1.1, down: 1, pick: 0.09, eye: FIGHT.eye, low: 1.15, kick: 0.05 };
 /** Where the weapon lies from the eye, to the left, up and ahead: held ready, and brought up to aim; and where the left hand takes it, from the grip. */
 type Spot = [number, number, number];
-const READY: Record<string, { ready: Spot; aimed: Spot; left: Spot }> = { rifle: { ready: [-0.1, -0.2, 0.3], aimed: [0, -0.062, 0.3], left: [0, -0.02, 0.32] }, pistol: { ready: [-0.1, -0.24, 0.4], aimed: [0, -0.068, 0.46], left: [0.03, -0.05, -0.02] }, bow: { ready: [-0.2, -0.22, 0.42], aimed: [-0.09, -0.07, 0.45], left: [0, 0, -0.08] } };
+const READY: Record<string, { ready: Spot; aimed: Spot; left: Spot }> = { rifle: { ready: [-0.1, -0.2, 0.3], aimed: [0, -0.0525, 0.3], left: [0, -0.02, 0.32] }, pistol: { ready: [-0.1, -0.24, 0.4], aimed: [0, -0.0605, 0.46], left: [0.03, -0.05, -0.02] }, bow: { ready: [-0.2, -0.22, 0.42], aimed: [-0.09, -0.07, 0.45], left: [0, 0, -0.08] } };
 /** The picture for an animal someone points at, where it has one. */
 const PINGED: Record<string, string> = { wolf: 'wolf', white_wolf: 'wolf', bear: 'bear', old_bear: 'bear', fox: 'fox', crab: 'crab', fire: 'fire' };
 /** Thrown back by a charge. */
