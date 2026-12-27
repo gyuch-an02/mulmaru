@@ -21,7 +21,7 @@ export function savedGame(): { day: number; diff: string; seed: number; lay: num
 
 export function playAlone(diff: string | null, hear: Hear, seed = Math.floor(Math.random() * 2 ** 31), made?: Made): Link {
   const world = diff === null ? World.load(localStorage.getItem(SAVE)!) : new World(seed, diff), room = new Room(world); let on = true, then = performance.now();
-  const keep = () => { if ([...world.players.values()].some((p) => p.over)) { localStorage.removeItem(SAVE); return; } try { localStorage.setItem(SAVE, world.save()); } catch (e) { console.warn('저장 실패', e); } };
+  const keep = () => { if ([...world.players.values()].some((p) => p.over)) { localStorage.removeItem(SAVE); return; } try { localStorage.setItem(SAVE, world.save()); } catch (e) { console.warn('저장하지 못했습니다', e); } };
   const got = room.enter('solo', '나', (t) => { if (on) hear(JSON.parse(t) as Event); }, made), id = 'id' in got ? got.id : '';
   const beat = setInterval(() => { const now = performance.now(), dt = (now - then) / 1000; then = now; room.tick(dt); }, TICK_MS), save = setInterval(keep, SAVE_MS); addEventListener('pagehide', keep);
   const link: Link & { world: World } = { solo: true, room: '', world, send: (m) => { if (on && !room.paused) room.hear(id, m); }, pause: (p) => { room.paused = p; if (p) keep(); }, close: () => { on = false; clearInterval(beat); clearInterval(save); removeEventListener('pagehide', keep); keep(); } }; return link;
