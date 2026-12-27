@@ -116,6 +116,7 @@ The user asked for these on 2026-12-27.
 - What `hello` creates must be cleared on a reconnect, or it is there twice (two maps).
 - Water is drawn only where its bank holds it (`Land.settle`), and houses stand on ground that `Land.level` made flat: ask `land.at`, never add a height of your own.
 - `landOf` is shared by every world: change ground only on a copy from `own()`.
+- `$()` in `ui.ts` gives an element whose `parentNode` is already set (the template's fragment): test `isConnected`. The day and the wind were never on the screen because of this.
 - What a friend should see must be in `say` in `game.ts` too, or it is not sent while standing still.
 
 ## Look After Every Change

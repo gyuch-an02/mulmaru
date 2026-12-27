@@ -8,8 +8,8 @@ import { WebSocket } from 'ws';
 import { TALK } from '../../src/net/room.ts';
 import { attachCoop } from '../../src/net/server.ts';
 
-let http: Server, dir: string, url: string;
-beforeAll(async () => { dir = mkdtempSync(join(tmpdir(), 'coop-')); http = createServer(); attachCoop(http, dir); await new Promise<void>((r) => http.listen(0, '127.0.0.1', r)); url = `ws://127.0.0.1:${(http.address() as AddressInfo).port}/coop`; });
+let http: Server, dir: string, url: string, coop: ReturnType<typeof attachCoop>;
+beforeAll(async () => { dir = mkdtempSync(join(tmpdir(), 'coop-')); http = createServer(); coop = attachCoop(http, dir); await new Promise<void>((r) => http.listen(0, '127.0.0.1', r)); url = `ws://127.0.0.1:${(http.address() as AddressInfo).port}/coop`; });
 afterAll(() => { http.closeAllConnections(); http.close(); rmSync(dir, { recursive: true, force: true }); });
 type Msg = Record<string, any>;
 function dial(first: Msg) { const ws = new WebSocket(url), got: Msg[] = [], wait: [(m: Msg) => boolean, (m: Msg) => void][] = []; ws.on('open', () => ws.send(JSON.stringify({ v: TALK, ...first }))); ws.on('message', (t) => { const m = JSON.parse(String(t)); got.push(m); for (const w of [...wait]) if (w[0](m)) { wait.splice(wait.indexOf(w), 1); w[1](m); } }); return { ws, say: (m: unknown) => ws.send(typeof m === 'string' ? m : JSON.stringify(m)), until: (f: (m: Msg) => boolean) => { const had = got.find(f); return had ? Promise.resolve(had) : new Promise<Msg>((r) => wait.push([f, r])); }, got }; }
@@ -27,3 +27,8 @@ it.each([['none', 'ZZZZ'], ['none', '../..'], ['none', '']])('a_wrong_code_is_re
 it('a_fifth_player_is_refused', async () => { const a = dial({ c: 'host', diff: 'normal', key: 'host000000', name: 'a' }), { code } = await a.until(is('room')), all = [a]; for (let i = 0; i < 3; i++) { const c = dial({ c: 'enter', code, key: `guest00000${i}`, name: 'g' }); await c.until(is('hello')); all.push(c); } const five = dial({ c: 'enter', code, key: 'guest000009', name: 'g' }); expect((await five.until(is('refused'))).why).toBe('full'); [...all, five].forEach((c) => c.ws.close()); }, 20000);
 it.each([['an_older_guest', TALK - 1, 'old'], ['a_newer_guest', TALK + 1, 'new'], ['a_guest_from_before_versions', null, 'gone']])('%s_is_told_why_it_cannot_join', async (_, v, why) => { const a = dial({ c: 'host', diff: 'normal', key: 'host000001', name: 'a' }), { code } = await a.until(is('room')), b = dial({ c: 'enter', code, key: 'guest00001', name: 'b', v }); expect((await b.until((m) => m.e === 'refused' || m.e === 'hello')).why).toBe(why); [a, b].forEach((c) => c.ws.close()); });
 it('a_host_says_its_version_first', async () => { const a = dial({ c: 'host', diff: 'normal', key: 'host000002', name: 'a' }); expect((await a.until(is('hello'))).v).toBe(TALK); a.ws.close(); });
+it('the_host_lists_its_rooms_and_deletes_only_an_empty_one', async () => {
+  const a = dial({ c: 'host', diff: 'easy', key: 'lister0000', name: '가람' }), { code } = await a.until(is('room')), b = dial({ c: 'enter', code, key: 'lister1111', name: '나래' }); await b.until(is('hello'));
+  const one = (key: string) => coop.list(key).find((r) => r.code === code); expect(one('lister0000')).toMatchObject({ day: 1, diff: 'easy', with: ['나래'], mine: true }); expect(one('stranger00')).toMatchObject({ with: ['가람', '나래'], mine: false });
+  expect(coop.drop(code)).toBe(false); expect(coop.drop('../x')).toBe(false); expect(coop.has(code)).toBe(true); a.ws.close(); b.ws.close(); await expect.poll(() => coop.drop(code)).toBe(true); expect(coop.has(code)).toBe(false); expect(one('lister0000')).toBeUndefined();
+});
