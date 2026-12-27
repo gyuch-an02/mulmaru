@@ -53,7 +53,7 @@ export function lift(w: World, p: Player, o: Obj) {
       const kinds = new Set(q.raw.map((x) => x[0])), r = RECIPES.find((x) => x.out === q.k && rests(x) && Object.keys(x.in).length === kinds.size && Object.keys(x.in).every((k) => kinds.has(k))); if (q.at === undefined || !r) { back(q.raw); continue; }
       let n = 0; for (let i = 0; i < q.n; i++) {
         if (w.fumble(p, 'cook', 'cook', spoils(p, r, w.diff))) { const lost = wasted(r.in, knows(p, 'salvage') ? KNOW.salvage : undefined); back(Object.entries(r.in).map(([k, m]) => [k, m - (lost[k] ?? 0), q.raw.find((x) => x[0] === k)![2]])); practise(w, p, 'cook', 1); continue; }
-        n += r.n ?? 1; if (w.rand() < 0.05 * level(p, 'cook')) n++; practise(w, p, 'cook', 1.5); w.tally(p, 'cook'); for (const [k, m] of Object.entries(r.back ?? {})) got.push(make(k, m, w.hour));
+        n += r.n ?? 1; if (r.out !== 'water' /* it would come with a bottle of its own */ && w.rand() < 0.05 * level(p, 'cook')) n++; practise(w, p, 'cook', 1.5); w.tally(p, 'cook'); for (const [k, m] of Object.entries(r.back ?? {})) got.push(make(k, m, w.hour));
       }
       if (n) { const s = make(r.out, n, q.at); if (q.bad && s.t !== undefined) s.t = w.hour; got.push(s); w.jot(p, 'made', n); }
     }
