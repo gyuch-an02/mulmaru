@@ -1,10 +1,26 @@
 // Stacks and slots.
-import { ARROWS, gunOf, ITEMS } from './data.ts';
-/** `n` how many, `d` condition 0..1 for tools and clothes, `t` the hour it spoils, `q` how finely it is made. */
-export interface Stack { k: string; n: number; d?: number; t?: number; q?: number }
+import { ARROWS, gunOf, ITEMS, WATER, type Item } from './data.ts';
+/** `n` how many, `d` condition 0..1 for tools and clothes, `t` the hour it spoils, `q` how finely it is made, `w` the water in a vessel and `v` how many bottles of it. */
+export interface Stack { k: string; n: number; d?: number; t?: number; q?: number; w?: string; v?: number }
 export type Bag = (Stack | null)[];
-export const count = (b: Bag, k: string) => b.reduce((s, i) => s + (i?.k === k ? i.n : 0), 0);
-export const weight = (b: Bag) => b.reduce((s, i) => s + (i ? ITEMS[i.k]!.kg * i.n : 0), 0);
+/** What a stack is good for: the water, if it is a vessel with some in it. */
+export const inside = (s: Stack): Item => ITEMS[s.v ? s.w! : s.k]!;
+/** Bottles of the water `k` in a pack, in bottles and in vessels. */
+export const water = (b: Bag, k: string) => b.reduce((s, i) => s + (i?.k === k ? i.n : i?.v && i.w === k ? i.v : 0), 0);
+/** How many of `k` a pack has. Clean water counts wherever it is; other water only in bottles, for a pot takes it by the bottle. */
+export const count = (b: Bag, k: string) => (k === 'water' ? water(b, k) : b.reduce((s, i) => s + (i?.k === k ? i.n : 0), 0));
+const free = (i: Stack | null, k: string) => (i && ITEMS[i.k]!.holds && (!i.v || i.w === k) ? ITEMS[i.k]!.holds! - (i.v ?? 0) : 0);
+/** How much of the water `k` still goes into the bottles and vessels of a pack: two kinds never mix. */
+export const room = (b: Bag, k: string) => b.reduce((s, i) => s + (i?.k === 'bottle' ? i.n : free(i, k)), 0);
+/** Lets water out of a vessel. */
+export function spill(i: Stack, n = i.v ?? 0) { i.v = (i.v ?? 0) - n; if (i.v <= 0) { delete i.v; delete i.w; } }
+/** Fills vessels first, then bottles. Returns how many bottles were filled; they leave the pack and come back full through `give`. */
+export function fill(b: Bag, k: string, n: number): number { for (const i of b) { const q = Math.min(n, free(i, k)); if (i && q > 0) { i.w = k; i.v = (i.v ?? 0) + q; n -= q; } } const q = Math.min(n, count(b, 'bottle')); take(b, 'bottle', q); return q; }
+/** Pours water out, vessels first. Returns how many bottles that empties. */
+export function pour(b: Bag, k: string, n: number): number { for (const i of b) if (i?.v && i.w === k && n > 0) { const q = Math.min(n, i.v); spill(i, q); n -= q; } const q = n; for (let j = b.length - 1; j >= 0 && n > 0; j--) { const i = b[j]; if (i?.k === k) { const c = Math.min(n, i.n); i.n -= c; n -= c; if (!i.n) b[j] = null; } } return q - n; }
+/** Takes all that is needed. Returns the bottles emptied by it. */
+export const spend = (b: Bag, need: Record<string, number>) => Object.entries(need).reduce((s, [k, n]) => (k === 'water' ? s + pour(b, k, n) : (take(b, k, n), s)), 0);
+export const weight = (b: Bag) => b.reduce((s, i) => s + (i ? ITEMS[i.k]!.kg * i.n + (i.v ?? 0) * WATER.kg : 0), 0);
 export function make(k: string, n: number, hour: number): Stack { const it = ITEMS[k]!, s: Stack = { k, n }; if (it.tool || it.wear || it.lasts) s.d = 1; if (it.keeps) s.t = hour + it.keeps; return s; }
 /** `q` of `s` join `i`: freshness and the wear of arrows even out over the whole stack. */
 function blend(i: Stack, s: Stack, q: number) { const mean = (a: number, c: number) => (a * i.n + c * q) / (i.n + q); if (i.t !== undefined && s.t !== undefined) i.t = mean(i.t, s.t); if (ITEMS[i.k]!.lasts) i.d = mean(i.d ?? 1, s.d ?? 1); i.n += q; }
@@ -15,7 +31,7 @@ export function add(b: Bag, s: Stack): number {
   for (let j = 0; j < b.length && n > 0; j++) if (!b[j]) { const q = Math.min(n, max); b[j] = { ...s, n: q }; n -= q; }
   return n;
 }
-export function take(b: Bag, k: string, n: number): boolean { if (count(b, k) < n) return false; for (let j = b.length - 1; j >= 0 && n > 0; j--) { const i = b[j]; if (i?.k === k) { const q = Math.min(n, i.n); i.n -= q; n -= q; if (!i.n) b[j] = null; } } return true; }
+export function take(b: Bag, k: string, n: number): boolean { if (count(b, k) < n) return false; if (k === 'water') { pour(b, k, n); return true; } for (let j = b.length - 1; j >= 0 && n > 0; j--) { const i = b[j]; if (i?.k === k) { const q = Math.min(n, i.n); i.n -= q; n -= q; if (!i.n) b[j] = null; } } return true; }
 export const has = (b: Bag, need: Record<string, number>) => Object.entries(need).every(([k, n]) => count(b, k) >= n);
 /** Moves a stack, merging or swapping; `n` moves only part of it. */
 export function move(from: Bag, i: number, to: Bag, j: number, n?: number): void {

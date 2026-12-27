@@ -1,7 +1,7 @@
 // The quick wheel: held open with Tab over the running game, it lays what is in the pack out by use.
 // The mouse picks a wedge, going further out picks among the things in it, and letting go uses or draws that one.
 import { ITEMS, type Item } from '../sim/data.ts';
-import type { Bag } from '../sim/bag.ts';
+import { inside, type Bag } from '../sim/bag.ts';
 import { clamp } from '../sim/rng.ts';
 import { effects, soundness } from './book.ts';
 import { brushed, icon, thing } from './icons.ts';
@@ -15,8 +15,8 @@ const rad = (deg: number) => (deg - 90) * Math.PI / 180, at = (deg: number, r: n
 export function wedgeOf(it: Item): string { const k = it.tool?.kind; return it.cures ? 'care' : it.eat ? ((it.eat.water ?? 0) > (it.eat.food ?? 0) ? 'drink' : 'food') : k === 'fire' || k === 'light' ? 'fire' : k === 'bow' || k === 'gun' || k === 'spear' || k === 'club' ? 'arms' : k ? 'tool' : ''; }
 /** The slots of the pack in each wedge, one for each kind, the first being what one would most likely want. */
 export function sortWheel(bag: Bag, hour: number): Record<string, number[]> {
-  const out: Record<string, number[]> = Object.fromEntries(WEDGES.map(([k]) => [k, []])), rank = (i: number) => { const s = bag[i]!, it = ITEMS[s.k]!; return it.eat ? (s.t !== undefined && s.t < hour ? 9 : (it.eat.sick ?? 0) * 4 + soundness(s, hour)) : it.tool ? -(it.tool.kind === 'light' ? 9 : 0) - it.tool.power - it.tool.hurt / 100 : 0; };
-  bag.forEach((s, i) => { const l = s && out[wedgeOf(ITEMS[s.k]!)]; if (l) l.push(i); }); for (const l of Object.values(out)) { l.sort((a, b) => rank(a) - rank(b)); const seen = new Set<string>(); l.splice(0, l.length, ...l.filter((i) => !seen.has(bag[i]!.k) && !!seen.add(bag[i]!.k)).slice(0, R.most)); } return out;
+  const out: Record<string, number[]> = Object.fromEntries(WEDGES.map(([k]) => [k, []])), rank = (i: number) => { const s = bag[i]!, it = inside(s); return it.eat ? (s.t !== undefined && s.t < hour ? 9 : (it.eat.sick ?? 0) * 4 + soundness(s, hour)) : it.tool ? -(it.tool.kind === 'light' ? 9 : 0) - it.tool.power - it.tool.hurt / 100 : 0; };
+  bag.forEach((s, i) => { const l = s && out[wedgeOf(inside(s))]; if (l) l.push(i); }); for (const l of Object.values(out)) { l.sort((a, b) => rank(a) - rank(b)); const seen = new Set<string>(); l.splice(0, l.length, ...l.filter((i) => !seen.has(bag[i]!.k) && !!seen.add(bag[i]!.k)).slice(0, R.most)); } return out;
 }
 
 /** The wheel on the screen. */
