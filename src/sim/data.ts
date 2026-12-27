@@ -525,7 +525,8 @@ export const CROPS: Record<string, Crop> = {
   barley: { name: '보리', seed: 'seed_b', hours: 80, coldest: 1, gives: [['barley', 9, 14], ['seed_b', 1, 3]] },
   pumpkin: { name: '호박', seed: 'seed_p', hours: 100, coldest: 8, gives: [['pumpkin', 2, 3], ['seed_p', 1, 2]] },
 };
-export const FARM = { perWater: 20, holds: 40, rain: 6, compost: 1.6, nibble: 0.012, scare: 16 };
+/** `perWater`: hours a bottle keeps the soil wet; it is worth another when `again` hours or fewer are left. */
+export const FARM = { perWater: 24, again: 6, holds: 40, rain: 6, compost: 1.6, nibble: 0.012, scare: 16 };
 
 /** Doing a thing makes you better at it. `xp` is what each level needs. */
 export const SKILLS = { wood: '벌목', mine: '채굴', forage: '채집', hunt: '사냥', fish: '낚시', cook: '요리', craft: '손재주', farm: '농사', fire: '불 피우기', bow: '활쏘기', gun: '사격' } as const;
