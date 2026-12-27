@@ -27,13 +27,13 @@ function limber(defs: BoneDef[], coats: THREE.BufferGeometry[]) {
 }
 
 /** Fetches the bodies of these animals; everything else here needs them. */
-export async function loadBeasts(kinds: readonly string[], step: () => void = () => {}): Promise<void> {
+export async function loadBeasts(kinds: readonly string[]): Promise<void> {
   const from = new GLTFLoader(), at = new THREE.Vector3();
   await Promise.all(kinds.map(async (k) => {
     const { scene } = await from.loadAsync(new URL(`../../../assets/models/beasts/${k}.glb`, import.meta.url).href), found: Record<string, THREE.SkinnedMesh> = {}; scene.updateMatrixWorld(true); scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) found[o.name] = o as THREE.SkinnedMesh; });
     const s = found.coat!, map = (m: THREE.SkinnedMesh) => { const t = (m.material as THREE.MeshStandardMaterial).map!; t.anisotropy = 4; return t; }, defs = s.skeleton.bones.map((b): BoneDef => ({ name: b.name, at: b.getWorldPosition(at).toArray() as V3, ...((b.parent as THREE.Bone).isBone ? { up: b.parent!.name } : {}) }));
     if (!/seal|croc|crab/.test(k)) limber(defs, [s.geometry, ...(found.fur ? [found.fur.geometry] : [])]);
-    bodies.set(k, { skin: s.geometry, fur: found.fur?.geometry ?? null, defs, mat: coat(map(s)), pelt: found.fur ? pelt(map(found.fur)) : null, map: map(s) }); step();
+    bodies.set(k, { skin: s.geometry, fur: found.fur?.geometry ?? null, defs, mat: coat(map(s)), pelt: found.fur ? pelt(map(found.fur)) : null, map: map(s) });
   }));
 }
 /** A posable animal of this kind. */

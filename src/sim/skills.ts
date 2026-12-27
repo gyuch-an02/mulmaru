@@ -7,22 +7,23 @@ import { clamp } from './rng.ts';
 
 /** Level 0 to 5 of a skill. */
 export const level = (p: { skill: Partial<Record<Skill, number>> }, k: Skill) => SKILL.xp.filter((x) => (p.skill[k] ?? 0) >= x).length;
-/** True once a player has learned this. */
+/** True once a player has this trick. */
 export const knows = (p: { perks?: string[] }, k: string) => !!p.perks?.includes(k);
 type Learner = { skill: Partial<Record<Skill, number>>; perks?: string[] };
-/** The levels of all skills together; each one is a point to spend. */
+/** The levels of all skills together. */
 export const levels = (p: Learner) => (Object.keys(SKILLS) as Skill[]).reduce((s, k) => s + level(p, k), 0);
-export const points = (p: Learner) => levels(p) - (p.perks ?? []).reduce((s, k) => s + (PERKS[k]?.cost ?? 0), 0);
-/** What still stands before a piece of know-how: the one before it, practice, or points. */
-export function bars(p: Learner, k: string): 'known' | 'before' | 'skill' | 'points' | null { const q = PERKS[k]!, line = Object.keys(PERKS).filter((o) => PERKS[o]!.line === q.line), was = line[line.indexOf(k) - 1]; return knows(p, k) ? 'known' : was && !knows(p, was) ? 'before' : (q.need[0] === 'all' ? levels(p) : level(p, q.need[0])) < q.need[1] ? 'skill' : points(p) < q.cost ? 'points' : null; }
+/** How far someone has come towards a trick: the levels reached in what it needs. */
+export const reached = (p: Learner, k: string) => { const [of] = PERKS[k]!.need; return of === 'all' ? levels(p) : level(p, of); };
+/** Tricks are never chosen: each comes by itself with the practice it needs. Adds and returns the new ones. */
+export function ripen(p: Learner & { perks: string[] }): string[] { const fresh = Object.keys(PERKS).filter((k) => !knows(p, k) && reached(p, k) >= PERKS[k]!.need[1]); p.perks.push(...fresh); return fresh; }
 /** How strongly a pack smells of raw meat, 0 to 1. */
 export const scent = (b: Bag) => Math.min(1, b.reduce((s, i) => s + (i && RAW.includes(i.k) ? ITEMS[i.k]!.kg * i.n : 0), 0) / HUNT.reek);
 /** What comes of picking a garment or tool apart, or null when nothing would. */
 export function scraps(s: Stack, p: { perks?: string[] } = {}): [string, number] | null { const it = ITEMS[s.k]!, fix = it.tool?.fix ?? it.wear?.fix; if (!fix || it.rare || it.tool?.kind === 'light') return null; const r = RECIPES.find((q) => q.out === s.k), n = (r ? r.in[fix] ?? 1 : 3) * (0.3 + 0.3 * (s.d ?? 1)) * (knows(p, 'salvage') ? 1.4 : 1); return [fix, Math.max(1, Math.floor(n))]; }
 /** How much less time a practised hand needs. */
 export const quick = (p: Player, k: Skill) => 1 - SKILL.faster * level(p, k);
-/** Adds practice and tells the player when a level is reached. */
-export function practise(w: World, p: Player, k: Skill, n = 1) { const was = level(p, k); p.skill[k] = (p.skill[k] ?? 0) + n * share(p, 'learn'); const now = level(p, k); if (now > was) w.emit(p.id, { e: 'skill', k, l: now }); }
+/** Adds practice, from a try or a book, and tells the player when a level is reached. */
+export function practise(w: World, p: Player, k: Skill, n = 1) { const was = level(p, k); p.skill[k] = (p.skill[k] ?? 0) + n * share(p, 'learn'); const now = level(p, k); if (now > was) { w.emit(p.id, { e: 'skill', k, l: now }); for (const q of ripen(p)) w.emit(p.id, { e: 'learned', k: q }); } }
 /** Chance added to anything that depends on luck. */
 export function luck(p: { bag: Bag; made?: Made }, diff: string) { let l = DIFFICULTY[diff]!.luck + extra(p, 'luck'); const had = new Set<string>(); for (const s of p.bag) if (s && !had.has(s.k)) { had.add(s.k); l += ITEMS[s.k]!.luck ?? 0; } return Math.min(LUCK.most, l); }
 /** Who tries: the page knows this much of its own player too. */

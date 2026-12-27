@@ -1,10 +1,10 @@
 // Making one's own person before a new island: body, face, hair, beard and shirt, with the person standing on the beach beside
 // the choices. Rules in design/gdd/people.md.
-import { anyone, BEARDS, DYES, FACES, FEATURES, HAIRS, IRISES, looks, SEATS, SHIRTS, SKINS, TALL, type Look } from '../sim/look.ts';
+import { anyone, BEARDS, DYES, FACES, FEATURES, HAIRS, IRISES, looks, PACKS, SEATS, SHIRTS, SKINS, TALL, TROUSERS, type Look } from '../sim/look.ts';
 import { icon } from './icons.ts';
 
 /** The person in the scene behind the choices. */
-export interface Model { /** Shows this look, from this side, near the head or whole. */ show(look: Look, turn: number, head: boolean): void; hide(): void; /** A small picture of the head. */ shot(look: Look): Promise<string> }
+export interface Model { /** Shows this look, from this side, near the head or whole. */ show(look: Look, turn: number, head: boolean): void; hide(): void; /** A small picture of the head. */ shot(look: Look, close: boolean): Promise<string> }
 const KEPT = 'mulmaru.look', TABS: [id: string, name: string, icon: string, head: boolean][] = [['body', '몸', 'person', false], ['face', '얼굴', 'face', true], ['hair', '머리', 'comb', true], ['beard', '수염', 'beard', true], ['wear', '옷', 'shirt', false]];
 const HAIR: Record<string, string> = { crop: '덥수룩한 머리', short01: '넘긴 머리', short03: '내린 앞머리', short04: '짧은 머리', bob01: '단발', bob02: '가르마 단발', long01: '긴 머리', ponytail01: '묶은 머리', braid01: '땋은 머리', afro01: '곱슬머리', none: '민머리' }, BEARD: Record<string, string> = { none: '없음', stubble: '까칠한 수염', short: '짧은 수염', lip: '콧수염', chin: '턱수염', full: '긴 수염' };
 const shots = new Map<string, string>();
@@ -16,16 +16,16 @@ export function mirror(el: HTMLElement, model: Model, done: (l: Look) => void, b
   let l = looks(kept()), tab = 'body', turn = 0.35, near = false, round = 0; const other: Partial<Record<Look['sex'], Look>> = {};
   const show = () => model.show(l, turn, near), slide = (k: string, name: string, low: string, high: string, v: number, min = -1, max = 1, step = 0.05, unit = '') => `<label class="slide"><b>${name}</b><i>${low}</i><input type="range" data-slide="${k}" min="${min}" max="${max}" step="${step}" value="${v}" aria-label="${name}"><i>${high}</i>${unit ? `<output>${v}${unit}</output>` : ''}</label>`;
   const dots = (k: string, name: string, list: string[], on: number) => `<h4>${name}</h4><div class="dots">${list.map((c, i) => `<button data-${k}="${i}" class="${i === on ? 'on' : ''}" aria-pressed="${i === on}" aria-label="${name} ${i + 1}" style="--c:${c}"></button>`).join('')}</div>`;
-  const heads = (k: string, list: [id: string, name: string, on: boolean, look: Look][]) => `<div class="heads">${list.map(([id, name, on, look]) => { const key = JSON.stringify(look), had = shots.get(key); return `<button data-${k}="${id}" class="${on ? 'on' : ''}" aria-pressed="${on}" aria-label="${name}" title="${name}" data-look='${key}'>${had ? `<img src="${had}" alt="">` : ''}</button>`; }).join('')}</div>`;
+  const heads = (k: string, list: [id: string, name: string, on: boolean, look: Look][]) => `<div class="heads">${list.map(([id, name, on, look]) => { const key = JSON.stringify(look), had = shots.get(k + key); return `<button data-${k}="${id}" class="${on ? 'on' : ''}" aria-pressed="${on}" aria-label="${name}" title="${name}" data-look='${key}'>${had ? `<img src="${had}" alt="">` : ''}</button>`; }).join('')}</div>`;
   const PAGE: Record<string, () => string> = {
     body: () => `<h4>성별</h4><div class="two">${([['f', '여자'], ['m', '남자']] as const).map(([k, n]) => `<button data-sex="${k}" class="${l.sex === k ? 'on' : ''}" aria-pressed="${l.sex === k}">${n}</button>`).join('')}</div><h4>체형</h4>${slide('tall', '키', '', '', l.tall, TALL.min, TALL.max, 1, 'cm')}${slide('heavy', '몸집', '마름', '통통함', l.heavy)}${slide('strong', '근육', '적음', '많음', l.strong)}${dots('skin', '피부색', SKINS.map((s) => s[0]), l.skin)}`,
     face: () => `${heads('face', FACES.map((f, i) => [String(i), `얼굴 ${i + 1}`, looks({ ...l, face: f }).face === l.face || JSON.stringify(looks({ ...l, face: f }).face) === JSON.stringify(l.face), looks({ ...l, face: f, tall: TALL.m, heavy: 0, strong: 0, beard: 'none' })]))}${FEATURES.map((f) => `<h4>${f.part}</h4>${f.list.map(([k, n, lo, hi]) => slide(k, n, lo, hi, l.face[k] ?? 0)).join('')}`).join('')}${dots('eyes', '눈 색', IRISES.map((s) => s[0]), l.eyes)}`,
     hair: () => `${heads('hair', HAIRS.map((h) => [h, HAIR[h]!, l.hair === h, looks({ ...l, hair: h, tall: TALL.m, heavy: 0, strong: 0 })]))}${dots('dye', '머리색', DYES, l.dye)}`,
     beard: () => heads('beard', BEARDS.map((b) => [b, BEARD[b]!, l.beard === b, looks({ ...l, beard: b, tall: TALL.m, heavy: 0, strong: 0 })])),
-    wear: () => dots('shirt', '셔츠 색', SHIRTS.map((s) => s[0]), l.shirt),
+    wear: () => dots('shirt', '셔츠', SHIRTS.map((s) => s[0]), l.shirt) + dots('legs', '바지', TROUSERS.map((s) => s[0]), l.legs) + dots('pack', '배낭', PACKS.map((s) => s[0]), l.pack),
   };
   /** Takes the missing small pictures one after another; a newer page makes the older one stop. */
-  const develop = async () => { const mine = ++round; for (const b of el.querySelectorAll<HTMLElement>('.heads button:not(:has(img))')) { const key = b.dataset.look!, u = shots.get(key) ?? await model.shot(JSON.parse(key) as Look); shots.set(key, u); if (shots.size > 160) shots.delete(shots.keys().next().value!); if (mine !== round) return; b.innerHTML = `<img src="${u}" alt="">`; } };
+  const develop = async () => { const mine = ++round; for (const b of el.querySelectorAll<HTMLElement>('.heads button:not(:has(img))')) { const look = b.dataset.look!, k = Object.keys(b.dataset).find((q) => q !== 'look')!, key = k + look, u = shots.get(key) ?? await model.shot(JSON.parse(look) as Look, k !== 'hair'); shots.set(key, u); if (shots.size > 160) shots.delete(shots.keys().next().value!); if (mine !== round) return; b.innerHTML = `<img src="${u}" alt="">`; } };
   const draw = (focus = '') => {
     const at = el.querySelector('.page')?.scrollTop ?? 0; el.innerHTML = `<div class="stand"><p>끌면 돌아가고, 휠로 확대합니다</p></div><aside><header><h2>내 모습</h2><button data-any>${icon('dice')}<span>무작위</span></button></header><nav>${TABS.filter(([k]) => k !== 'beard' || l.sex === 'm').map(([k, n, ic]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}" aria-pressed="${k === tab}">${icon(ic)}<span>${n}</span></button>`).join('')}</nav><div class="page">${PAGE[tab]!()}</div><footer><button data-back class="back">뒤로</button><button data-next>다음</button></footer></aside>`;
     el.querySelector('.page')!.scrollTop = at; if (focus) el.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true }); show(); void develop();
@@ -39,8 +39,8 @@ export function mirror(el: HTMLElement, model: Model, done: (l: Look) => void, b
     const b = (e.target as HTMLElement).closest('button'), d = b?.dataset; if (!d) return; e.stopPropagation(); const [k, v] = Object.entries(d).find(([q]) => q !== 'look')!;
     if (k === 'back' || k === 'next') { leave(); localStorage.setItem(KEPT, JSON.stringify(l)); return k === 'back' ? back() : done(l); }
     if (k === 'tab') { tab = v!; near = TABS.find((t) => t[0] === tab)![3]; }
-    if (k === 'any') l = anyone(Math.random); if (k === 'sex' && v !== l.sex) { other[l.sex] = l; l = other[v as Look['sex']] ?? looks({ ...SEATS[v === 'f' ? 1 : 0]!, skin: l.skin, dye: l.dye, eyes: l.eyes, shirt: l.shirt, heavy: l.heavy, strong: l.strong }); }
-    if (k === 'hair' || k === 'beard') l = looks({ ...l, [k]: v }); if (k === 'face') l = looks({ ...l, face: FACES[Number(v)] }); if (['skin', 'dye', 'eyes', 'shirt'].includes(k)) l = looks({ ...l, [k]: Number(v) });
+    if (k === 'any') l = anyone(Math.random); if (k === 'sex' && v !== l.sex) { other[l.sex] = l; l = other[v as Look['sex']] ?? looks({ ...SEATS[v === 'f' ? 1 : 0]!, skin: l.skin, dye: l.dye, eyes: l.eyes, shirt: l.shirt, legs: l.legs, pack: l.pack, heavy: l.heavy, strong: l.strong }); }
+    if (k === 'hair' || k === 'beard') l = looks({ ...l, [k]: v }); if (k === 'face') l = looks({ ...l, face: FACES[Number(v)] }); if (['skin', 'dye', 'eyes', 'shirt', 'legs', 'pack'].includes(k)) l = looks({ ...l, [k]: Number(v) });
     if (tab === 'beard' && l.sex === 'f') tab = 'hair'; draw(`[data-${k}="${v}"]`);
   }; draw();
 }

@@ -13,7 +13,7 @@
 6. 미탐험 지역은 회색 구름으로 덮는다.
 7. 상태 아이콘: 뼛빛 붓선 다섯 개. 그림이 찬 만큼이 남은 양이고, 모자라면 붉어진다. 색으로 종류를 나누지 않는다.
 8. 화면 표시는 어두운 반투명 바탕에 뼛빛 글씨. 지도만 종이다. 숫자, 고리, 이름표, 가운뎃점을 쓰지 않는다.
-9. 물건 그림은 게임 속 3D 모델을 찍은 사진이다 (`src/client/gfx/wares.ts`).
+9. 물건 그림은 게임 속 3D 모델을 찍은 사진이다 (`src/client/gfx/wares.ts`). 사진은 손에 들거나 입거나 놓는 물건에만 쓴다. 상태, 솜씨, 요령, 업적, 메뉴, 행동 안내는 모두 같은 붓 그림이다 (`icon`과 `thing`, `src/client/icons.ts`).
 10. 사람은 MakeHuman 몸으로 만든다 (`tools/hero/`). 옷은 바래고 흙이 묻어 있고, 외투와 모자는 입은 그대로 보인다. 기준 사진은 `production/qa/evidence/hero-before-after.png`.
 
 색 값은 `src/client/gfx/ground.ts`(지역), `src/client/gfx/stage.ts`(시간대별 빛)에 있다.

@@ -1,6 +1,6 @@
 // The survivor's body: a sculpted, textured model made in Blender (tools/hero), worn in parts on the game's own skeleton.
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { DYES, IRISES, SEATS, shapesOf, SHIRTS, SKINS, type Look } from '../../sim/look.ts';
+import { DYES, IRISES, PACKS, SEATS, shapesOf, SHIRTS, SKINS, TROUSERS, type Look } from '../../sim/look.ts';
 import { rig, tinted, type BoneDef, type Rig } from './flesh.ts';
 import { G, T, THREE, type V3 } from './shape.ts';
 
@@ -53,9 +53,11 @@ const GREY = 4.6;
 const BEARD: Record<string, number> = { stubble: 0.45, short: 1, full: 1, lip: 0.3, chin: 0.45 };
 /** How strongly brows and lashes are laid on: their pictures are thin. */
 const HAIRS_ON = 1.9;
+/** What is dyed with the pack. */
+const PACK = new Set(['pack', 'straps', 'straps_c']);
 /** The stuff a piece is made of. Colours are uniforms, so every look shares one shader for each kind. */
 function cloth(name: string, o: Outfit): THREE.Material {
-  const part = name.replace(/_\d+$/, ''), l = lookOf(o), hairy = /^(hair|beard|locks|brows)/.test(part), col = part === 'coat' ? COATS[o.body]! : part === 'top' || part === 'inner' ? SHIRTS[l.shirt]![1] : part === 'skin' ? SKINS[l.skin]![1] : hairy ? DYES[l.dye]! : part === 'eyes' ? IRISES[l.eyes]![1] : '#ffffff', key = `${name}|${col}${part === 'skin' ? `|${l.sex}|${l.beard}|${l.dye}` : ''}`, had = mats.get(key); if (had) return had;
+  const part = name.replace(/_\d+$/, ''), l = lookOf(o), hairy = /^(hair|beard|locks|brows)/.test(part), col = part === 'coat' ? COATS[o.body]! : part === 'top' || part === 'inner' ? SHIRTS[l.shirt]![1] : part === 'legs' ? TROUSERS[l.legs]![1] : PACK.has(part) ? PACKS[l.pack]![1] : part === 'skin' ? SKINS[l.skin]![1] : hairy ? DYES[l.dye]! : part === 'eyes' ? IRISES[l.eyes]![1] : '#ffffff', key = `${name}|${col}${part === 'skin' ? `|${l.sex}|${l.beard}|${l.dye}` : ''}`, had = mats.get(key); if (had) return had;
   const { map, normal, rough } = parts.get(name)!, cut = CUT(part), m = new THREE.MeshStandardNodeMaterial({ roughness: rough, side: cut || /^(top|coat|inner|locks|collar|palm_hat)$/.test(part) ? THREE.DoubleSide : THREE.FrontSide }), her = part === 'skin' && l.sex === 'f', t = T.texture(her ? herSkin : map), tone = T.uniform(new THREE.Color(col).multiplyScalar(hairy ? GREY : 1)); let c: any = t.rgb.mul(tone); m.shadowSide = THREE.BackSide;
   if (part === 'eyes') c = T.mix(c, t.rgb, T.smoothstep(0.1, 0.32, T.luminance(t.rgb))); /* The picture of the skin says in its alpha where a beard grows. */ if (part === 'skin' && !her) c = T.mix(c, T.uniform(new THREE.Color(DYES[l.dye]!)), t.a.oneMinus().mul(2).mul(T.uniform(BEARD[l.beard] ?? 0)));
   m.colorNode = c; m.emissiveNode = c.mul(T.mix(T.float(0.14), T.float(0.03), G.night)); if (normal) { m.normalMap = normal; m.normalScale.setScalar(1.3); } if (/^(brows|lashes)/.test(part)) { /* fine hairs are laid over the skin, not cut out */ m.transparent = true; m.depthWrite = false; m.opacityNode = t.a.mul(HAIRS_ON).min(1); } else if (cut) m.maskNode = t.a.greaterThan(0.32); mats.set(key, m); return m;
