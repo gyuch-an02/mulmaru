@@ -193,7 +193,7 @@ export class Person implements Actor {
     const k = Math.min(1, dt * quick), fast = Math.min(1, dt * (feet ? Math.max(quick, 12 + 18 * move) : quick)); for (const [n, bone] of Object.entries(b)) { const q = P[n] ?? ZERO, r = (this.cur[n] ??= new THREE.Euler()), j = /leg|shin|foot|hips/.test(n) ? fast : k; r.x = ease(r.x, q[0], j); r.y = ease(r.y, q[1], j); r.z = ease(r.z, q[2], j); bone.rotation.copy(r); }
     this.lift = ease(this.lift, lift, Math.min(1, dt * (warm ? 4 : 16 + run * 45))); this.blend = ease(this.blend, tilt, Math.min(1, dt * 6)); this.surge = ease(this.surge, surge, Math.min(1, dt * 12)); this.r.root.position.z = this.surge; this.r.root.position.y = this.lift + (Math.abs(this.blend) > 0.6 ? 0.1 : 0); b.hips!.rotation.x += this.blend + over;
     if (this.item === 'bow') this.bend(this.draw > 0 ? clamp(this.draw * 1.15) * 0.4 : 0);
-    this.shovel(dug, dt); this.claw(claw, dt); this.raise(bite, sip, dt); this.grip = ease(this.grip, this.inHand ? grip : 0, Math.min(1, dt * 14)); if (this.inHand && this.grip > 0.02) this.reach(at);
+    this.shovel(dug, dt); this.claw(claw, dt); this.raise(bite, sip, dt); this.shave(busy === 'shave' ? Math.sin(t * 3.4) : null, dt); this.grip = ease(this.grip, this.inHand ? grip : 0, Math.min(1, dt * 14)); if (this.inHand && this.grip > 0.02) this.reach(at);
   }
   private paws = 0; private scoop = 0;
   /** Digging with bare hands: `u` from 0 to 1 is one scoop, the palms on the ground before the knee. */
@@ -219,6 +219,13 @@ export class Person implements Actor {
     k = Math.max(0, k); this.root.updateWorldMatrix(true, true); const { head, chest, handR } = this.r.bones, yaw = new THREE.Quaternion().setFromAxisAngle(vec(0, 1, 0), this.root.rotation.y), tip = sip ? 1.75 * k * k : 0, up = vec(0, Math.cos(tip), -Math.sin(tip)).applyQuaternion(yaw), on = vec(0, 0, 1).applyQuaternion(yaw), side = vec(-1, 0, 0).applyQuaternion(yaw), mouth = head!.localToWorld(vec(...MOUTH));
     const lips = sip ? mouth.addScaledVector(up, -DISH.cup * 0.5) : mouth.addScaledVector(on, DISH.bite * 0.42), low = chest!.localToWorld(vec(0, 0, 0)).addScaledVector(on, 0.27).addScaledVector(side, 0.1); low.y -= 0.02; const to = low.lerp(lips, k), hold = to.clone(); this.bendTo('R', to, this.fed);
     handR!.updateWorldMatrix(true, false); new THREE.Matrix4().compose(hold, yaw.clone().multiply(new THREE.Quaternion().setFromAxisAngle(vec(1, 0, 0), -tip)), vec(1, 1, 1)).premultiply(handR!.matrixWorld.clone().invert()).decompose(this.inHand.position, this.inHand.quaternion, this.inHand.scale);
+  }
+  private razor = 0;
+  /** Draws the blade in the right hand up and down the cheek (`s` from -1 to 1), or lets it sink again. */
+  private shave(s: number | null, dt: number) {
+    const was = this.razor; this.razor = ease(was, s === null ? 0 : 1, Math.min(1, dt * 9)); if (!this.inHand || (s === null && was < 0.02)) { if (was) { this.razor = 0; this.inHand?.position.set(...GRIP); this.inHand?.quaternion.identity(); } return; }
+    this.root.updateWorldMatrix(true, true); const { head, handR } = this.r.bones, yaw = new THREE.Quaternion().setFromAxisAngle(vec(0, 1, 0), this.root.rotation.y), jaw = head!.localToWorld(vec(...MOUTH)), to = jaw.add(vec(-0.11, -0.13 + (s ?? 0) * 0.022, 0.03).applyQuaternion(yaw)), hold = to.clone(); this.bendTo('R', to, this.razor);
+    const turn = yaw.multiply(new THREE.Quaternion().setFromUnitVectors(vec(0, 0, 1), vec(0.3, 1, -0.12).normalize())), p = vec(0, 0, 0), q = new THREE.Quaternion(); handR!.updateWorldMatrix(true, false); new THREE.Matrix4().compose(hold, turn, vec(1, 1, 1)).premultiply(handR!.matrixWorld.clone().invert()).decompose(p, q, this.inHand.scale); this.inHand.position.set(...GRIP).lerp(p, this.razor); this.inHand.quaternion.identity().slerp(q, this.razor);
   }
   /** Bends the left arm so its hand closes on what the right one holds, `along` metres up the haft. */
   private reach(along: number) { this.r.bones.chest!.updateWorldMatrix(true, true); this.bendTo('L', this.inHand!.localToWorld(vec(0, 0, along)), this.grip); }
