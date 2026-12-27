@@ -25,7 +25,7 @@ export function attachCoop(http: Server, dir = 'saves'): { has(code: string): bo
         if (id) { rooms.get(code)?.hear(id, m); return; } const key = String(m.key ?? '').slice(0, 64), name = String(m.name ?? ''); if (key.length < 8) return;
         if (m.c === 'host') { if (rooms.size >= MAX_ROOMS) return say('{"e":"refused","why":"busy"}'); do code = Array.from({ length: 4 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); while (rooms.has(code) || existsSync(file(code))); rooms.set(code, new Room(new World(randomInt(1, 2 ** 31), String(m.diff)))); }
         else if (m.c === 'enter') { code = String(m.code ?? '').toUpperCase(); if (!CODE.test(code) || !open(code)) { code = ''; return say('{"e":"refused","why":"none"}'); } } else return;
-        const got = rooms.get(code)!.enter(key, name, say); if ('why' in got) return say(JSON.stringify({ e: 'refused', why: got.why })); id = got.id; say(JSON.stringify({ e: 'room', code })); save(code, rooms.get(code)!);
+        const got = rooms.get(code)!.enter(key, name, say, m.made); if ('why' in got) return say(JSON.stringify({ e: 'refused', why: got.why })); id = got.id; say(JSON.stringify({ e: 'room', code })); save(code, rooms.get(code)!);
       } catch (e) { console.error('[coop] message failed:', e); }
     });
     ws.on('error', () => ws.terminate());

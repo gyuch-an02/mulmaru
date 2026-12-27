@@ -1,5 +1,5 @@
 import sys; OUT=sys.argv[sys.argv.index('--')+1]; sys.path.insert(0,OUT)
-import bpy, bmesh, math, numpy as np
+import bpy, bmesh, math, os, importlib, numpy as np
 from mathutils import Vector, Matrix, Quaternion
 from collections import defaultdict
 O=bpy.data.objects; body=O['Human']; rig=[o for o in O if o.type=='ARMATURE'][0]; suit=O['male_casualsuit01']; boots=O['culturalibre_hero_boots_2']
@@ -58,8 +58,10 @@ lipd=np.sqrt((x/(lx*.95))**2+((z-(lz[0]+lz[1])/2)/((lz[1]-lz[0])*.46))**2); m*=S
 hair=noise(n,700,5)*.6+noise(n,380,9)*.4; dens=np.clip(m*1.15*(.55+.45*S(.1,.6,f)),0,1); strand=S(.75-dens*.7,.95-dens*.55,hair); cover=np.clip(dens*.42+strand*dens*.42,0,.84)[...,None]
 beard=lin('#3d2c21')*(.7+.75*hair[...,None])
 L=A[...,:3]; L[:]=L*np.array([.93,.86,.80]); blot=cloud(n,14,21)[...,None]; L*=.9+.2*blot; sun=S(1.62,1.7,z)[...,None]*S(-.09,-.15,y)[...,None]; L[:]=L*(1-sun*np.array([.02,.09,.11])); grime=S(.55,.8,cloud(n,22,31))[...,None]*.22; L[:]=L*(1-grime)+lin('#4a3626')*grime
-L[:]=L*(1-cover)+beard*cover
-scm=np.zeros(1); skin=image('skin',A,2048 if False else 1024)
+A[...,3]=1-.5*cover[...,0]   # the beard is laid on in the game, where it can be left off or coloured
+scm=np.zeros(1); skin=image('skin',A,1024)
+d_=os.path.join(importlib.import_module('bl_ext.user_default.mpfb.services.locationservice').LocationService.get_user_data(),'skins/middleage_asian_female/middleage_lightskinned_female_diffuse2.png'); F_=pix(bpy.data.images.load(d_)).copy(); L=F_[...,:3]; L[:]=L*np.array([.96,.9,.85]); L*=.93+.14*blot; L[:]=L*(1-sun*np.array([.02,.07,.08])); L[:]=L*(1-grime*.7)+lin('#4a3626')*grime*.7; F_[...,3]=1; skinf=image('skin_f',F_,1024)
+fm=bpy.data.meshes.new('skin_f'); fm.from_pydata([(0,0,1.6),(.001,0,1.6),(0,0,1.601)],[],[(0,1,2)]); fm.uv_layers.new(); fo=O.new('skin_f',fm); bpy.context.scene.collection.objects.link(fo)   # only carries the picture
 # ---------- the suit: shirt and trousers apart
 me=suit.data; Q=np.array([v.co[:] for v in me.vertices]); isl=island(me); shirt=set()
 for k in isl:
@@ -113,17 +115,27 @@ for v in bm.verts: v.co+=v.normal*(.004 if v.is_boundary else .017+.012*mn.noise
 bm.to_mesh(cl.data); bm.free(); it,bm=split(s5,inn,'inner'); bm.to_mesh(it.data); bm.free(); O.remove(s5)
 lum=d5[...,:3].mean(-1,keepdims=True); g5=np.ones((2048,2048,4),np.float32); w5=cloud(2048,20,91)[...,None]; g5[...,:3]=lin('#aaa59c')*np.clip(lum/.23,.3,2.2)*(.72+.5*w5)*(.5+.5*pix(T5['male_casualsuit05_ao.png'])[...,:1]); COAT=image('coat',g5); g5=g5.copy(); g5[...,:3]=lin('#8e7468')*(.75+.4*w5)*np.clip(lum/.2,.8,1.1); INN=image('inner',g5)
 n5=pix(T5['male_casualsuit05_normal.png']); N5=image('coat_n',n5.copy(),1024,False)
-O['short02'].name='hair'; O['eyebrow009'].name='brows'; O['eyelashes01'].name='lashes'; O['high-poly'].name='eyes'; boots.name='boots'; body.name='skin'
-SETS=dict(skin=(skin,None,.62),top=(sh,nor,.92),legs=(tr,nor,.94),boots=(boot,None,.7),coat=(COAT,N5,.95),inner=(INN,None,.95))
+# hair that falls over the eyes is swept up to the brow; every hair picture is made one grey, so the game can give it any colour
+bz=min(v.co.z for v in O['eyebrow009'].data.vertices); fy=min(v.co.y for v in O['high-poly'].data.vertices)
+for k_ in ('short03','bob01','bob02','braid01'):
+    for v in O[k_].data.vertices:
+        t=float(S(fy+.075,fy+.035,np.float64(v.co.y))*S(.088,.06,np.float64(abs(v.co.x))))
+        if v.co.z<bz+.012 and t>0: v.co.z+=((bz+.012-(bz+.012-v.co.z)*.12)-v.co.z)*t
+O['short02'].name='hair'; O['eyebrow009'].name='brows'; O['eyebrow001'].name='brows_f'; O['eyelashes01'].name='lashes'; O['high-poly'].name='eyes'; boots.name='boots'; body.name='skin'
+HAIRS=[o.name for o in O if o.name in ('short01','short03','short04','bob01','bob02','long01','ponytail01','braid01','afro01')]
+for k in HAIRS: O[k].name='hair_'+k
+for k,q in (('rehmanpolanski_beard_viking','beard_full'),('rehmanpolanski_moustache_viking','beard_lip'),('culturalibre_faun_beard','beard_chin')): O[k].name=q
+BEARDS=['beard_full','beard_lip','beard_chin']
+SETS=dict(skin=(skin,None,.62),skin_f=(skinf,None,.62),top=(sh,nor,.92),legs=(tr,nor,.94),boots=(boot,None,.7),coat=(COAT,N5,.95),inner=(INN,None,.95))
 def mat(ob,img,nrm,rough,alpha=False):
     m=bpy.data.materials.new(ob.name); m.use_nodes=True; t=m.node_tree; b=t.nodes['Principled BSDF']; b.inputs['Roughness'].default_value=rough; i=t.nodes.new('ShaderNodeTexImage'); i.image=img; t.links.new(i.outputs[0],b.inputs['Base Color'])
     if alpha: t.links.new(i.outputs[1],b.inputs['Alpha']); m.surface_render_method='DITHERED'
     if nrm: q=t.nodes.new('ShaderNodeTexImage'); q.image=nrm; k=t.nodes.new('ShaderNodeNormalMap'); k.inputs[0].default_value=1.4; t.links.new(q.outputs[0],k.inputs[1]); t.links.new(k.outputs[0],b.inputs['Normal'])
     ob.data.materials.clear(); ob.data.materials.append(m)
 for k,v in SETS.items(): mat(O[k],*v)
-for k,r,tint in (('hair',.75,None),('brows',.9,None),('lashes',.9,None),('eyes',.25,None)):
+for k,r,tint in (('hair',.75,None),('brows',.9,None),('brows_f',.9,None),('lashes',.9,None),('eyes',.25,None),*(('hair_'+q,.75,None) for q in HAIRS),*((q,.85,None) for q in BEARDS)):
     im=[x.image for x in O[k].data.materials[0].node_tree.nodes if x.type=='TEX_IMAGE'][0]; a=pix(im).copy(); s=min(1024,im.size[0]); 
-    if k=='hair': a[...,:3]=a[...,:3].mean(-1,keepdims=True)*np.array([1.0,.76,.6])*1.0
+    if k.startswith(('hair','beard','brows')): g_=a[...,:3].mean(-1,keepdims=True); on=a[...,3]>.5; m_=np.median(g_[on]); a[...,:3]=np.clip(.5*(g_/m_)**(.45 if 'braid' in k else .75),.04,1)
     if k=='eyes': a[...,:3]*=.86
     mat(O[k],image(k,a,s),None,r,k!='eyes')
 ey=O['eyes']; ea=pix([x.image for x in ey.data.materials[0].node_tree.nodes if x.type=='TEX_IMAGE'][0]); h,w=ea.shape[:2]; bm=bmesh.new(); bm.from_mesh(ey.data); u=bm.loops.layers.uv.active

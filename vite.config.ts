@@ -30,5 +30,7 @@ export default defineConfig(({ mode }) => ({
   },
   test: {
     include: ['tests/unit/**/*.test.ts'],
+    // The whole island is searched in some tests, which is slow beside a build.
+    testTimeout: 30000, hookTimeout: 30000,
   },
 }));

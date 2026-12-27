@@ -1,4 +1,6 @@
 // Everything placed on the land: ruins, buildings, crates, fires, and the people and animals moving among them.
+import type { Look } from '../../sim/look.ts';
+import type { Solid } from '../../sim/walk.ts';
 import { BUILDS, CROPS, FIGHT, FILM, FIRE, MOBS, STORY } from '../../sim/data.ts';
 import { CABIN, CAVE, type Land } from '../../sim/land.ts';
 import { clamp } from '../../sim/rng.ts';
@@ -9,7 +11,7 @@ import { MODELS } from './models.ts';
 import { Build, Crowd, G, painted, T, THREE, vec, type Copy, fractal, noise } from './shape.ts';
 import type { Stage } from './stage.ts';
 
-export interface Seen { x: number; z: number; ry: number; pose: string; busy: string; held: string; body: string; head: string; tint: number }
+export interface Seen { x: number; z: number; ry: number; pose: string; busy: string; held: string; body: string; head: string; tint: number; look: Look }
 interface Moving { a: Actor; /** the kind of beast */ k?: string; x: number; z: number; ry: number; tx: number; tz: number; try: number; pose: string; busy: string; speed: number; seen: number; hp: number; /** the last place heard of, and the even pace that gets there by the next word */ gx?: number; gz?: number; vx?: number; vz?: number }
 const LIGHTS = 5, tmp = vec(0, 0, 0);
 
@@ -24,6 +26,10 @@ const CHIMNEY = { x: CABIN.w * 0.55, y: 3.1, z: -CABIN.d * 0.45 }, STEP = { y: 1
 
 const ARROW = new THREE.CylinderGeometry(0.014, 0.014, 0.8, 5).rotateX(Math.PI / 2);
 const PEBBLE = new THREE.DodecahedronGeometry(0.07);
+const FLASH = new THREE.ConeGeometry(0.13, 0.7, 7).rotateX(-Math.PI / 2).translate(0, 0, 0.2), STREAK = new THREE.CylinderGeometry(0.012, 0.012, 1, 4).rotateX(Math.PI / 2).translate(0, 0, 0.5);
+/** A soft round puff, dark at no edge. */
+const puff = () => { const n = 32, d = new Uint8Array(n * n * 4).fill(255); for (let i = 0; i < n * n; i++) { const r = Math.hypot((i % n) - 15.5, Math.floor(i / n) - 15.5) / 16; d[i * 4 + 3] = 255 * clamp(1 - r) ** 1.6; } const t = new THREE.DataTexture(d, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
+let soft: THREE.DataTexture | null = null;
 /** Two prints of a foot in the dust: toes ahead. */
 const print = () => { const b = new Build(2), dab = (r: number, x: number, z: number, l = 1) => b.add(new THREE.CircleGeometry(r, 9).rotateX(-Math.PI / 2), '#2e251c', { p: [x, 0, z], s: [1, 1, l], vary: 0 }); for (const s of [-1, 1]) { const z = s * 0.3; dab(0.1, s * 0.13, z, 1.15); for (const q of [-1, 0, 1]) dab(0.042, s * 0.13 + q * 0.075, z + 0.16 - Math.abs(q) * 0.03, 1.3); } return b.geo(); };
 /** Tracks last this many seconds, and one is left every so many metres. */
@@ -42,8 +48,8 @@ export class Things {
     for (let i = 0; i < LIGHTS + 1; i++) { const l = new THREE.PointLight('#ffa35c', 0, 17, 1.35); scene.add(l); this.lamps.push(l); } scene.add(this.hero.root, this.dog.root, ...this.gulls.map((g) => g.root)); this.dogAt = { a: this.dog, x: 0, z: 0, ry: 0, tx: 0, tz: 0, try: 0, pose: 'sit', busy: '', speed: 0, seen: 0, hp: 1 };
     const bm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), along = T.positionGeometry.z.div(60); bm.colorNode = T.color('#ffe2a8').mul(0.75); bm.opacityNode = along.oneMinus().max(0).pow(2.2).mul(T.normalView.z.abs().pow(2.4)).mul(this.beamI).mul(0.5); this.beam = new THREE.Mesh(new THREE.CylinderGeometry(6, 0.7, 60, 32, 1, true).rotateX(Math.PI / 2).translate(0, 0, 30), bm); this.beam.frustumCulled = false; const gm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), face = T.normalView.z.abs(); gm.colorNode = T.color('#ffd98c').mul(3); gm.opacityNode = face.pow(3).mul(this.beamI); this.glow = new THREE.Mesh(new THREE.SphereGeometry(1.7, 20, 14), gm); scene.add(this.beam, this.glow);
   }
-  /** What a person can walk into: circles from the still things. */
-  blocks(x: number, z: number, f: (x: number, z: number, r: number) => void) { const q = this.seller; if (q) for (const k of [-1.5, 0, 1.5]) f(q.x - Math.sin(q.ry) * q.sea + Math.cos(q.ry + 1.25) * k, q.z - Math.cos(q.ry) * q.sea - Math.sin(q.ry + 1.25) * k, 0.95); for (const o of this.objs.values()) { const r = BUILDS[o.k]?.r ?? (o.k === 'cache' ? 0.5 : o.k === 'stove' ? 0.6 : 0); if (r && Math.abs(o.x - x) < 3 && Math.abs(o.z - z) < 3) f(o.x, o.z, r); } }
+  /** What only the page places: the trader and the boat drawn up behind. */
+  get berth(): Solid[] { const q = this.seller; if (!q) return []; const x = q.x - Math.sin(q.ry) * q.sea, z = q.z - Math.cos(q.ry) * q.sea, a = q.ry + 1.25, c = Math.cos(a) * 1.5, s = Math.sin(a) * 1.5; return [[x + c, z - s, x - c, z + s, 0.8], [q.x, q.z, q.x, q.z, 0.28]]; }
 
   private layout(hx: number, hz: number) {
     const L = new Map<string, Copy[]>(), put = (k: string, o: { x: number; z: number; ry: number }, dy = 0, s = 1, lift = 0, tint = 1) => { if (!L.has(k)) L.set(k, []); L.get(k)!.push({ x: o.x, z: o.z, ry: o.ry, y: this.land.at(o.x, o.z) + dy + lift, s, tint }); }, near = (o: { x: number; z: number }) => Math.hypot(o.x - hx, o.z - hz) < 240, live = new Set<number>();
@@ -62,6 +68,14 @@ export class Things {
   private flying: { m: THREE.Mesh; x: number; z: number; y: number; dx: number; dz: number; left: number; far: number; stone?: boolean }[] = []; private marks: { x: number; z: number; at: number; s: number }[] = []; private falling: { m: THREE.Mesh; x: number; z: number; y: number; t: number } | null = null; private stain: Crowd | null = null;
   /** An arrow in the air, as the simulation flies it. */
   shoot(x: number, z: number, ry: number, far: number) { const m = new THREE.Mesh(ARROW, new THREE.MeshStandardMaterial({ color: '#8a745a' })); m.rotation.set(0, ry, 0); this.stage.scene.add(m); this.flying.push({ m, x, z, y: this.floor(x, z) + 1.35, dx: Math.sin(ry), dz: Math.cos(ry), left: far, far }); }
+  /** A round from the rifle: a flash at the muzzle, a puff of smoke and a streak that is gone at once. */
+  fire(x: number, z: number, ry: number, far: number) {
+    const s = Math.sin(ry), c = Math.cos(ry), y = this.floor(x, z) + 1.42, add = (g: THREE.BufferGeometry, col: string, glow: number, life: number, o: number) => { const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(glow), transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending }), m = new THREE.Mesh(g, mat); m.rotation.y = ry; m.position.set(x + s * 1.1, y, z + c * 1.1); this.stage.scene.add(m); this.puffs.push({ m, mat, t: 0, life, o, rise: 0 }); return m; };
+    add(FLASH, '#ffd28a', 5, 0.07, 1); add(STREAK, '#ffe9c0', 2.5, 0.09, 0.8).scale.z = far * 0.6; soft ??= puff(); for (let i = 0; i < 6; i++) { const mat = new THREE.SpriteMaterial({ map: soft, color: '#d8d2c6', transparent: true, depthWrite: false }), m = new THREE.Sprite(mat); m.position.set(x + s * (1.2 + i * 0.2) + (Math.random() - 0.5) * 0.15, y + (Math.random() - 0.5) * 0.12, z + c * (1.2 + i * 0.2)); m.scale.setScalar(0.35 + i * 0.09); this.stage.scene.add(m); this.puffs.push({ m, mat, t: 0, life: 0.8 + i * 0.18, o: 0.34, rise: 0.35 }); }
+  }
+  private puffs: { m: THREE.Object3D; mat: THREE.Material; t: number; life: number; o: number; rise: number }[] = [];
+  /** The rifle kicks a friend's shoulder. */
+  kickOf(id: string) { const f = this.friends.get(id); if (f) f.a.kick = 1; }
   /** A stone thrown from the hand. */
   hurl(x: number, z: number, ry: number, far: number) { this.shoot(x, z, ry, far); const f = this.flying[this.flying.length - 1]!; f.m.geometry = PEBBLE; f.stone = true; }
   /** An arrow stops where it struck. */
@@ -78,6 +92,7 @@ export class Things {
   /** A light falls out of the sky onto a spot. */
   meteor(x: number, z: number) { const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe9c4').multiplyScalar(6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), m = new THREE.Mesh(new THREE.ConeGeometry(0.9, 34, 10, 1, true).translate(0, 17, 0), mat); m.rotation.z = 0.6; m.frustumCulled = false; this.stage.scene.add(m); this.falling = { m, x, z, y: this.land.at(x, z), t: 0 }; }
   private flights(t: number, dt: number) {
+    for (const q of [...this.puffs]) { q.t += dt; const k = q.t / q.life; if (k >= 1) { this.stage.scene.remove(q.m); q.mat.dispose(); this.puffs.splice(this.puffs.indexOf(q), 1); continue; } q.mat.opacity = q.o * (1 - k); if (q.rise) { q.m.position.y += dt * q.rise; q.m.scale.multiplyScalar(1 + dt * 1.6); } }
     for (const f of [...this.flying]) { const d = Math.min(f.left, FIGHT.arrow.speed * dt); f.left -= d; f.x += f.dx * d; f.z += f.dz * d; const k = 1 - f.left / f.far, g = this.floor(f.x, f.z), y = f.y + Math.sin(k * Math.PI) * f.far * 0.02 - k * k * 1.1 + (f.stone ? Math.sin(k * Math.PI) * 0.9 : 0); f.m.position.set(f.x, Math.max(g + 0.1, y), f.z); f.m.rotation.x = k * 0.2; if (f.left <= 0.01) { this.stage.scene.remove(f.m); this.flying.splice(this.flying.indexOf(f), 1); } }
     if (t - this.trod > 0.5) { this.trod = t; this.trail(t); }
     if (this.marks.length && t - this.dried > 2) { this.dried = t; this.stains(t); } const q = this.falling; if (q) { q.t += dt; const k = q.t / 2.4, h = Math.max(0, 1 - k) * 190; q.m.position.set(q.x - h * 0.68, q.y + h, q.z); (q.m.material as THREE.MeshBasicMaterial).opacity = k > 1 ? 1 - (k - 1) * 2 : clamp(k * 3); if (k > 1.5) { this.stage.scene.remove(q.m); this.falling = null; } }

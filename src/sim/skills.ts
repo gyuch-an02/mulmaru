@@ -1,7 +1,8 @@
 // Getting better at things, luck, and what has been achieved. Rules in design/gdd/events-and-luck.md.
-import { CARRY, DEED, DEEDS, DIFFICULTY, FIGHT, ITEMS, HUNT, KNOW, LUCK, PERKS, RAW, RECIPES, SKILL, SKILLS, type Buff, type Recipe, type Skill } from './data.ts';
+import { BOOK, CARRY, DEED, DEEDS, DIFFICULTY, FIGHT, HURTS, ITEMS, HUNT, KNOW, LUCK, PERKS, RAW, RECIPES, SKILL, SKILLS, type Buff, type Part, type Recipe, type Skill } from './data.ts';
 import type { Bag, Stack } from './bag.ts';
 import type { Player, World } from './sim.ts';
+import { extra, share, type Made } from './person.ts';
 import { clamp } from './rng.ts';
 
 /** Level 0 to 5 of a skill. */
@@ -21,9 +22,9 @@ export function scraps(s: Stack, p: { perks?: string[] } = {}): [string, number]
 /** How much less time a practised hand needs. */
 export const quick = (p: Player, k: Skill) => 1 - SKILL.faster * level(p, k);
 /** Adds practice and tells the player when a level is reached. */
-export function practise(w: World, p: Player, k: Skill, n = 1) { const was = level(p, k); p.skill[k] = (p.skill[k] ?? 0) + n; const now = level(p, k); if (now > was) w.emit(p.id, { e: 'skill', k, l: now }); }
+export function practise(w: World, p: Player, k: Skill, n = 1) { const was = level(p, k); p.skill[k] = (p.skill[k] ?? 0) + n * share(p, 'learn'); const now = level(p, k); if (now > was) w.emit(p.id, { e: 'skill', k, l: now }); }
 /** Chance added to anything that depends on luck. */
-export function luck(p: { bag: Bag }, diff: string) { let l = DIFFICULTY[diff]!.luck; const had = new Set<string>(); for (const s of p.bag) if (s && !had.has(s.k)) { had.add(s.k); l += ITEMS[s.k]!.luck ?? 0; } return Math.min(LUCK.most, l); }
+export function luck(p: { bag: Bag; made?: Made }, diff: string) { let l = DIFFICULTY[diff]!.luck + extra(p, 'luck'); const had = new Set<string>(); for (const s of p.bag) if (s && !had.has(s.k)) { had.add(s.k); l += ITEMS[s.k]!.luck ?? 0; } return Math.min(LUCK.most, l); }
 /** Who tries: the page knows this much of its own player too. */
 type Hand = { bag: Bag; skill: Partial<Record<Skill, number>> };
 /** Chance that a try fails. `hard` is 1 for a thing of common difficulty. */
@@ -42,8 +43,25 @@ export const done = (d: Record<string, number>) => Object.keys(DEEDS).filter((k)
 /** Counts towards a deed; `to` sets the count instead. */
 export function deed(w: World, p: Player, k: string, to?: number) { const n = DEEDS[k]!.n, was = p.deeds[k] ?? 0; if (was >= n) return; p.deeds[k] = Math.min(n, to ?? was + 1); if (p.deeds[k] >= n) w.emit(p.id, { e: 'deed', k }); }
 /** Kilograms carried without slowing, with a pack frame and what experience gives. */
-export function carry(p: { wear?: Record<string, Stack | null>; deeds?: Record<string, number>; perks?: string[] }) { let x = done(p.deeds ?? {}) * DEED.carry + (knows(p, 'strap') ? KNOW.strap : 0); for (const s of Object.values(p.wear ?? {})) if (s) x += ITEMS[s.k]!.wear?.carry ?? 0; return { free: CARRY.free + x, max: CARRY.max + x }; }
-export const breathMax = (p: { deeds: Record<string, number>; perks?: string[] }) => FIGHT.breath + (knows(p, 'lungs') ? KNOW.lungs : 0) + done(p.deeds) * DEED.breath;
+export function carry(p: { wear?: Record<string, Stack | null>; deeds?: Record<string, number>; perks?: string[]; made?: Made }) { let x = extra(p, 'carry') + done(p.deeds ?? {}) * DEED.carry + (knows(p, 'strap') ? KNOW.strap : 0); for (const s of Object.values(p.wear ?? {})) if (s) x += ITEMS[s.k]!.wear?.carry ?? 0; return { free: CARRY.free + x, max: CARRY.max + x }; }
+export const breathMax = (p: { deeds: Record<string, number>; perks?: string[]; made?: Made }) => (FIGHT.breath + (knows(p, 'lungs') ? KNOW.lungs : 0) + done(p.deeds) * DEED.breath) * share(p, 'breath');
 /** Share of a blow the clothes stop. */
 export const guard = (p: Player) => clamp(Object.values(p.wear).reduce((g, s) => g + (s ? (ITEMS[s.k]!.wear!.guard ?? 0) * (0.4 + 0.6 * (s.d ?? 1)) * better(s) : 0), 0), 0, FIGHT.guardMax);
 export const has = (p: Player, b: Buff) => (p.buffs[b] ?? 0) > 0;
+/** What a person is hurt by, part by part. */
+export type Hurts = Partial<Record<Part, number>>;
+type Hurt = { hurts?: Hurts };
+const at = (p: Hurt, ...l: Part[]) => l.reduce((s, k) => s + (p.hurts?.[k] ?? 0), 0);
+/** What sore limbs leave of a blow, and of the breath coming back. */
+export const blowOf = (p: Hurt) => 1 - HURTS.off.blow * at(p, 'armR');
+export const breathOf = (p: Hurt) => 1 - HURTS.off.breath * at(p, 'body');
+/** What sore legs leave of the pace, and how much faster a sore head tires. */
+export const strideOf = (p: Hurt) => 1 - HURTS.off.pace * at(p, 'legR', 'legL');
+export const wearyOf = (p: Hurt) => 1 + HURTS.off.tire * at(p, 'head');
+/** The angle, in radians, within which a shot goes: narrower for a practised hand that holds still and takes its time. The page draws the same. */
+export function spread(p: { skill: Partial<Record<Skill, number>>; made?: Made } & Hurt, kind: 'bow' | 'gun' | 'stone', hold: number, moving = false) {
+  const G = FIGHT.gun, k: Skill = kind === 'stone' ? 'hunt' : kind, calm = 1 - SKILL.ease * level(p, k), own = share(p, 'sway') * (1 + HURTS.off.sway * at(p, 'armR', 'armL') / 2);
+  return own * (kind === 'gun' ? G.sway * (0.25 + 0.75 * calm) * (1 - G.held * hold) * (moving ? G.moving : 1) : kind === 'bow' ? 0.16 * (1 - hold) + SKILL.sway * calm : SKILL.sway * calm);
+}
+/** Whether a book still has something to teach. */
+export const teaches = (p: { skill: Partial<Record<Skill, number>>; read?: string[] }, k: string) => { const b = ITEMS[k]?.book; return !!b && !p.read?.includes(k) && level(p, b) < BOOK.upTo; };

@@ -10,9 +10,9 @@ export class Room {
   constructor(world: World) { this.world = world; }
   get size() { return this.seats.size; }
   /** Seats a player and returns the id, or a reason it cannot be done. */
-  enter(key: string, name: string, send: Send): { id: string } | { why: string } {
+  enter(key: string, name: string, send: Send, made?: unknown): { id: string } | { why: string } {
     const old = [...this.world.players.values()].find((p) => p.key === key); if (old?.over) return { why: 'over' }; if (old && this.seats.has(old.id)) return { why: 'twice' }; if (this.seats.size >= MAX_PLAYERS) return { why: 'full' };
-    const p = this.world.join(key, name); this.flush(); this.seats.set(p.id, send); send(JSON.stringify({ e: 'hello', ...this.world.hello(p.id) })); this.world.emit(null, { e: 'came', id: p.id, name: p.name }); return { id: p.id };
+    const p = this.world.join(key, name, made); this.flush(); this.seats.set(p.id, send); send(JSON.stringify({ e: 'hello', ...this.world.hello(p.id) })); this.world.emit(null, { e: 'came', id: p.id, name: p.name }); return { id: p.id };
   }
   exit(id: string) { if (!this.seats.delete(id)) return; const p = this.world.players.get(id); this.world.leave(id); if (p) this.world.emit(null, { e: 'left', id, name: p.name }); }
   hear(id: string, m: Command) { this.world.act(id, m); this.flush(); }
