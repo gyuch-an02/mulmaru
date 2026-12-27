@@ -122,6 +122,7 @@ The user asked for these on 2026-12-27.
 - A class name is shared by every screen (`.loading`, `.lines`): grep `style.css` for a new one first.
 - Doing something from a page closes the page and shows the body at work with the ring over its head.
 - What a friend should see must be in `say` in `game.ts` too, or it is not sent while standing still.
+- `game.ts` nudges `hour` to and fro to match the server's: what counts passing time from it must count each minute once.
 
 ## Look After Every Change
 

@@ -554,6 +554,8 @@ export const PERKS: Record<string, Perk> = {
   stand: { name: '버티는 힘', tell: '하루 한 번, 쓰러질 상처를 버팀', icon: 'claw', line: 4, need: ['all', 18] },
 };
 /** What each know-how is worth. */
+/** Water one drinks from the hands at a lake. */
+export const SIP = 26;
 export const KNOW = { ember: 1.2, tracker: 2, savour: 1.15, iron_gut: 0.5, soft: 0.2, clean: 0.7, deep: 2, vital: 0.25, thrift: 0.75, strap: 5, chopper: 0.75, salvage: 0.15, eye: 0.12, keen: 0.3, patient: 0.8, healer: 0.5, heals: 8, green: 1.25, swimmer: 1.3, hardy: 0.85, sleeper: 1.25, lungs: 25, mend: 1.5, stand: { hp: 8, every: 24 } };
 /** Hunting. The wind carries scent: beasts downwind of a person notice from `down` times as far, upwind ones from `up`. */
 export const HUNT = { down: 1.45, up: 0.7, /** kilograms of raw meat and hides that make one smell as strongly as can be, and how much farther hunters notice then */ reek: 5, smell: 0.6, /** an arrow in the side: how square, how often it finds the lungs, how hard it is */ side: 0.7, lungs: 0.3, lungHurt: 1.9, lungBleed: 4, /** metres from which raw meat lures a hunter, and seconds it takes over a piece */ lure: 48, meal: 7, eating: 0.35,

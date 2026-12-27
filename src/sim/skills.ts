@@ -21,7 +21,7 @@ export const scent = (b: Bag) => Math.min(1, b.reduce((s, i) => s + (i && RAW.in
 /** What comes of picking a garment or tool apart, or null when nothing would. */
 export function scraps(s: Stack, p: { perks?: string[] } = {}): [string, number] | null { const cut = SPLIT[s.k]; if (cut) return [cut.to, cut.n]; const it = ITEMS[s.k]!, fix = it.tool?.fix ?? it.wear?.fix; if (!fix || it.rare || it.tool?.kind === 'light') return null; const r = RECIPES.find((q) => q.out === s.k), n = (r ? r.in[fix] ?? 1 : 3) * (0.3 + 0.3 * (s.d ?? 1)) * (knows(p, 'salvage') ? 1.4 : 1); return [fix, Math.max(1, Math.floor(n))]; }
 /** How much less time a practised hand needs. */
-export const quick = (p: Player, k: Skill) => 1 - SKILL.faster * level(p, k);
+export const quick = (p: Parameters<typeof level>[0], k: Skill) => 1 - SKILL.faster * level(p, k);
 /** Adds practice, from a try or a book, and tells the player when a level is reached. */
 export function practise(w: World, p: Player, k: Skill, n = 1) { const was = level(p, k); p.skill[k] = (p.skill[k] ?? 0) + n * share(p, 'learn'); const now = level(p, k); if (now > was) { w.emit(p.id, { e: 'skill', k, l: now }); for (const q of ripen(p)) w.emit(p.id, { e: 'learned', k: q }); } }
 /** Chance added to anything that depends on luck. */

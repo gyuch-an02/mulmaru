@@ -70,6 +70,8 @@ export class Sound {
         break;
       case 'pet':
         air(0, 0.45, 740, 2140, 0.086); air(0.24, 0.48, 1650, 480, 0.069); break;
+      case 'toss':
+        air(0, 0.16, 900, 2600, 0.07); for (let i = 0; i < 9; i++) air(0.3 + Math.random() * 0.22, 0.05, 1500, 420, 0.1); hit(0.34, 0.09, 120, 60, 0.05); break;
       case 'sow':
         for (let i = 0; i < 7; i++) air(Math.random() * 0.32, 0.063, 2400, 720, 0.072);
         break;
