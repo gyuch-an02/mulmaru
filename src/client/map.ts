@@ -9,8 +9,8 @@ import { settle, type Spot, type Tag } from './labels.ts';
 const RING = '<svg viewBox="0 0 100 100" fill="none" stroke="#b8402b" stroke-linecap="round"><path d="M58 7Q22 2 11 33T25 86Q58 104 84 78T79 17Q62 4 40 9" stroke-width="5.5"/><path d="M84 78Q99 48 79 17" stroke-width="3"/></svg>';
 const VIEW = 1600, N = 1024, M = SIZE / N, CELLS = 256, FINE = 3, INK = '#3d2c1f', TINT: Record<string, string> = { coast: '#d3bf83', palm: '#e0cb8e', marsh: '#9ea277', forest: '#96a068', ridge: '#c59c78', summit: '#dcd8cc', ice: '#d4dee0' };
 /** The small map: metres from its middle to its rim, how much wider than the circle it is painted, its size in pixels, and what shows at the rim when it is farther away. */
-const MINI = { reach: 95, spare: 1.5, px: 640, far: ['dog', 'person', 'help', 'ferry', 'lost', 'treasure'] };
-export interface Dot { x: number; z: number; icon: string; name?: string; ry?: number; big?: boolean }
+const MINI = { reach: 95, spare: 1.5, px: 640, far: ['dog', 'person', 'help', 'ferry', 'lost', 'treasure', 'house'] };
+export interface Dot { x: number; z: number; icon: string; name?: string; ry?: number; big?: boolean; /** on the large map only */ large?: boolean }
 /** The place the story leads to, ringed in red with a note pinned beside it. */
 export interface Quest { x: number; z: number; map: [string, string?] }
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
@@ -57,7 +57,7 @@ export class Chart {
   near(dots: Dot[], marks: Mark[], quest: Quest | null) {
     if (!this.mini.firstChild) { this.mini.className = 'mini'; this.leaf.width = this.leaf.height = MINI.px; this.arrow.className = 'pin me'; this.arrow.innerHTML = brushed('me'); this.mini.append(this.leaf, this.arrow); this.mini.addEventListener('click', () => this.onOpen()); }
     this.around.forEach((q) => q.el.remove()); this.around = []; const add = (x: number, z: number, html: string, cls: string, far: boolean) => { const el = document.createElement('div'); el.className = cls; el.innerHTML = html; this.mini.append(el); this.around.push({ el, x, z, far }); };
-    for (const m of marks) add(m.x, m.z, brushed(m.k), 'pin', true); for (const d of dots) if (!d.big) add(d.x, d.z, brushed(d.icon), 'pin', MINI.far.includes(d.icon)); if (quest) add(quest.x, quest.z, RING, 'pin aim', true);
+    for (const m of marks) add(m.x, m.z, brushed(m.k), 'pin', true); for (const d of dots) if (!d.big && !d.large) add(d.x, d.z, brushed(d.icon), 'pin', MINI.far.includes(d.icon)); if (quest) add(quest.x, quest.z, RING, 'pin aim', true);
   }
   /** Keeps the small map under the player, every frame. */
   follow(x: number, z: number, ry: number, turn: number) {

@@ -247,32 +247,32 @@ export const RECIPES: Recipe[] = [
   { out: 'iron_pick', in: { iron: 3, stick: 2, leather: 1 }, secs: 10, at: 'bench', group: 'tool' },
   { out: 'waterskin', in: { leather: 1, rope: 1, resin: 1 }, secs: 7, group: 'tool' },
   { out: 'lantern', in: { scrap: 2, bottle: 1, fat: 1 }, secs: 8, at: 'bench', group: 'tool' },
-  { out: 'water', in: { water_d: 1 }, secs: 5, at: 'fire', group: 'food' },
-  { out: 'water', in: { water_s: 2 }, back: { salt: 1, bottle: 1 }, secs: 8, at: 'fire', group: 'food' },
+  { out: 'water', in: { water_d: 1 }, secs: 15, at: 'fire', group: 'food' },
+  { out: 'water', in: { water_s: 2 }, back: { salt: 1, bottle: 1 }, secs: 24, at: 'fire', group: 'food' },
   { out: 'jerky', in: { meat: 1, salt: 1 }, secs: 4, tool: 'knife', group: 'food' },
   { out: 'fish_d', in: { fish: 1, salt: 1 }, secs: 4, tool: 'knife', group: 'food' },
-  { out: 'snapper_c', in: { snapper: 1 }, secs: 7, at: 'fire', group: 'food' },
-  { out: 'potato_c', in: { potato: 1 }, secs: 4, at: 'fire', group: 'food' },
-  { out: 'bread', n: 2, in: { barley: 6, water: 1 }, secs: 8, at: 'fire', group: 'food' },
-  { out: 'porridge', n: 2, in: { pumpkin: 1, water: 2 }, secs: 9, at: 'fire', group: 'food' },
-  { out: 'stew', in: { meat: 1, potato: 2, salt: 1, water: 1 }, secs: 10, at: 'fire', group: 'food' },
-  { out: 'pine_tea', in: { resin: 1, berry: 3, water: 1 }, secs: 5, at: 'fire', group: 'food' },
-  { out: 'ramen', in: { noodles: 1, water: 1 }, secs: 5, at: 'fire', group: 'food' },
-  { out: 'coffee_c', in: { coffee: 1, water: 1 }, secs: 4, at: 'fire', group: 'food' },
-  { out: 'black_tea', in: { leaves: 1, water: 1 }, secs: 4, at: 'fire', group: 'food' },
+  { out: 'snapper_c', in: { snapper: 1 }, secs: 21, at: 'fire', group: 'food' },
+  { out: 'potato_c', in: { potato: 1 }, secs: 12, at: 'fire', group: 'food' },
+  { out: 'bread', n: 2, in: { barley: 6, water: 1 }, secs: 24, at: 'fire', group: 'food' },
+  { out: 'porridge', n: 2, in: { pumpkin: 1, water: 2 }, secs: 27, at: 'fire', group: 'food' },
+  { out: 'stew', in: { meat: 1, potato: 2, salt: 1, water: 1 }, secs: 30, at: 'fire', group: 'food' },
+  { out: 'pine_tea', in: { resin: 1, berry: 3, water: 1 }, secs: 15, at: 'fire', group: 'food' },
+  { out: 'ramen', in: { noodles: 1, water: 1 }, secs: 15, at: 'fire', group: 'food' },
+  { out: 'coffee_c', in: { coffee: 1, water: 1 }, secs: 12, at: 'fire', group: 'food' },
+  { out: 'black_tea', in: { leaves: 1, water: 1 }, secs: 12, at: 'fire', group: 'food' },
   { out: 'seed_p', n: 4, in: { pumpkin: 1 }, secs: 2, group: 'food' },
   { out: 'seed_b', n: 2, in: { barley: 1 }, secs: 1, group: 'food' },
-  { out: 'fish_c', in: { fish: 1 }, secs: 5, at: 'fire', group: 'food' },
-  { out: 'meat_c', in: { meat: 1 }, secs: 6, at: 'fire', group: 'food' },
-  { out: 'crab_c', in: { crab: 1 }, secs: 4, at: 'fire', group: 'food' },
-  { out: 'egg_c', in: { egg: 1 }, secs: 3, at: 'fire', group: 'food' },
-  { out: 'mushroom_c', in: { mushroom: 1 }, secs: 3, at: 'fire', group: 'food' },
-  { out: 'soup', in: { meat: 1, mushroom: 2, water: 1 }, secs: 8, at: 'fire', group: 'food' },
-  { out: 'soup', in: { fish: 1, seaweed: 2, water: 1 }, secs: 8, at: 'fire', group: 'food' },
+  { out: 'fish_c', in: { fish: 1 }, secs: 15, at: 'fire', group: 'food' },
+  { out: 'meat_c', in: { meat: 1 }, secs: 18, at: 'fire', group: 'food' },
+  { out: 'crab_c', in: { crab: 1 }, secs: 12, at: 'fire', group: 'food' },
+  { out: 'egg_c', in: { egg: 1 }, secs: 9, at: 'fire', group: 'food' },
+  { out: 'mushroom_c', in: { mushroom: 1 }, secs: 9, at: 'fire', group: 'food' },
+  { out: 'soup', in: { meat: 1, mushroom: 2, water: 1 }, secs: 24, at: 'fire', group: 'food' },
+  { out: 'soup', in: { fish: 1, seaweed: 2, water: 1 }, secs: 24, at: 'fire', group: 'food' },
   { out: 'bandage', n: 2, in: { cloth: 1 }, secs: 2, group: 'care' },
   { out: 'dressing', in: { bandage: 1, moss: 2 }, secs: 3, group: 'care' },
   { out: 'splint', in: { stick: 2, cloth: 1 }, secs: 3, group: 'care' },
-  { out: 'tea', in: { herb: 2, water: 1 }, secs: 5, at: 'fire', group: 'care' },
+  { out: 'tea', in: { herb: 2, water: 1 }, secs: 15, at: 'fire', group: 'care' },
   { out: 'palm_hat', in: { fibre: 12 }, secs: 5, group: 'wear' },
   { out: 'frame', in: { stick: 6, rope: 3, cloth: 2 }, secs: 8, group: 'wear' },
   { out: 'wool_hat', in: { cloth: 3 }, secs: 5, group: 'wear' },
@@ -313,6 +313,14 @@ export const BUILDS: Record<string, Build> = {
   kiln: { name: '가마', tab: 'work', in: { clay: 8, stone: 14 }, secs: 12, r: 0.9 },
   hut: { name: '통나무집', tab: 'home', in: { log: 14, plank: 10, nails: 12, rope: 4 }, secs: 20, r: 0, roof: 2.5, warm: 10 },
 };
+/** Cooking left on a fire: places on it, portions in one, seconds to put on and take off, and how much longer each further portion takes. */
+export const COOK = { spots: 3, most: 10, lay: 1.2, lift: 0.8, more: 0.3, reach: 3.6 };
+/** Boxes people keep things in: which kinds, and how long a name may be. */
+export const STORE = { kinds: ['box', 'cache'], name: 12 };
+/** Two worn tools of a kind made into one: seconds, and the soundness gained on top. */
+export const JOIN = { secs: 3, more: 0.05 };
+/** Food of one kind shares a slot while its freshness differs by no more than this part of its life. */
+export const FRESH = { apart: 0.25 };
 export const FIRE = { start: 1.5, max: 14, warmth: 34, reach: 7.5, rain: 3, charcoalPerHour: 0.5, tinder: 2, /** what lowers the chance of a spark */ spark: { wind: 0.25, rain: 0.45, wet: 0.25, resin: 0.25, least: 0.08 } };
 /** Drinking water made per hour of full sun, and how much a still or a cave pool holds. */
 export const STILL = { perHour: 0.17, holds: 3 }, DRIP = { perHour: 0.3, holds: 4 };
@@ -419,7 +427,7 @@ export const ASIDE = { after: 0.3, turn: 1.3, lasts: 0.9 };
 export const SPAWN = { near: 95, far: 160, drop: 230, perPlayer: 9, everySecs: 3 };
 
 /** Water: what a bottle of it weighs without the bottle; seconds to boil a vessel and for each bottle in it; what a rain catcher holds and gathers in a quarter of an hour of full rain. */
-export const WATER = { kg: 0.5, boil: [3, 0.7] as [number, number], rain: { holds: 20, fills: 0.35 } };
+export const WATER = { kg: 0.5, rain: { holds: 20, fills: 0.35 } };
 /** Loot rolls: [item, weight, min, max]. */
 export const LOOT: Record<string, { rolls: [number, number]; of: [string, number, number, number][] }> = {
   crate: { rolls: [2, 4], of: [['cloth', 5, 1, 3], ['nails', 5, 4, 10], ['can', 3, 1, 2], ['bottle', 3, 1, 2], ['rope', 4, 1, 2], ['scrap', 3, 1, 2], ['bandage', 2, 1, 2], ['biscuit', 2, 1, 3], ['noodles', 2, 1, 2], ['coffee', 1.5, 1, 3], ['bullet', 0.5, 2, 5]] },
@@ -463,7 +471,7 @@ export const DIFFICULTY: Record<string, Difficulty> = {
 /** Change per game hour. */
 export const BODY = {
   food: 2.6, water: 3.9, rest: 3.4, runFood: 2, runWater: 3, runRest: 5, heatWater: 0.18,
-  sleepRest: 13, sleepSlow: 0.55, comfort: 9, chill: 1.25, warmUp: 2.6, maxChill: 45, maxWarm: 60,
+  sleepRest: 13, sleepSlow: 0.55, /** thirst does not slow in sleep as hunger does */ sleepThirst: 1, comfort: 9, chill: 1.25, warmUp: 2.6, maxChill: 45, maxWarm: 60,
   wetCold: 9, windCold: 5, dry: 0.45, dryFire: 2.6, soak: 1.3,
   healOk: 2.2, healSleep: 2, hurtCold: 14, hurtWater: 7, hurtFood: 3.5, hurtRest: 2.5,
   bleed: 9, infect: 3, poison: 4.5, infectAfter: 7, sprainHours: 30, poisonHours: 12, sleepRate: 30,
@@ -521,7 +529,7 @@ export const SKILL = { xp: [15, 45, 100, 190, 320], faster: 0.07, more: 0.08,
   /** Chance that an unpractised hand fails at a thing of common difficulty; each level takes `ease` of it away, so the last leaves none. */
   fail: { wood: 0.22, mine: 0.25, forage: 0.2, hunt: 0.25, fish: 0.3, cook: 0.28, craft: 0.22, farm: 0.25, fire: 0.3, bow: 0, gun: 0 } as Record<Skill, number>, ease: 0.2,
   /** Luck takes this share of itself off a failure; `waste` is the share of the materials a failure costs. */
-  lucky: 0.3, waste: 0.5, /** seconds of work at which a recipe is of common difficulty, and its limits */ hard: { craft: 8, cook: 7, least: 0.3, most: 1.5, fix: 0.6 },
+  lucky: 0.3, waste: 0.5, /** seconds of work at which a recipe is of common difficulty, and its limits */ hard: { craft: 8, cook: 21, least: 0.3, most: 1.5, fix: 0.6 },
   /** how far an unpractised arrow strays, in radians */ sway: 0.13, /** a glancing blow */ glance: 0.45, /** plants and shells that a clumsy hand crushes */ frail: ['berry', 'herb', 'mushroom', 'nest', 'shell', 'clay'] };
 /** Tricks that come by themselves with practice, in five groups. `need` is a skill and its level, or `all` for the levels of every skill together. */
 export interface Perk { name: string; tell: string; icon: string; line: number; need: [Skill | 'all', number] }

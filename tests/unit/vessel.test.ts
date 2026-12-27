@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { add, count, make, room, water, weight } from '../../src/sim/bag.ts';
 import { ITEMS, RECIPES, WATER } from '../../src/sim/data.ts';
+import { boils } from '../../src/sim/hearth.ts';
 import { rng } from '../../src/sim/rng.ts';
 import { World, type Player } from '../../src/sim/sim.ts';
 
@@ -13,8 +14,8 @@ const rain = (n: number) => w.put({ k: 'catcher', x: p.x + 1, z: p.z, ry: 0, by:
 describe('vessels', () => {
   it('drinking_from_a_can_takes_one_measure_and_makes_no_bottle', () => { const s = can('water', 3); p.body.water = 20; w.act(p.id, { c: 'use', i: 0 }); run(3); expect([s.v, glass()]).toEqual([2, 0]); expect(p.body.water).toBeGreaterThan(40); w.act(p.id, { c: 'use', i: 0 }); run(3); w.act(p.id, { c: 'use', i: 0 }); run(3); expect([s.v, s.w, p.bag[0]]).toEqual([undefined, undefined, s]); });
   it('weighs_what_is_in_it_and_never_mixes_two_waters', () => { can('water_d', 4); expect(weight(p.bag)).toBeCloseTo(ITEMS.jerrycan!.kg + 4 * WATER.kg); expect([room(p.bag, 'water'), room(p.bag, 'water_d'), count(p.bag, 'water')]).toEqual([0, 6, 0]); });
-  it('soup_made_from_a_can_gives_back_no_bottle_and_from_a_bottle_one', () => { w.put({ k: 'fire', x: p.x + 1, z: p.z, ry: 0, fuel: 9, lit: true }); const i = RECIPES.findIndex((r) => r.in.water && r.at === 'fire'), r = RECIPES[i]!; for (const from of ['can', 'glass']) { p.bag.fill(null); p.skill.cook = 9999; for (const [k, n] of Object.entries(r.in)) if (k !== 'water') add(p.bag, make(k, n, w.hour)); if (from === 'can') can('water', 5); else add(p.bag, make('water', r.in.water!, w.hour)); const n = glass(); w.act(p.id, { c: 'craft', i }); run(r.secs + 1); expect([from, glass()]).toEqual([from, n]); } });
-  it('boils_all_of_a_can_beside_a_fire_only', () => { const s = can('water_d', 10); w.act(p.id, { c: 'boil', i: 0 }); run(14); expect(s.w).toBe('water_d'); w.put({ k: 'fire', x: p.x + 1, z: p.z, ry: 0, fuel: 9, lit: true }); w.act(p.id, { c: 'boil', i: 0 }); run(14); expect([s.w, s.v]).toEqual(['water', 10]); });
+  it('soup_made_from_a_can_gives_back_no_bottle_and_from_a_bottle_one', () => { w.put({ k: 'fire', x: p.x + 1, z: p.z, ry: 0, fuel: 9, lit: true }); const i = RECIPES.findIndex((r) => r.in.water && r.at === 'fire'), r = RECIPES[i]!; for (const from of ['can', 'glass']) { p.bag.fill(null); p.skill.cook = 9999; for (const [k, n] of Object.entries(r.in)) if (k !== 'water') add(p.bag, make(k, n, w.hour)); if (from === 'can') can('water', 5); else add(p.bag, make('water', r.in.water!, w.hour)); const n = glass(); w.act(p.id, { c: 'craft', i }); run(r.secs + 3); const fire = [...w.objs.values()].filter((o) => o.pans)[0]; if (fire) { w.act(p.id, { c: 'obj', id: fire.id, how: 'lift' }); run(1); } expect([from, glass()]).toEqual([from, n]); } });
+  it('boils_all_of_a_can_beside_a_fire_only', () => { const s = can('water_d', 10); w.act(p.id, { c: 'boil', i: 0 }); run(14); expect(s.w).toBe('water_d'); w.put({ k: 'fire', x: p.x + 1, z: p.z, ry: 0, fuel: 9, lit: true }); w.act(p.id, { c: 'boil', i: 0 }); run(boils(10) / 2); expect(s.w).toBe('water_d'); expect(p.bag[0]).toBeNull(); run(boils(10) / 2 + 3); const fire = [...w.objs.values()].filter((o) => o.pans)[0]; if (fire) { w.act(p.id, { c: 'obj', id: fire.id, how: 'lift' }); run(1); } expect([p.bag[0]!.w, p.bag[0]!.v]).toEqual(['water', 10]); });
   it('is_emptied_by_hand_and_kept_in_a_save', () => { can('water_d', 7); const q = World.load(w.save()).players.get(p.id)!; expect([q.bag[0]!.w, q.bag[0]!.v]).toEqual(['water_d', 7]); w.act(p.id, { c: 'spill', i: 0 }); expect(p.bag[0]!.v).toBeUndefined(); });
 });
 describe('the rain catcher', () => {

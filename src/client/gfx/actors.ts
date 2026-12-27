@@ -51,8 +51,8 @@ export function inHand(k: string): THREE.Object3D | null {
 }
 
 /** Food and drink as it lies in the hand: the thing of the picture, at the size of a mouthful or a mug, upright. */
-const DISH = { cup: 0.21, bite: 0.15 }, isCup = (k: string) => { const e = ITEMS[k]?.eat; return !!e && (e.back === 'bottle' || !e.food || !!(e.warm && e.water)); }, dishes = new Map<string, THREE.Mesh>();
-function dish(k: string): THREE.Object3D { let m = dishes.get(k); if (!m) { const g = shapeOf(k).clone(); g.computeBoundingBox(); const box = g.boundingBox!, size = box.getSize(vec(0, 0, 0)), mid = box.getCenter(vec(0, 0, 0)); g.translate(-mid.x, -mid.y, -mid.z); const s = (isCup(k) ? DISH.cup : DISH.bite) / Math.max(size.x, size.y, size.z); g.scale(s, s, s); m = new THREE.Mesh(g, propMat()); m.castShadow = true; dishes.set(k, m); } return m.clone(); }
+const DISH = { cup: 0.21, bite: 0.15, vessel: 0.34 }, isCup = (k: string) => { const e = ITEMS[k]?.eat; return !!e && (e.back === 'bottle' || !e.food || !!(e.warm && e.water)); }, dishes = new Map<string, THREE.Mesh>();
+export function dish(k: string): THREE.Object3D { let m = dishes.get(k); if (!m) { const g = shapeOf(k).clone(); g.computeBoundingBox(); const box = g.boundingBox!, size = box.getSize(vec(0, 0, 0)), mid = box.getCenter(vec(0, 0, 0)); g.translate(-mid.x, -mid.y, -mid.z); const s = (ITEMS[k]!.holds ? DISH.vessel : isCup(k) ? DISH.cup : DISH.bite) / Math.max(size.x, size.y, size.z); g.scale(s, s, s); m = new THREE.Mesh(g, propMat()); m.castShadow = true; dishes.set(k, m); } return m.clone(); }
 
 /** Things with a body that move. */
 export interface Actor { root: THREE.Group; update(t: number, dt: number, s: Frame): void }
