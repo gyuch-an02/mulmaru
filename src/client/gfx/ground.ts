@@ -130,6 +130,8 @@ export class Ground {
     for (const [k, c] of this.crowds) c.forEach((q, i) => q.set(lists.get(k)![i]!));
   }
   // Grass, reeds, flowers and drifting ice stand on a fixed jittered grid, so they stay put as the player moves.
+  /** The land and the water, and the grasses on it, for a drawing of the place. */
+  parts() { return { soil: [...[...this.chunks.values()].map((c) => c.mesh), this.sea, ...this.lakes] as THREE.Object3D[], grass: [this.grass, this.reeds, this.flowers, this.ferns].flat().map((c) => c.mesh as THREE.Object3D) }; }
   private sow(x: number, z: number, zoom: number) {
     const { land } = this, spread = (R: number, gap: number, salt: number, f: (x: number, z: number, r: () => number) => void) => { for (let j = Math.floor((z - R) / gap); j <= (z + R) / gap; j++) for (let i = Math.floor((x - R) / gap); i <= (x + R) / gap; i++) { const h = hash(salt, i, j), a = (h & 1023) / 1023, b = ((h >>> 10) & 1023) / 1023, px = (i + a) * gap, pz = (j + b) * gap; if (Math.hypot(px - x, pz - z) < R) f(px, pz, rng(h)); } }, two = () => [[], []] as Copy[][], g = two(), r = two(), fl = two(), fe = two(), ic: Copy[][] = [[], [], []];
     const R = clamp(zoom * 0.95, 24, 62), wide = LEVELS[this.level].grass, gap = clamp(zoom / 46, 0.62, 1.35) * wide, Rr = clamp(zoom * 1.15 + 8, 42, 120), rg = clamp(zoom / 48, 0.6, 2.2) * wide; this.near.value = R; this.reedFar.value = Rr; const clear = (a: number, b: number) => land.places.some((p) => p.kind !== 'wreck' && Math.hypot(p.x - a, p.z - b) < 4.2) || land.padAt(a, b) < 3.4;

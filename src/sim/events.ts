@@ -35,4 +35,4 @@ export function fate(w: World) {
   const k = pickOf(w, list); w.nextEvent = w.hour + (k && happen(w, k, p) ? lerp(EVENT.every[0], EVENT.every[1], w.rand()) : 0.5); if (w.nextEvent > w.hour + 1) w.lastEvent = k;
 }
 /** A letter from a bottle names a place; the chest there is real. */
-export function letter(w: World, p: Player) { const at = spotNear(w, p.x, p.z, 110, 380, 300) ?? spotNear(w, 0, 300, 0, 300, 400); if (!at) return false; w.put({ k: 'mound', ...at, ry: w.rand() * 6 }); w.emit(p.id, { e: 'letter', ...at }); return true; }
+export function letter(w: World, p: Player) { const at = spotNear(w, p.x, p.z, 110, 380, 300) ?? spotNear(w, 0, 300, 0, 300, 400); if (!at) return false; w.put({ k: 'mound', ...at, ry: w.rand() * 6 }); w.emit(null, { e: 'letter', ...at, id: p.id }); return true; }

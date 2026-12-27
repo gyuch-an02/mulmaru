@@ -1,9 +1,10 @@
 // The full screens behind the Tab key: body, clothes, pack, making, building, know-how. Each is a page of one book,
 // laid out as survival games do: what there is on the left, the thing itself in the middle, what it needs or does on the right.
+import { esc } from './words.ts';
 import { count, has, inside, weight, type Bag, type Stack } from '../sim/bag.ts';
-import { BONDS, BUILDS, DEEDS, FIRE, HOTBAR, ITEMS, LINES, PARTS_OF_BODY, PERKS, RECIPES, REGIONS, MOBS, SKILL, SKILLS, type Item, type Part, type Recipe, type Skill, type Slot } from '../sim/data.ts';
+import { BONDS, BUILDS, DEEDS, FIRE, HOTBAR, ITEMS, LINES, PARTS_OF_BODY, PERKS, RECIPES, REGIONS, MOBS, SECONDS_PER_HOUR, SKILL, SKILLS, type Item, type Part, type Recipe, type Skill, type Slot } from '../sim/data.ts';
 import { ABOUT } from './about.ts';
-import { carry, knows, level, reached, scent, scraps, slip, spoils } from '../sim/skills.ts';
+import { carry, knows, level, quick, reached, scent, scraps, skillFor, slip, spoils } from '../sim/skills.ts';
 import { FEATS, TRAITS, WORKS } from '../sim/person.ts';
 import { clamp } from '../sim/rng.ts';
 import { brushed, icon, thing } from './icons.ts';
@@ -30,7 +31,7 @@ export const soundness = (s: Stack, hour: number) => (s.d !== undefined ? s.d : 
 /** A day in the journal: its number and what was counted in it. */
 export interface Day { day: number; n: Record<string, number> }
 /** Everything a page is drawn from. */
-export interface Leaf { v: View; hour: number; diff: string; page: PageId; cat: string; group: string; pick: string; times: number; perk: string; spot: { src: 'bag' | 'wear'; i: number; slot: Slot }; known: Set<string>; near(at: Recipe['at']): boolean; doll: string; why: string; air: { temp: number; wind: number }; days: Day[]; dayAt: number; part: string }
+export interface Leaf { v: View; hour: number; diff: string; page: PageId; cat: string; group: string; pick: string; times: number; perk: string; spot: { src: 'bag' | 'wear'; i: number; slot: Slot }; known: Set<string>; /** the drawing of a day */ picture(day: number): { url: string; line: string } | undefined; near(at: Recipe['at']): boolean; doll: string; why: string; air: { temp: number; wind: number }; days: Day[]; dayAt: number; part: string }
 export interface Making { key: string; k: string; in: Record<string, number>; r?: Recipe }
 
 /** Whether a thing belongs under a heading of the pack: what both feeds and heals is under both. */
@@ -47,7 +48,7 @@ const own = (l: Pick<Leaf, 'v'>, k: string, build = false) => count(l.v.me.bag, 
 export const ready = (l: Pick<Leaf, 'v' | 'near'>, x: { in: Record<string, number>; r?: Recipe }) => (x.r ? has(l.v.me.bag, x.in) : Object.entries(x.in).every(([k, n]) => own(l, k, true) >= n)) && (!x.r || (l.near(x.r.at) && (!x.r.tool || l.v.me.bag.some((s) => s && ITEMS[s.k]!.tool?.kind === x.r!.tool))));
 
 /** A stretch of game hours in words: `2시간 30분`. */
-export const hours = (n: number) => { const m = Math.round(n * 60), h = Math.floor(m / 60), q = m % 60; return !h ? `${q}분` : q < 5 ? `${h}시간` : `${h}시간 ${q}분`; };
+export const hours = (n: number, fine = false) => { const m = Math.round(n * 60), h = Math.floor(m / 60), q = m % 60; return !h ? `${q}분` : q < (fine ? 1 : 5) ? `${h}시간` : `${h}시간 ${q}분`; };
 const pct = (v: number) => `${Math.round(v * 100)}%`, signed = (n: number, unit = '') => `${n > 0 ? '+' : ''}${n}${unit}`, bar = (v: number, cls = '') => `<u class="${cls}"><i style="width:${clamp(v) * 100}%"></i></u>`;
 /** What a thing does, as pictures with a number and a word each. */
 export function effects(it: Item): [string, string, string][] {
@@ -118,7 +119,7 @@ function makePage(l: Leaf): string {
   return `<nav class="cats">${(l.page === 'make' ? GROUPS : SITES).map(([k, ic, name]) => `<button data-tab="${k}" class="${k === l.group ? 'on' : ''}" data-name="${name}">${brushed(ic)}</button>`).join('')}</nav>
     <section class="plans">${list.map((q) => `<button class="plan ${q.key === l.pick ? 'on' : ''} ${ready(l, q) ? '' : 'cold'}" data-make="${q.key}">${thing(q.k)}<span>${(l.page === 'build' ? BUILDS[q.k]! : ITEMS[q.k]!).name}${(q.r?.n ?? 1) > 1 ? ` ×${q.r!.n}` : ''}</span>${((k) => (k ? `<i class="by" data-name="${ITEMS[k]!.name}">${thing(k)}</i>` : ''))(byWhat(list, q))}</button>`).join('') || '<p class="empty">재료를 모으면 제작법 공개</p>'}</section>
     ${x ? `<section class="show"><h3>${it!.name}${(x.r?.n ?? 1) * (x.r ? l.times : 1) > 1 ? ` ×${(x.r?.n ?? 1) * l.times}` : ''}</h3><div class="big">${thing(x.k)}</div><p class="about">${ABOUT[x.k] ?? ''}</p>${l.page === 'make' ? chips(effects(ITEMS[x.k]!)) : ''}</section><section class="reqs"><h4>필요한 것</h4>${Object.entries(x.in).map(([k, n]) => { const c = own(l, k, !x.r), lie = c - count(m.bag, k), all = n * (x.r ? l.times : 1); return line(c >= all, k, `${Math.min(c, 99)}/${all} ${ITEMS[k]!.name}${lie ? ` (바닥 ${lie})` : ''}`); }).join('')}${x.r?.tool ? line(m.bag.some((s) => s && ITEMS[s.k]!.tool?.kind === x.r!.tool), ...TOOLS[x.r.tool]!) : ''}${x.r?.at ? line(l.near(x.r.at), ...NEAR[x.r.at]!) : ''}
-      ${fails > 0.005 ? `<p class="odds">성공 확률 <b>${pct(1 - fails)}</b></p>` : ''}<div class="do">${x.r && most(l, x.in) > 1 ? `<span class="times"><button data-n="-1">−</button><b>${l.times}</b><button data-n="1">+</button></span>` : ''}<button data-go class="${ready(l, x) ? '' : 'cold'}">${l.page === 'build' ? '지을 곳 고르기' : '만들기'}</button></div></section>` : ''}`;
+      <p class="odds">걸리는 시간 <b>${hours((x.r ? x.r.secs * l.times : BUILDS[x.k]!.secs) * quick(m, x.r ? skillFor(x.r) : 'craft') / SECONDS_PER_HOUR)}</b></p>${fails > 0.005 ? `<p class="odds">성공 확률 <b>${pct(1 - fails)}</b></p>` : ''}<div class="do">${x.r && most(l, x.in) > 1 ? `<span class="times"><button data-n="-1">−</button><b>${l.times}</b><button data-n="1">+</button></span>` : ''}<button data-go class="${ready(l, x) ? '' : 'cold'}">${l.page === 'build' ? '지을 곳 고르기' : '만들기'}</button></div></section>` : ''}`;
 }
 function knowPage(l: Leaf): string {
   const m = l.v.me, k = l.perk, p = PERKS[k]!, need = `${p.need[0] === 'all' ? '모든 솜씨를 더해' : SKILLS[p.need[0]]} ${p.need[1]}단계`;
@@ -132,22 +133,34 @@ const COUNTS: [string, string, string, (n: number) => string][] = [['km', 'boots
 /** What happened, a line for each kind of thing. */
 const TOLD: [string, string, string, (k: string) => string | undefined, boolean][] = [['to', 'flag', '처음 간 곳', (k) => REGIONS.find((r) => r.id === k)?.name, false], ['built', 'house', '지은 것', (k) => BUILDS[k]?.name, true], ['kill', 'spear', '잡은 짐승', (k) => MOBS[k]?.name, true], ['hurt', 'bleed', '나를 다치게 한 짐승', (k) => MOBS[k]?.name, true]];
 function daysPage(l: Leaf): string {
-  const list = [...l.days].reverse(), d = list.find((q) => q.day === l.dayAt) ?? list[0], today = Math.floor(l.hour / 24) + 1; if (!d) return '<section class="pane"><p class="empty">아직 적힌 것 없음</p></section>'; const far = Math.max(1, ...list.map((q) => q.n.km ?? 0)), sum = (k: string) => list.reduce((s, q) => s + (q.n[k] ?? 0), 0), big = (n: Record<string, number>) => COUNTS.map(([k, ic, name, f]) => `<div class="${n[k] ? '' : 'none'}">${icon(ic)}<b>${f(n[k] ?? 0)}</b><span>${name}</span></div>`).join('');
+  const list = [...l.days].reverse(), d = list.find((q) => q.day === l.dayAt) ?? list[0], today = Math.floor(l.hour / 24) + 1; if (!d) return '<section class="pane"><p class="empty">아직 적힌 것 없음</p></section>'; const pic = l.picture(d.day), far = Math.max(1, ...list.map((q) => q.n.km ?? 0)), sum = (k: string) => list.reduce((s, q) => s + (q.n[k] ?? 0), 0), big = (n: Record<string, number>) => COUNTS.map(([k, ic, name, f]) => `<div class="${n[k] ? '' : 'none'}">${icon(ic)}<b>${f(n[k] ?? 0)}</b><span>${name}</span></div>`).join('');
   const lines = TOLD.map(([k, ic, name, of, many]) => { const w = Object.entries(d.n).filter(([q]) => q.startsWith(`${k}:`)).map(([q, n]) => { const t = of(q.slice(k.length + 1)); return t && `${t}${many && n > 1 ? ` ${n}` : ''}`; }).filter(Boolean); return w.length ? `<p>${icon(ic)}<b>${name}</b><span>${w.join(', ')}</span></p>` : ''; }).join('') + (d.n.fell ? `<p>${icon('help')}<b>쓰러짐</b><span>${d.n.fell}번</span></p>` : '');
   return `<section class="dates">${list.map((q) => `<button data-day="${q.day}" class="${q === d ? 'on' : ''}"><b>${q.day}일</b>${bar((q.n.km ?? 0) / far)}<span>${['fell', 'hurt', 'kill', 'to', 'built'].filter((k) => q.n[k] || Object.keys(q.n).some((n) => n.startsWith(`${k}:`))).slice(0, 3).map((k) => icon({ fell: 'help', hurt: 'bleed', kill: 'spear', to: 'flag', built: 'house' }[k]!)).join('')}</span></button>`).join('')}</section>
-    <section class="day-of"><h3>${d.day}일${d.day === today ? '<em>오늘</em>' : ''}</h3><div class="counts">${big(d.n)}</div><div class="told">${lines || '<p class="empty">조용한 하루</p>'}</div><h4>지금까지</h4><div class="counts sum">${big(Object.fromEntries(COUNTS.map(([k]) => [k, sum(k)])))}</div></section>`;
+    <section class="drawn"><h3>${d.day}일${d.day === today ? '<em>오늘</em>' : ''}</h3>${pic ? `<figure><img src="${pic.url}" alt=""><figcaption>${esc(pic.line)}</figcaption></figure>` : `<figure class="bare"><figcaption>${d.day === today ? '아직 그린 것 없음' : '그린 것 없음'}</figcaption></figure>`}<div class="so-far"><b>지금까지</b>${COUNTS.map(([k, ic, name, f]) => `<span data-name="${name}">${icon(ic)}${f(sum(k))}</span>`).join('')}</div></section>
+    <section class="day-of"><div class="counts">${big(d.n)}</div><div class="told">${lines || '<p class="empty">조용한 하루</p>'}</div></section>`;
 }
 /** What the sheet for lighting a fire is drawn from. */
-export interface Hearth { fuel: number; chance: number; wind: number; rain: number; wet: number; resin: number; tool: number; pitch: boolean; ember: number }
+export interface Hearth { fuel: number; chance: number; wind: number; rain: number; wet: number; resin: number; tool: number; pitch: boolean; ember: number; lit: boolean; /** fuel picked to go in, by kind */ add: Record<string, number> }
+/** What can burn in a pack, but for tinder and books, one entry a kind. */
+export const burnable = (bag: Bag) => [...new Set(bag.flatMap((s) => (s && ITEMS[s.k]!.fuel && !ITEMS[s.k]!.book && s.k !== 'fibre' ? [s.k] : [])))];
+/** Hours the picked fuel burns. */
+const heat = (f: Pick<Hearth, 'add' | 'ember'>) => Object.entries(f.add).reduce((s, [k, n]) => s + ITEMS[k]!.fuel! * f.ember * n, 0);
+/** Whether one more of `k` can be picked. */
+export const another = (bag: Bag, f: Hearth, k: string) => (f.add[k] ?? 0) < count(bag, k) && f.fuel + heat(f) + ITEMS[k]!.fuel! * f.ember <= FIRE.max + 1e-6;
+/** The fuel at hand to pick from. Nothing leaves the pack before it is confirmed. */
+function pile(v: View, f: Hearth) {
+  const bag = v.me.bag, more = heat(f), w = (n: number) => clamp(n / FIRE.max) * 100;
+  return `<div><h4>땔감<span>${hours(f.fuel + more)} / ${FIRE.max}시간</span></h4><u class="burn"><i style="width:${w(f.fuel)}%"></i><i class="more" style="width:${w(more)}%"></i></u><div class="fuels">${burnable(bag).map((k) => { const n = f.add[k] ?? 0; return `<div class="${n ? 'on' : ''}"><button data-fuel="${k}" class="${another(bag, f, k) ? '' : 'cold'}">${thing(k)}<span>${ITEMS[k]!.name} ${count(bag, k)}</span><b>+${hours(ITEMS[k]!.fuel! * f.ember)}</b></button><button data-less="${k}" class="${n ? '' : 'cold'}">−</button><em>${n}</em><button data-fuel="${k}" class="${another(bag, f, k) ? '' : 'cold'}">+</button></div>`; }).join('') || '<p class="empty">넣을 땔감 없음</p>'}</div></div>`;
+}
 /** Laying and lighting a fire: what strikes the spark, what feeds it, and what the odds are made of. */
 export function hearthPage(v: View, f: Hearth): string {
-  const bag = v.me.bag, tools = bag.map((s, i) => [s, i] as const).filter(([s]) => s && ITEMS[s.k]!.tool?.kind === 'fire'), seen = new Set<string>(), fuels = bag.map((s, i) => [s, i] as const).filter(([s]) => s && ITEMS[s.k]!.fuel && s.k !== 'fibre' && !seen.has(s.k) && !ITEMS[s.k]!.book && seen.add(s.k)), tinder = count(bag, 'fibre'), pitch = count(bag, 'resin'), why = (ic: string, name: string, n: number) => (Math.abs(n) >= 0.005 ? `<div>${icon(ic)}<span>${name}</span><b class="${n < 0 ? 'bad' : ''}">${n > 0 ? '+' : '−'}${pct(Math.abs(n))}</b></div>` : ''), can = tools.length > 0 && tinder >= FIRE.tinder && f.fuel > 0;
+  const more = heat(f), bag = v.me.bag, tools = bag.map((s, i) => [s, i] as const).filter(([s]) => s && ITEMS[s.k]!.tool?.kind === 'fire'), tinder = count(bag, 'fibre'), pitch = count(bag, 'resin'), why = (ic: string, name: string, n: number) => (Math.abs(n) >= 0.005 ? `<div>${icon(ic)}<span>${name}</span><b class="${n < 0 ? 'bad' : ''}">${n > 0 ? '+' : '−'}${pct(Math.abs(n))}</b></div>` : ''), can = tools.length > 0 && tinder >= FIRE.tinder && f.fuel + more > 0;
+  if (f.lit) return `<div class="hearth feed">${pile(v, f)}<div class="odd"><h3>땔감 넣기</h3><strong>${hours(f.fuel + more, true)}</strong><span>${more ? `지금 ${hours(f.fuel, true)}, 넣으면 +${hours(more)}` : '남은 시간'}</span><button data-kindle class="${more ? '' : 'cold'}">넣기<kbd>E</kbd></button></div></div>`;
   return `<div class="hearth"><div><h4>불씨</h4><div class="cells">${tools.map(([s, i]) => `<div class="cell ${i === f.tool ? 'on' : ''}" data-tool="${i}" data-name="${ITEMS[s!.k]!.name}">${thing(s!.k)}<small><span>${s!.d === undefined ? '' : pct(s!.d)}</span></small></div>`).join('') || `<p class="lack">${thing('drill')}불피우개 필요</p>`}</div>
     <h4>부싯깃</h4><div class="req ${tinder < FIRE.tinder ? 'short' : ''}">${thing('fibre')}<span>${ITEMS.fibre!.name} ${tinder}/${FIRE.tinder}</span></div>${pitch ? `<button class="toggle ${f.pitch ? 'on' : ''}" data-pitch>${thing('resin')}<span>송진 넣기</span><b>${pitch}</b></button>` : ''}</div>
     <div class="odd"><h3>불 피우기</h3><strong class="${f.chance < 0.4 ? 'bad' : ''}">${tools.length ? pct(f.chance) : '0%'}</strong><span>붙을 확률</span><div class="air">${why('storm', '바람', -f.wind)}${why('rain', '비와 안개', -f.rain)}${why('wet', '젖은 손', -f.wet)}${why('fire', '송진', f.resin) || ''}${f.wind + f.rain + f.wet + f.resin < 0.005 ? '<p>방해하는 것 없음</p>' : ''}</div><button data-kindle class="${can ? '' : 'cold'}">불 붙이기<kbd>E</kbd></button></div>
-    <div><h4>땔감<span>${hours(f.fuel)}</span></h4><u><i style="width:${clamp(f.fuel / FIRE.max) * 100}%"></i></u><div class="fuels">${fuels.map(([s, i]) => { const n = ITEMS[s!.k]!.fuel! * f.ember; return `<button data-fuel="${i}" class="${f.fuel + n > FIRE.max ? 'cold' : ''}">${thing(s!.k)}<span>${ITEMS[s!.k]!.name} ${count(bag, s!.k)}</span><b>+${hours(n)}</b></button>`; }).join('') || '<p class="empty">넣을 땔감 없음</p>'}</div></div></div>`;
+    ${pile(v, f)}</div>`;
 }
-
 /** The row over every page: its name, the load carried, and the way to the other pages. */
 export function head(l: Pick<Leaf, 'v' | 'page'>): string { const m = l.v.me, lift = carry(m), kg = weight(m.bag); return `<header><div class="ttl"><h2>${PAGES.find(([k]) => k === l.page)![2]}</h2><div class="load ${kg > lift.free ? 'over' : ''}" data-name="${lift.free}kg 초과 시 느려짐">${brushed('heavy')}<u><i style="width:${Math.min(100, kg / lift.max * 100)}%"></i><s style="left:${lift.free / lift.max * 100}%"></s></u><span>${kg.toFixed(1)} / ${lift.free}kg</span></div></div><nav class="pages">${PAGES.map(([k, ic, name]) => `<button data-page="${k}" class="${k === l.page ? 'on' : ''}" data-name="${name}">${brushed(ic)}</button>`).join('')}</nav><button class="shut-book" data-close>닫기<kbd>${l.page === 'map' ? 'M' : 'Tab'}</kbd></button></header>`; }
 /** The whole book, open at one page. */

@@ -1,8 +1,8 @@
 // The whole game without a picture: one World that a server (co-op) or the page itself (alone) ticks.
 // Players send Commands, the world answers with Events and snapshots. Nothing here touches the DOM or the network.
 import { islandLook, looks, type Look } from './look.ts';
-import { add, count, fill, fits, has, inside, make, move, pour, quiver, room, sort, spend, spill, take, weight, type Bag, type Stack } from './bag.ts';
-import { ARROWS, ASIDE, BEDS, BODY, BOOK, BUILDS, DIFFICULTY, DOG, DRIP, gunOf, DRYING, FIGHT, FIRE, FISHING, HOTBAR, HUNT, HURTS, ITEMS, KNOW, LAY, LAIR, LAIRS, LOOT, LOG, LUCK, MOBS, MOVE, NEW_KIT, PARTS_OF_BODY, PROPS, RAW, REACH, RECIPES, SEASON, SECONDS_PER_HOUR, SIGHT, SKILL, SLOTS, SPAWN, SPLIT, STILL, TIDE, TOGETHER, TRADER, WEARS, type Buff, type Part, type Recipe, type Skill, type Slot, type ToolKind, WATER } from './data.ts';
+import { add, count, fill, fits, has, inside, make, move, pour, quiver, room, sort, spend, spill, take, weight, type Bag, type Stack, topUp } from './bag.ts';
+import { ARROWS, ASIDE, BEDS, BODY, BOOK, BUILDS, DIFFICULTY, DOG, DRIP, gunOf, DRYING, FIGHT, FIRE, FISHING, HOTBAR, HUNT, HURTS, ITEMS, KNOW, LAY, LAIR, LAIRS, LOOT, LOG, LUCK, MOBS, MOVE, NEW_KIT, PARTS_OF_BODY, PROPS, RAW, REACH, RECIPES, SEASON, SECONDS_PER_HOUR, SIGHT, SKILL, SLOTS, SPAWN, SPLIT, STILL, TIDE, TOGETHER, TRADER, WEARS, type Buff, type Part, type Recipe, type Skill, type Slot, type ToolKind, WATER, SIP } from './data.ts';
 import { fate, letter } from './events.ts';
 import { grow, tend } from './farm.ts';
 import { chosen, PLAIN, practiceOf, share, type Made } from './person.ts';
@@ -161,7 +161,7 @@ export class World {
       case 'fill': return this.fillBottles(p);
       case 'boil': return this.boil(p, int(m.i, SLOTS));
       case 'spill': { const s = p.bag[int(m.i, SLOTS)]; if (s?.v && !p.busy) spill(s); return; }
-      case 'sip': { if (!this.land.lakeAt(p.x, p.z, 2.4)) return; return this.start(p, 'drink', 1.6, () => { p.body.water = Math.min(100, p.body.water + 26); if (this.rand() < 0.22 * (knows(p, 'iron_gut') ? KNOW.iron_gut : 1)) this.sicken(p); }); }
+      case 'sip': { if (!this.land.lakeAt(p.x, p.z, 2.4)) return; return this.start(p, 'drink', 1.6, () => { p.body.water = Math.min(100, p.body.water + SIP); if (this.rand() < 0.22 * (knows(p, 'iron_gut') ? KNOW.iron_gut : 1)) this.sicken(p); }); }
       case 'fish': return this.fish(p);
       case 'dog': return this.dogDo(p, String(m.how));
       case 'tear': return this.tear(p, int(m.i, SLOTS), m.all === true);
@@ -231,7 +231,7 @@ export class World {
     if (o.k === 'fire' || o.k === 'stove') {
       if (how === 'light') { if (o.lit) return; if (!o.fuel) return this.no(p, 'fuel'); const own = p.bag[int(m.tool, SLOTS)], resin = m.resin !== false, t = own && ITEMS[own.k]!.tool?.kind === 'fire' ? own : this.tool(p, 'fire', 0); if (!t) return this.no(p, 'tool', 'fire'); if (count(p.bag, 'fibre') < FIRE.tinder) return this.no(p, 'item', 'fibre'); if (this.sky.rain > 0.75 && !this.roofAt(o.x, o.z) && o.k === 'fire') return this.no(p, 'rain');
         return this.start(p, 'light', 4, () => { if (o.lit || !take(p.bag, 'fibre', FIRE.tinder)) return; const c = this.spark(p, o, t, resin); if (c.resin) take(p.bag, 'resin', 1); this.wearDown(p, t); const ok = this.rand() <= c.chance; practise(this, p, 'fire', ok ? 5 : 2); if (!ok) return this.no(p, c.why); o.lit = true; o.snug = knows(p, 'stormfire'); deed(this, p, 'fire'); this.tally(p, 'fire'); this.changed(o); this.did(p, 'light', 'fire'); }); }
-      if (how === 'fuel') { const i = int(m.i, SLOTS), s = i >= 0 ? p.bag[i] : p.bag.find((q) => q && (q.k === 'stick' || q.k === 'log')) ?? null, f = (s && ITEMS[s.k]!.fuel || 0) * (knows(p, 'ember') ? KNOW.ember : 1); if (!s || !f) return this.no(p, 'fuel'); if ((o.fuel ?? 0) + f > FIRE.max) return this.no(p, 'full'); s.n--; if (!s.n) p.bag[p.bag.indexOf(s)] = null; o.fuel = (o.fuel ?? 0) + f; this.changed(o); this.emit(p.id, { e: 'snd', k: 'wood' }); this.did(p, 'fuel', s.k, { h: o.lit ? o.fuel : 0 }); return; }
+      if (how === 'fuel') { const i = int(m.i, SLOTS), s = i >= 0 ? p.bag[i] : p.bag.find((q) => q && (q.k === 'stick' || q.k === 'log')) ?? null, f = (s && ITEMS[s.k]!.fuel || 0) * (knows(p, 'ember') ? KNOW.ember : 1); if (!s || !f) return this.no(p, 'fuel'); const k = s.k, from = o.fuel ?? 0, n = Math.min(clamp(int(m.n, 100), 1, 99), count(p.bag, k), Math.floor((FIRE.max - from) / f + 1e-6)); if (n < 1) return this.no(p, 'full'); const own = Math.min(n, s.n); s.n -= own; if (!s.n) p.bag[p.bag.indexOf(s)] = null; if (n > own) take(p.bag, k, n - own); o.fuel = from + n * f; this.changed(o); this.emit(p.id, { e: 'snd', k: 'wood' }); this.did(p, 'fuel', k, { h: o.lit ? o.fuel : 0 }); return; }
       if (how === 'take' && (o.n ?? 0) >= 1) { const n = Math.floor(o.n!); o.n = 0; this.give(p, [make('charcoal', n, this.hour)]); this.changed(o); } if (how !== 'break') return;
     }
     if (o.k === 'plot' && how !== 'break') return tend(this, p, o, how, m);
@@ -254,6 +254,7 @@ export class World {
   }
   private boxMove(p: Player, m: Command) {
     const o = p.open === null ? null : this.objs.get(p.open); if (!o?.bag || dist(o, p) > REACH + 1.5) { p.open = null; return; } const from = m.from === 'box' ? o.bag : p.bag, to = m.from === 'box' && m.to !== 'box' ? p.bag : o.bag;
+    if (m.like) { if (topUp(p.bag, o.bag, HOTBAR)) this.changed(o); return; }
     if (m.all) { for (let i = 0; i < o.bag.length; i++) { const s = o.bag[i]; if (s) { if (!p.seen.includes(s.k)) p.seen.push(s.k); const left = add(p.bag, s); o.bag[i] = left ? { ...s, n: left } : null; } } } else { const i = int(m.i, from.length), s = i >= 0 ? from[i] : null; if (!s) return; if (m.from === 'box' && !p.seen.includes(s.k)) p.seen.push(s.k); const j = m.j === undefined ? -1 : int(m.j, to.length); const n = m.n === undefined ? s.n : clamp(int(m.n, 999), 1, s.n); if (j >= 0) move(from, i, to, j, n); else { s.n -= n - add(to, { ...s, n }); if (!s.n) from[i] = null; } }
     if (o.k === 'pack' && !o.bag.some(Boolean)) { p.open = null; this.remove(o.id); } else this.changed(o);
   }
