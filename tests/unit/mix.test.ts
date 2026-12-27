@@ -1,10 +1,11 @@
+import { STUFF } from '../../src/client/gfx/shape.ts';
 // Things made of materials one picks: numbers, discovery, saving, and everything that reads a thing by its name.
 import { beforeEach, expect, it } from 'vitest';
 import { add, alike, count, make, nock, quiver, sort } from '../../src/sim/bag.ts';
 import { ITEMS, MOBS, RECIPES } from '../../src/sim/data.ts';
 import { base, BREWS, common, fitted, likes, MIXES, nameOf, treats } from '../../src/sim/mix.ts';
 import { burden, carry, scraps, spread } from '../../src/sim/skills.ts';
-import { shapeOf } from '../../src/client/gfx/wares.ts';
+import { fittingsOn, shapeOf } from '../../src/client/gfx/wares.ts';
 import { pace, World, type Player } from '../../src/sim/sim.ts';
 
 let w: World, p: Player, news: Record<string, unknown>[];
@@ -19,7 +20,7 @@ it('test_every_mixture_is_a_whole_item_of_its_own', () => {
 });
 /** Each material in each seat once; clothes on the body need the model and are looked at in the game. */
 const each = Object.entries(MIXES).flatMap(([m, M]) => M.seats.flatMap((s, i) => Object.keys(s.of).map((q) => { const p = M.seats.map((t) => (t.free ? '0' : Object.keys(t.of)[0]!)); p[i] = q; return nameOf(m, p); })));
-it('test_every_material_has_a_shape', () => { for (const k of each) { const slot = ITEMS[k]!.wear?.slot; if (slot && slot !== 'hands' && slot !== 'back') continue; const n = shapeOf(k).attributes.position!.count; expect(n, k).toBeGreaterThan(50); } });
+it('test_every_material_has_a_shape', () => { for (const k of each) { const slot = ITEMS[k]!.wear?.slot; if (slot && slot !== 'hands' && slot !== 'back') continue; const n = (BREWS[k]!.mix === 'pack' ? fittingsOn(k)?.geo() ?? shapeOf('frame') : shapeOf(k)).attributes.position!.count; expect(n, k).toBeGreaterThan(50); } });
 it('test_plain_things_keep_their_names_and_numbers', () => { expect(nameOf('axe', ['stone', 'stick', 'rope'])).toBe('axe'); expect(nameOf('axe', ['iron', 'stick', 'leather'])).toBe('iron_axe'); expect(nameOf('bow', ['stick', '0', 'gut', '0'])).toBe('bow'); expect(ITEMS.axe!.tool).toMatchObject({ hurt: 14, uses: 70 }); expect(Object.keys(ITEMS).some((k) => k.includes('-'))).toBe(false); for (const [m, M] of Object.entries(MIXES)) for (const k of [m, ...Object.keys(M.plain)]) expect(BREWS[k], k).toBeTruthy(); });
 it('test_sharp_glass_cuts_better_and_breaks_sooner', () => { const t = (k: string) => ITEMS[k]!.tool!, a = t('axe-obsidian-stick-rope'); expect(a.hurt).toBe(28); expect(a.uses).toBeLessThan(t('axe').uses); expect(t('axe-obsidian-bone-leather').uses).toBeGreaterThan(a.uses); expect(t('iron_axe-iron-bone-leather').uses).toBeGreaterThan(t('iron_axe').uses); });
 it('test_making_one_tells_everybody_once_and_is_saved', () => {
@@ -69,3 +70,6 @@ it('test_a_frame_beats_the_best_pack_for_logs_only', () => {
   const logs = (k: string) => { p.wear.back = make(k, 1, 0); p.bag.fill(null); let n = 0; for (p.bag[0] = make('log', 1, 0); burden(p) <= carry(p).free; p.bag[0]!.n++) n++; return n; }, best = Object.keys(BREWS).filter((k) => BREWS[k]!.mix === 'pack').sort((a, b) => ITEMS[b]!.wear!.carry! - ITEMS[a]!.wear!.carry!)[0]!;
   expect(logs('frame')).toBeGreaterThan(logs(best)); expect(ITEMS[best]!.wear!.carry).toBeGreaterThan(ITEMS.frame!.wear!.carry! * 2); p.bag.fill(null); const slow = pace(p, true, 0); p.wear.back = make('frame', 1, 0); expect(pace(p, true, 0)).toBeLessThan(slow);
 });
+it('test_what_is_built_knows_its_material', () => { const kinds = (k: string) => { const u = shapeOf(k).attributes.uv!, s = new Set<number>(); for (let i = 0; i < u.count; i++) s.add(Math.round((-1 - u.getX(i)) * 10) / 10); return s; };
+  expect(kinds('axe-iron-bone-leather'.replace('axe-iron', 'iron_axe-iron'))).toEqual(new Set([STUFF.iron, STUFF.bone, STUFF.leather])); expect(kinds('shovel-scrap-bone-leather')).toContain(STUFF.scrap); expect(kinds('axe')).toContain(STUFF.stone);
+  const g = fittingsOn('pack-leather-bone-gut-cloth-sail')!.geo().attributes.uv!, on = new Set<number>(); for (let i = 0; i < g.count; i++) on.add(Math.round(-1 - g.getX(i))); for (const k of ['bone', 'gut', 'cloth', 'sail', 'iron']) expect(on, k).toContain(STUFF[k]); });

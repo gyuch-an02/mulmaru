@@ -36,15 +36,58 @@ export const fractal = (v: any, n = 3): any => { const p = T.vec3(v); let s = no
 /** Distance to the nearest scattered point. */
 export const cells = (v: any): any => T.texture3D(noiseBlocks()[1], T.vec3(v).div(WRAP)).level(0).r;
 
-export interface Part { p?: V3; r?: V3; s?: number | V3; m?: THREE.Matrix4 | null; vary?: number; flat?: boolean; shade?: ((x: number, y: number, z: number, i: number) => number) | null; /** how much wind moves it; below zero it is bark */ w?: number | ((x: number, y: number, z: number) => number); /** where each corner sits on the leaf sheet */ uv?: number[] }
+/** What a thing can be made of, by the number the shaders know it by. */
+export const STUFF: Record<string, number> = { cloth: 1, sail: 2, leather: 3, fur: 4, white_pelt: 4, stick: 5, log: 5, plank: 5, bone: 6, shell: 6, iron: 7, nails: 7, star: 7, scrap: 7.4, stone: 8, flint: 8, obsidian: 9, rope: 10, fibre: 11, gut: 12, scale: 13 };
+const dyes = new Map<string, number>();
+/** Tells what the colours of a table stand for, so that whatever is built in them gets the surface of its material. */
+export function dyed<K extends Record<string, string>>(table: K): K { for (const [k, c] of Object.entries(table)) if (STUFF[k]) dyes.set(c, STUFF[k]!); return table; }
+/** The fine surface of a material. `p` is where in the thing, in metres, `n` which way it faces there, `along` the way its grain runs. Gives height in metres, a colour to multiply with and how rough it is. */
+export function madeOf(p: any, n: any, /** a plain number builds the one material alone, a node all of them */ kind: any, along: any): { h: any; c: any; r: any; on: any } {
+  const one = typeof kind === 'number' ? Math.floor(kind) : 0, is = (k: number) => T.step(k - 0.5, kind).mul(T.step(kind, k + 0.499)), pick = (k: number, a: any, b: any) => (one ? (one === k ? a : b) : T.mix(b, a, is(k)));
+  const size = p.fwidth().length().toVar(), seen = (pitch: number) => T.smoothstep(pitch * 0.55, pitch * 0.16, size);
+  const an = n.abs(), nx = T.step(an.y.max(an.z), an.x), ny = nx.oneMinus().mul(T.step(an.z, an.y)), q = T.mix(T.mix(p.xy, p.xz, ny), p.zy, nx).toVar(), l = p.dot(along).toVar(), across = p.sub(along.mul(l));
+  const weave = (pitch: number) => { const a = q.mul(Math.PI / pitch), s = T.vec2(T.sin(a.x), T.sin(a.y)), over = T.step(0, T.sin(a.x.mul(0.5)).mul(T.sin(a.y.mul(0.5)))); return T.mix(s.x.abs(), s.y.abs(), over).sub(0.6).mul(seen(pitch)).toVar(); };
+  // One broad and one middling cloud serve every material; only the finest layer is its own.
+  const broad = noise(p.mul(11)).toVar(), mid = noise(p.mul(pick(4, T.vec3(90, 26, 90), T.vec3(38)))).toVar(), fine = noise(pick(5, p.mul(300).sub(along.mul(l.mul(278))), pick(4, p.mul(T.vec3(330, 42, 330)), p.mul(260)))).toVar();
+  const crease = T.smoothstep(0.16, 0, noise(p.mul(62).add(broad.mul(2))).abs()).mul(T.smoothstep(-0.25, 0.35, mid)).mul(seen(0.012)).toVar(), pores = cells(p.mul(210)).toVar(), ring = noise(across.mul(46).add(along.mul(l.mul(3.5)))).toVar();
+  const twist = T.sin(l.mul(560).add(across.x.add(across.y).add(across.z).mul(420))).abs().toVar(), reed = T.sin(q.y.mul(Math.PI / 0.011).add(T.step(0, T.sin(q.x.mul(Math.PI / 0.022))).mul(Math.PI / 2))).abs().mul(seen(0.011)).toVar(), nick = T.smoothstep(0.05, 0, noise(p.mul(T.vec3(30, 210, 30)).add(broad)).abs()).mul(T.smoothstep(0.05, 0.4, mid)).toVar();
+  // Horny plates, big and small, with dark skin between them.
+  const plate = T.smoothstep(0.62, 0.3, cells(p.mul(T.vec3(100, 78, 100)).add(broad.mul(0.5)))).toVar(), knit = weave(0.0042), canvas = weave(0.0068), rust = T.smoothstep(7.2, 7.4, kind).mul(T.smoothstep(-0.1, 0.35, mid.add(broad.mul(0.8))));
+  const fold = mid.mul(0.0014).add(broad.mul(0.002)), stain = broad.mul(0.2).add(mid.mul(0.12)).sub(crease.mul(0.1));
+  /** By number: height, lightness, roughness. */
+  const list: Record<number, [h: any, f: any, r: any]> = {
+    1: [knit.mul(0.0011).add(fold), knit.mul(0.55).add(stain), T.float(0.95)],
+    2: [canvas.mul(0.0011).add(fold), canvas.mul(0.55).add(stain), T.float(0.95)],
+    3: [pores.mul(0.0005).mul(seen(0.005)).sub(crease.mul(0.00045)).add(broad.mul(0.0025)).add(mid.mul(0.0009)), broad.mul(0.5).add(mid.mul(0.24)).sub(crease.mul(0.13)).add(fine.mul(0.08)), broad.mul(0.12).add(0.55)],
+    4: [fine.mul(0.0032).add(mid.mul(0.005)), fine.mul(0.55).add(mid.mul(0.45)).add(broad.mul(0.25)), T.float(1)],
+    5: [fine.mul(0.0007).add(ring.mul(0.0011)), ring.mul(0.5).add(fine.mul(0.35)).add(broad.mul(0.14)), T.float(0.8)],
+    6: [mid.mul(0.0007).sub(crease.mul(0.0002)), mid.mul(0.1).add(broad.mul(0.12)).sub(crease.mul(0.12)), T.float(0.55)],
+    7: [mid.mul(0.0006).sub(nick.mul(0.0005)), nick.mul(0.5).add(mid.mul(0.24)).add(broad.mul(0.3)).sub(0.24), T.mix(T.float(0.5), T.float(0.88), rust)],
+    8: [mid.mul(0.003).add(fine.mul(0.0008)).sub(crease.mul(0.0008)), mid.mul(0.35).add(fine.mul(0.3)).add(broad.mul(0.25)), T.float(0.92)],
+    9: [T.sin(p.length().mul(150).add(broad.mul(5))).mul(0.0003), broad.mul(0.3), T.float(0.12)],
+    10: [twist.mul(0.0022), twist.mul(0.75).sub(0.5).add(fine.mul(0.2)), T.float(0.95)],
+    11: [reed.mul(0.0024).add(fine.mul(0.0006)), reed.mul(0.55).sub(0.32).add(fine.mul(0.35)).add(mid.mul(0.2)), T.float(0.95)],
+    12: [ring.mul(0.0007), ring.mul(0.25), T.float(0.45)],
+    13: [plate.mul(0.0024), plate.mul(0.4).sub(0.22).add(broad.mul(0.25)), T.float(0.56)],
+  };
+  const all = (i: 0 | 1 | 2) => (one ? list[one]![i] : Object.entries(list).map(([k, v]) => is(+k).mul(v[i])).reduce((a, b) => a.add(b)));
+  // Damp browns the hollows of bone, rust sits on old iron, and the sky alone would make bare metal and stone blue.
+  const tint = pick(6, T.mix(T.vec3(1), T.vec3(0.86, 0.7, 0.46), crease.mul(0.8)), pick(7, T.mix(T.vec3(1), T.vec3(1.25, 0.66, 0.38), rust.mul(0.75)).mul(T.vec3(0.8, 0.7, 0.56)), pick(8, T.vec3(1.02, 0.92, 0.76), pick(9, T.vec3(1, 0.86, 0.72), T.vec3(1)))));
+  // From afar the bumps are finer than a dot of the picture and would only glitter.
+  return { h: all(0).mul(T.smoothstep(0.0048, 0.0014, size)), c: tint.mul(all(1).add(1).clamp(0.25, 1.75)), r: all(2), on: T.step(0.5, kind) };
+}
+
+export interface Part { p?: V3; r?: V3; s?: number | V3; m?: THREE.Matrix4 | null; vary?: number; flat?: boolean; shade?: ((x: number, y: number, z: number, i: number) => number) | null; /** how much wind moves it; below zero it is bark */ w?: number | ((x: number, y: number, z: number) => number); /** where each corner sits on the leaf sheet */ uv?: number[]; /** a number of `STUFF`; without it the colour tells */ of?: number }
 export class Build {
   private g: THREE.BufferGeometry[] = []; r: () => number;
   constructor(seed = 1) { this.r = rng(seed); }
-  add(geo: THREE.BufferGeometry, col: string, { p = [0, 0, 0], r = [0, 0, 0], s = 1, m = null, vary = 0.05, flat = false, shade = null, w = 0, uv }: Part = {}): this {
+  add(geo: THREE.BufferGeometry, col: string, { p = [0, 0, 0], r = [0, 0, 0], s = 1, m = null, vary = 0.05, flat = false, shade = null, w = 0, uv, of = dyes.get(col) ?? 0 }: Part = {}): this {
     const g = geo.index ? geo.toNonIndexed() : geo.clone(); g.applyMatrix4(m ?? new THREE.Matrix4().compose(vec(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), Array.isArray(s) ? vec(...s) : vec(s, s, s)));
     if (flat || !g.attributes.normal) g.computeVertexNormals(); const c = new THREE.Color(col), P = g.attributes.position!, n = P.count, k = 1 + (this.r() - 0.5) * 2 * vary, a = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) { const f = k * (shade ? shade(P.getX(i), P.getY(i), P.getZ(i), i) : 1); a[i * 4] = c.r * f; a[i * 4 + 1] = c.g * f; a[i * 4 + 2] = c.b * f; a[i * 4 + 3] = typeof w === 'number' ? w : w(P.getX(i), P.getY(i), P.getZ(i)); }
-    const out = new THREE.BufferGeometry(); out.setAttribute('position', P); out.setAttribute('normal', g.attributes.normal!); out.setAttribute('tone', new THREE.BufferAttribute(a, 4)); out.setAttribute('uv', new THREE.BufferAttribute(uv ? new Float32Array(uv) : new Float32Array(n * 2).fill(-1), 2)); this.g.push(out); return this;
+    // Off the leaf sheet the two numbers say the material and which way its grain runs: along the longest side.
+    let turn = 1; if (of) { geo.computeBoundingBox(); const v = geo.boundingBox!.getSize(vec(0, 0, 0)); g.computeBoundingBox(); if (!m && !r.some(Boolean)) g.boundingBox!.getSize(v); turn = v.x > v.y && v.x > v.z ? 0 : v.z > v.y ? 2 : 1; }
+    const out = new THREE.BufferGeometry(); out.setAttribute('position', P); out.setAttribute('normal', g.attributes.normal!); out.setAttribute('tone', new THREE.BufferAttribute(a, 4)); out.setAttribute('uv', new THREE.BufferAttribute(uv ? new Float32Array(uv) : Float32Array.from({ length: n * 2 }, (_, i) => -1 - (i & 1 ? turn : of)), 2)); this.g.push(out); return this;
   }
   box(w: number, h: number, d: number, col: string, o: Part & { round?: number } = {}) { return this.add(softBox(w, h, d, o.round ?? Math.min(w, h, d) * 0.14), col, o); }
   ball(r: number, col: string, o: Part = {}) { return this.add(new THREE.SphereGeometry(r, 14, 10), col, o); }
@@ -72,6 +115,8 @@ export function softBox(w: number, h: number, d: number, r: number): THREE.Buffe
   const at = (x: number, half: number) => { const t = Math.round((x / half + 1) / 2 * (n + 2)), e = [0, 0.35, 1][Math.min(t, n + 2 - t)] ?? 1; return t * 2 < n + 2 ? -half + e * r : half - e * r; };
   for (let i = 0; i < P.count; i++) { v.set(at(P.getX(i), hw), at(P.getY(i), hh), at(P.getZ(i), hd)); c.set(clamp(v.x, -hw + r, hw - r), clamp(v.y, -hh + r, hh - r), clamp(v.z, -hd + r, hd - r)); const e = v.clone().sub(c); if (e.lengthSq() > 1e-9) { const l = Math.max(Math.abs(e.x), Math.abs(e.y), Math.abs(e.z)); if (l > r * 0.99) e.normalize().multiplyScalar(r); else e.setLength(r); v.copy(c).add(e); e.normalize(); N.setXYZ(i, e.x, e.y, e.z); } P.setXYZ(i, v.x, v.y, v.z); } return g;
 }
+/** The way of the grain that `Build` wrote beside the material. */
+export const grainOf = (card: any): any => { const a = card.y.negate().sub(1).round(); return T.vec3(T.step(a, 0.5), T.step(0.5, a).mul(T.step(a, 1.5)), T.step(1.5, a)); };
 /** A boulder: a ball planed by a few flat cuts, with soft edges between them. */
 export function rockGeo(seed: number, squash = 0.75, cuts = 9, detail = 3): THREE.BufferGeometry {
   const r = rng(seed), g = new THREE.IcosahedronGeometry(1, detail), P = g.attributes.position!, N = new Float32Array(P.count * 3), v = vec(0, 0, 0), pl = [...Array(cuts)].map(() => [vec(r() * 2 - 1, r() * 1.7 - 0.5, r() * 2 - 1).normalize(), 0.52 + r() * 0.3] as const);
