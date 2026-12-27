@@ -2,10 +2,12 @@
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
+import { fsr1 } from 'three/addons/tsl/display/FSR1Node.js';
 import { SIGHT } from '../../sim/data.ts';
 import { SIZE } from '../../sim/land.ts';
 import { clamp, lerp, step } from '../../sim/rng.ts';
 import { daylight, winter, type Weather } from '../../sim/weather.ts';
+import { LEVELS, Pacer, type LevelId } from '../quality.ts';
 import { G, T, THREE, vec, fractal, noise } from './shape.ts';
 
 const LENS = 28;
@@ -17,6 +19,9 @@ const MIST = { height: 8, reach: 45, steps: 5, thick: 0.24 };
 export const SIGHTS = { zoom: 11, lens: 52, steady: 40, near: 0.06 };
 /** Focus: where the softness starts and is full, in camera distances past the player; its radius as a share of the picture's height; samples. */
 const FOCUS = { from: 0.1, to: 0.8, size: 0.0085, taps: 18 };
+
+/** How far a picture drawn small is sharpened: 0 is the most, 2 not at all. */
+const SHARPEN = 0.5;
 
 /** Reads a texture smoothly through a cubic B-spline, the same curve the land uses for its height. */
 export function spline(tex: THREE.Texture, at: any, n: number): any {
@@ -33,19 +38,23 @@ export class Stage {
   /** True while a check steps the game without drawing it. */ blind = false;
   renderer: THREE.WebGPURenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(LENS, 1, 1, 900); sun = new THREE.DirectionalLight('#fff', 3); hemi = new THREE.HemisphereLight('#fff', '#888', 1);
   zoom = ZOOM.start; goal = ZOOM.start; turn = 0; turnGoal = 0; focus = vec(0, 0, 0); cover: Uint8Array; private coverNow: Float32Array; private coverTex: THREE.DataTexture; private coverMoving = false;
-  private pipe!: THREE.RenderPipeline; private haze = T.uniform(new THREE.Color()); private hazeFrom = T.uniform(90); private hazeTo = T.uniform(260); private hazeMax = T.uniform(0.5); private mist = T.uniform(0); private grade = T.uniform(new THREE.Color('#fff')); private sat = T.uniform(1.06); private cloudLit = T.uniform(1); private danger = T.uniform(0); private cold = T.uniform(0); private rains: THREE.Mesh; private snows: THREE.Mesh; private motes: THREE.Mesh; private moteI = T.uniform(0); /** Drifting seeds in the low light, 0 to 1. */ seeds = 0; private rainI = T.uniform(0); private snowI = T.uniform(0); private box = T.uniform(40); private flash = 0; private shaft = T.uniform(0); private shaftDir = T.uniform(new THREE.Vector2(-1, 0.4)); private shaftTint = T.uniform(new THREE.Color()); private tint = new THREE.Color('#fff'); shake = 0; low = false; /** Degrees above the horizon for a scene seen from low down; 0 leaves it to the zoom. */ pitch = 0; private tilt = 42; private zen = T.uniform(new THREE.Color()); private sunAt = T.uniform(new THREE.Vector3(0, 0.1, -1)); private glare = T.uniform(0); private lowCam = T.uniform(0); private zoomU = T.uniform(28);
+  /** The finishing pass at full size, and the one that sharpens a smaller picture up to it. */ private pipe!: THREE.RenderPipeline; private pipeUp!: THREE.RenderPipeline; private pass: any; private resize3d: (k: number) => void = () => {}; /** Size of the 3D picture against the screen. */ private size = 0; level: LevelId = 'high'; auto = true; pacer = new Pacer(1); private haze = T.uniform(new THREE.Color()); private hazeFrom = T.uniform(90); private hazeTo = T.uniform(260); private hazeMax = T.uniform(0.5); private mist = T.uniform(0); private grade = T.uniform(new THREE.Color('#fff')); private sat = T.uniform(1.06); private cloudLit = T.uniform(1); private danger = T.uniform(0); private cold = T.uniform(0); private rains: THREE.Mesh; private snows: THREE.Mesh; private motes: THREE.Mesh; private moteI = T.uniform(0); /** Drifting seeds in the low light, 0 to 1. */ seeds = 0; private rainI = T.uniform(0); private snowI = T.uniform(0); private box = T.uniform(40); private flash = 0; private shaft = T.uniform(0); private shaftDir = T.uniform(new THREE.Vector2(-1, 0.4)); private shaftTint = T.uniform(new THREE.Color()); private tint = new THREE.Color('#fff'); shake = 0; /** Degrees above the horizon for a scene seen from low down; 0 leaves it to the zoom. */ pitch = 0; private tilt = 42; private zen = T.uniform(new THREE.Color()); private sunAt = T.uniform(new THREE.Vector3(0, 0.1, -1)); private glare = T.uniform(0); private lowCam = T.uniform(0); private zoomU = T.uniform(28);
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.toneMapping = THREE.NeutralToneMapping;
-    this.sun.castShadow = true; this.sun.shadow.mapSize.set(3072, 3072); this.sun.shadow.bias = -0.0005; this.sun.shadow.normalBias = 0.08; this.sun.shadow.radius = 2.5; Object.assign(this.sun.shadow.camera, { near: 1, far: 420 }); this.scene.add(this.sun, this.sun.target, this.hemi);
+    this.sun.castShadow = true; this.sun.shadow.bias = -0.0005; this.sun.shadow.normalBias = 0.08; this.sun.shadow.radius = 2.5; Object.assign(this.sun.shadow.camera, { near: 1, far: 420 }); this.scene.add(this.sun, this.sun.target, this.hemi);
     this.cover = new Uint8Array(CELLS * CELLS); this.coverNow = new Float32Array(CELLS * CELLS); this.coverTex = new THREE.DataTexture(new Uint8Array(CELLS * CELLS), CELLS, CELLS, THREE.RedFormat); this.coverTex.magFilter = this.coverTex.minFilter = THREE.LinearFilter; this.coverTex.needsUpdate = true;
     this.rains = this.drops(2600, 0.022, 1.1, vec(-2.5, -26, 1), '#cfe0ee', this.rainI.mul(0.42), 0); this.snows = this.drops(3200, 0.1, 0.1, vec(-1.6, -2.6, 0.7), '#ffffff', this.snowI.mul(0.9), 0.6); this.motes = this.drops(700, 0.085, 0.085, vec(-1.1, 0.05, 0.25), '#ffe9b0', this.moteI.mul(0.85), 0.9); this.scene.children.forEach((o) => this.own.add(o));
   }
-  async start() { await this.renderer.init(); this.resize(); addEventListener('resize', () => this.resize()); this.finish(); }
+  async start() { await this.renderer.init(); this.grain(); this.resize(); addEventListener('resize', () => this.resize()); this.finish(); }
   /** The height of the land, so the view can climb over a hill that stands before the player. */
   hill: ((x: number, z: number) => number) | null = null;
   /** Degrees the eye must rise for the ground not to hide the player. */
   private clearOf(): number { if (!this.hill || this.pitch) return 0; const f = this.focus, n = 16, far = Math.min(this.zoom, 70); let up = 0; for (let i = 1; i <= n; i++) { const d = (far * i) / n; up = Math.max(up, Math.atan2(this.hill(f.x + Math.sin(this.turn) * d, f.z + Math.cos(this.turn) * d) + 0.7 - f.y, d)); } return up > 0.1 ? Math.min(74, up * 57.3 + 7) : 0; }
-  resize() { this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.low ? 0.75 : 1.25)); this.renderer.setSize(innerWidth, innerHeight); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); }
+  resize() { this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); this.renderer.setSize(innerWidth, innerHeight); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); }
+
+  private grain() { const l = LEVELS[this.level]; this.sun.shadow.mapSize.set(l.shadow, l.shadow); this.pacer = new Pacer(l.least / l.scale); }
+  /** Draws finer or coarser from now on; with `auto` the 3D picture shrinks by itself while the card cannot keep up. */
+  setLevel(level: LevelId, auto: boolean) { this.auto = auto; if (level === this.level) { if (!auto) this.pacer.scale = 1; return; } const ao = LEVELS[level].ao !== LEVELS[this.level].ao; this.level = level; if (!this.pipe) return; this.grain(); if (ao) { this.pipe.dispose(); this.pipeUp.dispose(); this.finish(); } }
 
   /** Covers everything again, for another island. */
   forget() { this.cover.fill(0); this.coverNow.fill(0); (this.coverTex.image.data as Uint8Array).fill(0); this.coverTex.needsUpdate = true; }
@@ -58,7 +67,7 @@ export class Stage {
     u.createRenderPipeline = (o: unknown) => make.call(u, o, wait); b.draw = () => {}; try { picture(); } finally { delete u.createRenderPipeline; delete b.draw; } await Promise.all(wait);
   }
   /** Draws one of everything behind the loading picture, so nothing has to be prepared during play. */
-  async warm(eye: THREE.Vector3) { const undo: (() => void)[] = []; this.scene.traverse((o) => { const v = o.visible, m = o as THREE.Mesh, g = m.geometry as THREE.InstancedBufferGeometry | undefined; if (o.userData.idle) return; if (g?.isInstancedBufferGeometry && g.instanceCount === 0) { g.instanceCount = 1; undo.push(() => { g.instanceCount = 0; }); } o.visible = true; undo.push(() => { o.visible = v; }); }); await this.ahead(() => this.draw(0, 0.016, eye)); this.draw(0, 0.016, eye); await (this.renderer.backend as unknown as { device?: GPUDevice }).device?.queue.onSubmittedWorkDone(); undo.reverse().forEach((f) => f()); }
+  async warm(eye: THREE.Vector3) { const undo: (() => void)[] = []; this.scene.traverse((o) => { const v = o.visible, m = o as THREE.Mesh, g = m.geometry as THREE.InstancedBufferGeometry | undefined; if (o.userData.idle) return; if (g?.isInstancedBufferGeometry && g.instanceCount === 0) { g.instanceCount = 1; undo.push(() => { g.instanceCount = 0; }); } o.visible = true; undo.push(() => { o.visible = v; }); }); const both = () => { for (const k of [0.95, 1]) { this.pacer.scale = k; this.draw(0, 0.016, eye); } }; await this.ahead(both); both(); this.grain(); await (this.renderer.backend as unknown as { device?: GPUDevice }).device?.queue.onSubmittedWorkDone(); undo.reverse().forEach((f) => f()); }
   /** Marks cells as explored; the cloud then drifts off them. `at once` for a loaded game. */
   reveal(cells: Iterable<number>, atOnce = false) { for (const c of cells) { this.cover[c] = 1; if (atOnce) this.coverNow[c] = 1; } this.coverMoving = true; }
   private drops(n: number, w: number, l: number, v: THREE.Vector3, tint: string, alpha: any, drift: number): THREE.Mesh {
@@ -68,10 +77,10 @@ export class Stage {
   }
 
   private finish() {
-    this.pipe = new THREE.RenderPipeline(this.renderer); const sp = T.pass(this.scene, this.camera), col = sp.getTextureNode(), dep = sp.getTextureNode('depth'), occ: any = ao(dep, null as never, this.camera); occ.radius.value = 0.9; occ.thickness.value = 1.2; occ.distanceExponent.value = 1.3; occ.resolutionScale = 0.5;
+    this.pipe = new THREE.RenderPipeline(this.renderer); this.pipeUp = new THREE.RenderPipeline(this.renderer); const shade = LEVELS[this.level].ao, sp = (this.pass ??= T.pass(this.scene, this.camera)), col = sp.getTextureNode(), dep = sp.getTextureNode('depth'), occ: any = ao(dep, null as never, this.camera); occ.radius.value = 0.9; occ.thickness.value = 1.2; occ.distanceExponent.value = 1.3; 
     const uv = T.screenUV, inv = T.uniform(this.camera.projectionMatrixInverse), wm = T.uniform(this.camera.matrixWorld), world = wm.mul(T.vec4(T.getViewPosition(uv, dep.sample(uv).r, inv), 1)).xyz.toVar(), ray = world.sub(G.eye).normalize().toVar();
     const air = dep.sample(uv).r.greaterThanEqual(0.99999).toVar(), toSun = ray.dot(this.sunAt).max(0).toVar(), wisp = fractal(T.vec3(ray.x.div(ray.y.abs().add(0.16)).mul(1.1).add(G.time.mul(0.006)), ray.z.div(ray.y.abs().add(0.16)).mul(3.2), 4), 4), skyC = T.mix(this.haze, this.zen, T.smoothstep(0, 0.26, ray.y)).add(this.shaftTint.mul(toSun.pow(7).mul(0.34).add(toSun.pow(60).mul(0.6)).add(T.smoothstep(0.9989, 0.9993, toSun).mul(2.6))).mul(this.glare)).add(T.mix(this.haze, this.shaftTint, toSun.pow(3).mul(this.glare)).mul(T.smoothstep(0.1, 0.6, wisp).mul(T.smoothstep(0.01, 0.12, ray.y)).mul(0.3)));
-    let c = col.sample(uv).rgb.mul(T.mix(T.float(1), occ.getTextureNode().sample(uv).r, 0.8)); 
+    let c = shade ? col.sample(uv).rgb.mul(T.mix(T.float(1), occ.getTextureNode().sample(uv).r, 0.8)) : col.sample(uv).rgb;
     // Mist lies in a shallow layer and drifts in banks: a few steps through it along the view, clear around the player.
     const base = G.hero.y.sub(2.5), top0 = base.add(MIST.height), run = top0.sub(world.y).div(ray.y.negate().max(0.04)).clamp(0, MIST.reach).min(world.sub(G.eye).length()).toVar(), jit = T.rand(uv.add(T.fract(G.time))) as any; let bank: any = T.float(0);
     for (let i = 0; i < MIST.steps; i++) { const p = world.sub(ray.mul(run.mul(jit.add(i).div(MIST.steps)))), wind = G.time.mul(0.035); bank = bank.add(T.smoothstep(0.3, 0.72, noise(T.vec3(p.x.mul(0.03).add(wind), p.y.mul(0.09), p.z.mul(0.03).sub(wind.mul(0.4)))).mul(0.75).add(noise(T.vec3(p.x.mul(0.11).add(wind.mul(2)), p.y.mul(0.2), p.z.mul(0.11))).mul(0.25))).mul(top0.sub(p.y).div(MIST.height).clamp(0, 1)).mul(T.smoothstep(4, 34, p.xz.sub(G.hero.xz).length()))); }
@@ -88,7 +97,9 @@ export class Stage {
     const mine = sharp.sample(uv), size = T.vec2(T.screenSize.y.div(T.screenSize.x), 1).mul(mine.a).mul(FOCUS.size), spin = jit.mul(6.283); let sum: any = mine.rgb, n0: any = T.float(1);
     for (let i = 0; i < FOCUS.taps; i++) { const g = spin.mul(0.35).add(i * 2.39996), q = sharp.sample(uv.add(T.vec2(T.cos(g), T.sin(g)).mul(Math.sqrt((i + 0.5) / FOCUS.taps)).mul(size))), k = T.smoothstep(0, 0.25, q.a.sub(mine.a.mul(0.5)).add(0.05)); sum = sum.add(q.rgb.min(6).mul(k)); n0 = n0.add(k); }
     c = sum.div(n0);
-    this.pipe.outputColorTransform = false; this.pipe.outputNode = T.vec4((fxaa(T.renderOutput(T.vec4(c, 1), THREE.AgXToneMapping, THREE.SRGBColorSpace) as never) as any).rgb.add((T.rand(uv.add(T.fract(G.time))) as any).sub(0.5).mul(0.02)), 1);
+    const flat: any = T.convertToTexture(T.renderOutput(T.vec4(c, 1), THREE.AgXToneMapping, THREE.SRGBColorSpace)), smooth: any = fxaa(flat), small: any = T.rtt(smooth), grain = (T.rand(uv.add(T.fract(G.time))) as any).sub(0.5).mul(0.02);
+    this.pipe.outputColorTransform = this.pipeUp.outputColorTransform = false; this.pipe.outputNode = T.vec4(smooth.rgb.add(grain), 1); this.pipeUp.outputNode = T.vec4((fsr1(small, SHARPEN) as any).rgb.add(grain), 1);
+    this.size = 0; this.resize3d = (k) => { for (const n of [sp, sharp, flat, small]) n.setResolutionScale(k); glow.setResolutionScale(k / 2); occ.resolutionScale = k / 2; };
   }
 
   /** How far the view has gone from above to the eyes behind the sights, 0 to 1, and where those eyes are. */
@@ -119,6 +130,6 @@ export class Stage {
     if (this.coverMoving) { const d = this.coverTex.image.data as Uint8Array; this.coverMoving = false; for (let i = 0; i < this.cover.length; i++) if (this.cover[i] && this.coverNow[i]! < 1) { this.coverNow[i] = Math.min(1, this.coverNow[i]! + dt * 0.9); d[i] = this.coverNow[i]! * 255; if (this.coverNow[i]! < 1) this.coverMoving = true; } else if (this.coverNow[i] === 1) d[i] = 255; this.coverTex.needsUpdate = true; }
     this.zoom += (this.goal - this.zoom) * Math.min(1, dt * 7); const dt2 = this.turnGoal - this.turn; this.turn += dt2 * Math.min(1, dt * 8); if (this.fixed) this.fixed = false; else { this.focus.lerp(vec(hero.x, hero.y + lerp(1.35, 1, step(3, 9, this.zoom)), hero.z), Math.min(1, dt * 9)); if (this.focus.distanceTo(hero) > 25) this.focus.copy(hero); }
     const aim = Math.max(this.pitch || this.rest(this.zoom), this.clearOf()), e = (this.tilt += (aim - this.tilt) * Math.min(1, dt * (aim > this.tilt ? 3 : 1.6))) * Math.PI / 180, c = this.camera, j = this.shake; this.shake = Math.max(0, j - dt * 2.4); c.position.set(this.focus.x + Math.sin(this.turn) * Math.cos(e) * this.zoom, this.focus.y + Math.sin(e) * this.zoom, this.focus.z + Math.cos(this.turn) * Math.cos(e) * this.zoom); c.lookAt(this.focus); const near = this.sights; this.sightsU.value = near; if (near > 0) { c.position.lerp(this.eye.at, near); c.quaternion.slerp(this.look.setFromEuler(this.tip.set(this.eye.pitch, this.eye.yaw + Math.PI, 0)), near); } c.fov = lerp(LENS, this.eye.lens, near); if (j > 0) { const by = j * lerp(0.5, 0.06, near); c.position.x += (Math.random() - 0.5) * by; c.position.y += (Math.random() - 0.5) * by; } c.near = lerp(Math.max(0.35, this.zoom * 0.08), SIGHTS.near, step(0.5, 0.95, near)); c.far = lerp(this.zoom * 3 + 220, 420, near); c.updateProjectionMatrix(); c.updateMatrixWorld();
-    G.film.value = this.pitch || near > 0.3 ? 1 : 0; G.time.value = time; G.eye.value.copy(c.position); /* The place kept clear of grass lies just ahead of the eyes. */ G.hero.value.set(hero.x + Math.sin(this.eye.yaw) * 0.8 * near, hero.y + 1, hero.z + Math.cos(this.eye.yaw) * 0.8 * near); if (!this.blind) this.pipe.render();
+    G.film.value = this.pitch || near > 0.3 ? 1 : 0; G.time.value = time; G.eye.value.copy(c.position); /* The place kept clear of grass lies just ahead of the eyes. */ G.hero.value.set(hero.x + Math.sin(this.eye.yaw) * 0.8 * near, hero.y + 1, hero.z + Math.cos(this.eye.yaw) * 0.8 * near); const k = LEVELS[this.level].scale * (this.auto ? this.pacer.scale : 1); if (k !== this.size) { this.size = k; this.resize3d(k); } if (!this.blind) (k < 1 ? this.pipeUp : this.pipe).render();
   }
 }

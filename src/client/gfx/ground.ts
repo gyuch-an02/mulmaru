@@ -1,4 +1,5 @@
 // The land as seen: painted ground, water, and everything that grows, streamed around the player.
+import { LEVELS, type LevelId } from '../quality.ts';
 import { PROPS } from '../../sim/data.ts';
 import { CHUNK, SIZE, type Bend, type Land, type PropAt } from '../../sim/land.ts';
 import { clamp, hash, lerp, rng, step } from '../../sim/rng.ts';
@@ -41,7 +42,7 @@ function ribbon(r: Bend[], land: Land): THREE.BufferGeometry {
 }
 
 export class Ground {
-  private chunks = new Map<string, { mesh: THREE.Mesh; props: PropAt[] }>(); private crowds = new Map<string, Crowd[]>(); private grass: Crowd[]; private reeds: Crowd[]; private flowers: Crowd[]; private ferns: Crowd[]; private floes: Crowd[]; private mat: THREE.Material; private sea: THREE.Mesh; private at = vec(1e9, 0, 0); private zoomAt = 0; dirty = true; gone = new Set<string>(); shaking = new Map<string, number>(); private falling = new Map<string, number>(); private near = T.uniform(60); private reedFar = T.uniform(60); dog = T.uniform(new THREE.Vector3(0, -99, 0)); private lakes: THREE.Mesh[] = [];
+  private chunks = new Map<string, { mesh: THREE.Mesh; props: PropAt[] }>(); private crowds = new Map<string, Crowd[]>(); private grass: Crowd[]; private reeds: Crowd[]; private flowers: Crowd[]; private ferns: Crowd[]; private floes: Crowd[]; private mat: THREE.Material; private sea: THREE.Mesh; private at = vec(1e9, 0, 0); private zoomAt = 0; private level: LevelId = 'high'; dirty = true; gone = new Set<string>(); shaking = new Map<string, number>(); private falling = new Map<string, number>(); private near = T.uniform(60); private reedFar = T.uniform(60); dog = T.uniform(new THREE.Vector3(0, -99, 0)); private lakes: THREE.Mesh[] = [];
   constructor(readonly land: Land, private stage: Stage) {
     const n = Math.round(Math.sqrt(land.h.length)), tex = (d: Uint8Array | Uint16Array, w: number, f: THREE.PixelFormat, t: THREE.TextureDataType) => { const x = new THREE.DataTexture(d as never, w, w, f, t); x.magFilter = x.minFilter = THREE.LinearFilter; x.needsUpdate = true; return x; }, height = tex(Uint16Array.from(land.h, (v) => THREE.DataUtils.toHalfFloat(v)), n, THREE.RedFormat, THREE.HalfFloatType);
     const maps = ['sand', 'grass', 'soil', 'rock', 'water'].map(() => new Uint8Array(TN * TN * 4)), cols = LOOK.map((l) => [l.sand, l.grass, l.soil, l.rock, l.water].map((c) => new THREE.Color(c))), extra = [(l: Look) => l.mist, (l: Look) => l.thick, (l: Look) => l.snow, () => 0, (l: Look) => l.murk];
@@ -109,7 +110,7 @@ export class Ground {
     for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const cx = c0 + i, cz = d0 + j, d = Math.hypot(Math.max(0, Math.abs((cx + 0.5) * CHUNK - x) - 32), Math.max(0, Math.abs((cz + 0.5) * CHUNK - z) - 32)); if (d < R && !this.chunks.has(`${cx}_${cz}`)) want.push([d, cx, cz]); } want.sort((a, b) => a[0] - b[0]); for (const [, cx, cz] of want) { if (!first && made >= 2) break; this.chunks.set(`${cx}_${cz}`, this.chunk(cx, cz)); made++; } if (made) this.dirty = true;
     for (const [k, c] of this.chunks) if (Math.hypot(c.mesh.position.x + 32 - x, c.mesh.position.z + 32 - z) > R + 150) { this.stage.scene.remove(c.mesh); c.mesh.geometry.dispose(); this.chunks.delete(k); }
     this.sea.position.set(Math.round(x / 10) * 10, sea, Math.round(z / 10) * 10); G.sea.value = sea; if (this.shaking.size || this.falling.size) this.dirty = true;
-    const moved = Math.hypot(this.at.x - x, this.at.z - z) > 5 || Math.abs(Math.log(zoom / (this.zoomAt || 1))) > 0.12; if (moved || this.dirty) this.plant(x, z, zoom); if (moved || this.stale) { this.at.set(x, 0, z); this.zoomAt = zoom; this.stale = false; this.sow(x, z, zoom); } this.dirty = false;
+    const moved = Math.hypot(this.at.x - x, this.at.z - z) > 5 || Math.abs(Math.log(zoom / (this.zoomAt || 1))) > 0.12 || this.level !== this.stage.level; this.level = this.stage.level; if (moved || this.dirty) this.plant(x, z, zoom); if (moved || this.stale) { this.at.set(x, 0, z); this.zoomAt = zoom; this.stale = false; this.sow(x, z, zoom); } this.dirty = false;
   }
   /** A felled tree tips over away from this spot, lies a moment and is gone. */
   topple(id: string, at: { x: number; z: number }, from: { x: number; z: number }) { const d = Math.hypot(at.x - from.x, at.z - from.z) || 1; G.fell.value.set((at.x - from.x) / d, (at.z - from.z) / d); this.falling.set(id, performance.now()); }
@@ -121,7 +122,7 @@ export class Ground {
   // Grass, reeds, flowers and drifting ice stand on a fixed jittered grid, so they stay put as the player moves.
   private sow(x: number, z: number, zoom: number) {
     const { land } = this, spread = (R: number, gap: number, salt: number, f: (x: number, z: number, r: () => number) => void) => { for (let j = Math.floor((z - R) / gap); j <= (z + R) / gap; j++) for (let i = Math.floor((x - R) / gap); i <= (x + R) / gap; i++) { const h = hash(salt, i, j), a = (h & 1023) / 1023, b = ((h >>> 10) & 1023) / 1023, px = (i + a) * gap, pz = (j + b) * gap; if (Math.hypot(px - x, pz - z) < R) f(px, pz, rng(h)); } }, two = () => [[], []] as Copy[][], g = two(), r = two(), fl = two(), fe = two(), ic: Copy[][] = [[], [], []];
-    const R = clamp(zoom * 0.95, 24, 62), gap = clamp(zoom / 46, 0.62, 1.35), Rr = clamp(zoom * 1.15 + 8, 42, 120), rg = clamp(zoom / 48, 0.6, 2.2); this.near.value = R; this.reedFar.value = Rr; const clear = (a: number, b: number) => land.places.some((p) => p.kind !== 'wreck' && Math.hypot(p.x - a, p.z - b) < 4.2);
+    const R = clamp(zoom * 0.95, 24, 62), wide = LEVELS[this.level].grass, gap = clamp(zoom / 46, 0.62, 1.35) * wide, Rr = clamp(zoom * 1.15 + 8, 42, 120), rg = clamp(zoom / 48, 0.6, 2.2) * wide; this.near.value = R; this.reedFar.value = Rr; const clear = (a: number, b: number) => land.places.some((p) => p.kind !== 'wreck' && Math.hypot(p.x - a, p.z - b) < 4.2);
     // What can be picked up lies in a trodden patch, or nobody would find it.
     const bare = new Set<string>(), cell = (v: number) => Math.round(v * 2), tread = (a: number, b: number, m: number) => { for (let i = -m; i <= m; i += 0.5) for (let j = -m; j <= m; j += 0.5) if (i * i + j * j <= m * m) bare.add(`${cell(a + i)}_${cell(b + j)}`); }, trod = (a: number, b: number) => bare.has(`${cell(a)}_${cell(b)}`);
     for (const p of land.propsNear(x, z, Math.min(Rr, FIELD.seen))) if (!PROPS[p.kind]!.r && !this.gone.has(p.id)) tread(p.x, p.z, p.kind === 'reed' ? FIELD.reed : FIELD.clear); for (const o of this.litter()) if (Math.hypot(o.x - x, o.z - z) < Rr) tread(o.x, o.z, FIELD.clear);

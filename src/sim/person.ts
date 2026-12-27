@@ -41,16 +41,16 @@ export const WORKS: Record<string, Work> = {
 /** Feats are earned by all one has done on every island, and a few can be taken along to the next. `by` names what is counted. */
 export interface Feat { name: string; tell: string; icon: string; by: string; n: number; count: string; fx: Effects }
 export const FEATS: Record<string, Feat> = {
-  fire: { name: '불을 아는 사람', tell: '점화 확률 15% 증가', icon: 'fire', by: 'fire', n: 40, count: '불을 {n}번 피우기', fx: { spark: 1.15 } },
-  cold: { name: '추위를 견딘 사람', tell: '체온 하락 12% 감소', icon: 'coat', by: 'cold', n: 48, count: '영하에서 {n}시간 지내기', fx: { cold: 0.88 } },
-  days: { name: '오래 버틴 사람', tell: '배고픔 10% 감소', icon: 'moon', by: 'hours', n: 480, count: '섬에서 {n}시간 살아남기', fx: { food: 0.9 } },
-  walk: { name: '먼 길을 걸은 사람', tell: '기운 소모 10% 감소', icon: 'boots', by: 'km', n: 60, count: '{n}km 걷기', fx: { tire: 0.9 } },
-  hunt: { name: '짐승을 아는 사람', tell: '짐승의 감지 거리 12% 감소', icon: 'spear', by: 'kill', n: 40, count: '짐승 {n}마리 잡기', fx: { notice: 0.88 } },
-  shot: { name: '눈이 좋은 사람', tell: '조준 오차 20% 감소', icon: 'arrow', by: 'shot', n: 30, count: '화살이나 총으로 {n}번 맞히기', fx: { sway: 0.8 } },
-  fish: { name: '바다가 키운 사람', tell: '숨 15% 증가', icon: 'fish', by: 'fish', n: 50, count: '물고기 {n}마리 낚기', fx: { breath: 1.15 } },
-  cook: { name: '냄비를 지킨 사람', tell: '생명력 회복 20% 증가', icon: 'soup', by: 'cook', n: 50, count: '음식을 {n}번 만들기', fx: { heal: 1.2 } },
-  craft: { name: '손이 기억하는 사람', tell: '도구 마모 15% 감소', icon: 'bench', by: 'craft', n: 80, count: '물건을 {n}번 만들기', fx: { wear: 0.85 } },
-  read: { name: '책을 읽는 사람', tell: '숙련도 상승 15% 증가', icon: 'bk_fire', by: 'read', n: 6, count: '책을 {n}권 읽기', fx: { learn: 1.15 } },
+  fire: { name: '인간 라이터', tell: '점화 확률 15% 증가', icon: 'fire', by: 'fire', n: 40, count: '불을 {n}번 피우기', fx: { spark: 1.15 } },
+  cold: { name: '북극곰', tell: '체온 하락 12% 감소', icon: 'coat', by: 'cold', n: 48, count: '영하에서 {n}시간 지내기', fx: { cold: 0.88 } },
+  days: { name: '인간승리', tell: '배고픔 10% 감소', icon: 'moon', by: 'hours', n: 480, count: '섬에서 {n}시간 살아남기', fx: { food: 0.9 } },
+  walk: { name: '뚜벅이', tell: '기운 소모 10% 감소', icon: 'boots', by: 'km', n: 60, count: '{n}km 걷기', fx: { tire: 0.9 } },
+  hunt: { name: '포식자', tell: '짐승의 감지 거리 12% 감소', icon: 'spear', by: 'kill', n: 40, count: '짐승 {n}마리 잡기', fx: { notice: 0.88 } },
+  shot: { name: '명사수', tell: '조준 오차 20% 감소', icon: 'arrow', by: 'shot', n: 30, count: '화살이나 총으로 {n}번 맞히기', fx: { sway: 0.8 } },
+  fish: { name: '강태공', tell: '숨 15% 증가', icon: 'fish', by: 'fish', n: 50, count: '물고기 {n}마리 낚기', fx: { breath: 1.15 } },
+  cook: { name: '수쉐프', tell: '생명력 회복 20% 증가', icon: 'soup', by: 'cook', n: 50, count: '음식을 {n}번 만들기', fx: { heal: 1.2 } },
+  craft: { name: '금손', tell: '도구 마모 15% 감소', icon: 'bench', by: 'craft', n: 80, count: '물건을 {n}번 만들기', fx: { wear: 0.85 } },
+  read: { name: '독서광', tell: '숙련도 상승 15% 증가', icon: 'bk_fire', by: 'read', n: 6, count: '책을 {n}권 읽기', fx: { learn: 1.15 } },
 };
 /** Who a player chose to be. */
 export interface Made { work: string; traits: string[]; feats: string[] }
