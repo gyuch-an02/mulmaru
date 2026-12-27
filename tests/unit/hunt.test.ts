@@ -3,7 +3,7 @@ import { add, count, make, sort } from '../../src/sim/bag.ts';
 import { ITEMS, MOBS, PERKS, SKILL, SKILLS, SLOTS, type Skill } from '../../src/sim/data.ts';
 import { rng } from '../../src/sim/rng.ts';
 import { World, type Player } from '../../src/sim/sim.ts';
-import { bars, levels, points, scent, scraps } from '../../src/sim/skills.ts';
+import { levels, practise, scent, scraps } from '../../src/sim/skills.ts';
 
 let w: World, p: Player;
 const run = (secs: number) => { for (let t = 0; t < secs; t += 0.1) w.tick(0.1); }, master = () => { for (const k of Object.keys(SKILLS) as Skill[]) p.skill[k] = SKILL.xp.at(-1)!; }, give = (k: string, n = 1) => add(p.bag, make(k, n, w.hour)), events = () => w.drain().map((o) => o.ev.e);
@@ -19,10 +19,12 @@ describe('hunting', () => {
   it('raw_meat_smells_and_cooked_meat_does_not', () => { expect(scent([make('meat', 9, 0)])).toBeGreaterThan(0.5); expect(scent([make('meat_c', 9, 0)])).toBe(0); });
 });
 describe('know-how', () => {
-  it('each_line_is_learned_in_order_and_paid_for_with_levels', () => {
-    const line = Object.keys(PERKS).filter((k) => PERKS[k]!.line === PERKS.soft!.line); w.act(p.id, { c: 'learn', k: line[0]! }); expect(p.perks).toEqual([]); master(); expect(bars(p, line[1]!)).toBe('before');
-    const had = points(p); w.act(p.id, { c: 'learn', k: line[0]! }); expect(p.perks).toEqual([line[0]]); expect(points(p)).toBe(had - PERKS[line[0]!]!.cost); w.act(p.id, { c: 'learn', k: line[0]! }); expect(p.perks).toHaveLength(1); w.act(p.id, { c: 'learn', k: 'nothing' }); expect(p.perks).toHaveLength(1);
+  it('a_trick_comes_by_itself_once_the_skill_is_practised_far_enough', () => {
+    const [k, n] = PERKS.tracker!.need as [Skill, number]; practise(w, p, k, SKILL.xp[n - 1]! - 1); expect(p.perks).not.toContain('tracker'); practise(w, p, k, 1); expect(p.perks).toContain('tracker'); expect(p.perks).toContain('soft'); expect(events()).toContain('learned'); const had = [...p.perks]; practise(w, p, k, 1); expect(p.perks).toEqual(had);
   });
+  it('a_book_can_bring_a_trick_too', () => { p.bag[0] = make('bk_hunt', 1, 0); w.act(p.id, { c: 'use', i: 0 }); run(20); expect(p.skill.hunt).toBeGreaterThan(0); practise(w, p, 'hunt', SKILL.xp[0]!); expect(p.perks).toContain('soft'); });
+  it('nothing_can_be_learned_by_asking', () => { master(); w.act(p.id, { c: 'learn', k: 'soft' }); expect(p.perks).toEqual([]); });
+  it('what_a_saved_person_has_practised_is_known_on_opening', () => { p.skill.hunt = SKILL.xp[4]!; const q = [...World.load(w.save()).players.values()][0]!; expect(q.perks).toContain('clean'); });
   it('every_piece_can_be_reached_by_someone_who_has_mastered_all', () => { master(); for (const k of Object.keys(PERKS)) expect(PERKS[k]!.need[0] === 'all' ? levels(p) : 5).toBeGreaterThanOrEqual(PERKS[k]!.need[1]); });
   it('a_last_stand_saves_once_and_not_again_soon', () => { p.perks = ['stand']; w.harm(p, 999, 'cold'); expect(p.down).toBeFalsy(); expect(events()).toContain('stood'); w.harm(p, 999, 'cold'); expect(p.down).toBeTruthy(); });
 });

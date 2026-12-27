@@ -247,5 +247,5 @@ class Crawler implements Actor {
 }
 /** A posable animal of any kind the island has. */
 export const animal = (k: string): Actor & { wag?: number } => (/seal|croc|crab/.test(k) ? new Crawler(k) : new Beastie(k));
-/** Fetches every animal before the game opens; `tick` hears how far it is. */
-export async function warmUp(tick: (done: number) => void) { let done = 0; await loadBeasts(KINDS, () => tick(++done / KINDS.length)); }
+/** Fetches every animal before the game opens. */
+export const warmUp = () => loadBeasts(KINDS);

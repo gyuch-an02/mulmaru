@@ -11,6 +11,7 @@ describe('how one looks', () => {
     expect(l).toEqual({ ...SEATS[0], tall: TALL.max, face: { jaw: 1 } });
   });
   it('makes only people who pass the same check', () => { const r = rng(9); for (let i = 0; i < 200; i++) { const l = anyone(r); expect(looks(l)).toEqual(l); expect(HAIRS).toContain(l.hair); expect(BEARDS).toContain(l.beard); expect(SKINS[l.skin]).toBeDefined(); expect(DYES[l.dye]).toBeDefined(); } });
+  it('fills in trousers and pack for people saved before those could be chosen', () => { const { legs: _l, pack: _p, ...old } = SEATS[1]!; expect(looks(old)).toMatchObject({ legs: 0, pack: 0 }); expect(looks({ ...old, legs: 99, pack: -1 })).toMatchObject({ legs: 0, pack: 0 }); });
   it('turns one slider into two opposite shapes', () => { const s = shapesOf({ ...SEATS[0]!, heavy: -0.5, face: { age: -0.4 } }); expect([s.thin, s.heavy, s.young, s.age]).toEqual([0.5, 0, 0.4, 0]); });
   it('starts the first seat from the untouched face', () => { expect(Object.values(shapesOf(SEATS[0]!)).every((v) => v === 0)).toBe(true); expect(FACES[0]).toEqual({}); });
   it('is kept with the player, saved, and shown to friends', () => {

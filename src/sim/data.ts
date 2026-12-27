@@ -472,35 +472,35 @@ export const SKILL = { xp: [15, 45, 100, 190, 320], faster: 0.07, more: 0.08,
   /** Luck takes this share of itself off a failure; `waste` is the share of the materials a failure costs. */
   lucky: 0.3, waste: 0.5, /** seconds of work at which a recipe is of common difficulty, and its limits */ hard: { craft: 8, cook: 7, least: 0.3, most: 1.5, fix: 0.6 },
   /** how far an unpractised arrow strays, in radians */ sway: 0.13, /** a glancing blow */ glance: 0.45, /** plants and shells that a clumsy hand crushes */ frail: ['berry', 'herb', 'mushroom', 'nest', 'shell', 'clay'] };
-/** The know-how a player picks: five lines, each learned from the first on. `need` is a skill and its level, or `all` for the levels of every skill together. */
-export interface Perk { name: string; tell: string; icon: string; line: number; need: [Skill | 'all', number]; cost: number }
+/** Tricks that come by themselves with practice, in five groups. `need` is a skill and its level, or `all` for the levels of every skill together. */
+export interface Perk { name: string; tell: string; icon: string; line: number; need: [Skill | 'all', number] }
 export const LINES = ['불과 밥', '사냥', '손', '들과 바다', '몸'];
 export const PERKS: Record<string, Perk> = {
-  ember: { name: '뭉근한 불', tell: '땔감 지속 시간 20% 증가', icon: 'charcoal', line: 0, need: ['fire', 1], cost: 1 },
-  savour: { name: '알뜰한 냄비', tell: '음식 포만감 15% 증가', icon: 'soup', line: 0, need: ['cook', 1], cost: 1 },
-  dryhands: { name: '젖은 손으로도', tell: '젖어 있어도 점화 확률 유지', icon: 'drill', line: 0, need: ['fire', 2], cost: 2 },
-  iron_gut: { name: '튼튼한 속', tell: '배탈 확률 절반', icon: 'can', line: 0, need: ['cook', 3], cost: 2 },
-  stormfire: { name: '꺼지지 않는 불', tell: '직접 붙인 불이 비에 강해짐', icon: 'fire', line: 0, need: ['fire', 4], cost: 3 },
-  soft: { name: '조용한 발', tell: '짐승의 감지 거리 20% 감소', icon: 'boots', line: 1, need: ['hunt', 1], cost: 1 },
-  tracker: { name: '발자국 읽기', tell: '짐승 발자국 지속 시간 2배', icon: 'dog', line: 1, need: ['hunt', 2], cost: 1 },
-  clean: { name: '깔끔한 손질', tell: '손질 속도 30% 증가, 실패 없음', icon: 'knife', line: 1, need: ['hunt', 3], cost: 2 },
-  deep: { name: '깊은 상처', tell: '화살 출혈 시간 2배', icon: 'arrow', line: 1, need: ['bow', 2], cost: 2 },
-  vital: { name: '급소', tell: '옆에서 쏠 때 급소 확률 증가', icon: 'bow', line: 1, need: ['bow', 4], cost: 3 },
-  thrift: { name: '아껴 쓰기', tell: '도구 마모 25% 감소', icon: 'axe', line: 2, need: ['craft', 1], cost: 1 },
-  strap: { name: '고쳐 멘 끈', tell: '짐 한도 5kg 증가', icon: 'frame', line: 2, need: ['craft', 2], cost: 1 },
-  chopper: { name: '몸에 밴 도끼질', tell: '벌목과 채굴 시간 25% 감소', icon: 'log', line: 2, need: ['wood', 2], cost: 2 },
-  salvage: { name: '남김없이', tell: '실패 시 재료 손실 감소, 분해 획득량 증가', icon: 'cloth', line: 2, need: ['craft', 3], cost: 2 },
-  eye: { name: '장인의 눈', tell: '고품질 제작 확률 증가', icon: 'bench', line: 2, need: ['craft', 4], cost: 3 },
-  keen: { name: '밝은 눈', tell: '채집 시 추가 획득 확률 증가', icon: 'berry', line: 3, need: ['forage', 1], cost: 1 },
-  patient: { name: '낚시꾼의 손끝', tell: '입질 반응 시간 증가', icon: 'rod', line: 3, need: ['fish', 1], cost: 1 },
-  healer: { name: '약초꾼', tell: '치료 속도 2배, 생명력 소량 회복', icon: 'herb', line: 3, need: ['forage', 3], cost: 2 },
-  green: { name: '흙을 아는 손', tell: '밭 수확량 25% 증가', icon: 'potato', line: 3, need: ['farm', 2], cost: 2 },
-  swimmer: { name: '바다 사람', tell: '헤엄 속도 30% 증가', icon: 'shell', line: 3, need: ['fish', 3], cost: 3 },
-  hardy: { name: '추위에 익은 몸', tell: '체온 하락 15% 감소', icon: 'coat', line: 4, need: ['all', 3], cost: 1 },
-  sleeper: { name: '깊은 잠', tell: '수면 회복 25% 증가', icon: 'leanto', line: 4, need: ['all', 6], cost: 1 },
-  lungs: { name: '긴 숨', tell: '전투와 구르기의 숨 소모 감소', icon: 'feather', line: 4, need: ['all', 9], cost: 2 },
-  mend: { name: '아무는 몸', tell: '생명력 회복 50% 증가', icon: 'bandage', line: 4, need: ['all', 13], cost: 2 },
-  stand: { name: '버티는 힘', tell: '하루 한 번, 쓰러질 상처를 버팀', icon: 'claw', line: 4, need: ['all', 18], cost: 3 },
+  ember: { name: '뭉근한 불', tell: '땔감 지속 시간 20% 증가', icon: 'charcoal', line: 0, need: ['fire', 1] },
+  savour: { name: '알뜰한 냄비', tell: '음식 포만감 15% 증가', icon: 'soup', line: 0, need: ['cook', 1] },
+  dryhands: { name: '젖은 손으로도', tell: '젖어 있어도 점화 확률 유지', icon: 'drill', line: 0, need: ['fire', 2] },
+  iron_gut: { name: '튼튼한 속', tell: '배탈 확률 절반', icon: 'can', line: 0, need: ['cook', 3] },
+  stormfire: { name: '꺼지지 않는 불', tell: '직접 붙인 불이 비에 강해짐', icon: 'fire', line: 0, need: ['fire', 4] },
+  soft: { name: '조용한 발', tell: '짐승의 감지 거리 20% 감소', icon: 'boots', line: 1, need: ['hunt', 1] },
+  tracker: { name: '발자국 읽기', tell: '짐승 발자국 지속 시간 2배', icon: 'dog', line: 1, need: ['hunt', 2] },
+  clean: { name: '깔끔한 손질', tell: '손질 속도 30% 증가, 실패 없음', icon: 'knife', line: 1, need: ['hunt', 3] },
+  deep: { name: '깊은 상처', tell: '화살 출혈 시간 2배', icon: 'arrow', line: 1, need: ['bow', 2] },
+  vital: { name: '급소', tell: '옆에서 쏠 때 급소 확률 증가', icon: 'bow', line: 1, need: ['bow', 4] },
+  thrift: { name: '아껴 쓰기', tell: '도구 마모 25% 감소', icon: 'axe', line: 2, need: ['craft', 1] },
+  strap: { name: '고쳐 멘 끈', tell: '짐 한도 5kg 증가', icon: 'frame', line: 2, need: ['craft', 2] },
+  chopper: { name: '몸에 밴 도끼질', tell: '벌목과 채굴 시간 25% 감소', icon: 'log', line: 2, need: ['wood', 2] },
+  salvage: { name: '남김없이', tell: '실패 시 재료 손실 감소, 분해 획득량 증가', icon: 'cloth', line: 2, need: ['craft', 3] },
+  eye: { name: '장인의 눈', tell: '고품질 제작 확률 증가', icon: 'bench', line: 2, need: ['craft', 4] },
+  keen: { name: '밝은 눈', tell: '채집 시 추가 획득 확률 증가', icon: 'berry', line: 3, need: ['forage', 1] },
+  patient: { name: '낚시꾼의 손끝', tell: '입질 반응 시간 증가', icon: 'rod', line: 3, need: ['fish', 1] },
+  healer: { name: '약초꾼', tell: '치료 속도 2배, 생명력 소량 회복', icon: 'herb', line: 3, need: ['forage', 3] },
+  green: { name: '흙을 아는 손', tell: '밭 수확량 25% 증가', icon: 'potato', line: 3, need: ['farm', 2] },
+  swimmer: { name: '바다 사람', tell: '헤엄 속도 30% 증가', icon: 'shell', line: 3, need: ['fish', 3] },
+  hardy: { name: '추위에 익은 몸', tell: '체온 하락 15% 감소', icon: 'coat', line: 4, need: ['all', 3] },
+  sleeper: { name: '깊은 잠', tell: '수면 회복 25% 증가', icon: 'leanto', line: 4, need: ['all', 6] },
+  lungs: { name: '긴 숨', tell: '전투와 구르기의 숨 소모 감소', icon: 'feather', line: 4, need: ['all', 9] },
+  mend: { name: '아무는 몸', tell: '생명력 회복 50% 증가', icon: 'bandage', line: 4, need: ['all', 13] },
+  stand: { name: '버티는 힘', tell: '하루 한 번, 쓰러질 상처를 버팀', icon: 'claw', line: 4, need: ['all', 18] },
 };
 /** What each know-how is worth. */
 export const KNOW = { ember: 1.2, tracker: 2, savour: 1.15, iron_gut: 0.5, soft: 0.2, clean: 0.7, deep: 2, vital: 0.25, thrift: 0.75, strap: 5, chopper: 0.75, salvage: 0.15, eye: 0.12, keen: 0.3, patient: 0.8, healer: 0.5, heals: 8, green: 1.25, swimmer: 1.3, hardy: 0.85, sleeper: 1.25, lungs: 25, mend: 1.5, stand: { hp: 8, every: 24 } };
@@ -593,3 +593,5 @@ export const PARTS: Record<string, string> = { lens: '렌즈', wick: '심지', o
 export const POSE = { hour: 9.2, turn: 0.35, pitch: 3, whole: 5.4, head: 1.5, middle: 0.98, aside: 0.36 };
 /** The scripted scenes. Seconds from the start: when the ship breaks, when she is gone and the morning begins, the lightning as [second, how far], and seconds after waking until one stands up. Hours for the light of each. Metres: wave height, how deep a hull lies, how far out a ship anchors. */
 export const FILM = { line: '9일째 되던 밤, 난파', storm: 21.4, breaks: 7.2, sinks: 13, bolts: [[2.3, 0.35], [5.1, 0.5], [7.1, 0], [10.2, 0.3]] as [number, number][], up: 9, dawn: 6.6, home: 6.9, swell: 1.7, draught: 1.5, anchor: 46 };
+/** One of these is read while the game gets ready. Each holds for the rules above. */
+export const TIPS = ['끓이지 않은 물은 배탈 위험', '젖은 몸은 추위에 취약', '마른 갈대는 좋은 불쏘시개', '비와 바람 속에서는 불붙이기 어려움', '날고기 냄새는 먼 맹수를 부름', '바람을 안고 다가가면 들키기 어려움', '솜씨는 해 볼수록, 책을 읽을수록 상승', '함께 들면 통나무도 빠르게 운반'];

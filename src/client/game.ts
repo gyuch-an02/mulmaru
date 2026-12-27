@@ -132,7 +132,7 @@ export class Game {
       case 'asked': ui.say('swap', `${this.nameOf(e.id)}님의 교환 요청. 다가가서 G`); sound.play('bell'); return;
       case 'skill': ui.skill(String(e.k) as never, Number(e.l)); sound.play('done'); return;
       case 'jam': ui.say('rifle', '탄 걸림. 수리하면 덜 걸림', true); sound.play('jam'); return;
-      case 'learnt': ui.say('letter', `${SKILLS[String(e.k) as keyof typeof SKILLS]} 숙련도 증가`); sound.play('done'); return;
+      case 'learnt': ui.say('book', `${SKILLS[String(e.k) as keyof typeof SKILLS]} 숙련도 증가`); sound.play('done'); return;
       case 'learned': ui.learned(String(e.k)); sound.play('friend'); return;
       case 'lungs': ui.say('bow', '급소 명중. 핏자국 추적'); return;
       case 'stood': ui.say('claw', '이를 악물고 버팀', true); return;

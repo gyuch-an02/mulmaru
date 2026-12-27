@@ -1,4 +1,5 @@
-// One set of icons, drawn by hand in ink over flat washes. Each is a 48 by 48 drawing: "colour|path" for a washed
+// One set of marks, all laid down with the same brush. Only a thing one can hold, wear or set down is shown as
+// a photograph (`thing`); needs, skills, deeds and prompts are marks (`icon`). Each is a 48 by 48 drawing: "colour|path" for a washed
 // shape, "|path" for a line only. The ink line is walked along the path and given an uneven width.
 import { picture } from './gfx/wares.ts';
 
@@ -27,8 +28,34 @@ export const DRAW: Record<string, string> = {
   pull: `${L}|M4 6l12 3 9 9c3 3 0 7-4 5l-6-5-9-2ZM44 43l-11-2-10-9c-3-3 0-7 4-5l7 5 10 2Z;|M25 18l4 6M19 24l4 7M36 6v12M31 11l5-5 5 5`,
   breath: `|M6 18h22c7 0 7-10 0-10-4 0-5 3-4 5M6 26h32c7 0 7 11 0 11-4 0-6-3-4-6M8 34h14c5 0 5 8 0 8`, fed: `|M9 24h30c0 10-6 16-15 16S9 34 9 24ZM17 17c-2-4 2-5 0-10M25 17c-2-4 2-5 0-10M33 17c-2-4 2-5 0-10`, hot: `|M24 14c6 0 10 4 10 10s-4 10-10 10-10-4-10-10 4-10 10-10ZM24 3v6M24 39v6M3 24h6M39 24h6M9 9l4 4M35 35l4 4M39 9l-4 4M9 39l4-4`, brisk: `|M28 4L12 27h11l-4 17 17-24H25Z`,
   fox: `#c97a3e|M8 6l9 9h14l9-9 1 17-8 12-9 8-9-8-8-12Z;${C}|M24 43l-7-8 7-6 7 6Z;|M17 24l3 2M31 24l-3 2M22 37h4`, wolf: `#8b8f97|M7 7l9 7h16l9-7 1 17-7 8-5 10h-12l-5-10-7-8Z;|M15 22l5 3M33 22l-5 3M21 37h6l-3 3ZM12 12l3 5M36 12l-3 5`, bear: `${D}|M9 13c-4-8 8-11 10-4h10c2-7 14-4 10 4 4 5 5 12 3 18-3 8-10 12-18 12S9 39 6 31c-2-6-1-13 3-18Z;${W}|M17 30c1-6 13-6 14 0s-3 9-7 9-8-3-7-9Z;|M16 21l2 2M32 21l-2 2M22 30h4`, danger_: `|M24 5v24M24 37v4`, swap: `|M7 17h30M29 8l9 9-9 9M41 32H11M19 23l-9 9 9 9`, treasure: `${R}|M7 9l5-4 12 13L36 5l5 4-12 14 12 15-5 5-12-14-12 14-5-5 12-15Z`,
+  // Drawn so that every mark on the screens has a brushed picture of its own
+  claw: `${C}|M7 42C3 24 9 10 22 4c-3 6-3 11-1 16-2 9-7 16-14 22ZM24 44c-2-14 3-26 17-31-3 5-4 9-2 14-2 8-7 13-15 17Z;|M12 30c1-7 3-13 7-18M29 35c1-6 3-10 7-14`,
+  shovel: `${W}|M36 3l9 9-3 3-3-3-16 16-4-4L35 8l-2-2Z;${S}|M20 22l7 7c-1 9-9 15-21 16 0-13 5-21 14-23Z;|M22 27L12 38`,
+  potato: `${L}|M6 27c-1-10 8-17 20-16 11 0 17 7 16 15-1 9-9 14-19 13C13 39 7 35 6 27Z;|M16 21l3 2M28 18l3 1M24 30l3 1M34 26l2 2M15 31l2 1`,
+  pearl: `${C}|M4 28c2 11 11 16 20 16s18-5 20-16c-12 5-28 5-40 0ZM24 5c6 0 10 4 10 9s-4 10-10 10-10-5-10-10 4-9 10-9Z;|M19 13c1-3 3-4 5-4M13 35l2 5M24 36v6M35 35l-2 5`,
+  star: `${Y}|M24 3l6 14 15 2-11 10 3 15-13-7-13 7 3-15L3 19l15-2Z;|M24 13l-3 8-7 1`,
+  letter: `${C}|M5 11h38v27H5Z;|M5 12l19 16 19-16M6 37l13-13M42 37L29 24`,
+  frame: `${W}|M12 14c0-9 24-9 24 0v29H12Z;${D}|M16 27h16v11H16Z;|M12 21h24M19 7c0-5 10-5 10 0M24 27v5M8 20v17M40 20v17`,
+  still: `${C}|M4 28c6-10 34-10 40 0l-7 14H11Z;${B}|M24 2c4 6 6 7 6 11 0 3-3 5-6 5s-6-2-6-5c0-4 2-5 6-11Z;|M4 28c10 5 30 5 40 0M13 36h22`,
+  plot: `${D}|M3 31h42v12H3Z;${G}|M13 30C6 29 3 24 4 17c6 1 9 6 9 13ZM13 30c0-7 3-11 9-12 1 7-3 12-9 12ZM34 30c-7-1-10-6-9-13 6 1 9 6 9 13ZM34 30c0-7 3-11 9-12 1 7-3 12-9 12Z;|M8 37h8M21 37h8M34 37h7`,
+  scarecrow: `${Y}|M12 11h24l-6-2-2-6h-8l-2 6Z;${C}|M17 11h14c1 9-15 9-14 0Z;${R}|M4 20h40v6l-11 1 3 13H12l3-13-11-1Z;|M24 40v6M20 31l3 3M28 31l-3 3`,
+  spikes: `${W}|M5 43L10 8l6 35ZM18 43l6-39 6 39ZM32 43l6-35 5 35Z;|M3 35c14-5 28 4 42-1`,
+  signal: `${D}|M6 45l9-15h18l9 15Z;${C}|M23 28c-9-3-10-10-4-13-3-6 1-12 7-12 7 1 8 7 5 11 6 5 2 13-8 14Z;|M12 40h24M17 34h14M21 12c1-2 2-3 4-3M21 22c1-2 3-2 5-2`,
+  mitts: `${D}|M12 43V17C12 3 30 3 30 17v8c2-6 11-7 12-1 0 6-7 8-10 14v5Z;|M12 35h20M30 25v5`,
+  sweater: `${R}|M17 5l-9 6L3 28l7 3 2-7v19h24V24l2 7 7-3-5-17-9-6c-3 5-11 5-14 0Z;|M12 37h24M16 6c3 7 13 7 16 0M20 20l4 4 4-4`,
+  barley: `${Y}|M24 2c5 5 5 9 0 14-5-5-5-9 0-14ZM12 11c7 1 11 5 11 12-7-1-11-5-11-12ZM36 11c-7 1-11 5-11 12 7-1 11-5 11-12ZM12 22c7 1 11 5 11 12-7-1-11-5-11-12ZM36 22c-7 1-11 5-11 12 7-1 11-5 11-12Z;|M24 16v30`,
+  rifle: `${D}|M3 38l10-10 7 0L37 11l4 4-18 19-6 1-9 9Z;${M}|M33 13L43 3l3 3-10 10Z;|M20 32c1 4 4 5 7 3M26 27l3 3`,
+  round: `${Y}|M8 21C8 13 12 7 15 4c3 3 7 9 7 17v22H8ZM27 21c0-8 4-14 7-17 3 3 7 9 7 17v22H27Z;|M8 21h14M27 21h14M8 37h14M27 37h14`,
+  seed_b: `${Y}|M13 5c9 2 12 11 7 19-9-2-12-11-7-19ZM41 14c1 9-6 16-15 15 0-9 6-15 15-15ZM13 29c9-1 15 5 15 14-9 1-15-5-15-14Z;|M15 10l3 9M37 18l-7 7M17 33l7 6`,
+  clover: `${G}|M16 6c6 0 9 4 8 15C13 22 8 19 8 14c0-5 3-8 8-8ZM32 6c5 0 8 3 8 8 0 5-5 8-16 7-1-11 2-15 8-15ZM16 37c-5 0-8-3-8-8 0-5 5-8 16-7 1 11-2 15-8 15ZM32 37c-6 0-9-4-8-15 11-1 16 2 16 7 0 5-3 8-8 8Z;|M24 22c1 10 3 17 9 23`,
+  book: `${D}|M4 10c8-4 15-3 20 2 5-5 12-6 20-2v30c-8-4-15-3-20 2-5-5-12-6-20-2Z;|M24 12v30M10 18l8 1M10 26l8 1M38 18l-8 1M38 26l-8 1`,
+  bread: `${W}|M4 28c0-12 8-17 20-17s20 5 20 17c0 7-3 10-7 10H11c-4 0-7-3-7-10Z;|M14 17l4 9M24 16l3 10M33 17l4 8`,
+  pumpkin: `#d98236|M24 14c12-6 21 2 21 13S36 45 24 42C12 45 3 38 3 27S12 8 24 14Z;${G}|M21 13l1-9 6 1-1 8Z;|M24 15v27M15 15c-6 8-6 18 0 26M33 15c6 8 6 18 0 26`,
+  club: `${W}|M5 40L25 11C30 3 44 7 42 17L12 45Z;|M28 14l2 2M35 12l2 2M32 21l2 2M9 36l5 4`,
+  charm: `${C}|M24 25l9 9-9 11-9-11Z;|M24 25C10 22 6 13 8 3M24 25c14-3 18-12 16-22M24 31v7`,
+  salt: `${C}|M4 41l8-16 8-4 7-13 9 15 8 18Z;|M12 25l7 9M27 8l1 14M19 34l5 3M36 23l-5 9`,
 };
-const EXTRA: Record<string, string> = { crate: 'box', barrel: 'open', suitcase: 'bag', driftwood: 'log', drift: 'log', net: 'rope', sailcloth: 'sail', reed: 'fibre', stones: 'stone', sticks: 'stick', weed: 'seaweed', nest: 'egg', moss_: 'moss', glass: 'obsidian', bundle: 'bag', cot: 'sleep', stove: 'fire', water_: 'thirst', old_bear: 'bear', white_wolf: 'wolf', spear_: 'spear', trader: 'ferry' };
+const EXTRA: Record<string, string> = { hide: 'leather', white_pelt: 'leather', scale: 'leather', seed_p: 'seed_b', snapper: 'fish', snapper_c: 'fish_c', potato_c: 'potato', porridge: 'soup', stew: 'soup', pine_tea: 'tea', water_s: 'water', iron_arrow: 'arrow', bait: 'meat', striker: 'flint', iron_spear: 'spear', star_spear: 'spear', star_axe: 'axe', hide_vest: 'coat', scale_vest: 'coat', white_cloak: 'coat', wraps: 'mitts', compost: 'plot', trunk: 'log', bk_fire: 'book', bk_forage: 'book', bk_hunt: 'book', bk_fish: 'book', bk_cook: 'book', bk_craft: 'book', bk_farm: 'book', bk_gun: 'book', crate: 'box', barrel: 'open', suitcase: 'bag', driftwood: 'log', drift: 'log', net: 'rope', sailcloth: 'sail', reed: 'fibre', stones: 'stone', sticks: 'stick', weed: 'seaweed', nest: 'egg', moss_: 'moss', glass: 'obsidian', bundle: 'bag', cot: 'sleep', stove: 'fire', water_: 'thirst', old_bear: 'bear', white_wolf: 'wolf', spear_: 'spear', trader: 'ferry' };
 
 const NS = 'http://www.w3.org/2000/svg'; let ruler: SVGPathElement | null = null; const inkCache = new Map<string, string>();
 /** Turns a path into the outline of a pen stroke of uneven width. */
@@ -36,12 +63,6 @@ function inked(d: string, seed: number, w: number): string {
   const key = `${d}${w}`, had = inkCache.get(key); if (had) return had; const p = (ruler ??= document.createElementNS(NS, 'path')), n = (t: number) => Math.sin(t * 1.7 + seed) * 0.6 + Math.sin(t * 4.1 + seed * 3) * 0.4; let out = '';
   for (const part of d.split(/(?=M)/)) { p.setAttribute('d', part.trim()); const len = p.getTotalLength(), A: number[][] = [], B2: number[][] = [], N = Math.max(5, Math.round(len / 2)); for (let i = 0; i <= N; i++) { const s = i / N * len, a = p.getPointAtLength(s), b = p.getPointAtLength(Math.min(len, s + 0.5)), c = p.getPointAtLength(Math.max(0, s - 0.5)), dx = b.x - c.x, dy = b.y - c.y, l = Math.hypot(dx, dy) || 1, k = w / 2 * (0.82 + 0.34 * n(s * 0.35)) * Math.min(1, 0.3 + 6 * Math.min(i, N - i) / N), o = n(s * 0.2 + 9) * 0.4, q = n(s * 0.18 + 4) * 0.4; A.push([a.x + o - dy / l * k, a.y + q + dx / l * k]); B2.unshift([a.x + o + dy / l * k, a.y + q - dx / l * k]); } out += `M${[...A, ...B2].map((v) => v.map((x) => x.toFixed(1)).join(' ')).join('L')}Z`; }
   inkCache.set(key, out); return out;
-}
-const cache = new Map<string, string>();
-/** The SVG of an icon. */
-export function icon(name: string, cls = ''): string {
-  const photo = picture(DRAW[name] || !EXTRA[name] ? name : EXTRA[name]!) ?? picture(name); if (photo) return `<i class="ic ${photo} ${cls}"></i>`;
-  const k = DRAW[name] ? name : EXTRA[name] ?? 'hand', had = cache.get(k); let body = had ?? ''; if (!had) { let seed = 0; for (const c of k) seed = (seed * 31 + c.charCodeAt(0)) % 97; let wash = '', ink = ''; for (const part of DRAW[k]!.split(';')) { const [col, d] = part.split('|') as [string, string]; if (col) { wash += `<path d="${d}" fill="${col}"/>`; } ink += inked(d, seed++, col ? 1.3 : 1.7); } body = `${wash}<path class="ink" d="${ink}"/>`; cache.set(k, body); } return `<svg class="ic ${cls}" viewBox="0 0 48 48">${body}</svg>`;
 }
 // The five needs, as brushed marks: an outline of uneven ink, a scratch or two inside, filled as far as the need is met.
 const NEED: Record<string, [shape: string, marks: string]> = {
@@ -71,9 +92,16 @@ const CHART: Record<string, [shape: string, marks: string, hollow?: string]> = {
   x: ['', 'M9 10c9 9 19 19 30 28M39 9C29 19 20 28 9 39'],
   me: ['M24 4l15 38-15-10L9 42Z', 'M24 12v13'],
 }, ALARM = new Set(['help', 'lost', 'x', 'treasure', 'me', 'danger']), brushes = new Map<string, string>();
+/** Whether a name has a drawing of its own, so that nothing falls back to the flag unseen. */
+export const drawn = (name: string) => !!(CHART[name] ?? NEED[name] ?? DRAW[name] ?? DRAW[EXTRA[name] ?? '']);
+/** A brushed mark, as large as the letters around it. */
+export const icon = (name: string, cls = '') => brushed(name).replace(/class="mark[^"]*"/, `class="ic mark ${cls}"`);
+/** A thing one can hold, wear or set down: its photograph, or its mark when there is none. */
+export function thing(name: string): string { const photo = picture(name) ?? picture(EXTRA[name] ?? ''); return photo ? `<i class="ic ${photo}"></i>` : icon(name); }
 /** The SVG of a picture on the map: the needs' brush, bone white, or red for what matters most. */
 export function brushed(name: string): string {
-  const had = brushes.get(name); if (had) return had; const key = DRAW[name] ? name : EXTRA[name] ?? name, parts = (DRAW[key] ?? DRAW.flag!).split(';').map((q) => q.split('|') as [string, string]), [d, marks, hollow = ''] = CHART[name] ?? [parts.filter((q) => q[0]).map((q) => q[1]).join(''), parts.filter((q) => !q[0]).map((q) => q[1]).join('')] as [string, string, string?];
+  const shut = (l: string) => /z\s*$/i.test(l);
+  const had = brushes.get(name); if (had) return had; const key = DRAW[name] ? name : EXTRA[name] ?? name, parts = (DRAW[key] ?? DRAW.flag!).split(';').map((q) => q.split('|') as [string, string]), [d, marks, hollow = ''] = CHART[name] ?? NEED[name] ?? [parts.flatMap((q) => (q[0] ? [q[1]] : q[1].split(/(?=M)/).filter(shut))).join(''), parts.filter((q) => !q[0]).flatMap((q) => q[1].split(/(?=M)/).filter((l) => !shut(l))).join('')] as [string, string, string?];
   const all = [d, marks].filter(Boolean), line = (w: number, seed: number) => all.map((q, i) => inked(q, seed + i * 3, i ? w - 0.5 : w)).join(''), out = `<svg class="mark${ALARM.has(name) ? ' alarm' : ''}" viewBox="-2 -2 52 52"><path d="${all.join('')}" fill="none" stroke="#15120f" stroke-width="7.5" stroke-linejoin="round" stroke-linecap="round"/><path d="${d}" fill="#15120f"/><path d="${d}" fill="currentColor" opacity=".72"/>${hollow && `<path d="${hollow}" fill="#15120f"/>`}<path d="${line(3.4, 5)}" fill="currentColor"/></svg>`; brushes.set(name, out); return out;
 }
 /** The compass by the sky: a brushed ring whose needle keeps to the north while the view turns. */

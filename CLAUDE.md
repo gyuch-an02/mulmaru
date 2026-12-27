@@ -106,6 +106,8 @@ The user asked for these on 2026-12-27.
 - A page of the book opens once and is looked at there: a picture that arrives 12 seconds late looked fine in every earlier shot.
 - Time the first start with an empty browser profile: shaders built one after another cost
   14 seconds here. `Stage.ahead` builds them side by side.
+- `asar extract-file` writes into the current folder: run on an app here it replaced `package.json`. Read an app with grep.
+- A local `npm run app` has no `releases` address, so that app never updates itself: set `version` and `releases` for a copy the user keeps.
 
 ## Look After Every Change
 
