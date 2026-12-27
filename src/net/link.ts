@@ -3,7 +3,7 @@ import { World, type Command, type Event } from '../sim/sim.ts';
 import { Room, TICK_MS } from './room.ts';
 
 /** What the Windows app offers the page; a browser has none of it. */
-export interface Desktop { /** opens this computer to friends and tells its addresses */ open(): Promise<string[]>; /** looks for a room on the home network */ find(code: string): Promise<string | null>; quit(): void }
+export interface Desktop { /** opens this computer to friends and tells its addresses */ open(): Promise<string[]>; /** looks for a room on the home network */ find(code: string): Promise<string | null>; quit(): void; /** a newer version, once it is here; `ready` when a restart opens it */ fresh(): Promise<{ version: string; ready: boolean } | null>; /** restarts into it, or opens its page */ renew(): void }
 export const desktop = (globalThis as { desktop?: Desktop }).desktop;
 const ADDRESS = /^[a-z0-9.-]{1,80}(:\d{1,5})?$/i, PORT = 47322;
 /** `host:port` from what a player typed, or an empty string. */
@@ -16,7 +16,7 @@ const SAVE = 'mulmaru.save', KEY = 'mulmaru.key', SAVE_MS = 10_000;
 export function myKey(): string { let k = localStorage.getItem(KEY); if (!k) { k = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem(KEY, k); } return k; }
 export const hasSave = () => localStorage.getItem(SAVE) !== null;
 /** Day and difficulty of the saved game, for the title screen. */
-export function savedGame(): { day: number; diff: string; seed: number } | null { try { const d = JSON.parse(localStorage.getItem(SAVE) ?? 'null') as { hour: number; diff: string; seed: number } | null; return d && { day: Math.floor(d.hour / 24) + 1, diff: d.diff, seed: d.seed }; } catch { return null; } }
+export function savedGame(): { day: number; diff: string; seed: number; lay: number } | null { try { const d = JSON.parse(localStorage.getItem(SAVE) ?? 'null') as { hour: number; diff: string; seed: number; lay?: number } | null; return d && { day: Math.floor(d.hour / 24) + 1, diff: d.diff, seed: d.seed, lay: d.lay ?? 1 }; } catch { return null; } }
 
 export function playAlone(diff: string | null, hear: Hear, seed = Math.floor(Math.random() * 2 ** 31)): Link {
   const world = diff === null ? World.load(localStorage.getItem(SAVE)!) : new World(seed, diff), room = new Room(world); let on = true, then = performance.now();

@@ -15,7 +15,8 @@
     "test:e2e": "npm run build:single && playwright test",
     "smoke": "npm run build:single && playwright test --grep @boot",
     "coop": "vite build && vite preview --host",
-    "app": "tsc --noEmit && node tools/app.mjs"
+    "app": "tsc --noEmit && node tools/app.mjs",
+    "app:release": "node tools/release.mjs"
   },
   "dependencies": {
     "@fontsource/gowun-batang": "6.0.0",

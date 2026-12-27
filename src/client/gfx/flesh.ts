@@ -56,6 +56,6 @@ export function tinted(list: [geo: THREE.BufferGeometry, map: THREE.Texture, tin
 export interface Rig { root: THREE.Group; bones: Record<string, THREE.Bone>; mesh: THREE.SkinnedMesh; rest: Record<string, THREE.Vector3> }
 /** A posable copy of a grown body. */
 export function rig(geo: THREE.BufferGeometry, defs: BoneDef[], mat: THREE.Material): Rig {
-  const bones: Record<string, THREE.Bone> = {}, rest: Record<string, THREE.Vector3> = {}, list = defs.map((d) => { const b = new THREE.Bone(), up = defs.find((q) => q.name === d.up); b.name = d.name; b.position.copy(vec(...d.at)); if (up) { b.position.sub(vec(...up.at)); bones[up.name]!.add(b); } bones[d.name] = b; rest[d.name] = b.position.clone(); return b; });
+  const bones: Record<string, THREE.Bone> = {}, rest: Record<string, THREE.Vector3> = {}, list = defs.map((d) => { const b = (bones[d.name] = new THREE.Bone()); b.name = d.name; return b; }); defs.forEach((d, i) => { const b = list[i]!, up = defs.find((q) => q.name === d.up); b.position.copy(vec(...d.at)); if (up) { b.position.sub(vec(...up.at)); bones[up.name]!.add(b); } rest[d.name] = b.position.clone(); });
   const mesh = new THREE.SkinnedMesh(geo, mat), root = new THREE.Group(); mesh.add(list[0]!); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(list)); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; root.add(mesh); return { root, bones, mesh, rest };
 }

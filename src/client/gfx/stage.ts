@@ -8,7 +8,7 @@ import { clamp, lerp, step } from '../../sim/rng.ts';
 import { daylight, winter, type Weather } from '../../sim/weather.ts';
 import { G, T, THREE, vec, fractal, noise } from './shape.ts';
 
-export const ZOOM = { min: 20, max: 150, start: 28 };
+export const ZOOM = { min: 2.8, max: 150, start: 28 };
 const CELLS = SIZE / SIGHT.cell;
 /** Ground mist: how high the layer stands and how far the view is followed through it, in metres; steps along the way; how thick. */
 const MIST = { height: 8, reach: 45, steps: 5, thick: 0.24 };
@@ -92,7 +92,7 @@ export class Stage {
   /** Weather takes hold at once in the next picture instead of drifting in. */
   quick = false;
   /** The angle the eye rests at for a zoom. */
-  rest(zoom: number) { return lerp(24, 50, step(ZOOM.min, ZOOM.max, zoom)); }
+  rest(zoom: number) { return zoom < 12 ? lerp(9, 24, step(ZOOM.min, 12, zoom)) : lerp(24, 50, step(20, ZOOM.max, zoom)); }
   /** Puts the eye exactly here, for a scripted scene. */
   aim(zoom: number, pitch: number, turn: number, at: THREE.Vector3) { this.zoom = this.goal = zoom; this.pitch = this.tilt = pitch; this.turn = this.turnGoal = turn; this.focus.copy(at); this.fixed = true; }
   private fixed = false;
@@ -111,8 +111,8 @@ export class Stage {
   /** Frames the player and draws. */
   draw(time: number, dt: number, hero: THREE.Vector3) {
     if (this.coverMoving) { const d = this.coverTex.image.data as Uint8Array; this.coverMoving = false; for (let i = 0; i < this.cover.length; i++) if (this.cover[i] && this.coverNow[i]! < 1) { this.coverNow[i] = Math.min(1, this.coverNow[i]! + dt * 0.9); d[i] = this.coverNow[i]! * 255; if (this.coverNow[i]! < 1) this.coverMoving = true; } else if (this.coverNow[i] === 1) d[i] = 255; this.coverTex.needsUpdate = true; }
-    this.zoom += (this.goal - this.zoom) * Math.min(1, dt * 7); const dt2 = this.turnGoal - this.turn; this.turn += dt2 * Math.min(1, dt * 8); if (this.fixed) this.fixed = false; else { this.focus.lerp(vec(hero.x, hero.y + 1, hero.z), Math.min(1, dt * 9)); if (this.focus.distanceTo(hero) > 25) this.focus.copy(hero); }
-    const aim = Math.max(this.pitch || this.rest(this.zoom), this.clearOf()), e = (this.tilt += (aim - this.tilt) * Math.min(1, dt * (aim > this.tilt ? 3 : 1.6))) * Math.PI / 180, c = this.camera, j = this.shake; this.shake = Math.max(0, j - dt * 2.4); c.position.set(this.focus.x + Math.sin(this.turn) * Math.cos(e) * this.zoom, this.focus.y + Math.sin(e) * this.zoom, this.focus.z + Math.cos(this.turn) * Math.cos(e) * this.zoom); c.lookAt(this.focus); if (j > 0) { c.position.x += (Math.random() - 0.5) * j * 0.5; c.position.y += (Math.random() - 0.5) * j * 0.5; } c.near = Math.max(1, this.zoom * 0.08); c.far = this.zoom * 3 + 220; c.updateProjectionMatrix(); c.updateMatrixWorld();
+    this.zoom += (this.goal - this.zoom) * Math.min(1, dt * 7); const dt2 = this.turnGoal - this.turn; this.turn += dt2 * Math.min(1, dt * 8); if (this.fixed) this.fixed = false; else { this.focus.lerp(vec(hero.x, hero.y + lerp(1.35, 1, step(3, 9, this.zoom)), hero.z), Math.min(1, dt * 9)); if (this.focus.distanceTo(hero) > 25) this.focus.copy(hero); }
+    const aim = Math.max(this.pitch || this.rest(this.zoom), this.clearOf()), e = (this.tilt += (aim - this.tilt) * Math.min(1, dt * (aim > this.tilt ? 3 : 1.6))) * Math.PI / 180, c = this.camera, j = this.shake; this.shake = Math.max(0, j - dt * 2.4); c.position.set(this.focus.x + Math.sin(this.turn) * Math.cos(e) * this.zoom, this.focus.y + Math.sin(e) * this.zoom, this.focus.z + Math.cos(this.turn) * Math.cos(e) * this.zoom); c.lookAt(this.focus); if (j > 0) { c.position.x += (Math.random() - 0.5) * j * 0.5; c.position.y += (Math.random() - 0.5) * j * 0.5; } c.near = Math.max(0.35, this.zoom * 0.08); c.far = this.zoom * 3 + 220; c.updateProjectionMatrix(); c.updateMatrixWorld();
     G.time.value = time; G.eye.value.copy(c.position); G.hero.value.set(hero.x, hero.y + 1, hero.z); if (!this.blind) this.pipe.render();
   }
 }

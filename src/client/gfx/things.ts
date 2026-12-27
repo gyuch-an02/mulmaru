@@ -1,7 +1,8 @@
 // Everything placed on the land: ruins, buildings, crates, fires, and the people and animals moving among them.
-import { BUILDS, CROPS, FIGHT, FILM, FIRE, STORY } from '../../sim/data.ts';
+import { BUILDS, CROPS, FIGHT, FILM, FIRE, MOBS, STORY } from '../../sim/data.ts';
 import { CABIN, CAVE, type Land } from '../../sim/land.ts';
 import { clamp } from '../../sim/rng.ts';
+import { TICK_MS } from '../../net/room.ts';
 import type { Obj } from '../../sim/sim.ts';
 import { animal, gull, Person, type Actor } from './actors.ts';
 import { MODELS } from './models.ts';
@@ -9,7 +10,7 @@ import { Build, Crowd, G, painted, T, THREE, vec, type Copy, fractal, noise } fr
 import type { Stage } from './stage.ts';
 
 export interface Seen { x: number; z: number; ry: number; pose: string; busy: string; held: string; body: string; head: string; tint: number }
-interface Moving { a: Actor; x: number; z: number; ry: number; tx: number; tz: number; try: number; pose: string; busy: string; speed: number; seen: number; hp: number }
+interface Moving { a: Actor; /** the kind of beast */ k?: string; x: number; z: number; ry: number; tx: number; tz: number; try: number; pose: string; busy: string; speed: number; seen: number; hp: number; /** the last place heard of, and the even pace that gets there by the next word */ gx?: number; gz?: number; vx?: number; vz?: number }
 const LIGHTS = 5, tmp = vec(0, 0, 0);
 
 /** Soft flames: noise climbing three crossed cards. */
@@ -22,6 +23,11 @@ function glowMat() { const m = new THREE.MeshBasicNodeMaterial(), a = T.attribut
 const CHIMNEY = { x: CABIN.w * 0.55, y: 3.1, z: -CABIN.d * 0.45 }, STEP = { y: 1.5, z: CABIN.d + 0.7 };
 
 const ARROW = new THREE.CylinderGeometry(0.014, 0.014, 0.8, 5).rotateX(Math.PI / 2);
+const PEBBLE = new THREE.DodecahedronGeometry(0.07);
+/** Two prints of a foot in the dust: toes ahead. */
+const print = () => { const b = new Build(2), dab = (r: number, x: number, z: number, l = 1) => b.add(new THREE.CircleGeometry(r, 9).rotateX(-Math.PI / 2), '#2e251c', { p: [x, 0, z], s: [1, 1, l], vary: 0 }); for (const s of [-1, 1]) { const z = s * 0.3; dab(0.1, s * 0.13, z, 1.15); for (const q of [-1, 0, 1]) dab(0.042, s * 0.13 + q * 0.075, z + 0.16 - Math.abs(q) * 0.03, 1.3); } return b.geo(); };
+/** Tracks last this many seconds, and one is left every so many metres. */
+const TRACK = { lasts: 110, step: 0.95, most: 260 };
 const blot = () => new Build(3).add(new THREE.CircleGeometry(1, 11).rotateX(-Math.PI / 2), '#5a1512', { s: [1, 1, 0.7], vary: 0 }).add(new THREE.CircleGeometry(0.4, 9).rotateX(-Math.PI / 2), '#5a1512', { p: [1.2, 0, 0.5], vary: 0 }).geo();
 
 export class Things {
@@ -53,22 +59,31 @@ export class Things {
     if (!t === !this.seller) return; this.dirty = true; if (!t) { this.stage.scene.remove(this.seller!.a.root); this.seller = null; return; } let sea = 6, way = t.ry; /* The boat is drawn up on the sand towards the water, whichever way the shore bends. */ find: for (let d = 3; d < 26; d += 0.5) for (let q = 0; q < 24; q++) { const a = t.ry + (q % 2 ? 1 : -1) * Math.ceil(q / 2) * Math.PI / 12; if (this.land.depth(t.x - Math.sin(a) * d, t.z - Math.cos(a) * d, G.sea.value) > 0.14) { sea = d; way = a; break find; } }
     const a = new Person(); a.dress({ tint: 3, body: 'raincoat', head: 'palm_hat' }); a.hold('lantern'); this.stage.scene.add(a.root); a.root.position.set(t.x, this.land.floor(t.x, t.z), t.z); a.root.rotation.y = t.ry; this.seller = { x: t.x, z: t.z, ry: way, sea: Math.min(sea + 1, 5), a };
   }
-  private flying: { m: THREE.Mesh; x: number; z: number; y: number; dx: number; dz: number; left: number; far: number }[] = []; private marks: { x: number; z: number; at: number; s: number }[] = []; private falling: { m: THREE.Mesh; x: number; z: number; y: number; t: number } | null = null; private stain: Crowd | null = null;
+  private flying: { m: THREE.Mesh; x: number; z: number; y: number; dx: number; dz: number; left: number; far: number; stone?: boolean }[] = []; private marks: { x: number; z: number; at: number; s: number }[] = []; private falling: { m: THREE.Mesh; x: number; z: number; y: number; t: number } | null = null; private stain: Crowd | null = null;
   /** An arrow in the air, as the simulation flies it. */
   shoot(x: number, z: number, ry: number, far: number) { const m = new THREE.Mesh(ARROW, new THREE.MeshStandardMaterial({ color: '#8a745a' })); m.rotation.set(0, ry, 0); this.stage.scene.add(m); this.flying.push({ m, x, z, y: this.floor(x, z) + 1.35, dx: Math.sin(ry), dz: Math.cos(ry), left: far, far }); }
+  /** A stone thrown from the hand. */
+  hurl(x: number, z: number, ry: number, far: number) { this.shoot(x, z, ry, far); const f = this.flying[this.flying.length - 1]!; f.m.geometry = PEBBLE; f.stone = true; }
   /** An arrow stops where it struck. */
   strike(x: number, z: number) { const f = this.flying.find((q) => Math.hypot(q.x - x, q.z - z) < 5); if (f) f.left = 0; }
   /** A stain on the ground that dries away. */
   bleed(x: number, z: number, now: number) { this.marks.push({ x, z, at: now, s: 0.12 + Math.random() * 0.16 }); if (this.marks.length > 80) this.marks.shift(); this.stains(now); }
   private stains(now: number) { this.stain ??= new Crowd(blot(), painted({ snow: 0, rough: 0.4, grain: 0 }), 80, this.stage.scene, false); this.marks = this.marks.filter((q) => now - q.at < 150); this.stain.set(this.marks.map((q) => ({ x: q.x, z: q.z, y: this.floor(q.x, q.z) + 0.03, ry: q.at * 7, s: q.s * clamp((150 - now + q.at) / 30) }))); }
+  private steps: { x: number; z: number; ry: number; at: number; s: number; k: number }[] = []; private track: Crowd | null = null; private last = new Map<number, { x: number; z: number }>(); /** How much longer tracks can be read, for a practised eye. */ reads = 1;
+  /** Beasts leave tracks behind them on dry ground. */
+  private trail(now: number) {
+    for (const [id, m] of this.mobs) { const q = this.last.get(id), d = q ? Math.hypot(m.x - q.x, m.z - q.z) : 9, size = MOBS[m.k!]!.size; if (d < TRACK.step) continue; this.last.set(id, { x: m.x, z: m.z }); if (d > 6 || this.land.at(m.x, m.z) < 0.15) continue; this.steps.push({ x: m.x, z: m.z, ry: m.ry, at: now, s: size, k: 1 }); }
+    for (const id of this.last.keys()) if (!this.mobs.has(id)) this.last.delete(id); const life = TRACK.lasts * this.reads; this.steps = this.steps.filter((q) => now - q.at < life).slice(-TRACK.most); this.track ??= new Crowd(print(), painted({ snow: 0, rough: 1, grain: 0 }), TRACK.most, this.stage.scene, false); this.track.set(this.steps.map((q) => ({ x: q.x, z: q.z, y: this.floor(q.x, q.z) + 0.025, ry: q.ry, s: q.s * clamp((life - now + q.at) / 12) })));
+  }
   /** A light falls out of the sky onto a spot. */
   meteor(x: number, z: number) { const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe9c4').multiplyScalar(6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), m = new THREE.Mesh(new THREE.ConeGeometry(0.9, 34, 10, 1, true).translate(0, 17, 0), mat); m.rotation.z = 0.6; m.frustumCulled = false; this.stage.scene.add(m); this.falling = { m, x, z, y: this.land.at(x, z), t: 0 }; }
   private flights(t: number, dt: number) {
-    for (const f of [...this.flying]) { const d = Math.min(f.left, FIGHT.arrow.speed * dt); f.left -= d; f.x += f.dx * d; f.z += f.dz * d; const k = 1 - f.left / f.far, g = this.floor(f.x, f.z), y = f.y + Math.sin(k * Math.PI) * f.far * 0.02 - k * k * 1.1; f.m.position.set(f.x, Math.max(g + 0.1, y), f.z); f.m.rotation.x = k * 0.2; if (f.left <= 0.01) { this.stage.scene.remove(f.m); this.flying.splice(this.flying.indexOf(f), 1); } }
+    for (const f of [...this.flying]) { const d = Math.min(f.left, FIGHT.arrow.speed * dt); f.left -= d; f.x += f.dx * d; f.z += f.dz * d; const k = 1 - f.left / f.far, g = this.floor(f.x, f.z), y = f.y + Math.sin(k * Math.PI) * f.far * 0.02 - k * k * 1.1 + (f.stone ? Math.sin(k * Math.PI) * 0.9 : 0); f.m.position.set(f.x, Math.max(g + 0.1, y), f.z); f.m.rotation.x = k * 0.2; if (f.left <= 0.01) { this.stage.scene.remove(f.m); this.flying.splice(this.flying.indexOf(f), 1); } }
+    if (t - this.trod > 0.5) { this.trod = t; this.trail(t); }
     if (this.marks.length && t - this.dried > 2) { this.dried = t; this.stains(t); } const q = this.falling; if (q) { q.t += dt; const k = q.t / 2.4, h = Math.max(0, 1 - k) * 190; q.m.position.set(q.x - h * 0.68, q.y + h, q.z); (q.m.material as THREE.MeshBasicMaterial).opacity = k > 1 ? 1 - (k - 1) * 2 : clamp(k * 3); if (k > 1.5) { this.stage.scene.remove(q.m); this.falling = null; } }
     if (this.seller) this.seller.a.update(t, dt, { speed: 0, pose: 'idle', busy: '', wade: 0, floor: this.under });
   }
-  private dried = 0;
+  private dried = 0; private trod = 0;
   private within(p: { x: number; z: number; ry: number }, x: number, z: number, w: number, d: number) { const c = Math.cos(p.ry), s = Math.sin(p.ry), dx = x - p.x, dz = z - p.z; return Math.abs(dx * c - dz * s) < w && Math.abs(dx * s + dz * c) < d; }
   /** True when the player stands under a cabin or hut roof, which is then lifted away. */
   roofed(x: number, z: number) { return this.land.places.some((p) => p.kind === 'cabin' && this.within(p, x, z, CABIN.w + 0.25, CABIN.d + 0.35)) || this.land.places.some((p) => p.kind === 'cave' && this.within(p, x, z, CAVE.w + 0.3, CAVE.d + 0.4)) || [...this.objs.values()].some((o) => o.k === 'hut' && this.within(o, x, z, 2.45, 2.1)); }
@@ -82,7 +97,7 @@ export class Things {
   preview(k: string | null, x = 0, z = 0, ry = 0, ok = true) { if (this.ghost && this.ghost.k !== k) { this.stage.scene.remove(this.ghost.mesh); this.ghost = null; } if (!k) return; if (!this.ghost) { const good = T.uniform(1), m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }); m.colorNode = T.mix(T.color('#e0533a'), T.color('#f7edcf'), good).mul(T.normalWorld.y.mul(0.25).add(0.75)); m.opacityNode = T.float(0.55); const mesh = new THREE.Mesh(MODELS[k]!.make(7).geo(), m); mesh.renderOrder = 7; this.stage.scene.add(mesh); this.ghost = { k, mesh, ok: good }; } this.ghost.mesh.position.set(x, this.land.at(x, z) + 0.02, z); this.ghost.mesh.rotation.y = ry; this.ghost.ok.value = ok ? 1 : 0; }
 
   people(list: (Seen & { id: string })[]) { const live = new Set<string>(); for (const p of list) { live.add(p.id); let f = this.friends.get(p.id); if (!f) { f = { a: new Person(), x: p.x, z: p.z, ry: p.ry, tx: p.x, tz: p.z, try: p.ry, pose: '', busy: '', speed: 0, seen: 0, hp: 1 }; this.stage.scene.add(f.a.root); this.friends.set(p.id, f); } f.a.dress(p); f.a.hold(p.held); f.tx = p.x; f.tz = p.z; f.try = p.ry; f.pose = p.pose; f.busy = p.busy; } for (const [id, f] of this.friends) if (!live.has(id)) { this.stage.scene.remove(f.a.root); this.friends.delete(id); } }
-  herd(list: readonly (readonly [number, string, number, number, number, string, number])[]) { const live = new Set<number>(); for (const [id, k, x, z, ry, mode, hp] of list) { live.add(id); let m = this.mobs.get(id); if (!m) { m = { a: animal(k), x, z, ry, tx: x, tz: z, try: ry, pose: '', busy: '', speed: 0, seen: 0, hp: 1 }; this.stage.scene.add(m.a.root); this.mobs.set(id, m); } m.tx = x; m.tz = z; m.try = ry; m.pose = mode; m.hp = hp; } for (const [id, m] of this.mobs) if (!live.has(id)) { this.stage.scene.remove(m.a.root); this.mobs.delete(id); } }
+  herd(list: readonly (readonly [number, string, number, number, number, string, number])[]) { const live = new Set<number>(); for (const [id, k, x, z, ry, mode, hp] of list) { live.add(id); let m = this.mobs.get(id); if (!m) { m = { a: animal(k), k, x, z, ry, tx: x, tz: z, try: ry, pose: '', busy: '', speed: 0, seen: 0, hp: 1 }; this.stage.scene.add(m.a.root); this.mobs.set(id, m); } m.tx = x; m.tz = z; m.try = ry; m.pose = mode; m.hp = hp; } for (const [id, m] of this.mobs) if (!live.has(id)) { this.stage.scene.remove(m.a.root); this.mobs.delete(id); } }
   dogTo(x: number, z: number, ry: number, mode: string) { const d = this.dogAt; if (Math.hypot(d.x - x, d.z - z) > 20) { d.x = x; d.z = z; } d.tx = x; d.tz = z; d.try = ry; d.pose = mode; }
   /** Gulls wheel over the nearest shore by day and leave when it storms. */
   private wheel(t: number, dt: number, hx: number, hz: number) {
@@ -96,7 +111,7 @@ export class Things {
   /** Where an animal is drawn now. */
   mobAt(id: number) { return this.mobs.get(id) ?? null; }
   posOf(id: string) { return this.friends.get(id) ?? null; }
-  private glide(m: Moving, t: number, dt: number) { const k = Math.min(1, dt * 9), ox = m.x, oz = m.z; m.x += (m.tx - m.x) * k; m.z += (m.tz - m.z) * k; const turn = ((m.try - m.ry + Math.PI * 3) % (Math.PI * 2)) - Math.PI; m.ry += turn * Math.min(1, dt * 10); const v = Math.hypot(m.x - ox, m.z - oz) / Math.max(dt, 1e-3); m.speed += (v - m.speed) * Math.min(1, dt * 10); const f = m.a instanceof Person, y = f ? this.stand(m.x, m.z, 1.25) : this.stand(m.x, m.z, 0.42, 0.42), wade = this.land.depth(m.x, m.z, G.sea.value), p = m.a.root.position; p.set(m.x, m.seen ? p.y + (y - p.y) * Math.min(1, dt * 12) : y, m.z); m.seen = 1; m.a.root.rotation.y = m.ry; m.a.update(t, dt, { speed: m.speed, pose: m.pose, busy: m.busy, wade, floor: this.under }); }
+  private glide(m: Moving, t: number, dt: number) { const ox = m.x, oz = m.z, gap = 1.25 * TICK_MS / 1000; if (m.gx !== m.tx || m.gz !== m.tz) { m.gx = m.tx; m.gz = m.tz; m.vx = (m.tx - m.x) / gap; m.vz = (m.tz - m.z) / gap; } const step = Math.hypot(m.vx!, m.vz!) * dt, left = Math.hypot(m.tx - m.x, m.tz - m.z); if (step >= left) { m.x = m.tx; m.z = m.tz; } else { m.x += m.vx! * dt; m.z += m.vz! * dt; } const turn = ((m.try - m.ry + Math.PI * 3) % (Math.PI * 2)) - Math.PI; m.ry += turn * Math.min(1, dt * 10); const v = Math.hypot(m.x - ox, m.z - oz) / Math.max(dt, 1e-3); m.speed += (v - m.speed) * Math.min(1, dt * 7); const f = m.a instanceof Person, y = f ? this.stand(m.x, m.z, 1.25) : this.stand(m.x, m.z, 0.42, 0.42), wade = this.land.depth(m.x, m.z, G.sea.value), p = m.a.root.position; p.set(m.x, m.seen ? p.y + (y - p.y) * Math.min(1, dt * 12) : y, m.z); m.seen = 1; m.a.root.rotation.y = m.ry; m.a.update(t, dt, { speed: m.speed, pose: m.pose, busy: m.busy, wade, floor: this.under }); }
   /** Ground height for planting feet. */
   readonly under = (x: number, z: number) => this.floor(x, z);
 

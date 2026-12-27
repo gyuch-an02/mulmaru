@@ -28,3 +28,12 @@ survival
 
 ## 통과 기준
 `tests/unit`의 방 테스트, 브라우저 두 개로 직접 확인
+
+## 앱 업데이트
+
+- 앱은 켤 때 `package.json`의 `releases`(`주인/저장소`)에 적힌 공개 GitHub 저장소의 최신 릴리스를 본다. 비어 있으면 보지 않는다.
+- 게임 파일(`app.asar`, 약 15MB)만 뒤에서 받아 저장 폴더 옆 `updates/`에 둔다. 첫 화면의 `새 버전으로 다시 열기`나 다음 실행 때 바뀐다. 설치 폴더와 저장은 그대로다.
+- 받은 버전이 창을 열지 못하면 다음 실행 때 버리고 원래 버전으로 돌아간다. Electron 버전이 다르면 전체를 다시 받도록 릴리스 페이지를 연다.
+- 올리기: `main`에 합치면 `.github/workflows/release.yml`이 검사하고 번호를 매겨 올린다. `releases`도 그때 저장소 이름으로 채운다. 손으로 올릴 때는 `version`을 올리고 `npm run app`, `npm run app:release -- --publish`.
+- 함께 만드는 순서: `docs/collaborating.md`
+- 확인: `tests/unit/update.test.ts`, `node tests/integration/update.mjs <옛 폴더> <새 폴더>`

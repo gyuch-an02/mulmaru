@@ -42,6 +42,6 @@ export function survivor(o: Outfit): Rig {
 
 /** One piece of clothing by itself, coloured corner by corner, for its picture. */
 export function clothing(k: string): THREE.BufferGeometry {
-  const hide = k === 'hide_trousers' ? '#c79a6c' : k === 'fur_boots' ? '#d8a878' : '#ffffff', on = (p: string) => (k.endsWith('_hat') ? p === k : /boots/.test(k) ? p === 'boots' : /trousers/.test(k) ? p === 'legs' : k in COATS ? p === 'coat' || (p === 'collar' && FURRED.has(k)) : p === 'top');
-  return tinted([...parts].filter(([n]) => on(n.replace(/_\d+$/, ''))).map(([n, p]) => [p.geo, p.map, n === 'coat' ? COATS[k]! : n === 'top' ? LOOKS[0]!.top : hide]));
+  const hide = k === 'hide_trousers' ? '#c79a6c' : k === 'hide_vest' ? '#b98a5e' : k === 'sweater' ? '#8d8a7c' : k === 'fur_boots' ? '#d8a878' : '#ffffff', on = (p: string) => (k.endsWith('_hat') ? p === k : /boots/.test(k) ? p === 'boots' : /trousers/.test(k) ? p === 'legs' : k in COATS ? p === 'coat' || (p === 'collar' && FURRED.has(k)) : p === 'top');
+  return tinted([...parts].filter(([n]) => on(n.replace(/_\d+$/, ''))).map(([n, p]) => [p.geo, p.map, n === 'coat' ? COATS[k]! : n === 'top' && hide === '#ffffff' ? LOOKS[0]!.top : hide]));
 }

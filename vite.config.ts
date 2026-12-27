@@ -21,7 +21,7 @@ export default defineConfig(({ mode }) => ({
   // The game's page only: other pages in the project (one-shots in prototypes/)
   // are not scanned for packages.
   optimizeDeps: { entries: ['index.html'] },
-  server: { port: 5173, watch: { ignored: ['**/saves/**', '**/.scratch/**', '**/production/**'] } },
+  server: { port: 5173, watch: { ignored: ['**/saves/**', '**/.scratch/**', '**/production/**', '**/release/**', '**/dist*/**'] } },
   preview: { port: 4173 },
   build: {
     chunkSizeWarningLimit: 1600,

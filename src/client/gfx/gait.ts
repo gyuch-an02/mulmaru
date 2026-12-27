@@ -16,6 +16,11 @@ export function leg(z: number, y: number, thigh: number, shin: number): [hip: nu
   const d = clamp(Math.hypot(z, y), Math.abs(thigh - shin) + 0.02, thigh + shin - 0.002), a = Math.acos(clamp((thigh * thigh + d * d - shin * shin) / (2 * thigh * d), -1, 1)), k = Math.acos(clamp((thigh * thigh + shin * shin - d * d) / (2 * thigh * shin), -1, 1)); return [Math.atan2(-z, -y) - a, Math.PI - k];
 }
 
+/** Where a paw is in one stride of a gallop. `z` runs from 1 to -1 while it is down, reaches past both in the air, and folds under the belly between; `y` is its height, 0 on the ground to 1. */
+export function paw(u: number, duty: number): { z: number; y: number } {
+  const p = frac(u); if (p < duty) return { z: 1 - 2 * p / duty, y: 0 }; const k = (p - duty) / (1 - duty); return { z: lerp(-1, 1, smooth(k)) - 0.55 * Math.sin(2 * Math.PI * k), y: Math.sin(Math.PI * k) ** 1.3 };
+}
+
 /** A row of numbers eased between rows; the first number of each row is its time, 0 to 1. */
 export function keys(p: number, rows: readonly (readonly number[])[]): number[] {
   let i = 0; while (i < rows.length - 2 && p >= rows[i + 1]![0]!) i++; const a = rows[i]!, b = rows[i + 1]!, k = smooth(clamp((p - a[0]!) / Math.max(1e-6, b[0]! - a[0]!))); return a.slice(1).map((v, j) => lerp(v, b[j + 1]!, k));

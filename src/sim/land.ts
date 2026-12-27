@@ -1,12 +1,14 @@
 // The island: height, regions, lakes, ruins and everything that grows. A pure function of the seed, so the
 // server and every player build the same land and only changes to it travel over the network.
-import { MAX_WOODS, PROPS, PROP_TRIES, REGIONS } from './data.ts';
+import { LAY, LEDGES, MAX_WOODS, PROPS, PROP_TRIES, REGIONS, RIVERS } from './data.ts';
 import { clamp, hash, lerp, noise2, rng, step } from './rng.ts';
 
 export const SIZE = 2048, CHUNK = 64, HALF = SIZE / 2;
 const CELL = 4, N = SIZE / CELL + 1;
 
-export interface Lake { x: number; z: number; r: number; y: number; hot?: boolean; ice: boolean }
+export interface Lake { x: number; z: number; r: number; y: number; hot?: boolean; ice: boolean; /** The way it runs, for a stream. */ flow?: Bend }
+/** One point of a stream: where, how high the water stands, half its width, and the way it runs. */
+export interface Bend { x: number; z: number; y: number; w: number; dx: number; dz: number }
 export interface Place { id: string; kind: 'wreck' | 'cabin' | 'tower' | 'mine' | 'camp' | 'bones' | 'icewreck' | 'cave'; name: string; x: number; z: number; y: number; ry: number }
 export interface PropAt { id: string; kind: string; x: number; y: number; z: number; ry: number; s: number }
 
@@ -19,21 +21,21 @@ export const CABIN = { w: 2.6, d: 2.1, door: 0.62 };
 /** The same for a cave, whose mouth is wide. */
 export const CAVE = { w: 3.1, d: 2.7, door: 1.15 };
 
-const made = new Map<number, Land>();
+const made = new Map<string, Land>();
 /** The island of a seed, built once. It never changes, so everyone may share it. */
-export function landOf(seed: number): Land { let l = made.get(seed); if (!l) { l = new Land(seed); made.set(seed, l); } return l; }
+export function landOf(seed: number, lay = LAY): Land { const k = `${seed}_${lay}`; let l = made.get(k); if (!l) { l = new Land(seed, lay); made.set(k, l); } return l; }
 
 export class Land {
   readonly h = new Float32Array(N * N); readonly region = new Uint8Array(N * N);
-  readonly lakes: Lake[] = []; readonly places: Place[] = []; readonly shore: { x: number; z: number; ry: number }[] = [];
+  readonly lakes: Lake[] = []; /** Streams from their springs to the sea. */ readonly rivers: Bend[][] = []; private wet = new Map<number, [number, number]>(); readonly places: Place[] = []; readonly shore: { x: number; z: number; ry: number }[] = [];
   start = { x: 0, z: 0 };
   private chunks = new Map<string, PropAt[]>(); private nz; private warp;
-  readonly seed: number;
-  constructor(seed: number) {
-    this.seed = seed;
+  readonly seed: number; readonly lay: number;
+  constructor(seed: number, lay = LAY) {
+    this.seed = seed; this.lay = lay;
     this.nz = noise2(hash(seed, 1)); this.warp = noise2(hash(seed, 2));
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const [y, r] = this.raw(i * CELL - HALF, j * CELL - HALF); this.h[j * N + i] = y; this.region[j * N + i] = r; }
-    this.addLakes(); this.addPlaces(); this.findShore();
+    this.addLakes(); this.addPlaces(); if (lay > 1) this.addRivers(); this.findShore();
   }
 
   // Weight of each region at a point: distance to its centres with ragged borders.
@@ -51,6 +53,11 @@ export class Land {
     const hills = nz.fbm(x * 0.008, z * 0.008, 5), fine = nz.fbm(x * 0.03, z * 0.03, 3), inn = step(0, 90, into);
     y += inn * (coast * (hills * 9 + 3) + palm * (hills * 6 + 1) + forest * (hills * 26 + 11) + ice * (hills * 9 + 3)) + step(0, 40, into) * fine * lerp(3.4, 1, marsh);
     y += step(0, 160, into) * (ridge * (Math.max(0, nz.ridge(x * 0.0065, z * 0.0065, 5)) * 58 + 4) + summit * (Math.max(0, nz.ridge(x * 0.0055 + 7, z * 0.0055, 5)) * 105 + 26));
+    if (this.lay > 1 && into > 30) {
+      // Ledges come and go along a hillside, so there is always a way around them.
+      const cut = REGIONS.reduce((t, g, i) => t + (LEDGES.share[g.id] ?? 0) * w[i]!, 0) * step(0.02, 0.2, nz.fbm(x * 0.009 + 210, z * 0.009, 3)) * step(30, 60, into);
+      if (cut > 0.01) { const q = (y + fine * 1.5) / LEDGES.high, f = Math.floor(q); y = lerp(y, (f + step(0.5 - LEDGES.riser, 0.5 + LEDGES.riser, q - f) * 0.86 + (q - f) * 0.14) * LEDGES.high, cut * 0.85); }
+    }
     if (marsh > 0.02) { const c = Math.abs(nz.fbm(x * 0.012 + 60, z * 0.012, 3)), low = 1.1 + fine * 0.9 - step(0.085, 0.015, c) * 2.2; y = lerp(y, low, marsh * step(4, 30, s)); }
     return [y, k];
   }
@@ -88,6 +95,32 @@ export class Land {
     // The first steps are on dry sand beside the wreck.
     let r = Math.hypot(w.x, w.z) - 12; const a = Math.atan2(w.z, w.x) + 0.012; while (r > 100 && this.at(Math.cos(a) * r, Math.sin(a) * r) < 1.3) r -= 1; this.start = { x: Math.cos(a) * r, z: Math.sin(a) * r };
   }
+  // Water finds its way: the sea floods inland over the lowest ground first, and every cell remembers where it was reached from. Followed back, that is the bed of a stream.
+  private addRivers() {
+    const S = 8, n = SIZE / S + 1, back = new Int32Array(n * n).fill(-2), top = new Float32Array(n * n), heap: [number, number][] = [], at = (k: number) => [(k % n) * S - HALF, Math.floor(k / n) * S - HALF] as const;
+    const push = (c: number, k: number) => { let i = heap.push([c, k]) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p]![0] <= c) break; heap[i] = heap[p]!; i = p; } heap[i] = [c, k]; };
+    const pop = () => { const out = heap[0]!, last = heap.pop()!; if (heap.length) { let i = 0; for (;;) { let c = i * 2 + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1]![0] < heap[c]![0]) c++; if (heap[c]![0] >= last[0]) break; heap[i] = heap[c]!; i = c; } heap[i] = last; } return out; };
+    const kept = [...this.places, this.start], far = (x: number, z: number) => (kept.some((p) => Math.hypot(p.x - x, p.z - z) < RIVERS.clear) || this.lakes.some((l) => Math.hypot(l.x - x, l.z - z) < l.r * 1.5 + 6) || FIELDS.some(([a, b, r]) => Math.hypot(a - x, b - z) < r * 0.8) ? 90 : 0);
+    for (let k = 0; k < n * n; k++) { const [x, z] = at(k); top[k] = this.h[this.cell(x, z)]! + this.nz.fbm(x * 0.02 + 300, z * 0.02, 2) * 5 + far(x, z); if (this.h[this.cell(x, z)]! < -1.5) { back[k] = -1; push(-99, k); } }
+    while (heap.length) { const [c, k] = pop(), i = k % n, j = Math.floor(k / n); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { if ((!a && !b) || i + a < 0 || j + b < 0 || i + a >= n || j + b >= n) continue; const q = k + b * n + a; if (back[q] !== -2) continue; back[q] = k; push(Math.max(c + 0.02 * Math.hypot(a, b), top[q]!), q); } }
+    const springs = [...RIVERS.lakes.map((i) => { const l = this.lakes[i]!; let best = 1e9, x = l.x, z = l.z; for (let a = 0; a < 24; a++) { const px = l.x + Math.cos(a / 24 * 6.283) * (l.r * 1.5 + 14), pz = l.z + Math.sin(a / 24 * 6.283) * (l.r * 1.5 + 14), v = top[Math.round((pz + HALF) / S) * n + Math.round((px + HALF) / S)]!; if (v < best) { best = v; x = px; z = pz; } } return [x, z]; }), ...RIVERS.heights];
+    const owner = new Map<number, Bend>();
+    for (const [sx, sz] of springs) {
+      let k = Math.round((sz! + HALF) / S) * n + Math.round((sx! + HALF) / S); const cells: number[] = []; let join: Bend | undefined; while (k >= 0 && !(join = owner.get(k))) { cells.push(k); k = back[k]!; } if (cells.length * S < RIVERS.shortest) continue;
+      let line = cells.map((c) => at(c) as readonly [number, number]); if (join) line.push([join.x, join.z]);
+      for (let t = 0; t < 3; t++) line = line.map((p, i) => { const a = line[i - 1], b = line[i + 1]; return a && b ? [(a[0] + p[0] * 2 + b[0]) / 4, (a[1] + p[1] * 2 + b[1]) / 4] as const : p; });
+      // The water never climbs: where the ground does, the stream has cut a gorge through it. It keeps its height until enough of a drop has gathered, then falls all at once.
+      let low = 1e9; const run = line.map(([x, z]) => (low = Math.min(low, this.h[this.cell(x, z)]! - RIVERS.below))), bends: Bend[] = []; let y = run[0]!, long = 0;
+      for (let i = 0; i < line.length; i++) { if (y - run[Math.min(line.length - 1, i + 3)]! > RIVERS.fall) y = run[Math.min(line.length - 1, i + 3)]!; else if (y - run[i]! > 0) y = Math.max(run[i]!, y - 0.12); const [x, z] = line[i]!, b = line[Math.min(line.length - 1, i + 1)]!, a = line[Math.max(0, i - 1)]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; long += S; y = Math.min(y, run[i]! + 0.01); bends.push({ x, z, y: Math.max(join ? join.y : -0.05, y), w: lerp(RIVERS.from, RIVERS.to, clamp(long / RIVERS.grows)), dx: (b[0] - a[0]) / l, dz: (b[1] - a[1]) / l }); }
+      cells.forEach((c, i) => { for (const o of [0, 1, -1, n, -n]) if (!owner.has(c + o)) owner.set(c + o, bends[i]!); }); this.rivers.push(bends);
+    }
+    // Cut every bed at once, each cell by the nearest stretch, so one bend does not dig up the next.
+    const dug = new Map<number, [number, number, number]>();
+    this.rivers.forEach((r, m) => r.forEach((p, i) => { const q = r[i + 1]; if (!q) return; this.each((p.x + q.x) / 2, (p.z + q.z) / 2, p.w * 3 + 10, (k, _, px, pz) => { const l = (q.x - p.x) ** 2 + (q.z - p.z) ** 2 || 1, t = clamp(((px - p.x) * (q.x - p.x) + (pz - p.z) * (q.z - p.z)) / l), d = Math.hypot(p.x + (q.x - p.x) * t - px, p.z + (q.z - p.z) * t - pz), had = dug.get(k); if (!had || d < had[0]) { dug.set(k, [d, lerp(p.y, q.y, t), lerp(p.w, q.w, t)]); this.wet.set(k, [m, i]); } }); }));
+    dug.forEach(([d, y, w], k) => { const old = this.h[k]!; if (old < -0.4) return; const bed = d < w ? y - RIVERS.deep * (1 - (d / w) ** 2 * 0.7) : y + 0.3 + (d - w) * 0.22; this.h[k] = lerp(bed, old, step(w * 1.15, w * 1.9 + clamp(old - y, 0, 9), d)); if (d > w + 6) this.wet.delete(k); });
+  }
+  /** The stream at this spot, if its water reaches here. */
+  streamAt(x: number, z: number, pad = 0): Bend | null { const c = this.wet.get(this.cell(x, z)); if (!c) return null; const r = this.rivers[c[0]]!; let out: Bend | null = null, near = 1e9; for (let i = Math.max(0, c[1] - 1); i < Math.min(r.length - 1, c[1] + 2); i++) { const p = r[i]!, q = r[i + 1]!, l = (q.x - p.x) ** 2 + (q.z - p.z) ** 2 || 1, t = clamp(((x - p.x) * (q.x - p.x) + (z - p.z) * (q.z - p.z)) / l), d = Math.hypot(p.x + (q.x - p.x) * t - x, p.z + (q.z - p.z) * t - z), w = lerp(p.w, q.w, t); if (d < near && d < w * 1.35 + pad) { near = d; out = { x: p.x, z: p.z, y: lerp(p.y, q.y, t), w, dx: p.dx, dz: p.dz }; } } return out; }
   private findShore() { for (let k = 0; k < 420; k++) { const a = k / 420 * Math.PI * 2, p = this.toShore(a, 0.95); this.shore.push({ ...p, ry: -a }); } }
 
   /** Ground height in metres; the calm sea is at 0. */
@@ -105,7 +138,8 @@ export class Land {
   /** Region temperature blended across borders. */
   mix(x: number, z: number) { return this.weights(x, z).w; }
   climate(x: number, z: number) { const { w } = this.weights(x, z); let temp = 0, swing = 0, damp = 0, wind = 0; REGIONS.forEach((g, i) => { temp += g.temp * w[i]!; swing += g.swing * w[i]!; damp += g.damp * w[i]!; wind += g.wind * w[i]!; }); return { temp, swing, damp, wind }; }
-  lakeAt(x: number, z: number, pad = 0) { return this.lakes.find((l) => Math.hypot(l.x - x, l.z - z) < l.r + pad && this.at(x, z) < l.y + pad * 0.12) ?? null; }
+  /** Fresh water here: a lake, or a stream standing in for one. */
+  lakeAt(x: number, z: number, pad = 0): Lake | null { const l = this.lakes.find((q) => Math.hypot(q.x - x, q.z - z) < q.r + pad && this.at(x, z) < q.y + pad * 0.12); if (l) return l; const s = this.streamAt(x, z, pad); return s && s.y > 0.25 && this.at(x, z) < s.y + pad * 0.12 ? { x: s.x, z: s.z, r: s.w, y: s.y, ice: false, flow: s } : null; }
   /** Depth of water here at this sea level: lakes and the sea. */
   depth(x: number, z: number, sea: number) { const y = this.at(x, z), l = this.lakeAt(x, z); return l?.ice ? 0 : Math.max(0, (l ? l.y : sea) - y); }
   /** Where feet stand: the ground, or the ice over a frozen lake. */
@@ -124,6 +158,10 @@ export class Land {
       if (this.places.some((p) => Math.hypot(p.x - x, p.z - z) < (p.kind === 'wreck' || p.kind === 'icewreck' ? 12.5 : 7.5)) || taken.some(([a, b, c]) => Math.hypot(a - x, b - z) < rad + c)) continue;
       taken.push([x, z, rad]); out.push({ id: `${key}_${i}`, kind, x, y, z, ry, s });
     }
+    // Stones the stream has washed bare lie along both its banks, thickest under a fall.
+    this.rivers.forEach((v, m) => v.forEach((p, i) => { if (Math.floor(p.x / CHUNK) !== cx || Math.floor(p.z / CHUNK) !== cz || p.y < 0.3) return; const drop = (v[i - 1]?.y ?? p.y) - p.y; for (let n = 0; n < (drop > 1.5 ? 4 : 2); n++) {
+      const side = n % 2 ? 1 : -1, o = side * p.w * (drop > 1.5 ? 0.75 + r() * 0.5 : 0.95 + r() * 0.5), a = (r() - 0.5) * 7, x = p.x - p.dz * o + p.dx * a, z = p.z + p.dx * o + p.dz * a, kind = r() < (drop > 1.5 ? 0.8 : 0.34) ? 'boulder' : r() < 0.4 ? 'stones' : r() < 0.4 ? 'reed' : ''; if (!kind || taken.some(([c, d, e]) => Math.hypot(c - x, d - z) < e + 0.7)) continue; taken.push([x, z, 0.7]); out.push({ id: `${key}_s${m}.${i}.${n}`, kind, x, y: this.at(x, z), z, ry: r() * 6.283, s: 0.32 + r() * 0.5 });
+    } }));
     this.chunks.set(key, out); return out;
   }
   prop(id: string) { const [a, b] = id.split('_').map(Number); return Number.isInteger(a) && Number.isInteger(b) && Math.abs(a!) < 40 && Math.abs(b!) < 40 ? this.props(a!, b!).find((p) => p.id === id) ?? null : null; }

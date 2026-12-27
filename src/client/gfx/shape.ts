@@ -15,6 +15,7 @@ const UP = vec(0, 1, 0), bumps = noise2(5);
 /** Values every material reads; the stage keeps them up to date. */
 export const G = {
   time: T.uniform(0), wind: T.uniform(0.3), hero: T.uniform(new THREE.Vector3()), eye: T.uniform(new THREE.Vector3()), wet: T.uniform(0), snow: T.uniform(0), night: T.uniform(0), sea: T.uniform(0),
+  /** The tree being worked on, as x, z and how firmly it stays solid; and the way a felled tree goes down. */ keep: T.uniform(new THREE.Vector3()), fell: T.uniform(new THREE.Vector2(1, 0)),
 };
 
 // One block of ready-made noise replaces the long sums the graphics card would otherwise have to prepare and repeat.
@@ -130,7 +131,9 @@ export interface PaintOpts { /** has leaf cards */ leaf?: boolean; /** surface r
 export function paint({ rough = 0.86, metal = 0, glow = 0, cut = false, snow = 1, moss = 0, both = false, leaf = false, grain = 1 }: PaintOpts = {}): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial({ side: both ? THREE.DoubleSide : THREE.FrontSide, metalness: metal }), a = T.attribute('ia', 'vec4'), b = T.attribute('ib', 'vec4'), tone = T.attribute('tone', 'vec4'), turn = (v: any) => T.vec3(v.x.mul(b.x).add(v.z.mul(b.y)), v.y, v.z.mul(b.x).sub(v.x.mul(b.y)));
   const g = T.positionGeometry, ph = G.time.mul(1.4).add(a.x.mul(0.21)).add(a.z.mul(0.17)), lift = g.y.max(0).mul(0.14), sway = T.vec3(T.sin(ph).mul(0.5).add(T.sin(ph.mul(2.7).add(g.x.mul(1.7))).mul(0.22)).add(0.45), T.float(0), T.cos(ph.mul(0.8)).mul(0.3)).mul(G.wind).mul(lift.mul(lift).add(lift.mul(0.35))).mul(tone.w.abs());
-  m.positionNode = turn(g).mul(a.w).add(a.xyz).add(sway).add(T.vec3(T.sin(G.time.mul(38)), 0, T.cos(G.time.mul(31))).mul(b.w).mul(g.y.mul(0.012).add(0.012)));
+  m.positionNode = turn(g).mul(a.w).add(a.xyz).add(sway).add(T.vec3(T.sin(G.time.mul(38)), 0, T.cos(G.time.mul(31))).mul(b.w.mul(T.step(b.w, 1.5))).mul(g.y.mul(0.012).add(0.012)));
+  // Felled: the copy tips over about its foot by the angle carried in `shake` above 2.
+  if (cut) { const o = turn(g).mul(a.w).toVar(), tip = b.w.sub(2).max(0), along = o.x.mul(G.fell.x).add(o.z.mul(G.fell.y)).toVar(), go = along.mul(T.cos(tip).sub(1)).add(o.y.mul(T.sin(tip))); m.positionNode = (m.positionNode as any).add(T.vec3(G.fell.x.mul(go), o.y.mul(T.cos(tip).sub(1)).sub(along.mul(T.sin(tip))), G.fell.y.mul(go))); }
   const n = turn(T.normalGeometry).toVarying('vN'), P = T.positionWorld, spot = noise(P.mul(0.9)).toVar(), isBark = T.step(tone.w.toVarying('vW'), -0.01), card = T.attribute('uv', 'vec2').toVarying('vCard'), sheet = leaf ? T.texture(leafSheet(), card.max(0)) : null, onCard = T.step(0, card.x);
   const fade = T.smoothstep(0.05, 0.012, P.fwidth().length()).toVar(), h = relief(g, grain, isBark).mul(leaf ? isBark : 1).mul(fade).toVar(); m.normalNode = T.transformNormalToView(bumped(P, n.normalize(), h.mul(grain === 2 ? 0.075 : leaf ? 0.035 : 0.012))).normalize();
   let c = tone.rgb.toVarying('vTone').mul(b.z.toVarying('vTint')).mul(spot.mul(0.1).add(1)).mul(h.mul(grain === 2 ? 0.5 : 0.45).add(1).clamp(0.45, 1.4));
@@ -139,7 +142,7 @@ export function paint({ rough = 0.86, metal = 0, glow = 0, cut = false, snow = 1
   if (moss) c = T.mix(c, T.color('#5a6b35').mul(spot.mul(0.3).add(0.9)), T.smoothstep(0.35, 0.8, n.y.add(spot.mul(0.4))).mul(moss));
   if (snow) { const s = T.smoothstep(0.3, 0.62, n.y.add(spot.mul(0.25))).mul(snowAt(P)).mul(snow); c = T.mix(c, T.color('#eaf1f8'), s); }
   m.colorNode = c.mul(T.mix(T.float(1), T.float(0.72), G.wet.mul(snow ? 1 : 0))); m.roughnessNode = T.mix(T.float(rough), T.float(rough * 0.55), G.wet); if (glow) m.emissiveNode = tone.rgb.mul(glow);
-  if (cut) { const ray = G.hero.sub(G.eye), len = ray.length(), dir = ray.div(len), to = P.sub(G.eye), along = to.dot(dir), off = to.sub(dir.mul(along)).length(), open = T.smoothstep(1.5, 3.4, off.sub(along.sub(len.sub(9)).max(0).mul(0.12))).add(T.smoothstep(len.sub(leaf ? 0.3 : 1.9), len.add(leaf ? 0.6 : -1.1), along)); m.maskNode = open.greaterThan(T.interleavedGradientNoise(T.screenCoordinate.xy).mul(0.9).add(0.05)); m.maskShadowNode = T.bool(true); }
+  if (cut) { const ray = G.hero.sub(G.eye), len = ray.length(), dir = ray.div(len), to = P.sub(G.eye), along = to.dot(dir), off = to.sub(dir.mul(along)).length(), kept = T.step(a.xz.sub(G.keep.xy).length(), 0.3).mul(G.keep.z).toVarying('vKept'), open = kept.add(T.smoothstep(leaf ? 0.8 : 1.5, leaf ? 1.7 : 3.4, off.sub(along.sub(len.sub(9)).max(0).mul(leaf ? 0.05 : 0.12)))).add(T.smoothstep(len.sub(leaf ? 0.3 : 1.9), len.add(leaf ? 0.6 : -1.1), along)); m.maskNode = open.greaterThan(T.interleavedGradientNoise(T.screenCoordinate.xy).mul(0.9).add(0.05)); m.maskShadowNode = T.bool(true); }
   if (sheet) { const solid = onCard.lessThan(0.5).or(sheet.a.greaterThan(0.42)); m.maskNode = m.maskNode ? T.and(m.maskNode, solid) : solid; m.maskShadowNode = solid; }
   return m;
 }

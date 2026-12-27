@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-const exe = resolve('release/Mulmaru-win32-x64/Mulmaru.exe'), root = mkdtempSync(join(tmpdir(), 'mulmaru-app-')), shots = '.scratch/shots', errors = [], T = 45_000; mkdirSync(shots, { recursive: true });
+const exe = resolve(process.argv[2] ?? 'release', 'Mulmaru-win32-x64/Mulmaru.exe'), root = mkdtempSync(join(tmpdir(), 'mulmaru-app-')), shots = '.scratch/shots', errors = [], T = 45_000; mkdirSync(shots, { recursive: true });
 const start = async (name, port) => { const app = await _electron.launch({ executablePath: exe, timeout: T, env: { ...process.env, MULMARU_DATA: join(root, name), MULMARU_PORT: String(port), MULMARU_LAN: '47931', MULMARU_BIND: '127.0.0.1', MULMARU_HIDDEN: '1' } }), page = await app.firstWindow(); page.on('pageerror', (e) => errors.push(`${name}: ${e}`)); page.on('console', (m) => { if (m.type() === 'error') errors.push(`${name}: ${m.text()}`); }); await page.waitForSelector('[data-to=coop]', { timeout: T }); return { app, page }; };
 const playing = (p) => p.waitForFunction(() => window.game?.scene === 'play' && window.game.game?.view, null, { timeout: T });
 const apps = []; try {

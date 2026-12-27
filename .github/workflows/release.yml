@@ -1,0 +1,31 @@
+# Whatever is merged into main becomes the next version, and every copy of the game picks it up when it starts.
+# The first two numbers come from package.json; the last one counts by itself, so nobody has to raise it.
+name: release
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'assets/**', 'public/**', 'index.html', 'tools/app.mjs', 'tools/release.mjs', 'package.json', 'package-lock.json', 'vite.config.ts', '.github/workflows/release.yml']
+concurrency: { group: release }
+permissions:
+  contents: write
+jobs:
+  check:
+    uses: ./.github/workflows/check.yml
+  app:
+    needs: check
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Number this version and say where updates live
+        shell: bash
+        run: |
+          npm pkg set releases="$GITHUB_REPOSITORY"
+          npm version --no-git-tag-version "$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')").${{ github.run_number }}"
+      - run: npm run app
+      - run: npm run app:release -- --publish
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { cadence, foot, keys, leg } from '../../src/client/gfx/gait.ts';
+import { cadence, foot, keys, leg, paw } from '../../src/client/gfx/gait.ts';
+
+describe('running on four legs', () => {
+  it('paw_slides_back_evenly_on_the_ground_and_returns_through_the_air_without_a_jump', () => { const duty = 0.3; expect(paw(0, duty).z).toBeCloseTo(1); expect(paw(0.15, duty)).toEqual({ z: 0, y: 0 }); for (let u = 0; u < 1; u += 0.01) { const a = paw(u, duty), b = paw(u + 0.01, duty); expect(Math.abs(a.z - b.z)).toBeLessThan(0.15); expect(a.y).toBeGreaterThanOrEqual(0); } });
+});
 
 describe('walking', () => {
   it('leg_reachable_point_puts_the_ankle_there', () => {

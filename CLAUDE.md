@@ -93,7 +93,12 @@ The user asked for these on 2026-12-27.
 - An effect that cannot be seen in the picture is not working: draw its value to check.
 - Keep the Windows app's file and folder names in plain English: a Korean exe name did not launch.
 - Never write days in native Korean words: 9일, 12일.
+- Text the player reads is in 해요체. "~했다, ~한다" sounds like an AI (the keeper's letters stay in "~습니다").
+- Smoothing that lags behind flattens fast motion: a gallop needs none.
+- An integration test waits for the thing itself, never a fixed time: another game on the graphics card makes this one ten times slower.
 - Light in front of the sky was painted over by the haze pass: check such effects against the sky too.
+- Setting `stage.pitch` by hand is film mode and hides the prompts: photograph play with `goal` and `turn` only.
+- Changing the shape of the land needs a new `LAY` number, or saved camps end up under the ground.
 - Time the first start with an empty browser profile: shaders built one after another cost
   14 seconds here. `Stage.ahead` builds them side by side.
 

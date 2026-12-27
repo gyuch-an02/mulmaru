@@ -21,6 +21,8 @@ export function weatherAt(seed: number, hour: number): Weather {
   const s = Math.floor(hour / SPELL), k = step(SPELL - 1.2, SPELL, hour - s * SPELL), a = skyOf(seed, s), b = skyOf(seed, s + 1), A = LOOK[a], B = LOOK[b], m = (f: keyof typeof A) => lerp(A[f], B[f], k);
   return { kind: k > 0.5 ? b : a, cloud: m('cloud'), rain: m('rain'), fog: m('fog'), wind: m('wind'), chill: m('chill') };
 }
+/** Where the wind blows to, as an angle like a facing. It turns slowly, and faster in a storm's days. */
+export const windTo = (seed: number, hour: number) => (hash(seed, 31) % 628) / 100 + Math.sin(hour / 9 + seed) * 1.1 + Math.sin(hour / 23 + seed * 2) * 1.7;
 export const seaAt = (hour: number) => Math.sin((hour / TIDE.period) * Math.PI * 2) * TIDE.height;
 export const tideIndex = (hour: number) => Math.floor(hour / TIDE.period - 0.25);
 /** 0 at night, 1 in full day, with about an hour of dusk. */
