@@ -23,7 +23,7 @@ import type { LevelId } from './quality.ts';
 import { Chart, type Dot, type Quest } from './map.ts';
 import { Follower, FOLLOW, type Way } from './follow.ts';
 import { PLACING, Ui, type Act, type View } from './ui.ts';
-import { burnable, hours } from './book.ts';
+import { burnable, hours, SCENTS } from './book.ts';
 import { josa } from './words.ts';
 import { Journal, SKETCH, stand } from './journal.ts';
 /** Metres within which a fire or a rack tells its time. */
@@ -35,7 +35,7 @@ import { barred, walk } from '../sim/walk.ts';
 const DID: Record<string, (it: string, h: number, who: string) => string> = {
   fuel: (it, h) => `${josa(it, '을를')} 넣었습니다${h ? `. ${h < 1 ? `${Math.round(h * 60)}분` : `${Math.round(h)}시간`}쯤 더 탑니다` : ''}`, light: () => '불이 붙었습니다', hang: (it, h) => `${josa(it, '을를')} 널었습니다. ${h}시간 뒤에 마릅니다`, fix: (it) => `${josa(it, '을를')} 고쳤습니다`,
   trunk: () => '짐이 무거워 통나무를 땅에 두었습니다. 가까이 두면 그대로 짓기에 쓰입니다',
-  tear: (it) => `${josa(it, '을를')} 분해했습니다`, eat: (it) => `${josa(it, '을를')} 먹었습니다`, drink: (it) => `${josa(it, '을를')} 마셨습니다`, treat: (it) => `${josa(it, '을를')} 썼습니다`, feed: (it, _, who) => `${who}님에게 ${josa(it, '을를')} 먹여 주었습니다`, care: (it, _, who) => `${who}님에게 ${josa(it, '을를')} 써서 치료했습니다`,
+  shave: () => '수염을 깎았습니다', tear: (it) => `${josa(it, '을를')} 분해했습니다`, eat: (it) => `${josa(it, '을를')} 먹었습니다`, drink: (it) => `${josa(it, '을를')} 마셨습니다`, treat: (it) => `${josa(it, '을를')} 썼습니다`, feed: (it, _, who) => `${who}님에게 ${josa(it, '을를')} 먹여 주었습니다`, care: (it, _, who) => `${who}님에게 ${josa(it, '을를')} 써서 치료했습니다`,
   sow: (it) => `${josa(it, '을를')} 심었습니다`, water: () => '밭에 물을 주었습니다', rich: () => '밭에 거름을 주었습니다', dog: (it) => `보리에게 ${josa(it, '을를')} 주었습니다`, pet: () => '보리를 쓰다듬었습니다' };
 
 /** The island as a picture, with or without anyone playing on it. */
@@ -197,7 +197,8 @@ export class Game {
       case 'friend': this.happy = 12; if (e.id === this.id) this.gaze = this.t + 11; sound.play('friend'); this.done('dog'); ui.say('dog', '목줄에 보리라고 적혀 있습니다. 이제 보리와 함께 다닙니다'); return;
       case 'happy': this.happy = 6; sound.play('yip'); return;
       case 'found': sound.play('yip', far(e.x, e.z)); ui.say('dog', '보리가 무언가를 파냈습니다'); return;
-      case 'dogstay': ui.say('dog', e.on ? '보리가 여기서 기다립니다' : '보리가 따라옵니다'); return;
+      case 'dogstay': ui.say('dog', !e.on ? '보리가 따라옵니다' : e.fed ? '보리가 이곳을 지킵니다' : '보리가 여기서 기다립니다. 배가 고파 지키지는 못합니다'); return;
+      case 'scent': { const it = SCENTS[String(e.k)]?.[1] ?? (e.k === 'blood' ? '맞은 동물' : MOBS[String(e.k)]?.name ?? ''), blood = e.k === 'blood'; ui.say('dog', { brought: `보리가 ${josa(it, '을를')} 물어 왔습니다`, go: blood ? '보리가 핏자국을 쫓습니다. 따라가십시오' : `보리가 ${it} 냄새를 쫓습니다. 따라가십시오`, here: `보리가 ${josa(it, '을를')} 찾았습니다`, lost: blood ? '보리가 핏자국을 놓쳤습니다' : '보리가 냄새를 놓쳤습니다', wake: '보리가 짖어 잠을 깨웠습니다. 위험한 동물이 가까이 있습니다' }[String(e.how)]!, e.how === 'wake'); sound.play(e.how === 'lost' ? 'no' : e.how === 'wake' ? 'bark' : 'yip'); return; }
       case 'dozed': ui.say('sleep', `${this.nameOf(e.id)}님이 잠들었습니다. 잠자리에 누우면 함께 일어납니다`); return;
       case 'whistle': sound.play('whistle'); return;
       case 'ping': this.pings.push({ x: Number(e.x), z: Number(e.z), until: this.t + 8, who: e.id === this.id ? '' : this.nameOf(e.id), icon: PINGED[String(e.k)] ?? (MOBS[String(e.k)] ? (MOBS[String(e.k)]!.hurt ? 'danger' : 'meat') : String(e.k ?? '')) }); sound.play('click'); return;
@@ -278,7 +279,7 @@ export class Game {
       else if (o.k === 'bench' || o.k === 'kiln') A.push(act('E', o.k, '만들기', () => this.ui.toggle(true, o.k === 'kiln' ? 'basic' : 'tool')));
       if (BUILDS[o.k] && hk === 'axe' && o.k !== 'spikes') A.push(act('G', 'x', '허물기', how('break'))); offer(s + (o.k === 'pack' || o.k === 'wash' || o.k === 'corpse' || o.k === 'trunk' ? -0.8 : o.k === 'tale' ? -2.8 : 0), o.x, o.z, y, A, undefined, name); }
     for (const p of land.propsNear(m.x, m.z, REACH + 1)) { if (ground.gone.has(p.id)) continue; const d = PROPS[p.kind]!, s = score(p.x, p.z, d.r); if (s > 50) continue; const A: Act[] = [], picked = !!d.tool && ground.gone.has(`${p.id}h`); if (d.hand && !picked) A.push(act('E', d.hand.gives[0]![0], d.tool || LOOSE.has(p.kind) ? '줍기' : '채집하기', { c: 'prop', id: p.id })); if (d.tool) { const ok = this.has(d.tool.kind); if (ok || !A.length) A.push(act(A.length ? 'F' : 'E', d.tool.kind, d.tool.kind === 'axe' ? '베기' : '캐기', { c: 'prop', id: p.id, tool: true }, !ok)); } offer(s, p.x, p.z, d.r ? 1.3 : 0.7, A, p.id); }
-    const g = v.dog; { const s = score(g.x, g.z); if (s < 50 && (!g.friend || (!best && !['KeyW', 'KeyA', 'KeyS', 'KeyD'].some((k) => this.keys.has(k))))) { const food = bag.some((q) => q && DOG.likes[q.k]), hungry = g.full < 0.6; if (!g.friend) offer(s - 2, g.x, g.z, 0.95, [act('E', food ? 'meat_c' : 'meat', '나눠 주기', { c: 'dog', how: 'feed' }, !food)]); else offer(s, g.x, g.z, 1.5, [act('E', 'dog', '쓰다듬기', { c: 'dog', how: 'pet' }), ...(food && hungry ? [act('F', 'meat_c', '나눠 주기', { c: 'dog', how: 'feed' })] : []), act('G', g.stay ? 'hand' : 'house', g.stay ? '같이 가기' : '기다리기', { c: 'dog', how: 'stay' })]); } }
+    const g = v.dog; { const s = score(g.x, g.z); if (s < 50 && (!g.friend || (!best && !['KeyW', 'KeyA', 'KeyS', 'KeyD'].some((k) => this.keys.has(k))))) { const food = bag.some((q) => q && DOG.likes[q.k]), home = g.full > 0; if (!g.friend) offer(s - 2, g.x, g.z, 0.95, [act('E', food ? 'meat_c' : 'meat', '나눠 주기', { c: 'dog', how: 'feed' }, !food)]); else offer(s, g.x, g.z, 1.5, [act('E', 'dog', '쓰다듬기', { c: 'dog', how: 'pet' }), act('F', 'meat_c', '먹이와 냄새', () => this.ui.dog()), act('G', g.stay ? 'hand' : 'house', g.stay ? '같이 가기' : home ? '집 지키기' : '기다리기', { c: 'dog', how: 'stay' })], undefined, home ? undefined : '보리, 배고픔'); } }
     const fishing = hk === 'rod' && [2, 4, 6].some((r) => land.depth(m.x + Math.sin(m.ry) * r, m.z + Math.cos(m.ry) * r, seaAt(this.hour)) > 0.4); if (fishing) offer(best ? bs - 0.01 : 0, m.x + Math.sin(m.ry) * 2, m.z + Math.cos(m.ry) * 2, 0.6, [act('E', 'fish', count(bag, 'bait') ? '미끼 달고 낚시하기' : '낚시하기', { c: 'fish' })]);
     if (!best && count(bag, 'bottle') && [1.5, 3].some((r) => land.depth(m.x + Math.sin(m.ry) * r, m.z + Math.cos(m.ry) * r, seaAt(this.hour)) > 0.15) && !land.lakeAt(m.x, m.z, 4)) offer(1, m.x + Math.sin(m.ry) * 1.4, m.z + Math.cos(m.ry) * 1.4, 0.5, [act('E', 'water_s', '바닷물 뜨기', { c: 'fill' })]);
     const l = land.lakeAt(m.x, m.z, 2.4); if (l && !l.ice && !best) { const a = Math.atan2(l.x - m.x, l.z - m.z); offer(1, m.x + Math.sin(a) * 1.4, m.z + Math.cos(a) * 1.4, 0.4, [act('E', 'thirst', '마시기', { c: 'sip' }), act('F', room(bag, 'water_d') ? 'water_d' : 'bottle', '물 채우기', { c: 'fill' }, !room(bag, 'water_d'))]); }
@@ -405,7 +406,7 @@ export class Game {
       feed: 'eat', chop: 'chop', mine: 'mine', dig: n % 2 || !this.has('dig') ? 'dig' : 'toss', sow: 'sow', pour: 'pour', read: n % 3 ? '' : 'page',
       pick: 'pick', eat: 'eat', drink: 'drink', fill: 'pour', skin: 'skin', pet: 'pet', fish: '', reload: '',
       build: 'build', break: 'chop', cook: ['water', 'soup', 'tea', 'stew', 'porridge', 'pine_tea'].includes(this.ui.product) ? 'boil' : this.ui.product === 'nails' ? 'metal' : 'cook',
-      swing: '', tend: 'treat', light: 'light', help: 'treat', treat: 'treat',
+      swing: '', tend: 'treat', light: 'light', help: 'treat', treat: 'treat', shave: 'skin',
     };
     const k = s[b.what] ?? 'work'; if (k) this.sound.play(k); if (b.what === 'chop' || b.what === 'mine' || b.what === 'pick') { const { land, ground } = this.scene, at = land.propsNear(b.x, b.z, 0.3)[0]; if (at) ground.shaking.set(at.id, performance.now() + 260); if (b.what !== 'pick') this.stage.shake = Math.max(this.stage.shake, 0.1); } }
   private steps(speed: number, dt: number, dep: number) { const n = this.scene.things.hero.steps;
