@@ -6,8 +6,11 @@ import { clamp, hash } from '../sim/rng.ts';
 import { brushed } from './icons.ts';
 import { settle, type Spot, type Tag } from './labels.ts';
 
+const RING = '<svg viewBox="0 0 100 100" fill="none" stroke="#b8402b" stroke-linecap="round"><path d="M58 7Q22 2 11 33T25 86Q58 104 84 78T79 17Q62 4 40 9" stroke-width="5.5"/><path d="M84 78Q99 48 79 17" stroke-width="3"/></svg>';
 const N = 1024, M = SIZE / N, CELLS = 256, FINE = 3, INK = '#3d2c1f', TINT: Record<string, string> = { coast: '#d3bf83', palm: '#e0cb8e', marsh: '#9ea277', forest: '#96a068', ridge: '#c59c78', summit: '#dcd8cc', ice: '#d4dee0' };
 export interface Dot { x: number; z: number; icon: string; name?: string; ry?: number; big?: boolean }
+/** The place the story leads to, ringed in red with a note pinned beside it. */
+export interface Quest { x: number; z: number; map: [string, string?] }
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
 
 export class Chart {
@@ -44,21 +47,28 @@ export class Chart {
   // Painting takes about a second, so it is done a little at a time from the start; opening the map early finishes the rest.
   private work = this.paint(); private ahead(ms: number) { const end = performance.now() + ms; while (!this.art && performance.now() < end) { const r = this.work.next(); if (r.done) this.art = r.value; } if (!this.art) setTimeout(() => this.ahead(ms), 30); }
   /** Shows the map centred on a spot, with these things on it. */
-  show(x: number, z: number, dots: Dot[], marks: Mark[]) { this.open = true; this.el.classList.remove('hide'); this.ahead(Infinity); this.x = x; this.z = z; const v = this.veil; v.width = v.height = CELLS; const g = v.getContext('2d')!, d = g.createImageData(CELLS, CELLS); for (let i = 0; i < CELLS * CELLS; i++) if (this.seen[i]) d.data[i * 4 + 3] = 255; g.putImageData(d, 0, 0); this.name(); this.put(dots, marks); }
+  show(x: number, z: number, dots: Dot[], marks: Mark[], quest: Quest | null) { this.open = true; this.el.classList.remove('hide'); this.ahead(Infinity); this.x = x; this.z = z; /* Opens wide enough to hold both the player and the ring. */ if (quest) { this.x = (x + quest.x) / 2; this.z = (z + quest.z) / 2; this.zoom = clamp(SIZE * 0.62 / Math.max(Math.abs(x - quest.x), Math.abs(z - quest.z), 1), 1, 3.6); } const v = this.veil; v.width = v.height = CELLS; const g = v.getContext('2d')!, d = g.createImageData(CELLS, CELLS); for (let i = 0; i < CELLS * CELLS; i++) if (this.seen[i]) d.data[i * 4 + 3] = 255; g.putImageData(d, 0, 0); this.name(); this.put(dots, marks, quest); }
   // Each region's name sits in the middle of the part that has been walked.
   private names: [string, number, number][] = [];
   private name() { const sum = new Map<string, [number, number, number]>(), w = SIZE / CELLS; this.seen.forEach((v, i) => { if (!v) return; const x = (i % CELLS + 0.5) * w - SIZE / 2, z = (((i / CELLS) | 0) + 0.5) * w - SIZE / 2; if (this.land.at(x, z) < 0) return; const n = this.land.regionAt(x, z).name, q = sum.get(n) ?? [0, 0, 0]; sum.set(n, [q[0] + x, q[1] + z, q[2] + 1]); }); this.names = [...sum].filter(([, q]) => q[2] > 60).sort((a, b) => b[1][2] - a[1][2]).map(([n, q]) => [n, q[0] / q[2], q[1] / q[2]]); }
   hide() { this.open = false; this.el.classList.add('hide'); }
   private list: { el: HTMLElement; x: number; z: number; tag?: HTMLElement; w: number; h: number; region?: boolean }[] = [];
   /** Puts these things and marks on the open map. */
-  put(dots: Dot[], marks: Mark[]) {
+  put(dots: Dot[], marks: Mark[], quest: Quest | null) {
     const tag = (text: string, cls: string) => { const e = document.createElement('span'); e.className = cls; e.textContent = text; this.pins.append(e); return e; }; this.pins.replaceChildren(); this.list = this.names.map(([n, x, z]) => { const el = tag(n, 'region'); return { el, x, z, tag: el, w: 0, h: 0, region: true }; });
     for (const p of [...marks.map((m): Dot => ({ x: m.x, z: m.z, icon: m.k })), ...dots]) { const el = document.createElement('div'); el.className = `pin${p.big ? ' me' : ''}`; el.innerHTML = brushed(p.big ? 'me' : p.icon); if (p.big) el.style.rotate = `${180 - (p.ry ?? 0) * 57.3}deg`; this.pins.append(el); this.list.push({ el, x: p.x, z: p.z, tag: p.name ? tag(p.name, 'name') : undefined, w: 0, h: 0 }); }
+    this.quest = quest; if (quest) { this.ring.innerHTML = RING; this.memo.replaceChildren(...quest.map.map((t) => { const p = document.createElement('p'); p.textContent = t!; return p; })); this.pins.append(this.ring, this.memo); }
     for (const q of this.list) if (q.tag) { q.w = q.tag.offsetWidth; q.h = q.tag.offsetHeight; } this.draw();
   }
+  private quest: Quest | null = null; private ring = Object.assign(document.createElement('div'), { className: 'ringed' }); private memo = Object.assign(document.createElement('div'), { className: 'memo' });
   private place() {
     const k = this.zoom / SIZE, side = this.pins.clientWidth, size = side * clamp(0.036 + this.zoom * 0.0065, 0, 0.064), spots: Spot[] = [], tags: Tag[] = [], named: HTMLElement[] = []; this.pins.style.setProperty('--pin', `${size}px`);
     for (const q of this.list) { const x = ((q.x - this.x) * k + 0.5) * side, y = ((q.z - this.z) * k + 0.5) * side, out = x < size * 0.4 || y < size * 0.4 || x > side - size * 0.4 || y > side - size * 0.4; if (!q.region) { q.el.style.display = out ? 'none' : ''; q.el.style.left = `${x}px`; q.el.style.top = `${y}px`; } else if (out) q.el.style.display = 'none'; if (out) { if (q.tag) q.tag.style.display = 'none'; continue; } const spot = { x, y, r: size / 2 }; if (!q.region) spots.push(spot); if (q.tag) { tags.push(q.region ? { w: q.w, h: q.h, at: spot } : { w: q.w, h: q.h, of: spot }); named.push(q.tag); } }
+    if (this.quest) {
+      const { ring, memo } = this, x = ((this.quest.x - this.x) * k + 0.5) * side, y = ((this.quest.z - this.z) * k + 0.5) * side, r = Math.max(size, 30), w = memo.offsetWidth, h = memo.offsetHeight, out = x < 0 || y < 0 || x > side || y > side; ring.style.display = out ? 'none' : ''; ring.style.cssText += `;left:${x}px;top:${y}px;width:${r * 2}px;height:${r * 2}px`;
+      // The note goes to the side with more room and stays on the sheet; names keep clear of it.
+      const left = x > side / 2, px = clamp(x + (left ? -r - 14 - w / 2 : r + 14 + w / 2), w / 2 + 10, side - w / 2 - 10), py = clamp(y + (y > side / 2 ? -r * 0.9 : r * 0.9), h / 2 + 10, side - h / 2 - 10); memo.style.left = `${px}px`; memo.style.top = `${py}px`; for (let i = 0, n = Math.ceil(w / h); i < n; i++) spots.push({ x: px - w / 2 + (i + 0.5) * w / n, y: py, r: h / 2 });
+    }
     settle(tags, spots, side).forEach((p, i) => { const e = named[i]!; e.style.display = p ? '' : 'none'; if (p) { e.style.left = `${p.x}px`; e.style.top = `${p.y}px`; } });
   }
   private draw() { const h = SIZE / 2 * (1 - 1 / this.zoom); this.x = clamp(this.x, -h, h); this.z = clamp(this.z, -h, h); const g = this.view.getContext('2d')!, w = N / this.zoom, sx = (this.x + SIZE / 2) / M - w / 2, sy = (this.z + SIZE / 2) / M - w / 2, q = CELLS / N; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, N, N); g.imageSmoothingQuality = 'high'; g.filter = `blur(${Math.round(1.6 * this.zoom)}px)`; g.drawImage(this.veil, sx * q, sy * q, w * q, w * q, 0, 0, N, N); g.filter = 'none'; g.globalCompositeOperation = 'source-in'; g.drawImage(this.art!, sx * FINE, sy * FINE, w * FINE, w * FINE, 0, 0, N, N); this.place(); }

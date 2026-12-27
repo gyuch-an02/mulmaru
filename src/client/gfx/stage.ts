@@ -72,7 +72,7 @@ export class Stage {
     // Mist lies in a shallow layer and drifts in banks: a few steps through it along the view, clear around the player.
     const base = G.hero.y.sub(2.5), top0 = base.add(MIST.height), run = top0.sub(world.y).div(ray.y.negate().max(0.04)).clamp(0, MIST.reach).min(world.sub(G.eye).length()).toVar(), jit = T.rand(uv.add(T.fract(G.time))) as any; let bank: any = T.float(0);
     for (let i = 0; i < MIST.steps; i++) { const p = world.sub(ray.mul(run.mul(jit.add(i).div(MIST.steps)))), wind = G.time.mul(0.035); bank = bank.add(T.smoothstep(0.3, 0.72, noise(T.vec3(p.x.mul(0.03).add(wind), p.y.mul(0.09), p.z.mul(0.03).sub(wind.mul(0.4)))).mul(0.75).add(noise(T.vec3(p.x.mul(0.11).add(wind.mul(2)), p.y.mul(0.2), p.z.mul(0.11))).mul(0.25))).mul(top0.sub(p.y).div(MIST.height).clamp(0, 1)).mul(T.smoothstep(4, 34, p.xz.sub(G.hero.xz).length()))); }
-    const low = bank.div(MIST.steps).mul(run).mul(this.mist).mul(MIST.thick).negate().exp().oneMinus(); c = T.mix(c, T.mix(this.haze, this.shaftTint.mul(1.05), toSun.pow(5).mul(this.glare).mul(0.6)), T.smoothstep(this.hazeFrom, this.hazeTo, world.sub(G.eye).length().sub(G.hero.sub(G.eye).length())).mul(this.hazeMax).add(low).clamp(0, 0.985)); c = T.mix(c, skyC, air.toFloat());
+    const low = bank.div(MIST.steps).mul(run).mul(this.mist).mul(MIST.thick).negate().exp().oneMinus(); c = T.mix(c, T.mix(this.haze, this.shaftTint.mul(1.05), toSun.pow(5).mul(this.glare).mul(0.6)), T.smoothstep(this.hazeFrom, this.hazeTo, world.sub(G.eye).length().sub(G.hero.sub(G.eye).length())).mul(this.hazeMax).add(low).clamp(0, 0.985)); /* Light hanging in the air (a beam, a falling star) is what the first picture has over the bare background. */ c = T.mix(c, skyC.add(col.rgb.sub(this.haze).sub(0.02).max(0)), air.toFloat());
     // The unexplored: a bank of paper-coloured cloud seen on a plane above the ground, so nothing under it shows through.
     const at = world.xz.div(SIZE).add(0.5), top = G.eye.add(ray.mul(G.eye.y.sub(G.hero.y.add(5)).div(ray.y.negate().max(0.05)))), q = T.vec3(top.x.mul(0.021).add(G.time.mul(0.012)), G.time.mul(0.02), top.z.mul(0.021)), n = fractal(q, 4).toVar(), n2 = noise(q.mul(4.6)), seen = spline(this.coverTex, at, CELLS).r.toVar(), open = T.smoothstep(0.3, 0.72, seen.add(n.mul(0.22)).add(n2.mul(0.05))).max(air.toFloat()).toVar();
     const edge = T.smoothstep(0.0, 0.5, open).mul(T.smoothstep(1, 0.5, open)), puff = n.mul(0.5).add(n2.mul(0.14)).add(0.52).clamp(0, 1), cloud = T.mix(T.color('#7f8587'), T.color('#c3c7c4'), puff).mul(edge.mul(0.12).add(0.94)).mul(this.cloudLit); c = T.mix(T.mix(cloud, T.mix(this.haze, this.shaftTint, toSun.pow(5).mul(this.glare).mul(0.6)), this.lowCam), c, open);
@@ -89,8 +89,16 @@ export class Stage {
   }
 
   zap() { this.flash = 1; }
+  /** Weather takes hold at once in the next picture instead of drifting in. */
+  quick = false;
+  /** The angle the eye rests at for a zoom. */
+  rest(zoom: number) { return lerp(24, 50, step(ZOOM.min, ZOOM.max, zoom)); }
+  /** Puts the eye exactly here, for a scripted scene. */
+  aim(zoom: number, pitch: number, turn: number, at: THREE.Vector3) { this.zoom = this.goal = zoom; this.pitch = this.tilt = pitch; this.turn = this.turnGoal = turn; this.focus.copy(at); this.fixed = true; }
+  private fixed = false;
   /** Sets the light of this hour, weather and region. */
   sky(hour: number, w: Weather, tint: string, freezing: boolean, marsh: number, ill: { hp: number; warm: number }, dt: number) {
+    if (this.quick) { dt = 1.25; this.quick = false; }
     const h = ((hour % 24) + 24) % 24; let i = 0; while (KEYS[i + 1]![0] < h) i++; const A = KEYS[i]!, B = KEYS[i + 1]!, t = (h - A[0]) / (B[0] - A[0]), mixc = (a: string, b: string) => new THREE.Color(a).lerp(new THREE.Color(b), t), day = daylight(hour), k = 1 - w.cloud * 0.72; this.flash = Math.max(0, this.flash - dt * 3.2);
     const arc = day > 0.02 ? clamp((h - 5.6) / 14.4, 0.06, 0.94) : ((h + 4) % 24) / 9.6, a = clamp(arc, 0.06, 0.94) * Math.PI, from = vec(Math.cos(a) * 0.95, Math.sin(a) * 0.46 + 0.24, 0.62).normalize(); this.sun.color.copy(mixc(A[1], B[1])).lerp(new THREE.Color('#dfe6ee'), w.cloud * 0.6); this.sun.intensity = lerp(A[2], B[2], t) * k + this.flash * 5;
     const grey = new THREE.Color('#aebccb').multiplyScalar(0.35 + day * 0.65); this.hemi.color.copy(mixc(A[3], B[3])).lerp(grey, w.cloud * 0.5); this.hemi.groundColor.copy(mixc(A[4], B[4])); this.hemi.intensity = lerp(A[5], B[5], t) * (1 + w.cloud * 0.18) * (1 + (1 - day) * 0.5) + this.flash * 2;
@@ -103,8 +111,8 @@ export class Stage {
   /** Frames the player and draws. */
   draw(time: number, dt: number, hero: THREE.Vector3) {
     if (this.coverMoving) { const d = this.coverTex.image.data as Uint8Array; this.coverMoving = false; for (let i = 0; i < this.cover.length; i++) if (this.cover[i] && this.coverNow[i]! < 1) { this.coverNow[i] = Math.min(1, this.coverNow[i]! + dt * 0.9); d[i] = this.coverNow[i]! * 255; if (this.coverNow[i]! < 1) this.coverMoving = true; } else if (this.coverNow[i] === 1) d[i] = 255; this.coverTex.needsUpdate = true; }
-    this.zoom += (this.goal - this.zoom) * Math.min(1, dt * 7); const dt2 = this.turnGoal - this.turn; this.turn += dt2 * Math.min(1, dt * 8); this.focus.lerp(vec(hero.x, hero.y + 1, hero.z), Math.min(1, dt * 9)); if (this.focus.distanceTo(hero) > 25) this.focus.copy(hero);
-    const t = step(ZOOM.min, ZOOM.max, this.zoom), aim = Math.max(this.pitch || lerp(24, 50, t), this.clearOf()), e = (this.tilt += (aim - this.tilt) * Math.min(1, dt * (aim > this.tilt ? 3 : 1.6))) * Math.PI / 180, c = this.camera, j = this.shake; this.shake = Math.max(0, j - dt * 2.4); c.position.set(this.focus.x + Math.sin(this.turn) * Math.cos(e) * this.zoom, this.focus.y + Math.sin(e) * this.zoom, this.focus.z + Math.cos(this.turn) * Math.cos(e) * this.zoom); c.lookAt(this.focus); if (j > 0) { c.position.x += (Math.random() - 0.5) * j * 0.5; c.position.y += (Math.random() - 0.5) * j * 0.5; } c.near = Math.max(1, this.zoom * 0.08); c.far = this.zoom * 3 + 220; c.updateProjectionMatrix(); c.updateMatrixWorld();
+    this.zoom += (this.goal - this.zoom) * Math.min(1, dt * 7); const dt2 = this.turnGoal - this.turn; this.turn += dt2 * Math.min(1, dt * 8); if (this.fixed) this.fixed = false; else { this.focus.lerp(vec(hero.x, hero.y + 1, hero.z), Math.min(1, dt * 9)); if (this.focus.distanceTo(hero) > 25) this.focus.copy(hero); }
+    const aim = Math.max(this.pitch || this.rest(this.zoom), this.clearOf()), e = (this.tilt += (aim - this.tilt) * Math.min(1, dt * (aim > this.tilt ? 3 : 1.6))) * Math.PI / 180, c = this.camera, j = this.shake; this.shake = Math.max(0, j - dt * 2.4); c.position.set(this.focus.x + Math.sin(this.turn) * Math.cos(e) * this.zoom, this.focus.y + Math.sin(e) * this.zoom, this.focus.z + Math.cos(this.turn) * Math.cos(e) * this.zoom); c.lookAt(this.focus); if (j > 0) { c.position.x += (Math.random() - 0.5) * j * 0.5; c.position.y += (Math.random() - 0.5) * j * 0.5; } c.near = Math.max(1, this.zoom * 0.08); c.far = this.zoom * 3 + 220; c.updateProjectionMatrix(); c.updateMatrixWorld();
     G.time.value = time; G.eye.value.copy(c.position); G.hero.value.set(hero.x, hero.y + 1, hero.z); if (!this.blind) this.pipe.render();
   }
 }

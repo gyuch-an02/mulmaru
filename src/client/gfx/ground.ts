@@ -19,6 +19,11 @@ export const LOOK: Look[] = [
 ];
 const TN = 256, TREES = new Set(['pine', 'birch', 'palm', 'mangrove', 'dead']);
 
+/** Long storm waves as [height, x, z, speed]; the ship rides the same ones the sea is drawn with. */
+const SWELL: [number, number, number, number][] = [[1, 0.085, 0.03, 1.05], [0.7, -0.035, 0.12, 1.3], [0.32, 0.16, 0.1, 1.9]];
+/** Height of a wave one metre tall at a spot. */
+export const swellAt = (x: number, z: number, t: number) => SWELL.reduce((h, [a, i, j, v]) => h + Math.sin(x * i + z * j + t * v) * a, 0);
+
 export class Ground {
   private chunks = new Map<string, { mesh: THREE.Mesh; props: PropAt[] }>(); private crowds = new Map<string, Crowd[]>(); private grass: Crowd[]; private reeds: Crowd[]; private flowers: Crowd[]; private ferns: Crowd[]; private floes: Crowd[]; private mat: THREE.Material; private sea: THREE.Mesh; private at = vec(1e9, 0, 0); private zoomAt = 0; dirty = true; gone = new Set<string>(); shaking = new Map<string, number>(); private near = T.uniform(60); private reedFar = T.uniform(60); dog = T.uniform(new THREE.Vector3(0, -99, 0)); private lakes: THREE.Mesh[] = [];
   constructor(readonly land: Land, private stage: Stage) {
@@ -53,7 +58,7 @@ export class Ground {
   private bladeMat(read: (k: number, p: any) => any, far: any, tall: number) {
     const m = paint(MODELS.grass!.mat), a = T.attribute('ia', 'vec4'), b = T.attribute('ib', 'vec4'), g = T.positionGeometry, root = a.xyz, d = root.xz.sub(G.hero.xz).length(), size = a.w.mul(T.smoothstep(far, far.mul(0.78), d)), h = g.y.mul(size).toVar();
     const gust = noise(T.vec3(root.x.mul(0.055).sub(G.time.mul(0.75)), root.z.mul(0.055), G.time.mul(0.12))).mul(0.8).add(0.45).toVar(), flutter = T.sin(G.time.mul(3.1).add(root.x.mul(1.3)).add(root.z)).mul(0.07), bend = h.mul(h).mul(tall === 1 ? 0.62 : 1.3); let off = T.vec3(gust.add(flutter), 0, gust.mul(0.25).add(flutter)).mul(G.wind.add(0.15)).mul(bend);
-    const part = (q: any, r: number) => { const v = root.xz.sub(q.xz), l = v.length().max(0.05), k = T.smoothstep(r, 0.15, l).mul(T.smoothstep(3, 1, root.y.sub(q.y).abs())); return T.vec3(v.x.div(l), T.float(-0.42), v.y.div(l)).mul(k).mul(h).mul(0.85); }; off = off.add(part(G.hero, 1.35)).add(part(this.dog, 1.9));
+    const part = (q: any, r: any) => { const v = root.xz.sub(q.xz), l = v.length().max(0.05), k = T.smoothstep(r, this.bed.mul(2.2).add(0.15), l).mul(T.smoothstep(3, 1, root.y.sub(q.y).abs())); return T.vec3(v.x.div(l), this.bed.mul(-0.6).sub(0.42), v.y.div(l)).mul(k).mul(h).mul(0.85); }; off = off.add(part(G.hero, this.bed.mul(3.4).add(1.35))).add(part(this.dog, this.bed.mul(0.7).add(1.9)));
     m.positionNode = T.vec3(g.x.mul(b.x).add(g.z.mul(b.y)), g.y, g.z.mul(b.x).sub(g.x.mul(b.y))).mul(size).add(root).add(off); const t = T.attribute('tone', 'vec4'), tip = T.smoothstep(0.1, tall === 1 ? 1.7 : 0.5, g.y).toVarying('vTip'), here = read(1, T.positionWorld), base = tall === 1 ? T.mix(T.color('#b59a55'), T.color('#f7e2a8'), tip) : T.mix(here.rgb, T.color('#b39c60'), read(3, T.positionWorld).a.mul(0.8)).mul(tip.mul(0.85).add(0.62)); const shine = gust.toVarying('vGust');
     const frost = T.smoothstep(0.2, 0.7, this.lying(read(2, T.positionWorld).a)).mul(tip.mul(0.35).add(0.3)); m.colorNode = T.mix(base, T.color('#dfe7ee'), frost).mul(t.rgb.toVarying('vT')).mul(b.z.toVarying('vI')).mul(shine.mul(tall === 1 ? 0.2 : 0.1).add(0.95)); m.normalNode = T.transformNormalToView(T.vec3(0, 1, 0)); m.roughnessNode = T.float(0.8);
     // Low sun shines through the heads.
@@ -63,13 +68,17 @@ export class Ground {
 
   private waterMat(bed: (p: any) => any, read: (k: number, p: any) => any, lake: boolean) {
     const p = T.positionWorld, q = p.xz, m = new THREE.MeshStandardNodeMaterial({ transparent: true }), t = G.time, chop = G.wind.mul(lake ? 0.35 : 0.9).add(lake ? 0.12 : 0.3), wave = (v: any) => noise(T.vec3(v.x.mul(0.28), v.y.mul(0.42), t.mul(0.3))).mul(0.42).add(noise(T.vec3(v.x.mul(0.95).add(5), v.y.mul(1.2), t.mul(0.55))).mul(0.13)).add(noise(T.vec3(v.x.mul(3), v.y.mul(3.6), t.mul(0.9))).mul(0.028));
-    const e = 0.08, h0 = wave(q).toVar(), N = T.vec3(h0.sub(wave(q.add(T.vec2(e, 0)))).div(e).mul(chop), 1, h0.sub(wave(q.add(T.vec2(0, e)))).div(e).mul(chop)).normalize().toVar(), depth = p.y.sub(bed(p)).max(0).toVar(), tint = read(4, p), behind = T.viewportSharedTexture(T.screenUV.add(N.xz.mul(0.03).mul(T.smoothstep(0, 1.2, depth)))).rgb;
+    const e = 0.08, h0 = wave(q).toVar(), N = T.vec3(h0.sub(wave(q.add(T.vec2(e, 0)))).div(e).mul(chop), 1, h0.sub(wave(q.add(T.vec2(0, e)))).div(e).mul(chop)).add(lake ? T.vec3(0) : SWELL.reduce((n: any, [a, x, z, v]) => { const c = T.cos(p.x.mul(x).add(p.z.mul(z)).add(t.mul(v))).mul(-a); return n.add(T.vec3(c.mul(x), 0, c.mul(z))); }, T.vec3(0)).mul(this.swell)).normalize().toVar(), depth = p.y.sub(bed(p)).max(0).toVar(), tint = read(4, p), behind = T.viewportSharedTexture(T.screenUV.add(N.xz.mul(0.03).mul(T.smoothstep(0, 1.2, depth)))).rgb;
     const clear = T.mix(T.float(0.3), T.float(1.5), tint.a), through = T.vec3(1.6, 0.55, 0.5).mul(depth.mul(clear).negate()).exp().toVar(), deep = T.mix(T.color('#17343f'), T.color('#2c4a3c'), T.smoothstep(0.5, 1, tint.a)), body = T.mix(tint.rgb, deep, T.smoothstep(0.3, 7, depth)).mul(through.g.oneMinus());
     const wob = noise(T.vec3(q.x.mul(0.22), q.y.mul(0.22), t.mul(0.12))), lace = T.smoothstep(0.3, 0.75, cells(T.vec3(q.x.mul(0.75).add(wob), q.y.mul(0.75), t.mul(0.18)))).toVar(), roll = T.fract(depth.mul(0.85).add(t.mul(0.11)).add(wob.mul(0.42))), crest = T.smoothstep(0.76, 0.95, roll).mul(T.smoothstep(1, 0.96, roll)), shore = T.smoothstep(1.7, 0.1, depth);
     let f = T.smoothstep(lake ? 0.05 : 0.13, 0, depth.add(wob.mul(0.05))).mul(lake ? 0.35 : 0.9); if (!lake) { f = f.add(crest.mul(shore).mul(lace.mul(0.75).add(0.3))); f = f.add(T.smoothstep(0.24, 0.5, noise(T.vec3(q.x.mul(0.13), q.y.mul(0.3), t.mul(0.25)))).mul(lace).mul(T.smoothstep(0.65, 0.98, G.wind)).mul(0.8)); } f = f.clamp(0, 1).toVar();
     const V = G.eye.sub(p).normalize(), fres = N.dot(V).max(0).oneMinus().pow(3).mul(0.62).add(0.03); m.normalNode = T.transformNormalToView(N); m.roughnessNode = T.mix(T.float(0.22), T.float(0.9), f); m.colorNode = T.mix(body, T.color('#fdfefd'), f); m.emissiveNode = behind.mul(through).add(this.skyTint.mul(fres)).mul(f.mul(0.92).oneMinus());
-    if (!lake) m.positionNode = T.positionLocal.add(T.vec3(0, T.sin(p.x.mul(0.2).add(t.mul(0.8))).mul(0.6).add(T.sin(p.z.mul(0.27).sub(t))).mul(0.035), 0)); return m;
+    if (!lake) m.positionNode = T.positionLocal.add(T.vec3(0, SWELL.reduce((h: any, [a, x, z, v]) => h.add(T.sin(p.x.mul(x).add(p.z.mul(z)).add(t.mul(v))).mul(a)), T.float(0)).mul(this.swell).add(T.sin(p.x.mul(0.2).add(t.mul(0.8))).mul(0.6).add(T.sin(p.z.mul(0.27).sub(t))).mul(0.035)), 0)); return m;
   }
+  /** Height of the storm waves in a scripted scene, in metres; 0 in play. */
+  swell = T.uniform(0);
+  /** How far the grass is pressed down where someone lies, 0 to 1. */
+  bed = T.uniform(0);
   skyTint = T.uniform(new THREE.Color('#b9c6cf'));
 
   private chunk(cx: number, cz: number) {

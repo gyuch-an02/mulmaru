@@ -181,3 +181,7 @@ dist-single/
 
 # Co-op worlds hosted on this machine
 saves/
+
+# Windows app, built by npm run app
+/dist-app/
+/release/

@@ -431,9 +431,30 @@ export const TOGETHER = { near: 4, faster: 0.65, mobHp: 0.35 };
 
 /** Things worth having done. The number is how often; each gives a little for good. */
 export const DEEDS: Record<string, { name: string; icon: string; n: number }> = {
-  fire: { name: '첫 불을 지폈다', icon: 'fire', n: 1 }, days: { name: '일곱 밤을 넘겼다', icon: 'moon', n: 7 }, regions: { name: '일곱 지역을 모두 밟았다', icon: 'map', n: 7 }, dog: { name: '개와 친구가 되었다', icon: 'dog', n: 1 },
+  fire: { name: '첫 불을 지폈다', icon: 'fire', n: 1 }, days: { name: '7일을 버텼다', icon: 'moon', n: 7 }, regions: { name: '일곱 지역을 모두 밟았다', icon: 'map', n: 7 }, dog: { name: '보리와 친구가 되었다', icon: 'dog', n: 1 },
   fish: { name: '물고기 스무 마리를 낚았다', icon: 'fish', n: 20 }, hunt: { name: '짐승 열다섯을 잡았다', icon: 'spear', n: 15 }, lords: { name: '세 우두머리를 쓰러뜨렸다', icon: 'claw', n: 3 }, dig: { name: '묻힌 상자 셋을 파냈다', icon: 'shovel', n: 3 },
   crop: { name: '밭에서 다섯 번 거두었다', icon: 'potato', n: 5 }, deal: { name: '뱃사공과 다섯 번 거래했다', icon: 'pearl', n: 5 }, house: { name: '내 집을 지었다', icon: 'house', n: 1 }, star: { name: '별쇠로 만든 것을 들었다', icon: 'star', n: 1 },
+  notes: { name: '등대지기의 쪽지를 모두 읽었다', icon: 'letter', n: 1 }, lamp: { name: '북쪽 등대를 다시 켰다', icon: 'tower', n: 1 }, home: { name: '집으로 가는 배에 올랐다', icon: 'ferry', n: 1 },
 };
 /** Kilograms and share of breath each finished deed adds. */
 export const DEED = { carry: 0.8, breath: 2 };
+
+/** One step of the keeper's story: where it is (a place, and metres to its right and front), what the map says about it, and what is written there. */
+export interface Beat { id: string; at: string; off: [number, number]; /** the note pinned beside the circle on the map */ map: [string, string?]; /** a sheet to read */ page?: string[]; /** a piece of the lamp picked up here */ part?: string }
+/** In the order the map leads; the pieces can be found in any order. */
+export const STORY: Beat[] = [
+  { id: 'dog', at: '', off: [0, 0], map: ['갈대밭에 누가 앉아 있다.', '먹을 것을 나눠 주면 다가올지도.'] },
+  { id: 'fisher', at: 'fisher', off: [-1.7, 0.75], map: ['보리의 목줄에 적힌 곳.', '어부의 집에 가 보자.'], page: ['보리를 데려와 주신 분께.', '저는 북쪽 등대를 지키던 사람입니다. 다리를 다쳐 오늘 배를 타고 섬을 떠납니다. 보리는 천둥에 놀라 달아났고, 떠나는 시간까지 찾지 못했습니다.', '보리를 만나셨다면 먹을 것을 나눠 주세요. 해 질 무렵이면 갈대밭에서 저를 기다릴 겁니다.', '섬을 나가려면 북쪽 등대를 켜야 합니다. 그 불이 켜져야 배가 옵니다. 숲속 사냥꾼의 집에 다음 쪽지를 두었습니다.'] },
+  { id: 'hunter', at: 'hunter', off: [-1.7, 0.75], map: ['등대를 켜는 법은', '숲속 사냥꾼의 집에 적혀 있다.'], page: ['등대가 꺼진 건 고장 때문이 아닙니다. 제가 껐습니다.', '지키는 사람 없이 켜 둔 등대는 언젠가 거짓말을 합니다. 그 빛을 믿고 온 배가 바위에 부딪히면 안 되니까요.', '그래서 렌즈를 빼서 폐광에 숨겼습니다. 거기엔 곰이 드나듭니다. 창과 불을 챙기고, 혼자라면 무리하지 마세요.', '불을 다시 켜려면 렌즈, 심지, 기름이 있어야 합니다.'] },
+  { id: 'mine', at: 'mine', off: [1.5, 1.9], map: ['렌즈는 폐광에 있다.', '곰을 조심할 것.'], part: 'lens' },
+  { id: 'hut', at: 'hut', off: [-1.7, 0.75], map: ['심지는 눈마루 산장에 있다.', '따뜻하게 입고 갈 것.'], part: 'wick', page: ['겨울이면 보리와 여기서 눈이 그치기를 기다렸습니다. 보리는 늘 문 쪽에 누웠습니다. 바람을 막아 주려고 그랬던 것 같습니다.', '새 심지를 말려서 여기 두었습니다. 가져가세요.', '기름은 고래 무덤에 있습니다. 마지막 배가 싣고 오던 통이 그쪽 바닷가로 떠밀려 갔습니다.'] },
+  { id: 'bones', at: 'bones', off: [1.5, 4.6], map: ['기름통은 고래 무덤에 있다.', '북쪽 바닷가는 몹시 춥다.'], part: 'oil' },
+  { id: 'north', at: 'north', off: [0, 3.2], map: ['북쪽 등대에 불을 켜자.', '렌즈, 심지, 기름이 필요하다.'], page: ['일지의 마지막 장이다.', '이 등대는 27년 동안 하루도 거르지 않고 켜졌습니다. 누가 보았는지는 모릅니다. 누군가는 보았기를 바랍니다.', '이 글을 읽는 분이 불을 켰다면, 이번에는 제가 바다 건너에서 그 빛을 보고 있을 겁니다.', '바로 배를 보내겠습니다. 보리에게 조금만 더 기다리라고 전해 주세요.'] },
+  { id: 'ship', at: '', off: [0, 0], map: ['배가 왔다.', '등대 아래 바닷가에서 기다린다.'], page: ['등대지기가 배에서 손을 흔든다. 보리가 먼저 알아보고 꼬리를 친다.', '함께 집으로 돌아갈 수도 있고, 섬에 남아 등대를 지킬 수도 있다. 남아도 배는 10일마다 다시 온다.'] },
+];
+/** Times of the story: seconds to read and to light the lamp; hours until a ship can come, the hour it comes in, how long until it returns; metres at which the mine's bear notices, and hours until another. */
+export const TALE = { read: 1.6, light: 6, sail: 6, dawn: 6.3, again: 240, bear: 90, guards: 30 };
+/** The pieces of the lamp by name. */
+export const PARTS: Record<string, string> = { lens: '렌즈', wick: '심지', oil: '기름' };
+/** The scripted scenes. Seconds from the start: when the ship breaks, when she is gone and the morning begins, the lightning as [second, how far], and seconds after waking until one stands up. Hours for the light of each. Metres: wave height, how deep a hull lies, how far out a ship anchors. */
+export const FILM = { line: '9일째 되던 밤, 배가 부서졌다', storm: 21.4, breaks: 7.2, sinks: 13, bolts: [[2.3, 0.35], [5.1, 0.5], [7.1, 0], [10.2, 0.3]] as [number, number][], up: 9, dawn: 6.6, home: 6.9, swell: 1.7, draught: 1.5, anchor: 46 };

@@ -1,7 +1,7 @@
 {
   "name": "mulmaru",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.9.0",
   "type": "module",
   "engines": {
     "node": "^22.12 || ^24 || >=26"
@@ -14,7 +14,8 @@
     "test:unit": "vitest run",
     "test:e2e": "npm run build:single && playwright test",
     "smoke": "npm run build:single && playwright test --grep @boot",
-    "coop": "vite build && vite preview --host"
+    "coop": "vite build && vite preview --host",
+    "app": "tsc --noEmit && node tools/app.mjs"
   },
   "dependencies": {
     "@fontsource/gowun-batang": "6.0.0",
@@ -22,10 +23,12 @@
     "ws": "^8.23.4"
   },
   "devDependencies": {
+    "@electron/packager": "20.3.1",
     "@playwright/test": "1.64.1",
     "@types/node": "^22.20.8",
     "@types/three": "0.186.0",
     "@types/ws": "^8.18.2",
+    "electron": "45.7.0",
     "typescript": "7.0.2",
     "vite": "8.3.8",
     "vite-plugin-singlefile": "2.3.3",

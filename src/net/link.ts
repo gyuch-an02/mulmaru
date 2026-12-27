@@ -2,7 +2,13 @@
 import { World, type Command, type Event } from '../sim/sim.ts';
 import { Room, TICK_MS } from './room.ts';
 
-export interface Link { send(m: Command): void; close(): void; pause?(on: boolean): void; readonly solo: boolean; room: string }
+/** What the Windows app offers the page; a browser has none of it. */
+export interface Desktop { /** opens this computer to friends and tells its addresses */ open(): Promise<string[]>; /** looks for a room on the home network */ find(code: string): Promise<string | null>; quit(): void }
+export const desktop = (globalThis as { desktop?: Desktop }).desktop;
+const ADDRESS = /^[a-z0-9.-]{1,80}(:\d{1,5})?$/i, PORT = 47322;
+/** `host:port` from what a player typed, or an empty string. */
+export function addressOf(text: string): string { const t = text.trim(); return ADDRESS.test(t) ? (t.includes(':') ? t : `${t}:${PORT}`) : ''; }
+export interface Link { send(m: Command): void; close(): void; pause?(on: boolean): void; readonly solo: boolean; room: string; /** this computer's addresses on its own network, for when a code alone finds nothing */ where?: string[] }
 export type Hear = (ev: Event) => void;
 const SAVE = 'mulmaru.save', KEY = 'mulmaru.key', SAVE_MS = 10_000;
 
@@ -19,11 +25,12 @@ export function playAlone(diff: string | null, hear: Hear, seed = Math.floor(Mat
   const beat = setInterval(() => { const now = performance.now(), dt = (now - then) / 1000; then = now; room.tick(dt); }, TICK_MS), save = setInterval(keep, SAVE_MS); addEventListener('pagehide', keep);
   const link: Link & { world: World } = { solo: true, room: '', world, send: (m) => { if (on && !room.paused) room.hear(id, m); }, pause: (p) => { room.paused = p; if (p) keep(); }, close: () => { on = false; clearInterval(beat); clearInterval(save); removeEventListener('pagehide', keep); keep(); } }; return link;
 }
-export function playTogether(how: { code: string } | { diff: string }, name: string, hear: Hear): Link {
-  let shut = false, tries = 0, ws: WebSocket; const link: Link = { solo: false, room: 'code' in how ? how.code.toUpperCase() : '', send: (m) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); }, close: () => { shut = true; ws.close(); } };
-  const dial = () => { ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/coop`);
-    ws.onopen = () => { ws.send(JSON.stringify(link.room ? { c: 'enter', code: link.room, key: myKey(), name } : { c: 'host', diff: 'diff' in how ? how.diff : 'normal', key: myKey(), name })); };
-    ws.onmessage = (m) => { const ev = JSON.parse(String(m.data)) as Event; if (ev.e === 'room') { link.room = String(ev.code); tries = 0; } if (ev.e === 'refused') shut = true; hear(ev); };
-    ws.onclose = () => { if (shut) return; if (!link.room || ++tries > 12) { shut = true; hear({ e: 'refused', why: 'gone' }); return; } hear({ e: 'line', on: false }); setTimeout(dial, Math.min(5000, 400 * tries)); }; };
-  dial(); return link;
+export function playTogether(how: { code: string; at?: string } | { diff: string }, name: string, hear: Hear): Link {
+  let shut = false, tries = 0, ws: WebSocket | null = null, at = 'at' in how ? addressOf(how.at ?? '') : ''; const link: Link = { solo: false, room: 'code' in how ? how.code.toUpperCase() : '', send: (m) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); }, close: () => { shut = true; ws?.close(); } };
+  const dial = () => { if (shut) return; const w = (ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${at || location.host}/coop`));
+    w.onopen = () => { w.send(JSON.stringify(link.room ? { c: 'enter', code: link.room, key: myKey(), name } : { c: 'host', diff: 'diff' in how ? how.diff : 'normal', key: myKey(), name })); };
+    w.onmessage = (m) => { const ev = JSON.parse(String(m.data)) as Event; if (ev.e === 'room') { link.room = String(ev.code); tries = 0; } if (ev.e === 'refused') shut = true; hear(ev); };
+    w.onclose = () => { if (shut) return; if (!link.room || ++tries > 12) { shut = true; hear({ e: 'refused', why: 'gone' }); return; } hear({ e: 'line', on: false }); setTimeout(dial, Math.min(5000, 400 * tries)); }; };
+  // In the app a room code is enough at home: the app looks for the computer that has it.
+  if (desktop && 'diff' in how) void desktop.open().then((a) => { link.where = a; }, () => { link.where = []; }).finally(dial); else if (desktop && !at) void desktop.find(link.room).then((a) => { if (shut) return; if (a) { at = a; dial(); } else { shut = true; hear({ e: 'refused', why: 'far' }); } }); else dial(); return link;
 }

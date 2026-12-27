@@ -5,6 +5,7 @@ import { BODY, BUILDS, DIFFICULTY, DOG, DRIP, DRYING, FIGHT, FIRE, FISHING, HOTB
 import { fate, letter } from './events.ts';
 import { grow, tend } from './farm.ts';
 import { better, breathMax, carry, deed, guard, has as feels, level, luck, practise, quality, quick } from './skills.ts';
+import { finish, newTale, setOut, touch, voyage, type Tale } from './story.ts';
 import { checkSwaps, deal, endSwap, ferry, noTrader, stall, swap, type Swap, type Trader } from './trade.ts';
 import { CABIN, CAVE, FIELDS, landOf, SIZE, type Land } from './land.ts';
 import { clamp, hash, lerp, rng } from './rng.ts';
@@ -38,7 +39,7 @@ export class World {
   land: Land; seed: number; diff: string; hour = 7.5; players = new Map<string, Player>(); objs = new Map<number, Obj>(); mobs = new Map<number, MobAt>();
   /** Harvested props: the hour they return. `h` marks one picked by hand, which still stands. */
   gone = new Map<string, number>(); seen: Uint8Array = new Uint8Array(CELLS * CELLS); marks: Mark[] = []; dog: DogAt; nextId = 1; tide = 0; stormed = false; rate = 1;
-  nextEvent = 7.5 + 6; lastEvent = ''; shoal = 0; lairs: Record<string, number> = {}; trader: Trader = noTrader(); swaps: Swap[] = []; shots: Shot[] = [];
+  nextEvent = 7.5 + 6; lastEvent = ''; shoal = 0; lairs: Record<string, number> = {}; trader: Trader = noTrader(); swaps: Swap[] = []; shots: Shot[] = []; tale: Tale = newTale();
   /** The action that is finishing now. */
   private lastBusy: Busy | null = null; private sinceSpawn = 0; private sinceSight = 0; clock = 0; rand: () => number = Math.random; private out: { to: string | null; ev: Event }[] = [];
   constructor(seed: number, diff: string, rand: () => number = Math.random) { this.seed = seed; this.diff = DIFFICULTY[diff] ? diff : 'normal'; this.land = landOf(seed); this.rand = rand; this.tide = tideIndex(this.hour); const [dx, dz] = FIELDS[0]!; this.dog = { x: dx, z: dz, ry: 0, mode: 'sit', friend: '', full: 0, stay: false, find: 0, pet: 0, next: 0, tx: dx, tz: dz, play: 0 }; this.fill(); }
@@ -67,7 +68,7 @@ export class World {
       if (p.kind === 'camp') { cache(2.2, -1.4, 'suitcase', 'suitcase'); cache(-2.4, 0.4, 'crate', 'crate'); this.put({ k: 'fire', ...at(p, 0, 1.6), ry: 0, fuel: 0, lit: false }); }
       if (p.kind === 'wreck' || p.kind === 'icewreck') { cache(-9.5, 5, 'wreck', 'crate'); cache(-7, -5.2, 'wreck', 'barrel'); cache(-11.6, 1.6, 'suitcase', 'suitcase'); }
     }
-    this.wash(TIDE.washPerTide * 2);
+    this.wash(TIDE.washPerTide * 2); setOut(this);
   }
   private wash(n: number) {
     const kinds: [string, number][] = [['driftwood', 9], ['crate', 3], ['barrel', 2.5], ['net', 3], ['bottle', 4], ['suitcase', 1.4], ['sailcloth', 1.8]], sum = kinds.reduce((s, k) => s + k[1], 0);
@@ -146,7 +147,7 @@ export class World {
   }
   private dogDo(p: Player, how: string) {
     const g = this.dog, d = dist(g, p); if (how === 'call' && g.friend) { g.stay = false; if (d > 70) { g.x = p.x - Math.sin(p.ry) * 14; g.z = p.z - Math.cos(p.ry) * 14; } g.mode = 'run'; g.next = 0; this.emit(null, { e: 'whistle', id: p.id }); return; } if (d > REACH + 1) return;
-    if (how === 'feed') { const h = p.bag[p.sel], k = h && DOG.likes[h.k] ? h.k : Object.keys(DOG.likes).filter((q) => count(p.bag, q)).sort((a, b) => DOG.likes[a]! - DOG.likes[b]!)[0]; if (!k) return this.no(p, 'item', 'meat'); return this.start(p, 'pet', 1.8, () => { if (!take(p.bag, k, 1)) return; const back = ITEMS[k]!.eat?.back; if (back) add(p.bag, make(back, 1, this.hour)); g.full = Math.min(DOG.full, g.full + DOG.likes[k]!); g.stay = false; if (!g.friend) { g.friend = p.id; g.find = this.hour + DOG.findEvery; g.play = 14; deed(this, p, 'dog'); this.emit(null, { e: 'friend', id: p.id }); } else this.emit(null, { e: 'happy' }); }); }
+    if (how === 'feed') { const h = p.bag[p.sel], k = h && DOG.likes[h.k] ? h.k : Object.keys(DOG.likes).filter((q) => count(p.bag, q)).sort((a, b) => DOG.likes[a]! - DOG.likes[b]!)[0]; if (!k) return this.no(p, 'item', 'meat'); return this.start(p, 'pet', 1.8, () => { if (!take(p.bag, k, 1)) return; const back = ITEMS[k]!.eat?.back; if (back) add(p.bag, make(back, 1, this.hour)); g.full = Math.min(DOG.full, g.full + DOG.likes[k]!); g.stay = false; if (!g.friend) { g.friend = p.id; g.find = this.hour + DOG.findEvery; g.play = 14; deed(this, p, 'dog'); this.emit(null, { e: 'friend', id: p.id }); finish(this, 'dog', p); } else this.emit(null, { e: 'happy' }); }); }
     if (!g.friend) return; if (how === 'pet') return this.start(p, 'pet', 2, () => { if (this.hour > g.pet) { g.pet = this.hour + DOG.petEvery; p.body.rest = Math.min(100, p.body.rest + DOG.pet); } this.emit(null, { e: 'happy' }); }); if (how === 'stay') { g.stay = !g.stay; this.emit(p.id, { e: 'dogstay', on: g.stay }); }
   }
   // The dog runs ahead in open reeds, sits when its person rests, digs things up, and warns of hunters.
@@ -155,7 +156,8 @@ export class World {
     if (!g.friend) { const q = here.reduce<Player | null>((b, c) => (!b || dist(c, g) < dist(b, g) ? c : b), null), d = q ? dist(q, g) : 1e9; if (q && d < DOG.notices && d > DOG.shy) { go(q.x, q.z, d > 10 ? DOG.walk * 1.6 : DOG.walk); g.mode = 'walk'; } else { g.mode = 'sit'; if (q && d < DOG.notices) g.ry = Math.atan2(q.x - g.x, q.z - g.z); } }
     else if (p) {
       const d = dist(p, g), foe = [...this.mobs.values()].find((m) => (MOBS[m.k]!.mind === 'thief' || MOBS[m.k]!.mind === 'hunter' || MOBS[m.k]!.mind === 'temper' || MOBS[m.k]!.mind === 'ambush') && dist(m, g) < DOG.warns && dist(m, p!) < DOG.warns + 8), field = this.land.fieldAt(p.x, p.z) > 0.4; g.play = Math.max(0, g.play - dt);
-      if (g.stay) g.mode = this.clock % 40 > 20 ? 'lie' : 'sit';
+      if (p.down) { if (d > 1.1) { go(p.x, p.z, d > 4 ? DOG.run : DOG.walk); g.mode = d > 4 ? 'run' : 'walk'; } else g.mode = 'lie'; }
+      else if (g.stay) g.mode = this.clock % 40 > 20 ? 'lie' : 'sit';
       else if (foe && d < 14 && !p.asleep) { g.ry = Math.atan2(foe.x - g.x, foe.z - g.z); g.mode = 'bark'; if (this.clock > g.next) { g.next = this.clock + 1.6; this.emit(null, { e: 'bark', x: g.x, z: g.z }); } }
       else if (g.mode === 'dig') { if (this.clock > g.next) { g.mode = 'sit'; g.find = this.hour + DOG.findEvery * (0.7 + this.rand() * 0.6); let q = this.rand() * DOG.finds.reduce((s, f) => s + f[1], 0); for (const [k, w, a, b] of DOG.finds) { q -= w; if (q <= 0) { this.dropPack(g.x + Math.sin(g.ry) * 0.6, g.z + Math.cos(g.ry) * 0.6, [make(k, Math.floor(lerp(a, b + 1, this.rand() * 0.999)), this.hour)], 24); break; } } this.emit(null, { e: 'found', x: g.x, z: g.z }); } }
       else if (g.full > 0 && this.hour > g.find && d < 12 && !p.asleep && this.land.depth(g.x, g.z, this.sea) < 0.05 && !this.roofAt(g.x, g.z)) { g.mode = 'dig'; g.next = this.clock + 4; }
@@ -193,6 +195,7 @@ export class World {
       if (how === 'take' && (o.n ?? 0) >= 1) { const n = Math.floor(o.n!); o.n = 0; this.give(p, [make('charcoal', n, this.hour)]); this.changed(o); } return;
     }
     if (o.k === 'plot' && how !== 'break') return tend(this, p, o, how, m);
+    if (o.k === 'tale') return touch(this, p, o, how);
     if (o.k === 'mound') { const t = this.tool(p, 'dig'); return this.start(p, 'dig', t ? 5 : 16, () => { if (!this.objs.has(id)) return; this.remove(id); if (t) this.wearDown(p, t, 4); deed(this, p, 'dig'); this.emit(null, { e: 'dug', x: o.x, z: o.z, id: p.id }); this.give(p, this.roll('treasure')); }, true, `o${id}`); }
     if (o.k === 'shot') { this.remove(id); this.give(p, [make(o.v!, 1, this.hour)]); return; }
     if (o.k === 'signal' && how === 'light') { if (this.trader.here) return this.no(p, 'ferry'); if (o.due && this.hour < o.due) return this.no(p, 'burnt'); const t = this.tool(p, 'fire', 0); if (!t) return this.no(p, 'tool', 'fire'); if (!count(p.bag, 'resin')) return this.no(p, 'item', 'resin'); return this.start(p, 'light', 4, () => { if (!take(p.bag, 'resin', 1)) return; o.due = this.hour + 40; o.lit = true; o.fuel = 5; this.trader.next = Math.min(this.trader.next, this.hour + TRADER.signal); this.changed(o); this.emit(null, { e: 'smoke' }); }); }
@@ -297,7 +300,7 @@ export class World {
     this.clock += dt; const here = this.here(), awake = here.filter((p) => !p.down); this.rate = awake.length > 0 && awake.every((p) => p.asleep) ? BODY.sleepRate : 1;
     const h = (dt / SECONDS_PER_HOUR) * this.rate, w = this.sky, before = Math.floor(this.hour / 0.25); this.hour += h; for (const p of here) this.live(p, h, dt, w);
     const n = tideIndex(this.hour); if (w.kind === 'storm') this.stormed = true; if (n !== this.tide) { this.tide = n; this.wash(TIDE.washPerTide + (this.stormed ? TIDE.washAfterStorm : 0)); this.stormed = false; }
-    this.burn(h, w); if (Math.floor(this.hour / 0.25) !== before) this.slow(w); this.sinceSight += dt; if (this.sinceSight > 0.4) { this.sinceSight = 0; here.forEach((p) => this.sight(p)); } fate(this); ferry(this); checkSwaps(this); this.fly(dt); this.herd(dt, here); this.dogLives(dt, h, here); this.sinceSpawn += dt; if (this.sinceSpawn > SPAWN.everySecs) { this.sinceSpawn = 0; this.spawn(here); }
+    this.burn(h, w); if (Math.floor(this.hour / 0.25) !== before) this.slow(w); this.sinceSight += dt; if (this.sinceSight > 0.4) { this.sinceSight = 0; here.forEach((p) => this.sight(p)); } fate(this); ferry(this); voyage(this); checkSwaps(this); this.fly(dt); this.herd(dt, here); this.dogLives(dt, h, here); this.sinceSpawn += dt; if (this.sinceSpawn > SPAWN.everySecs) { this.sinceSpawn = 0; this.spawn(here); }
   }
   private live(p: Player, h: number, dt: number, w: Weather) {
     if (p.down) { p.down -= dt; if (p.down <= 0) this.lost(p); return; }
@@ -389,14 +392,14 @@ export class World {
     const p = this.players.get(id)!, r = (v: number) => Math.round(v * 100) / 100; return { hour: r(this.hour), rate: this.rate, day: this.day,
       me: { x: r(p.x), z: r(p.z), body: Object.fromEntries(Object.entries(p.body).map(([k, v]) => [k, r(v)])) as unknown as Body, wet: r(p.wet), wounds: p.wounds, bag: p.bag, wear: p.wear, sel: p.sel, asleep: p.asleep, down: r(p.down), over: p.over, open: p.open, feels: r(p.feels), roof: p.roof, fire: p.fire, region: p.region, seen: p.seen.length, busy: p.busy ? p.busy.what : '', breath: r(p.breath / breathMax(p)), buffs: Object.keys(p.buffs), skill: p.skill, deeds: p.deeds, luck: r(luck(p, this.diff)) },
       pl: [...this.players.values()].filter((q) => q.on && q.id !== id).map((q) => ({ id: q.id, name: q.name, x: r(q.x), z: r(q.z), ry: r(q.ry), pose: q.pose, busy: q.busy?.what ?? '', held: q.bag[q.sel]?.k ?? '', body: q.wear.body?.k ?? '', head: q.wear.head?.k ?? '', tint: q.tint, down: r(q.down), over: q.over, hp: Math.round(q.body.hp) })),
-      mobs: [...this.mobs.values()].filter((m) => dist(m, p) < 200).map((m) => [m.id, m.k, r(m.x), r(m.z), r(m.ry), m.mode, r(m.hp / m.max)] as const), dog: { x: r(this.dog.x), z: r(this.dog.z), ry: r(this.dog.ry), mode: this.dog.mode, friend: this.dog.friend, full: r(this.dog.full / DOG.full), stay: this.dog.stay }, trader: this.trader.here ? { x: r(this.trader.x), z: r(this.trader.z), ry: r(this.trader.ry) } : null };
+      mobs: [...this.mobs.values()].filter((m) => dist(m, p) < 200).map((m) => [m.id, m.k, r(m.x), r(m.z), r(m.ry), m.mode, r(m.hp / m.max)] as const), tale: this.tale, dog: { x: r(this.dog.x), z: r(this.dog.z), ry: r(this.dog.ry), mode: this.dog.mode, friend: this.dog.friend, full: r(this.dog.full / DOG.full), stay: this.dog.stay }, trader: this.trader.here ? { x: r(this.trader.x), z: r(this.trader.z), ry: r(this.trader.ry) } : null };
   }
   /** Everything a page needs when it enters. */
-  hello(id: string) { const p = this.players.get(id)!; return { id, seed: this.seed, diff: this.diff, hour: this.hour, tint: p.tint, known: p.seen, born: p.born, objs: [...this.objs.values()], gone: [...this.gone.keys()], seen: pack(this.seen), marks: this.marks }; }
-  save(): string { return JSON.stringify({ v: 1, seed: this.seed, diff: this.diff, hour: this.hour, tide: this.tide, stormed: this.stormed, dog: { ...this.dog, next: 0 }, nextEvent: this.nextEvent, lastEvent: this.lastEvent, shoal: this.shoal, lairs: this.lairs, trader: this.trader, nextId: this.nextId, players: [...this.players.values()].map((p) => ({ ...p, busy: null, on: false, open: null, asleep: false })), objs: [...this.objs.values()], gone: [...this.gone], seen: pack(this.seen), marks: this.marks }); }
+  hello(id: string) { const p = this.players.get(id)!; return { id, seed: this.seed, diff: this.diff, hour: this.hour, tint: p.tint, known: p.seen, born: p.born, objs: [...this.objs.values()], gone: [...this.gone.keys()], seen: pack(this.seen), marks: this.marks, tale: this.tale }; }
+  save(): string { return JSON.stringify({ v: 1, seed: this.seed, diff: this.diff, hour: this.hour, tide: this.tide, stormed: this.stormed, dog: { ...this.dog, next: 0 }, nextEvent: this.nextEvent, lastEvent: this.lastEvent, shoal: this.shoal, lairs: this.lairs, trader: this.trader, nextId: this.nextId, players: [...this.players.values()].map((p) => ({ ...p, busy: null, on: false, open: null, asleep: false })), objs: [...this.objs.values()], gone: [...this.gone], seen: pack(this.seen), marks: this.marks, tale: this.tale }); }
   static load(text: string, rand?: () => number): World {
-    const d = JSON.parse(text) as { v: number; seed: number; diff: string; hour: number; tide: number; stormed: boolean; dog: DogAt; nextId: number; players: Player[]; objs: Obj[]; gone: [string, number][]; seen: string; marks: Mark[]; nextEvent?: number; lastEvent?: string; shoal?: number; lairs?: Record<string, number>; trader?: Trader }; if (d.v !== 1) throw new Error(`unknown save version ${d.v}`);
-    const w = new World(d.seed, d.diff, rand); w.hour = d.hour; w.tide = d.tide; w.stormed = d.stormed; w.dog = d.dog; w.nextId = d.nextId; w.players = new Map(d.players.map((p) => [p.id, { ...p, wear: { ...p.wear, back: p.wear.back ?? null }, breath: 100, spent: 0, rolled: -9, buffs: p.buffs ?? {}, skill: p.skill ?? {}, deeds: p.deeds ?? {}, been: p.been ?? [], asks: '', nibble: 0 }])); w.nextEvent = d.nextEvent ?? d.hour + 6; w.lastEvent = d.lastEvent ?? ''; w.shoal = d.shoal ?? 0; w.lairs = d.lairs ?? {}; w.trader = d.trader ?? { ...noTrader(), next: d.hour + 12 }; w.objs = new Map(d.objs.map((o) => [o.id, o])); w.gone = new Map(d.gone); w.seen = unpack(d.seen); w.marks = d.marks; w.out = []; return w;
+    const d = JSON.parse(text) as { v: number; seed: number; diff: string; hour: number; tide: number; stormed: boolean; dog: DogAt; nextId: number; players: Player[]; objs: Obj[]; gone: [string, number][]; seen: string; marks: Mark[]; nextEvent?: number; lastEvent?: string; shoal?: number; lairs?: Record<string, number>; trader?: Trader; tale?: Tale }; if (d.v !== 1) throw new Error(`unknown save version ${d.v}`);
+    const w = new World(d.seed, d.diff, rand); w.hour = d.hour; w.tide = d.tide; w.stormed = d.stormed; w.dog = d.dog; w.nextId = d.nextId; w.players = new Map(d.players.map((p) => [p.id, { ...p, wear: { ...p.wear, back: p.wear.back ?? null }, breath: 100, spent: 0, rolled: -9, buffs: p.buffs ?? {}, skill: p.skill ?? {}, deeds: p.deeds ?? {}, been: p.been ?? [], asks: '', nibble: 0 }])); w.nextEvent = d.nextEvent ?? d.hour + 6; w.lastEvent = d.lastEvent ?? ''; w.shoal = d.shoal ?? 0; w.lairs = d.lairs ?? {}; w.trader = d.trader ?? { ...noTrader(), next: d.hour + 12 }; w.objs = new Map(d.objs.map((o) => [o.id, o])); w.gone = new Map(d.gone); w.seen = unpack(d.seen); w.marks = d.marks; w.tale = d.tale ?? newTale(); setOut(w); w.out = []; return w;
   }
 }
 /** Run lengths of the explored map, as text. */

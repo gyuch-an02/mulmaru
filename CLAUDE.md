@@ -8,7 +8,9 @@ Each agent owns a specific domain, enforcing separation of concerns and quality.
 - **Engine**: Web (Vite 8.3.8, TypeScript 7.0.2, three.js 0.186.1 with WebGPU and TSL)
 - **Language**: TypeScript
 - **Version Control**: Git with trunk-based development
-- **Build System**: Vite: `npm run dev` to play and host co-op, `npm run build` for `dist/`
+- **Build System**: Vite: `npm run dev` to play and host co-op, `npm run build` for `dist/`,
+  `npm run app` for the Windows app with the co-op server inside (`release/Mulmaru-win32-x64/Mulmaru.exe`,
+  checked by `node tests/integration/app.mjs`)
 - **Asset Pipeline**: people come from `tools/hero/` (Blender and MPFB, see its `make.sh`) as
   `assets/models/hero.glb`, animals from `tools/beasts/make.sh`; everything else is made in code. Record every file in `assets/provenance.yaml`
 
@@ -89,6 +91,9 @@ The user asked for these on 2026-12-27.
   body (MPFB). Terrain, trees, buildings and tools are fine in code.
 - Judge a body at close range and beside the concept picture before calling it good.
 - An effect that cannot be seen in the picture is not working: draw its value to check.
+- Keep the Windows app's file and folder names in plain English: a Korean exe name did not launch.
+- Never write days in native Korean words: 9일, 12일.
+- Light in front of the sky was painted over by the haze pass: check such effects against the sky too.
 - Time the first start with an empty browser profile: shaders built one after another cost
   14 seconds here. `Stage.ahead` builds them side by side.
 

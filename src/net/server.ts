@@ -8,8 +8,10 @@ import { WebSocketServer } from 'ws';
 import { World, type Command } from '../sim/sim.ts';
 import { Room, TICK_MS } from './room.ts';
 
-const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', CODE = /^[B-DF-HJ-NP-TV-XZ]{4}$/, SAVE_EVERY = 30_000, MAX_ROOMS = 20, MESSAGES_PER_SECOND = 80;
-export function attachCoop(http: Server, dir = 'saves'): void {
+const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', SAVE_EVERY = 30_000, MAX_ROOMS = 20, MESSAGES_PER_SECOND = 80;
+export const CODE = /^[B-DF-HJ-NP-TV-XZ]{4}$/;
+/** Hosts rooms on a web server. `has` knows a room that is open or saved; `stop` saves everything and lets everyone go. */
+export function attachCoop(http: Server, dir = 'saves'): { has(code: string): boolean; stop(): void } {
   const rooms = new Map<string, Room>(), file = (code: string) => join(dir, `${code}.json`), wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
   const save = (code: string, r: Room) => { try { mkdirSync(dir, { recursive: true }); writeFileSync(`${file(code)}.tmp`, r.world.save()); renameSync(`${file(code)}.tmp`, file(code)); } catch (e) { console.error(`[coop] could not save ${code}:`, e); } };
   const open = (code: string): Room | null => { const had = rooms.get(code); if (had) return had; if (!existsSync(file(code)) || rooms.size >= MAX_ROOMS) return null; try { const r = new Room(World.load(readFileSync(file(code), 'utf8'))); rooms.set(code, r); return r; } catch (e) { console.error(`[coop] could not load ${code}:`, e); return null; } };
@@ -30,5 +32,6 @@ export function attachCoop(http: Server, dir = 'saves'): void {
     ws.on('close', () => { const r = rooms.get(code); if (!r || !id) return; r.exit(id); if (!r.size) { save(code, r); rooms.delete(code); } });
   });
   let then = performance.now(); const beat = setInterval(() => { const now = performance.now(), dt = (now - then) / 1000; then = now; for (const [code, r] of rooms) try { r.tick(dt); } catch (e) { console.error(`[coop] ${code} failed to tick:`, e); } }, TICK_MS), keep = setInterval(() => { for (const [code, r] of rooms) save(code, r); }, SAVE_EVERY);
-  http.on('close', () => { clearInterval(beat); clearInterval(keep); for (const [code, r] of rooms) save(code, r); wss.close(); });
+  const stop = () => { clearInterval(beat); clearInterval(keep); for (const [code, r] of rooms) save(code, r); for (const ws of wss.clients) ws.terminate(); wss.close(); }; http.on('close', stop);
+  return { has: (code) => CODE.test(code) && (rooms.has(code) || existsSync(file(code))), stop };
 }
