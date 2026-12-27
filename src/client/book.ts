@@ -64,6 +64,8 @@ function closeUp(l: Leaf, s: Stack | null | undefined, src: 'bag' | 'wear'): str
     <div class="facts">${s.d !== undefined || left !== null ? `<span>상태 ${pct(w)}</span>` : ''}<span>무게 ${(it.kg * s.n).toFixed(1)}kg</span>${s.n > 1 ? `<span>${s.n}개</span>` : ''}</div>${chips(effects(it))}${into.length ? `<div class="into"><em>쓰임</em>${into.map((k) => `<span data-name="${(ITEMS[k] ?? BUILDS[k])!.name}">${thing(k)}</span>`).join('')}</div>` : ''}
     <div class="acts">${use ? `<button data-act="use">${use}</button>` : ''}${fix && s.d !== undefined && s.d < 0.95 && src === 'bag' ? `<button data-act="fix" class="${count(l.v.me.bag, fix) ? '' : 'cold'}" data-name="${ITEMS[fix]!.name} 1개 사용">고치기${thing(fix)}</button>` : ''}${bits && src === 'bag' ? `<button data-act="tear" data-name="${ITEMS[bits[0]]!.name} ${bits[1]}개 획득, 이 물건은 사라짐">분해하기${thing(bits[0])}</button>${s.n > 1 ? `<button data-act="tearall" data-name="${ITEMS[bits[0]]!.name} ${bits[1] * s.n}개 획득">모두 분해하기</button>` : ''}` : ''}${src === 'bag' ? `<button data-act="drop">내려놓기</button>` : ''}</div></div>`;
 }
+/** How part of a stack is taken. */
+export const HOLD = '우클릭 1개, Shift 우클릭 10개 쥐기';
 const doll = (l: Leaf) => `<div class="doll">${l.doll ? `<img src="${l.doll}" alt="" draggable="false">` : ''}</div>`;
 const life = (l: Leaf) => { const v = l.v.me.body.hp / 100; return `<div class="hpbar ${v < 0.25 ? 'low' : ''}" data-tip="hp">${brushed('help')}${bar(v)}<b>${pct(v)}</b></div>`; };
 
@@ -103,7 +105,7 @@ function wearPage(l: Leaf): string {
 function bagPage(l: Leaf): string {
   const m = l.v.me, all = m.bag.map((s, i) => [s, i] as const), list = l.cat === 'all' ? all : all.filter(([s]) => s && isIn(s.k, l.cat)), kg = weight(list.map(([s]) => s)), reek = scent(m.bag);
   return `<nav class="cats">${CATS.map(([k, ic, name]) => `<button data-cat="${k}" class="${k === l.cat ? 'on' : ''}" data-name="${name}">${brushed(ic)}</button>`).join('')}</nav>
-    <section class="pack"><h4>${CATS.find(([k]) => k === l.cat)![2]}<span>${kg.toFixed(1)}kg</span></h4><div class="cells">${list.map(([s, i]) => cell(l, s, i, l.spot.src === 'bag' && l.spot.i === i)).join('')}${l.cat === 'all' ? '' : '<div class="cell void"></div>'.repeat(Math.max(0, 36 - list.length))}</div><div class="foot"><button data-sort>정리하기</button>${reek > 0.15 ? `<span class="${reek > 0.6 ? 'bad' : ''}" data-name="날고기와 생가죽 냄새가 먼 맹수를 부름">${icon('meat')}냄새 ${pct(reek)}</span>` : ''}</div></section>${closeUp(l, m.bag[l.spot.i], 'bag')}`;
+    <section class="pack"><h4>${CATS.find(([k]) => k === l.cat)![2]}<span>${kg.toFixed(1)}kg</span></h4><div class="cells">${list.map(([s, i]) => cell(l, s, i, l.spot.src === 'bag' && l.spot.i === i)).join('')}${l.cat === 'all' ? '' : '<div class="cell void"></div>'.repeat(Math.max(0, 36 - list.length))}</div><div class="foot"><button data-sort>정리하기</button><span class="how">${HOLD}</span>${reek > 0.15 ? `<span class="${reek > 0.6 ? 'bad' : ''}" data-name="날고기와 생가죽 냄새가 먼 맹수를 부름">${icon('meat')}냄새 ${pct(reek)}</span>` : ''}</div></section>${closeUp(l, m.bag[l.spot.i], 'bag')}`;
 }
 function makePage(l: Leaf): string {
   const list = makings(l), x = list.find((q) => q.key === l.pick), m = l.v.me, it = x && (l.page === 'build' ? BUILDS[x.k]! : ITEMS[x.k]!), fails = x?.r ? spoils(m, x.r, l.diff) : 0, line = (ok: boolean, ic: string, text: string) => `<div class="req ${ok ? '' : 'short'}">${thing(ic)}<span>${text}</span></div>`;
