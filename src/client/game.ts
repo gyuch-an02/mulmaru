@@ -19,6 +19,7 @@ import { G, THREE, vec } from './gfx/shape.ts';
 import { figure } from './gfx/figure.ts';
 import { SIGHTS, ZOOM, type Stage } from './gfx/stage.ts';
 import { Things } from './gfx/things.ts';
+import type { LevelId } from './quality.ts';
 import { Chart, type Dot, type Quest } from './map.ts';
 import { Ui, type Act, type View } from './ui.ts';
 import { keepTotals, totals } from './who.ts';
@@ -38,7 +39,7 @@ export class Scene {
 /** The subject ending a Korean word takes. */
 const ga = (w: string) => ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? '이' : '가');
 const MOVE_MS = 100, DIGIT = /^Digit([1-9])$/, HELD = new Set(['axe', 'pick']);
-export interface Settings { vol: number; low: boolean }
+export interface Settings { vol: number; level: LevelId; /** the 3D picture shrinks by itself while the graphics card cannot keep up */ auto: boolean }
 /** Sitting down to a fire: seconds of standing still, and how close it must be. */
 /** Charging a blow or a bow: seconds to full, and how fast one walks meanwhile. */
 const DRAW = { blow: 0.65, bow: 0.95, gun: 1.5, tap: 0.18, slow: 0.45 };
