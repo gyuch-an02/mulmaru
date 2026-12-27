@@ -13,7 +13,7 @@
 - path: assets/models/hero.glb
   origin: cc0
   tool: "tools/hero/make.sh (Blender 4.5.10, MPFB 2.0.18); beard, wear, pack, hats and pose are ours"
-  source: {vendor: "MakeHuman community", product: "MakeHuman system assets, shoes01 (culturalibre_hero_boots_2)", url: "https://static.makehumancommunity.org/assets/assetpacks.html"}
+  source: {vendor: "MakeHuman community", product: "MakeHuman system assets (bodies, faces, ten hairs, brows, skins), shoes01 (culturalibre_hero_boots_2), bodyparts05 (rehmanpolanski_beard_viking, rehmanpolanski_moustache_viking, culturalibre_faun_beard)", url: "https://static.makehumancommunity.org/assets/assetpacks.html"}
   licence: {id: CC0-1.0}
   date: 2026-12-27
   ships: true

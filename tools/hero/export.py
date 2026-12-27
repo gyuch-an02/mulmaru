@@ -134,9 +134,47 @@ def share(n):
     for a,b in (('upperarm','arm'),('lowerarm','fore'),('thigh','leg'),('calf','shin'),('foot','foot'),('ball','foot')):
         if n.startswith(a): return {b+s:1}
     return {'hand'+s:1}
+LIM={'skin':.62,'hair':1}; HAIRS=[o.name for o in O if o.name.startswith(('hair_','beard_'))]; SH=np.load(OUT+'/shapes.npz'); SHAPES=[k[2:] for k in SH.files if k.startswith('d_')]; kept={}
+from mathutils.kdtree import KDTree
+def tree(pts):
+    t=KDTree(len(pts)); [t.insert(p,i) for i,p in enumerate(pts)]; t.balance(); return t
+IB=SH['body']; IE=SH['eyes']; TB,TE=tree(SH['base'][IB]),tree(SH['base'][IE])
+def near(pts,t,k):   # which points move this one and how much each: a flat fit through the neighbours, so nothing sinks or swells on the way
+    pts=np.asarray(pts,float); I=np.zeros((len(pts),k),int); V=np.zeros((len(pts),k,3)); d2=np.zeros((len(pts),k))
+    for i,p in enumerate(pts):
+        for j,(c,q,d) in enumerate(t.find_n(p,k)): I[i,j]=q; V[i,j]=c; d2[i,j]=d*d
+    V-=pts[:,None]; h=d2.mean(1)[:,None]+1e-9; w=1/(d2/h+.02); A=np.concatenate([np.ones((len(pts),k,1)),V/np.sqrt(h)[...,None]],-1); M=np.einsum('nki,nk,nkj->nij',A,w,A); M[:,[1,2,3],[1,2,3]]+=.03*w.sum(1)[:,None]
+    return I,np.einsum('nj,nkj,nk->nk',np.linalg.solve(M,np.broadcast_to(np.array([1.,0,0,0])[None,:,None],(len(pts),4,1)))[...,0],A,w)
+get=lambda me:np.array([v.co[:] for v in me.vertices])
+JN=[str(x) for x in SH['names']]
+# The pose of a body whose joints lie elsewhere: every bone turns as it does on the first body, but about its own joint, so fingers and elbows bend where they should.
+ORD=[b for b in rig.data.bones]; ORD.sort(key=lambda b:len(b.parent_recursive)); H0={b.name:np.array(b.head_local[:]) for b in ORD}; M0={b.name:np.array(PB[b.name].matrix@b.matrix_local.inverted()) for b in ORD}
+def posed(sh=None):
+    out={}
+    for b in ORD:
+        n=b.name; A=M0[n][:3,:3]; h0=H0[n]; h=h0+(SH['j_'+sh][JN.index(n)] if sh and 'j_'+sh in SH.files else 0); u=b.parent; at=M0[n][:3,:3]@h0+M0[n][:3,3]
+        if u: U0=M0[u.name]; Au,tu=out[u.name]; at=at-(U0[:3,:3]@h0+U0[:3,3])+Au@h+tu
+        else: at=at+(h-h0)
+        out[n]=(A,at-A@h)
+    return out
+POSES={sh:posed(sh) for sh in [None,*SHAPES]}; RI=np.array(rig.matrix_world)
+def bend(o,pts,pose):   # what the armature does to these points
+    acc=np.zeros_like(pts); tot=np.zeros(len(pts)); use={g.index:g.name for g in o.vertex_groups if g.name in H0}; gi={}
+    for v in o.data.vertices:
+        for g in v.groups:
+            if g.group in use and g.weight>0: gi.setdefault(use[g.group],([],[])); gi[use[g.group]][0].append(v.index); gi[use[g.group]][1].append(g.weight)
+    for n,(ix,w) in gi.items(): A,t=pose[n]; w=np.array(w); acc[ix]+=(pts[ix]@A.T+t)*w[:,None]; tot[ix]+=w
+    return np.where(tot[:,None]>1e-6,acc/np.maximum(tot,1e-6)[:,None],pts)
+def moved(n,sh): h=SH['j_'+sh][JN.index(n)]+H0[n]; A,t=POSES[sh][n]; B,u=POSES[None][n]; return Vector((A@h+t)-(B@H0[n]+u))*K
+JM={}
+for sh in [k[2:] for k in SH.files if k.startswith('j_')]:
+    M=lambda n:moved(n,sh); h_=(M('thigh_l')+M('thigh_r'))/2; g={'hips':h_,'chest':M('spine_02'),'head':M('neck_01').lerp(M('head'),.45)}
+    for s_,x_ in (('L','l'),('R','r')): g.update({'arm'+s_:M('upperarm_'+x_),'fore'+s_:M('lowerarm_'+x_),'hand'+s_:M('hand_'+x_),'leg'+s_:M('thigh_'+x_),'shin'+s_:M('calf_'+x_),'foot'+s_:M('foot_'+x_)})
+    JM[sh]={k:[round(c,4) for c in (v.x,v.z,-v.y)] for k,v in g.items()}
+for o in O:   # a body still made of sliders would not hear of its points being moved: settle it first
+    if o.type=='MESH' and o.data.shape_keys: k_=o.shape_key_add(name='mix',from_mix=True); c_=np.array([v.co[:] for v in k_.data],np.float32); o.shape_key_clear(); o.data.vertices.foreach_set('co',c_.ravel()); o.data.update()
 names={b.name for b in R}; dep=bpy.context.evaluated_depsgraph_get(); made=[]
-LIM={'skin':.62,'hair':1}
-for n in ('skin','eyes','brows','lashes','hair','top','legs','boots','pack','straps','straps_c','locks','coat','inner','wool_hat','fur_hat','palm_hat','collar'):
+for n in ('skin','eyes','brows','lashes','hair','top','legs','boots','pack','straps','straps_c','locks','coat','inner',*HAIRS,'brows_f','skin_f','wool_hat','fur_hat','palm_hat','collar'):
     o=O[n]; me=bpy.data.meshes.new_from_object(o.evaluated_get(dep),preserve_all_data_layers=True,depsgraph=dep); q=O.new('g_'+n,me); col.objects.link(q); W=[{} for _ in me.vertices]
     for v in me.vertices:
         for g in v.groups:
@@ -149,19 +187,82 @@ for n in ('skin','eyes','brows','lashes','hair','top','legs','boots','pack','str
         for b,k in sorted(w.items(),key=lambda t:-t[1])[:4]: vg[b].add([i],k/t,'REPLACE')
         if not w: vg['head' if me.vertices[i].co.z>1.5 else 'chest'].add([i],1,'REPLACE')
     me.transform(Matrix.Scale(K,4)@Matrix.Translation(off)); made.append(q)
+    # Every shape of the body moves this piece too: the rest pose is moved, posed again, and the difference kept.
+    raw=get(o.data); own=n=='skin'; base_=get(me); D={}; flat=bend(o,raw,POSES[None]); live=base_/K-np.array(off); tr_=tree(flat); hit=[tr_.find(p) for p in live]; at_=np.array([h[1] for h in hit]); far_=max(h[2] for h in hit); print('GRIP fit',n,round(far_*1000,2),'mm'); assert far_<.004,(n,far_)
+    if own: pass
+    elif n=='eyes': I_,W_=near(raw,TE,6); src_=IE
+    else: I_,W_=near(raw,TB,24 if n.startswith(('hair','beard','locks','pack','straps','collar')) or n.endswith('_hat') else 10); src_=IB
+    for sh in ([] if n=='skin_f' else SHAPES):
+        dl=SH['d_'+sh]; mv=dl if own else (dl[src_][I_]*W_[...,None]).sum(1)
+        if abs(mv).max()<2e-4: continue
+        D[sh]=(bend(o,raw+mv,POSES[sh])-flat)[at_]*K
+    full=base_
     if n in LIM and LIM[n]<1: m=q.modifiers.new('d','DECIMATE'); m.ratio=LIM[n]; bpy.context.view_layer.objects.active=q; bpy.ops.object.modifier_apply(modifier='d')
+    cut=get(me:=q.data)
+    if len(cut)!=len(full): I_,W_=near(cut,tree(full),3); D={k:(v[I_]*W_[...,None]).sum(1) for k,v in D.items()}
+    kept[n]=(q,cut,D)
 for o in list(O):
     if o not in made: O.remove(o)
+# skin that always lies under cloth is drawn in a little, so no body pushes through its shirt
+from mathutils.bvhtree import BVHTree as BV_
+q,cut,D=kept['skin']; q.data.calc_loop_triangles(); wraps=[BV_.FromPolygons([Vector(c) for c in kept[n][1]],[p.vertices[:] for p in kept[n][0].data.polygons]) for n in ('top','legs','boots')]; nv=np.array([v.normal[:] for v in q.data.vertices])
+hid=np.array([any(b.ray_cast(Vector(c-n_*.004),Vector(n_),.07)[0] is not None for b in wraps) for c,n_ in zip(cut,nv)],float); link=np.array([e.vertices[:] for e in q.data.edges])
+for _ in range(2): m_=hid.copy(); np.minimum.at(m_,link[:,0],hid[link[:,1]]); np.minimum.at(m_,link[:,1],hid[link[:,0]]); hid=m_
+cut-=nv*(hid*.012)[:,None]; q.data.vertices.foreach_set('co',cut.astype(np.float32).ravel()); print('GRIP hidden skin',int(hid.sum()),len(hid))
+for n_ in ('brows','brows_f'): q,cut,D=kept[n_]; cut[:,1]-=.0012; q.data.vertices.foreach_set('co',cut.astype(np.float32).ravel())
+for q,cut,D in kept.values():
+    if D: q.shape_key_add(name='Basis',from_mix=False)
+    for k,v in D.items(): b_=q.shape_key_add(name=k,from_mix=False); b_.data.foreach_set('co',(cut+v).astype(np.float32).ravel()); b_.value=0
 arm=bpy.data.armatures.new('game'); ao=O.new('game',arm); col.objects.link(ao); bpy.context.view_layer.objects.active=ao; bpy.ops.object.mode_set(mode='EDIT')
 for n,(p,u) in G.items():
     b=arm.edit_bones.new(n); b.head=p; b.tail=p+Vector((0,0,.05)); b.roll=0
     if u: b.parent=arm.edit_bones[u]
 bpy.ops.object.mode_set(mode='OBJECT')
+ao['joints']=json.dumps(JM)
 tri=0
 for q in made: q.name=q.name[2:]; q.data.name=q.name; q.parent=ao; m=q.modifiers.new('Armature','ARMATURE'); m.object=ao; q.data.calc_loop_triangles(); tri+=len(q.data.loop_triangles); print(q.name,len(q.data.loop_triangles))
 print('TRIS',tri); print('JOINTS',{k:[round(c,3) for c in (v[0].x,v[0].z,-v[0].y)] for k,v in G.items()})
 bpy.ops.wm.save_as_mainfile(filepath=OUT+'/game.blend')
-bpy.ops.export_scene.gltf(filepath=GLB,export_format='GLB',export_image_format='WEBP',export_image_quality=82,export_animations=False,export_tangents=False,export_yup=True,export_apply=False,export_skins=True,export_morph=False)
+bpy.ops.export_scene.gltf(filepath=GLB,export_format='GLB',export_image_format='WEBP',export_image_quality=82,export_animations=False,export_tangents=False,export_yup=True,export_apply=False,export_skins=True,export_morph=True,export_morph_normal=False,export_extras=True)
+# ---------- the shapes take 12 bytes a point as glTF writes them: keep them as whole numbers, only where they move something
+import struct
+raw=open(GLB,'rb').read(); n_=struct.unpack('<I',raw[12:16])[0]; j=json.loads(raw[20:20+n_]); bin_=raw[28+n_:]; A_,V_=j['accessors'],j['bufferViews']
+def view(i,off,cnt,ty): v=V_[i]; return np.frombuffer(bin_,ty,cnt,v.get('byteOffset',0)+off)
+def read(i):
+    a=A_[i]; d=view(a['bufferView'],a.get('byteOffset',0),a['count']*3,'<f4').reshape(-1,3).copy() if 'bufferView' in a else np.zeros((a['count'],3),np.float32)
+    if 'sparse' in a: q=a['sparse']; ix=view(q['indices']['bufferView'],q['indices'].get('byteOffset',0),q['count'],{5121:'<u1',5123:'<u2',5125:'<u4'}[q['indices']['componentType']]); d[ix]=view(q['values']['bufferView'],q['values'].get('byteOffset',0),q['count']*3,'<f4').reshape(-1,3)
+    return d
+gone=set(); pack_=bytearray(); assert any(m['name']=='skin' and m['primitives'][0].get('targets') for m in j['meshes']),'the skin has no shapes'
+for m in j['meshes']:
+    names_=m.get('extras',{}).get('targetNames',[]); m.pop('weights',None); m.pop('extras',None)
+    for p in m['primitives']:
+        rows=[]; fine=m['name'].startswith(('skin','eyes','brows','lashes'))
+        for k,t in zip(names_,p.pop('targets',[])):
+            d=read(t['POSITION']); gone.add(t['POSITION']); on=np.nonzero(abs(d).max(1)>(5e-5 if fine else 6e-4))[0]
+            if not len(on): assert not (m['name']=='skin' and k=='female'); continue
+            top=float(abs(d).max()); lim=32767 if fine else 127
+            while len(pack_)%2: pack_.append(0)
+            at=len(pack_); pack_+=on.astype('<u2').tobytes()+np.round(d[on]/top*lim).astype('<i2' if fine else 'i1').tobytes(); rows.append([k,top/lim,at,len(on),2 if fine else 1])
+        if rows: p['extras']={'shapes':rows}
+used={A_[i].get('bufferView') for i in range(len(A_)) if i not in gone}|{i['bufferView'] for i in j['images']}; used.discard(None); keep=sorted(used); new=bytearray(); re_={}
+for i in keep:
+    v=V_[i]; o_=v.get('byteOffset',0)
+    while len(new)%4: new.append(0)
+    re_[i]=len(re_); v['byteOffset'],o2=len(new),o_; new+=bin_[o2:o2+v['byteLength']]
+while len(new)%4: new.append(0)
+j['bufferViews']=[V_[i] for i in keep]+[{'buffer':0,'byteOffset':len(new),'byteLength':len(pack_)}]; new+=pack_
+while len(new)%4: new.append(0)
+ra={}; na=[]
+for i,a in enumerate(A_):
+    if i in gone: continue
+    ra[i]=len(na); a.pop('sparse',None); a['bufferView']=re_[a['bufferView']]; na.append(a)
+for m in j['meshes']:
+    for p in m['primitives']: p['attributes']={k:ra[v] for k,v in p['attributes'].items()}; p['indices']=ra[p['indices']]
+for k in j.get('skins',[]): k['inverseBindMatrices']=ra[k['inverseBindMatrices']]
+for i in j['images']: i['bufferView']=re_[i['bufferView']]
+j['accessors']=na; j['scenes'][0]['extras']={'joints':JM,'shapes':len(keep)}; j['buffers'][0]['byteLength']=len(new)
+for x in j['nodes']: x.pop('extras',None); x.pop('weights',None)
+js=json.dumps(j,separators=(',',':'),ensure_ascii=False).encode(); js+=b' '*(-len(js)%4); open(GLB,'wb').write(struct.pack('<4sII',b'glTF',2,28+len(js)+len(new))+struct.pack('<I4s',len(js),b'JSON')+js+struct.pack('<I4s',len(new),b'BIN\0')+new); print('GRIP size',len(new),'shapes',len(pack_))
 from look import setup; s,co,c=setup()
 def shot(n,az,z,d,lens):
     c.lens=lens; a=math.radians(az); p=Vector((math.sin(a)*d,-math.cos(a)*d,z+.05*d)); co.location=p; co.rotation_euler=(Vector((0,0,z))-p).to_track_quat('-Z','Y').to_euler(); s.render.filepath=f'{OUT}/{n}.png'; bpy.ops.render.render(write_still=True)

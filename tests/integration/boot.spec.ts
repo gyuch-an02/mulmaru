@@ -8,7 +8,7 @@ test('@boot the title appears and a new game answers the keys', async ({ page })
   await page.setViewportSize({ width: 480, height: 270 }); await page.goto(`${pathToFileURL(resolve('dist-single/index.html'))}?seed=7&manual=1`);
   await page.waitForFunction(() => window.game?.scene === 'title', undefined, { timeout: 200_000 });
   await page.evaluate(() => window.game!.step(3, false));
-  await page.click('[data-to=new]'); await page.click('[data-diff=normal]'); await page.waitForFunction(() => window.game?.scene === 'play' && !!window.game.state);
+  await page.click('[data-to=new]'); await page.click('[data-diff=normal]'); await page.click('[data-next]'); await page.click('[data-start]'); await page.waitForFunction(() => window.game?.scene === 'play' && !!window.game.state);
   const walked = await page.evaluate(() => { const g = window.game!, at = () => g.state as { x: number; z: number }; g.step(20, false); const a = { ...at() }; g.hold('KeyS', true); g.step(40, false); g.hold('KeyS', false); return Math.hypot(at().x - a.x, at().z - a.z); });
   expect(walked).toBeGreaterThan(0.5); expect(errors).toEqual([]);
 });

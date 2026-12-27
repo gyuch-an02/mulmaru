@@ -42,6 +42,9 @@ export class Sound {
       case 'page': this.hiss(t, 0.2, 'bandpass', 1900, 0.08, 4200, 0.6); break;
       case 'swing': this.hiss(t, 0.19, 'bandpass', 700, 0.13 * v, 2100, 1.4); break;
       case 'bow': this.tone(t, 0.16, 240, 0.15 * v, 130, 'triangle'); this.hiss(t, 0.22, 'highpass', 2600, 0.07 * v); break;
+      case 'shot': this.hiss(t, 0.09, 'highpass', 1200, 0.6 * v); this.hiss(t, 0.5, 'lowpass', 2600, 0.75 * v, 160); this.tone(t, 0.3, 120, 0.6 * v, 34, 'triangle', 0.6); for (const d of [0.32, 0.7]) this.hiss(t + d, 0.9, 'lowpass', 700, 0.16 * v, 90); break;
+      case 'reload': for (const [d, f] of [[0, 1500], [0.13, 900], [1.1, 1900], [1.7, 1100]] as const) { this.hiss(t + d, 0.05, 'bandpass', f * r, 0.2 * v, f * 0.6, 2.5); this.tone(t + d, 0.04, f / 5, 0.07 * v, f / 8, 'triangle'); } break;
+      case 'jam': this.hiss(t, 0.04, 'bandpass', 2400, 0.25, 1600, 3); this.tone(t, 0.05, 420, 0.1, 260, 'triangle'); break;
       case 'struck': this.tone(t, 0.12, 130, 0.3 * v, 60, 'triangle'); this.hiss(t, 0.08, 'lowpass', 900, 0.2 * v); break;
       case 'crit': this.tone(t, 0.2, 95, 0.5 * v, 38, 'triangle'); this.hiss(t, 0.12, 'bandpass', 1600, 0.35 * v, 500, 1.2); break;
       case 'bell': [659, 880].forEach((f, i) => this.pluck(t + i * 0.16, f, 0.07)); break;

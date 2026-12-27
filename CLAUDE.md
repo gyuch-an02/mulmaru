@@ -93,7 +93,10 @@ The user asked for these on 2026-12-27.
 - An effect that cannot be seen in the picture is not working: draw its value to check.
 - Keep the Windows app's file and folder names in plain English: a Korean exe name did not launch.
 - Never write days in native Korean words: 9일, 12일.
-- Text the player reads is in 해요체. "~했다, ~한다" sounds like an AI (the keeper's letters stay in "~습니다").
+- Text the player reads is short noun phrases ("탄 걸림. 수리하면 덜 걸림"): both "~했다" and "~해요" were
+  turned down. The keeper's letters stay in "~습니다". Settle a tone with samples before writing it.
+- Shapes of a body: check that the skin, the clothes and the hair all move, and pose each body about its own joints.
+  Look at every slider end, both sexes, from behind and in motion before calling a person done.
 - Smoothing that lags behind flattens fast motion: a gallop needs none.
 - An integration test waits for the thing itself, never a fixed time: another game on the graphics card makes this one ten times slower.
 - Light in front of the sky was painted over by the haze pass: check such effects against the sky too.

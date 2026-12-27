@@ -14,7 +14,7 @@ const go = (id) => js(`w.mobs.clear();const o=[...w.objs.values()].find(q=>q.k==
 const visit = (id) => [go(id), 'wait:1300', 'tap:KeyE', 'wait:2600', state(id), 'tap:Space'];
 
 const steps = [
-  shown('[data-to=new]'), click('[data-to=new]'), 'wait:200', click('[data-diff=normal]'), 'wait:2000', js(`return 'opening: '+!!game.game.film`), 'tap:Space', ready,
+  shown('[data-to=new]'), click('[data-to=new]'), 'wait:200', click('[data-diff=normal]'), 'wait:200', click('[data-next]'), 'wait:200', click('[data-start]'), 'wait:2000', js(`return 'opening: '+!!game.game.film`), 'tap:Space', ready,
   'tap:KeyM', 'wait:900', 'shot:story-map-first', 'tap:KeyM',
   js(`p.bag[p.bag.findIndex(q=>!q)]={k:'meat_c',n:2,t:999};w.hour=17.6;p.x=w.dog.x+1.1;p.z=w.dog.z+.6;return 0`), 'wait:1300', 'tap:KeyE', 'wait:3000', 'shot:story-dog', state('dog'), 'hold:KeyS:300',
   ...visit('fisher'), ...visit('hunter'), ...visit('mine'), 'shot:story-lens', ...visit('hut'), ...visit('bones'),

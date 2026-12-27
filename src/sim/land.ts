@@ -1,6 +1,6 @@
 // The island: height, regions, lakes, ruins and everything that grows. A pure function of the seed, so the
 // server and every player build the same land and only changes to it travel over the network.
-import { LAY, LEDGES, MAX_WOODS, PROPS, PROP_TRIES, REGIONS, RIVERS } from './data.ts';
+import { LANDING, LAY, LEDGES, MAX_WOODS, PROPS, PROP_TRIES, REGIONS, RELIEF, RIVERS, STANDS, type Stand } from './data.ts';
 import { clamp, hash, lerp, noise2, rng, step } from './rng.ts';
 
 export const SIZE = 2048, CHUNK = 64, HALF = SIZE / 2;
@@ -35,7 +35,17 @@ export class Land {
     this.seed = seed; this.lay = lay;
     this.nz = noise2(hash(seed, 1)); this.warp = noise2(hash(seed, 2));
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const [y, r] = this.raw(i * CELL - HALF, j * CELL - HALF); this.h[j * N + i] = y; this.region[j * N + i] = r; }
-    this.addLakes(); this.addPlaces(); if (lay > 1) this.addRivers(); this.findShore();
+    this.addLakes(); this.addPlaces(); if (lay > 1) this.addRivers(); if (lay > 2) this.openPits(); this.findShore();
+  }
+  /** Lowers the rim of every hollow that can be fallen into but not climbed out of. */
+  private openPits() {
+    const y = new Float32Array(N * N), deep = new Uint8Array(N * N), home = this.cell(this.start.x, this.start.z), can = (a: number, b: number) => y[a]! > -3 && y[b]! > -3 && (deep[a]! > 0 || (y[b]! - y[a]!) / CELL < 1);
+    const flood = (ok: (a: number, b: number) => boolean) => { const seen = new Uint8Array(N * N), todo = [home]; seen[home] = 1; while (todo.length) { const k = todo.pop()!; for (const d of [1, -1, N, -N]) { const q = k + d; if (q < 0 || q >= N * N || seen[q] || !ok(k, q)) continue; seen[q] = 1; todo.push(q); } } return seen; };
+    for (let n = 0; n < 12; n++) {
+      for (let k = 0; k < N * N; k++) { const x = (k % N) * CELL - HALF, z = Math.floor(k / N) * CELL - HALF; y[k] = this.at(x, z); deep[k] = y[k]! < -1 ? 1 : 0; } for (const l of this.lakes) if (!l.ice) this.each(l.x, l.z, l.r, (k) => { if (l.y - y[k]! > 1) deep[k] = 1; });
+      const to = flood(can), back = flood((a, b) => can(b, a)), rim = new Set<number>(); for (let k = N * 4; k < N * (N - 4); k++) if (to[k] && !back[k]) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) rim.add(k + j * N + i); if (!rim.size) return;
+      const next = [...rim].map((k) => [k, (this.h[k - 1]! + this.h[k + 1]! + this.h[k - N]! + this.h[k + N]! + this.h[k]!) / 5] as const); for (const [k, v] of next) this.h[k] = v;
+    }
   }
 
   // Weight of each region at a point: distance to its centres with ragged borders.
@@ -53,9 +63,17 @@ export class Land {
     const hills = nz.fbm(x * 0.008, z * 0.008, 5), fine = nz.fbm(x * 0.03, z * 0.03, 3), inn = step(0, 90, into);
     y += inn * (coast * (hills * 9 + 3) + palm * (hills * 6 + 1) + forest * (hills * 26 + 11) + ice * (hills * 9 + 3)) + step(0, 40, into) * fine * lerp(3.4, 1, marsh);
     y += step(0, 160, into) * (ridge * (Math.max(0, nz.ridge(x * 0.0065, z * 0.0065, 5)) * 58 + 4) + summit * (Math.max(0, nz.ridge(x * 0.0055 + 7, z * 0.0055, 5)) * 105 + 26));
+    if (this.lay > 2 && into > 0) {
+      // Hills stand apart with level valley floors between them, spurs run off them, and in places the shore breaks off as a bluff.
+      let big = 0, spur = 0, bluff = 0; REGIONS.forEach((g, i) => { big += RELIEF.hills[g.id]! * w[i]!; spur += RELIEF.spurs[g.id]! * w[i]!; bluff += RELIEF.bluff[g.id]! * w[i]!; });
+      let calm = 1; for (const [a, b, q] of RELIEF.calm) calm = Math.min(calm, step(q * 0.75, q * 1.7, Math.hypot(x - a, z - b))); for (const [a, b, q] of FIELDS) calm = Math.min(calm, lerp(RELIEF.field, 1, step(q * 0.65, q * 1.3, Math.hypot(x - a, z - b))));
+      const swell = nz.fbm(x * 0.0052 + 330, z * 0.0052, 3), up = step(-0.12, 0.42, swell); let more = step(0, 70, into) * (up * big + clamp(nz.ridge(x * 0.0085 + 90, z * 0.0085, 3) - 0.25) * spur * (0.35 + up)) + step(0, 9, into) * step(0.08, 0.3, nz.fbm(x * 0.0062 + 710, z * 0.0062, 2)) * bluff;
+      for (const [a, b, q, high, hollow] of RELIEF.peaks) { const d = Math.hypot(x - a, z - b) * (1 + swell * 0.5) / q; if (d < 1) more = Math.max(more, step(0, 30, into) * (step(1, 0.12, d) * high - step(0.3, 0.1, d) * hollow)); }
+      y += more * calm;
+    }
     if (this.lay > 1 && into > 30) {
       // Ledges come and go along a hillside, so there is always a way around them.
-      const cut = REGIONS.reduce((t, g, i) => t + (LEDGES.share[g.id] ?? 0) * w[i]!, 0) * step(0.02, 0.2, nz.fbm(x * 0.009 + 210, z * 0.009, 3)) * step(30, 60, into);
+      const cut = REGIONS.reduce((t, g, i) => t + (LEDGES.share[g.id] ?? 0) * w[i]!, 0) * step(0.02, 0.2, nz.fbm(x * 0.009 + 210, z * 0.009, 3)) * step(30, 60, into) * (this.lay > 2 ? RELIEF.ledges : 1);
       if (cut > 0.01) { const q = (y + fine * 1.5) / LEDGES.high, f = Math.floor(q); y = lerp(y, (f + step(0.5 - LEDGES.riser, 0.5 + LEDGES.riser, q - f) * 0.86 + (q - f) * 0.14) * LEDGES.high, cut * 0.85); }
     }
     if (marsh > 0.02) { const c = Math.abs(nz.fbm(x * 0.012 + 60, z * 0.012, 3)), low = 1.1 + fine * 0.9 - step(0.085, 0.015, c) * 2.2; y = lerp(y, low, marsh * step(4, 30, s)); }
@@ -80,8 +98,8 @@ export class Land {
   /** Walks outward from the middle until the ground is `h` high. */
   private toShore(angle: number, h: number) { let r = 1010; const c = Math.cos(angle), s = Math.sin(angle); while (r > 200 && this.at(c * r, s * r) < h) r -= 2; return { x: c * r, z: s * r }; }
   private addPlaces() {
-    const S = Math.PI / 2, add = (id: string, kind: Place['kind'], name: string, x: number, z: number, ry = 0) => {
-      const y = kind === 'wreck' || kind === 'icewreck' ? this.at(x, z) : Math.max(1.8, this.at(x, z)); if (kind !== 'wreck' && kind !== 'icewreck' && kind !== 'bones') this.each(x, z, 19, (k, d) => { this.h[k] = lerp(y, this.h[k]!, step(7, 19, d)); });
+    const S = Math.PI / 2, edge = this.lay > 2 ? 34 : 19, add = (id: string, kind: Place['kind'], name: string, x: number, z: number, ry = 0) => {
+      const y = kind === 'wreck' || kind === 'icewreck' ? this.at(x, z) : Math.max(1.8, this.at(x, z)); if (kind !== 'wreck' && kind !== 'icewreck' && kind !== 'bones') this.each(x, z, edge, (k, d) => { this.h[k] = lerp(y, this.h[k]!, step(7, edge, d)); });
       this.places.push({ id, kind, name, x, z, y, ry });
     };
     const w = this.toShore(S * 1.03, 0.35), near = this.toShore(S * 0.94, 3.2), tip = this.toShore(0.62, 3.4), north = this.toShore(-S * 0.92, 3), iw = this.toShore(-S * 1.22, 0.2), bn = this.toShore(-S * 0.66, 2);
@@ -147,16 +165,18 @@ export class Land {
 
   /** The dark wood that stands behind the fisherman's cabin. */
   private grove(x: number, z: number) { const p = this.places.find((q) => q.id === 'fisher')!; return z < p.z + 12 && Math.hypot(p.x - x, (p.z - z) * 0.8) < 62; }
+  /** The kind of woodland here. */
+  standAt(x: number, z: number, id: string): Stand | null { if (this.lay < 3) return null; const v = this.nz.fbm(x * 0.0085 + 520, z * 0.0085, 3); return STANDS.find((s) => s.in === id && v < s.upTo) ?? null; }
   /** What grows or lies in one chunk. */
   props(cx: number, cz: number): PropAt[] {
     const key = `${cx}_${cz}`, had = this.chunks.get(key); if (had) return had; const out: PropAt[] = [], r = rng(hash(this.seed, cx, cz, 77)), taken: [number, number, number][] = [];
     for (let i = 0; i < PROP_TRIES + MAX_WOODS; i++) {
       const x = (cx + r()) * CHUNK, z = (cz + r()) * CHUNK, pick = r(), ry = r() * 6.283, s = 0.8 + r() * 0.45, y = this.at(x, z); if (y < 0.55) continue;
-      const g = this.grove(x, z) ? REGIONS.find((q) => q.id === 'forest')! : this.regionAt(x, z), extra = i - PROP_TRIES; if (extra >= (g.woods ?? 0)) continue; const slope = this.slope(x, z), dens = this.nz.fbm(x * 0.017 + 90, z * 0.017, 3); let kind = '', acc = 0; for (const [k, p] of Object.entries(g.props)) { const tree = PROPS[k]!.r > 0 && PROPS[k]!.r < 0.6; acc += p * (tree ? clamp(1 + dens * 2.2, 0.1, 1.5) : 1); if (pick < acc) { kind = k; break; } }
+      const dark = this.grove(x, z), g = dark ? REGIONS.find((q) => q.id === 'forest')! : this.regionAt(x, z), stand = dark ? null : this.standAt(x, z, g.id), extra = i - PROP_TRIES; if (extra >= (stand ? stand.woods : g.woods ?? 0)) continue; const slope = this.slope(x, z), dens = this.nz.fbm(x * 0.017 + 90, z * 0.017, 3); let kind = '', acc = 0; for (const [k, p] of Object.entries(stand?.props ?? g.props)) { const tree = PROPS[k]!.r > 0 && PROPS[k]!.r < 0.6; acc += p * (tree ? clamp(1 + dens * 2.2, 0.1, 1.5) : 1); if (pick < acc) { kind = k; break; } }
       if (y < 1.7 && kind !== 'mangrove' && kind !== 'reed' && kind !== 'clay' && kind !== 'moss') { const q = pick * 7 % 1; kind = q < 0.12 ? 'shell' : q < 0.2 ? 'weed' : q < 0.25 ? 'stones' : q < 0.31 ? 'sticks' : q < 0.39 ? 'drift' : q < 0.44 && g.temp > 0 ? 'moss' : q < 0.48 ? 'nest' : ''; }
       if (!kind || !PROPS[kind]) continue; const def = PROPS[kind]!; if (extra >= 0 && (!def.r || def.r > 0.6)) continue; const rad = def.r > 0.6 ? 2 : def.r ? 1.7 : 0.8; if (def.r && def.r < 0.6 && (slope > 0.85 || y > 78)) continue; if (this.lakeAt(x, z, 1.5)) continue; if (def.r && this.fieldAt(x, z) > 0.35 && i % 9) continue;
-      if (this.places.some((p) => Math.hypot(p.x - x, p.z - z) < (p.kind === 'wreck' || p.kind === 'icewreck' ? 12.5 : 7.5)) || taken.some(([a, b, c]) => Math.hypot(a - x, b - z) < rad + c)) continue;
-      taken.push([x, z, rad]); out.push({ id: `${key}_${i}`, kind, x, y, z, ry, s });
+      if (this.places.some((p) => Math.hypot(p.x - x, p.z - z) < (p.kind === 'wreck' || p.kind === 'icewreck' ? 12.5 : 7.5)) || (this.lay > 2 && def.r && def.r < 0.6 && Math.hypot(this.start.x - x, this.start.z - z) < LANDING) || taken.some(([a, b, c]) => Math.hypot(a - x, b - z) < rad + c)) continue;
+      taken.push([x, z, rad]); out.push({ id: `${key}_${i}`, kind, x, y, z, ry, s: stand && def.r && def.r < 0.6 ? s * stand.size : s });
     }
     // Stones the stream has washed bare lie along both its banks, thickest under a fall.
     this.rivers.forEach((v, m) => v.forEach((p, i) => { if (Math.floor(p.x / CHUNK) !== cx || Math.floor(p.z / CHUNK) !== cz || p.y < 0.3) return; const drop = (v[i - 1]?.y ?? p.y) - p.y; for (let n = 0; n < (drop > 1.5 ? 4 : 2); n++) {

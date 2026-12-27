@@ -10,7 +10,7 @@ const give = (k: string, n = 1) => add(p.bag, make(k, n, w.hour));
 const wield = (k: string) => { give(k); p.sel = p.bag.findIndex((s) => s?.k === k); };
 /** An animal in front of the player on flat ground. */
 const front = (k: string, d: number): MobAt => { const m = w.addMob(k, p.x, p.z - d); m.ry = 0; return m; };
-beforeEach(() => { w = new World(7, 'normal', rng(5)); p = w.join('a', '하나'); w.nextEvent = 1e9; const s = w.land.start; p.x = s.x; p.z = s.z - 8; p.ry = Math.PI; p.body.hp = 100; w.mobs.clear(); w.drain(); });
+beforeEach(() => { w = new World(7, 'normal', rng(5)); p = w.join('a', '하나'); w.nextEvent = 1e9; const s = w.land.start; p.x = s.x; p.z = s.z - 8; p.ry = Math.PI; p.body.hp = 100; w.mobs.clear(); for (const q of w.land.propsNear(p.x, p.z - 10, 14)) w.gone.set(q.id, 1e9); w.drain(); });
 
 describe('fight', () => {
   it('a_bite_is_wound_up_and_a_roll_in_time_escapes_it', () => {
