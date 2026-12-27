@@ -44,7 +44,7 @@ export function joins(b: Bag, i: number): { j: number; d: number } | null {
 /** Moves a stack, merging or swapping; `n` moves only part of it. */
 export function move(from: Bag, i: number, to: Bag, j: number, n?: number, hour = 0): void {
   const a = from[i], b = to[j]; if (!a || (from === to && i === j)) return; const q = Math.min(n ?? a.n, a.n), max = ITEMS[a.k]!.stack;
-  if (!b) { to[j] = { ...a, n: q }; a.n -= q; if (!a.n) from[i] = null; } else if (alike(b, a, hour) && max > 1) { const m = Math.min(q, max - b.n); if (m) blend(b, a, m); a.n -= m; if (!a.n) from[i] = null; } else if (q === a.n) { from[i] = b; to[j] = a; }
+  if (!b) { to[j] = { ...a, n: q }; a.n -= q; if (!a.n) from[i] = null; } else if (alike(b, a, hour) && max > 1) { const m = Math.max(0, Math.min(q, max - b.n)); /* a camp from before may hold more than fits now */ if (m) blend(b, a, m); a.n -= m; if (!a.n) from[i] = null; } else if (q === a.n) { from[i] = b; to[j] = a; }
 }
 /** Tops up what `to` already has from slot `at` of `from` on, and never takes a new place. Returns how many things went over. */
 export function topUp(from: Bag, to: Bag, at: number, hour = 0): number {
@@ -52,7 +52,7 @@ export function topUp(from: Bag, to: Bag, at: number, hour = 0): number {
   return went;
 }
 /** Puts a pack in order from slot `from` on: like with like, stacks filled up. */
-export function sort(b: Bag, from: number, hour = 0) { const order = Object.keys(ITEMS), l = b.slice(from).filter((s): s is Stack => !!s).sort((a, c) => order.indexOf(a.k) - order.indexOf(c.k)); b.fill(null, from); const rest = b.slice(from); for (const s of l) if (s.d !== undefined && !ITEMS[s.k]!.lasts) rest[rest.indexOf(null)] = s; else add(rest, s, hour); rest.sort((a, c) => (a ? order.indexOf(a.k) : 1e9) - (c ? order.indexOf(c.k) : 1e9)); rest.forEach((s, i) => { b[from + i] = s; }); }
+export function sort(b: Bag, from: number, hour = 0) { const order = Object.keys(ITEMS), l = b.slice(from).filter((s): s is Stack => !!s).sort((a, c) => order.indexOf(a.k) - order.indexOf(c.k)); b.fill(null, from); const rest = b.slice(from); for (const s of l) if (s.d !== undefined && !ITEMS[s.k]!.lasts) rest[rest.indexOf(null)] = s; else { const left = add(rest, s, hour); /* an old stack over the limit stays over it when there is no room to split it */ if (left) rest.find((q) => q?.k === s.k)!.n += left; } rest.sort((a, c) => (a ? order.indexOf(a.k) : 1e9) - (c ? order.indexOf(c.k) : 1e9)); rest.forEach((s, i) => { b[from + i] = s; }); }
 /** Whether every stack goes in. It fills the bag it is given, so pass a copy. */
 export const fits = (b: Bag, l: Stack[], hour = 0) => l.every((s) => add(b, s, hour) === 0);
 /** Shots left in a pack for the bow or gun `k`. */
