@@ -102,6 +102,7 @@ The user asked for these on 2026-12-27.
 - Light in front of the sky was painted over by the haze pass: check such effects against the sky too.
 - Setting `stage.pitch` by hand is film mode and hides the prompts: photograph play with `goal` and `turn` only.
 - Changing the shape of the land needs a new `LAY` number, or saved camps end up under the ground.
+- A page of the book opens once and is looked at there: a picture that arrives 12 seconds late looked fine in every earlier shot.
 - Time the first start with an empty browser profile: shaders built one after another cost
   14 seconds here. `Stage.ahead` builds them side by side.
 
