@@ -124,6 +124,8 @@ The user asked for these on 2026-12-27.
 - What a friend should see must be in `say` in `game.ts` too, or it is not sent while standing still.
 - `game.ts` nudges `hour` to and fro to match the server's: what counts passing time from it must count each minute once.
 
+- three.js forgets the shaders of a mesh that is thrown away, and building them again stops the picture for a second: keep what is drawn again and again (`room` in `figure.ts`) and swap only the garment that changed (`redress`).
+- A mixture (`mix.ts`) is named `axe-flint-bone-gut`: a table read by a thing's name needs `base(k)` first. A bow of bone was not drawn before the eye because of this.
 - Work that takes over 4 ms while walking (grass, land, map) goes on a little in each frame (`goOn` in `ground.ts`), and `Stage.warm` must see everything once, also what lies out of sight, or its shader is built in play. Before blaming the game for a stutter, look with `nvidia-smi` and the process list: test apps of another session share the card.
 
 ## Look After Every Change

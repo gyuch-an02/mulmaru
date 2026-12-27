@@ -162,8 +162,8 @@ export function shade(root: THREE.Object3D, tint: string) {
     m = new THREE.MeshBasicNodeMaterial({ depthTest: false, depthWrite: false, fog: false }); ahead ??= T.viewportDepthTexture(T.screenUV, null, new THREE.DepthTexture(1, 1));
     m.colorNode = T.color(tint).mul(T.mix(T.float(0.5), T.float(0.24), G.night)); m.maskNode = T.perspectiveDepthToViewZ(ahead.r, T.cameraNear, T.cameraFar).sub(T.positionView.z).greaterThan(HIDDEN).and(G.film.lessThan(0.5)); hides.set(tint, m);
   }
-  const all: THREE.SkinnedMesh[] = []; root.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) all.push(o as THREE.SkinnedMesh); });
-  for (const o of all) { o.renderOrder = 2; const s = new THREE.SkinnedMesh(o.geometry, m); s.bind(o.skeleton, o.bindMatrix); s.frustumCulled = false; s.renderOrder = 1; root.add(s); }
+  const all: THREE.SkinnedMesh[] = []; root.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh && !o.userData.wash) all.push(o as THREE.SkinnedMesh); });
+  for (const o of all) { o.renderOrder = 2; const s = new THREE.SkinnedMesh(o.geometry, m); s.bind(o.skeleton, o.bindMatrix); s.frustumCulled = false; s.renderOrder = 1; s.userData.wash = s; o.userData.wash = s; root.add(s); }
 }
 /** How much snow lies at a point: the region's own and the high ground's. Filled in by the ground. */
 export let snowAt: (p: any) => any = () => T.float(0);

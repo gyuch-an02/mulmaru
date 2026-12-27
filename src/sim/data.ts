@@ -24,10 +24,12 @@ export interface Item {
   holds?: number;
   /** Hours until it spoils. */
   keeps?: number;
-  tool?: { kind: ToolKind; power: number; hurt: number; uses: number; fix: string };
+  tool?: { kind: ToolKind; power: number; hurt: number; uses: number; fix: string; /** of a mixture (`mix.ts`), beside the plain thing: pace of work, how far a shot strays, time to draw, how long a beast reels, wait for a bite, hours of burning, how often rare things bite */ cut?: number; sway?: number; draw?: number; stun?: number; wait?: number; burn?: number; lure?: number; /** metres of reach, seconds a wound bleeds, chance of one more, seconds more to strike, degrees */ reach?: number; bleed?: number; more?: number; hold?: number; glow?: number };
+  /** What is told of a mixture; the plain things are in `about.ts`. */
+  about?: string;
   /** Hours it burns in a fire. */
   fuel?: number;
-  wear?: { slot: Slot; warm: number; dry: number; fix: string; /** share of a blow it stops */ guard?: number; /** extra kilograms carried */ carry?: number; /** how much less animals notice you */ quiet?: number; /** share added to the pace on land */ speed?: number };
+  wear?: { slot: Slot; warm: number; dry: number; fix: string; /** share of a blow it stops */ guard?: number; /** extra kilograms carried */ carry?: number; /** share of their weight that bulky goods (`BULKY`) keep on it */ bulk?: number; /** share of the strain of a load too heavy it takes away */ ease?: number; /** how much less animals notice you */ quiet?: number; /** share added to the pace on land */ speed?: number; /** how much less a shot strays */ grip?: number; /** how many times as long it lasts */ tough?: number };
   /** The skill a book teaches. */
   book?: Skill;
   /** Carried luck. */
@@ -38,6 +40,8 @@ export interface Item {
   tip?: number;
   /** How many shots this arrow stands before it breaks. */
   lasts?: number;
+  /** How far this arrow strays beside a plain one, and the seconds its wound bleeds. */
+  stray?: number; bleed?: number;
   cures?: ('bleed' | 'sprain' | 'infect' | 'poison')[];
   builds?: string;
 }
@@ -124,6 +128,7 @@ export const ITEMS: Record<string, Item> = {
   leaves: { name: '홍차 잎', kg: 0.05, stack: 20 },
   black_tea: { name: '뜨거운 홍차', kg: 0.6, stack: 10, eat: { water: 34, warm: 26, rest: 10, buff: ['hot', 8] } },
   soup: { name: '따뜻한 국', kg: 0.6, stack: 10, keeps: 30, eat: { food: 42, water: 22, warm: 30 } },
+  skewer: { name: '고기 버섯 꼬치', kg: 0.5, stack: 10, keeps: 60, eat: { food: 48 } },
   snapper: { name: '참돔', kg: 2.2, stack: 10, keeps: 24, eat: { food: 26, sick: 0.35 }, rare: true },
   snapper_c: { name: '구운 참돔', kg: 1.6, stack: 10, keeps: 60, eat: { food: 62, buff: ['fed', 6] } },
   potato: { name: '감자', kg: 0.2, stack: 20, keeps: 700, eat: { food: 6, sick: 0.15 } },
@@ -183,7 +188,8 @@ export const ITEMS: Record<string, Item> = {
   // Clothes
   knapsack: { name: '등산 배낭', kg: 1.2, stack: 1, wear: { slot: 'back', warm: 0, dry: 0, fix: 'cloth', carry: 16 }, rare: true },
   gloves: { name: '작업 장갑', kg: 0.15, stack: 1, wear: { slot: 'hands', warm: 1.8, dry: 0.1, fix: 'cloth', guard: 0.03 } },
-  frame: { name: '지게', kg: 1.5, stack: 1, wear: { slot: 'back', warm: 0, dry: 0, fix: 'rope', carry: 12 } },
+  pack: { name: '천 배낭', kg: 0.5, stack: 1, wear: { slot: 'back', warm: 0, dry: 0, fix: 'cloth', carry: 6 } },
+  frame: { name: '지게', kg: 1.5, stack: 1, wear: { slot: 'back', warm: 0, dry: 0, fix: 'rope', carry: 8, bulk: 0.5, speed: -0.06 } },
   palm_hat: { name: '야자 모자', kg: 0.2, stack: 1, wear: { slot: 'head', warm: 0.5, dry: 0.25, fix: 'fibre' } },
   wool_hat: { name: '털모자', kg: 0.2, stack: 1, wear: { slot: 'head', warm: 2.5, dry: 0, fix: 'cloth' } },
   fur_hat: { name: '모피 모자', kg: 0.5, stack: 1, wear: { slot: 'head', warm: 4.5, dry: 0.15, fix: 'leather' } },
@@ -203,6 +209,10 @@ export const ITEMS: Record<string, Item> = {
   fur_boots: { name: '모피 장화', kg: 1.2, stack: 1, wear: { slot: 'feet', warm: 5, dry: 0.25, speed: 0.05, fix: 'leather' } },
 };
 
+/** What a frame on the back is made for: it keeps only a share (`bulk`) of its weight there. */
+export const BULKY = new Set(['log', 'plank', 'stone', 'clay', 'ore', 'coal', 'iron', 'scrap', 'hide', 'pumpkin']);
+/** Seconds it takes to change a part of the pack one wears. */
+export const REFIT = 5;
 /** Seconds a shave takes. */
 export const SHAVE = 4;
 /** What comes apart in the hands, one piece at a time: into what, how many, and the tool it takes. Worn tools and clothes give back part of what mends them (`scraps`). */
@@ -210,6 +220,10 @@ export const SPLIT: Record<string, { to: string; n: number; tool?: ToolKind }> =
 
 export interface Recipe {
   out: string; n?: number; in: Record<string, number>; secs: number;
+  /** Its materials are picked: the list of `MIXES` it stands under. Only the first of a list is shown. */
+  mix?: string;
+  /** Parts changed on the pack one wears, not a thing of its own. */
+  onto?: boolean;
   /** Things left over. */
   back?: Record<string, number>;
   /** A tool of this kind in the pack; it is not used up but it wears. */
@@ -224,44 +238,43 @@ export const RECIPES: Recipe[] = [
   { out: 'iron', in: { ore: 2, coal: 1 }, secs: 8, at: 'kiln', group: 'basic' },
   { out: 'iron', in: { scrap: 3, charcoal: 2 }, secs: 8, at: 'kiln', group: 'basic' },
   { out: 'compost', n: 2, in: { seaweed: 4, fibre: 4 }, secs: 4, group: 'basic' },
-  { out: 'knife', in: { flint: 1, stick: 1, fibre: 2 }, secs: 4, group: 'tool' },
-  { out: 'axe', in: { stone: 2, stick: 1, rope: 1 }, secs: 5, group: 'tool' },
-  { out: 'pick', in: { stone: 3, stick: 2, rope: 1 }, secs: 6, group: 'tool' },
-  { out: 'spear', in: { stick: 2, flint: 1, rope: 1 }, secs: 5, group: 'tool' },
+  { out: 'knife', mix: 'knife', in: { flint: 1, stick: 1, fibre: 2 }, secs: 4, group: 'tool' },
+  { out: 'axe', mix: 'axe', in: { stone: 2, stick: 1, rope: 1 }, secs: 5, group: 'tool' },
+  { out: 'pick', mix: 'pick', in: { stone: 3, stick: 2, rope: 1 }, secs: 6, group: 'tool' },
+  { out: 'spear', mix: 'spear', in: { stick: 2, flint: 1, rope: 1 }, secs: 5, group: 'tool' },
   { out: 'drill', in: { stick: 2, fibre: 3 }, secs: 4, group: 'tool' },
   { out: 'striker', in: { flint: 1, scrap: 1 }, secs: 5, group: 'tool' },
-  { out: 'club', in: { stick: 3, stone: 1, rope: 1 }, secs: 5, group: 'tool' },
-  { out: 'shovel', in: { stick: 2, stone: 1, rope: 1 }, secs: 5, group: 'tool' },
+  { out: 'club', mix: 'club', in: { stick: 3, stone: 1, rope: 1 }, secs: 5, group: 'tool' },
+  { out: 'shovel', mix: 'shovel', in: { stick: 2, stone: 1, rope: 1 }, secs: 5, group: 'tool' },
   { out: 'bait', n: 4, in: { shell: 2, seaweed: 1 }, secs: 3, group: 'tool' },
   { out: 'bait', n: 6, in: { crab: 1 }, secs: 3, group: 'tool' },
-  { out: 'torch', in: { stick: 1, fibre: 4, resin: 1 }, secs: 3, group: 'tool' },
-  { out: 'rod', in: { stick: 2, rope: 1, bone: 1 }, secs: 5, group: 'tool' },
-  { out: 'rod', in: { stick: 2, rope: 1, nails: 1 }, secs: 5, group: 'tool' },
-  { out: 'bow', in: { stick: 3, gut: 2 }, secs: 8, tool: 'knife', group: 'tool' },
-  { out: 'arrow', n: 4, in: { stick: 2, flint: 1, feather: 2 }, secs: 5, tool: 'knife', group: 'tool' },
-  { out: 'iron_arrow', n: 6, in: { stick: 3, iron: 1, feather: 3 }, secs: 7, at: 'bench', group: 'tool' },
-  { out: 'iron_spear', in: { iron: 2, stick: 2, leather: 1 }, secs: 10, at: 'bench', group: 'tool' },
-  { out: 'star_axe', in: { star: 2, stick: 1, leather: 2 }, secs: 14, at: 'bench', group: 'tool' },
-  { out: 'star_spear', in: { star: 2, stick: 2, gut: 2 }, secs: 14, at: 'bench', group: 'tool' },
-  { out: 'glass_spear', in: { obsidian: 2, stick: 2, gut: 1 }, secs: 7, at: 'bench', group: 'tool' },
-  { out: 'iron_knife', in: { iron: 1, bone: 1, leather: 1 }, secs: 9, at: 'bench', group: 'tool' },
-  { out: 'iron_axe', in: { iron: 2, stick: 1, leather: 1 }, secs: 10, at: 'bench', group: 'tool' },
-  { out: 'iron_pick', in: { iron: 3, stick: 2, leather: 1 }, secs: 10, at: 'bench', group: 'tool' },
+  { out: 'torch', mix: 'torch', in: { stick: 1, fibre: 4, resin: 1 }, secs: 3, group: 'tool' },
+  { out: 'rod', mix: 'rod', in: { stick: 2, rope: 1, bone: 1 }, secs: 5, group: 'tool' },
+  { out: 'bow', mix: 'bow', in: { stick: 3, gut: 2 }, secs: 8, tool: 'knife', group: 'tool' },
+  { out: 'arrow', mix: 'arrow', n: 4, in: { stick: 2, flint: 1, feather: 2 }, secs: 5, tool: 'knife', group: 'tool' },
+  { out: 'iron_arrow', mix: 'arrow', n: 6, in: { stick: 2, iron: 1, feather: 2 }, secs: 7, at: 'bench', group: 'tool' },
+  { out: 'iron_spear', mix: 'spear', in: { iron: 2, stick: 2, leather: 1 }, secs: 10, at: 'bench', group: 'tool' },
+  { out: 'star_axe', mix: 'axe', in: { star: 2, stick: 1, leather: 1 }, secs: 14, at: 'bench', group: 'tool' },
+  { out: 'star_spear', mix: 'spear', in: { star: 2, stick: 2, gut: 2 }, secs: 14, at: 'bench', group: 'tool' },
+  { out: 'glass_spear', mix: 'spear', in: { obsidian: 2, stick: 2, gut: 2 }, secs: 7, at: 'bench', group: 'tool' },
+  { out: 'iron_knife', mix: 'knife', in: { iron: 1, bone: 1, leather: 1 }, secs: 9, at: 'bench', group: 'tool' },
+  { out: 'iron_axe', mix: 'axe', in: { iron: 2, stick: 1, leather: 1 }, secs: 10, at: 'bench', group: 'tool' },
+  { out: 'iron_pick', mix: 'pick', in: { iron: 3, stick: 2, leather: 1 }, secs: 10, at: 'bench', group: 'tool' },
   { out: 'waterskin', in: { leather: 1, rope: 1, resin: 1 }, secs: 7, group: 'tool' },
   { out: 'lantern', in: { scrap: 2, bottle: 1, fat: 1 }, secs: 8, at: 'bench', group: 'tool' },
   { out: 'water', in: { water_d: 1 }, secs: 15, at: 'fire', group: 'food' },
   { out: 'water', in: { water_s: 2 }, back: { salt: 1, bottle: 1 }, secs: 24, at: 'fire', group: 'food' },
-  { out: 'jerky', in: { meat: 1, salt: 1 }, secs: 4, tool: 'knife', group: 'food' },
-  { out: 'fish_d', in: { fish: 1, salt: 1 }, secs: 4, tool: 'knife', group: 'food' },
+  { out: 'jerky', mix: 'jerky', in: { meat: 1, salt: 1 }, secs: 4, tool: 'knife', group: 'food' },
+  { out: 'fish_d', mix: 'jerky', in: { fish: 1, salt: 1 }, secs: 4, tool: 'knife', group: 'food' },
   { out: 'snapper_c', in: { snapper: 1 }, secs: 21, at: 'fire', group: 'food' },
   { out: 'potato_c', in: { potato: 1 }, secs: 12, at: 'fire', group: 'food' },
-  { out: 'bread', n: 2, in: { barley: 6, water: 1 }, secs: 24, at: 'fire', group: 'food' },
-  { out: 'porridge', n: 2, in: { pumpkin: 1, water: 2 }, secs: 27, at: 'fire', group: 'food' },
-  { out: 'stew', in: { meat: 1, potato: 2, salt: 1, water: 1 }, secs: 30, at: 'fire', group: 'food' },
-  { out: 'pine_tea', in: { resin: 1, berry: 3, water: 1 }, secs: 15, at: 'fire', group: 'food' },
-  { out: 'ramen', in: { noodles: 1, water: 1 }, secs: 15, at: 'fire', group: 'food' },
-  { out: 'coffee_c', in: { coffee: 1, water: 1 }, secs: 12, at: 'fire', group: 'food' },
-  { out: 'black_tea', in: { leaves: 1, water: 1 }, secs: 12, at: 'fire', group: 'food' },
+  { out: 'bread', mix: 'bread', n: 2, in: { barley: 6, water: 1 }, secs: 24, at: 'fire', group: 'food' },
+  { out: 'porridge', mix: 'porridge', n: 2, in: { pumpkin: 1, water: 2 }, secs: 27, at: 'fire', group: 'food' },
+  { out: 'stew', mix: 'soup', in: { meat: 1, potato: 2, salt: 1, water: 1 }, secs: 30, at: 'fire', group: 'food' },
+  { out: 'pine_tea', mix: 'tea', in: { resin: 1, berry: 3, water: 1 }, secs: 15, at: 'fire', group: 'food' },
+  { out: 'ramen', mix: 'ramen', in: { noodles: 1, water: 1 }, secs: 15, at: 'fire', group: 'food' },
+  { out: 'coffee_c', mix: 'tea', in: { coffee: 1, water: 1 }, secs: 12, at: 'fire', group: 'food' },
+  { out: 'black_tea', mix: 'tea', in: { leaves: 1, water: 1 }, secs: 12, at: 'fire', group: 'food' },
   { out: 'seed_p', n: 4, in: { pumpkin: 1 }, secs: 2, group: 'food' },
   { out: 'seed_b', n: 2, in: { barley: 1 }, secs: 1, group: 'food' },
   { out: 'fish_c', in: { fish: 1 }, secs: 15, at: 'fire', group: 'food' },
@@ -269,27 +282,28 @@ export const RECIPES: Recipe[] = [
   { out: 'crab_c', in: { crab: 1 }, secs: 12, at: 'fire', group: 'food' },
   { out: 'egg_c', in: { egg: 1 }, secs: 9, at: 'fire', group: 'food' },
   { out: 'mushroom_c', in: { mushroom: 1 }, secs: 9, at: 'fire', group: 'food' },
-  { out: 'soup', in: { meat: 1, mushroom: 2, water: 1 }, secs: 24, at: 'fire', group: 'food' },
-  { out: 'soup', in: { fish: 1, seaweed: 2, water: 1 }, secs: 24, at: 'fire', group: 'food' },
+  { out: 'soup', mix: 'soup', in: { meat: 1, mushroom: 2, water: 1 }, secs: 24, at: 'fire', group: 'food' },
+  { out: 'skewer', mix: 'skewer', in: { stick: 1, meat: 1, mushroom: 2 }, secs: 21, at: 'fire', group: 'food' },
   { out: 'bandage', n: 2, in: { cloth: 1 }, secs: 2, group: 'care' },
   { out: 'dressing', in: { bandage: 1, moss: 2 }, secs: 3, group: 'care' },
   { out: 'splint', in: { stick: 2, cloth: 1 }, secs: 3, group: 'care' },
-  { out: 'tea', in: { herb: 2, water: 1 }, secs: 15, at: 'fire', group: 'care' },
-  { out: 'palm_hat', in: { fibre: 12 }, secs: 5, group: 'wear' },
-  { out: 'frame', in: { stick: 6, rope: 3, cloth: 2 }, secs: 8, group: 'wear' },
-  { out: 'wool_hat', in: { cloth: 3 }, secs: 5, group: 'wear' },
-  { out: 'wraps', in: { cloth: 2 }, secs: 4, group: 'wear' },
-  { out: 'sweater', in: { cloth: 6, gut: 1 }, secs: 8, group: 'wear' },
-  { out: 'mitts', in: { fur: 1, gut: 1 }, secs: 7, at: 'bench', group: 'wear' },
-  { out: 'hide_vest', in: { leather: 3, gut: 1 }, secs: 8, at: 'bench', group: 'wear' },
-  { out: 'raincoat', in: { sail: 2, rope: 1, resin: 3 }, secs: 8, group: 'wear' },
-  { out: 'coat', in: { cloth: 10, leather: 2, gut: 2 }, secs: 10, at: 'bench', group: 'wear' },
-  { out: 'hide_trousers', in: { leather: 3, gut: 2 }, secs: 9, at: 'bench', group: 'wear' },
-  { out: 'fur_hat', in: { leather: 1, fur: 1, gut: 1 }, secs: 8, at: 'bench', group: 'wear' },
-  { out: 'fur_boots', in: { leather: 2, fur: 1, gut: 2 }, secs: 9, at: 'bench', group: 'wear' },
-  { out: 'fur_coat', in: { fur: 4, leather: 2, gut: 4 }, secs: 14, at: 'bench', group: 'wear' },
-  { out: 'white_cloak', in: { white_pelt: 1, leather: 2, gut: 3 }, secs: 14, at: 'bench', group: 'wear' },
-  { out: 'scale_vest', in: { scale: 1, leather: 3, gut: 4 }, secs: 14, at: 'bench', group: 'wear' },
+  { out: 'tea', mix: 'tea', in: { herb: 2, water: 1 }, secs: 15, at: 'fire', group: 'care' },
+  { out: 'palm_hat', mix: 'palm_hat', in: { fibre: 12 }, secs: 5, group: 'wear' },
+  { out: 'pack', mix: 'pack', in: { cloth: 4, rope: 2 }, secs: 8, group: 'wear' },
+  { out: 'frame', mix: 'frame', in: { stick: 6, rope: 3, cloth: 2 }, secs: 8, group: 'wear' },
+  { out: 'wool_hat', mix: 'palm_hat', in: { cloth: 3 }, secs: 5, group: 'wear' },
+  { out: 'wraps', mix: 'wraps', in: { cloth: 2 }, secs: 4, group: 'wear' },
+  { out: 'sweater', mix: 'sweater', in: { cloth: 6, gut: 1 }, secs: 8, group: 'wear' },
+  { out: 'mitts', mix: 'wraps', in: { fur: 1, gut: 1 }, secs: 7, at: 'bench', group: 'wear' },
+  { out: 'hide_vest', mix: 'sweater', in: { leather: 3, gut: 1 }, secs: 8, at: 'bench', group: 'wear' },
+  { out: 'raincoat', mix: 'coat', in: { sail: 2, rope: 1, resin: 3 }, secs: 8, group: 'wear' },
+  { out: 'coat', mix: 'coat', in: { cloth: 10, leather: 2, gut: 2 }, secs: 10, at: 'bench', group: 'wear' },
+  { out: 'hide_trousers', mix: 'hide_trousers', in: { leather: 3, gut: 2 }, secs: 9, at: 'bench', group: 'wear' },
+  { out: 'fur_hat', mix: 'palm_hat', in: { leather: 2, fur: 1 }, secs: 8, at: 'bench', group: 'wear' },
+  { out: 'fur_boots', mix: 'fur_boots', in: { leather: 2, fur: 1, gut: 2 }, secs: 9, at: 'bench', group: 'wear' },
+  { out: 'fur_coat', mix: 'coat', in: { fur: 4, leather: 2, gut: 2 }, secs: 14, at: 'bench', group: 'wear' },
+  { out: 'white_cloak', mix: 'coat', in: { white_pelt: 1, leather: 2, gut: 2 }, secs: 14, at: 'bench', group: 'wear' },
+  { out: 'scale_vest', mix: 'coat', in: { scale: 1, leather: 2, gut: 2 }, secs: 14, at: 'bench', group: 'wear' },
   { out: 'charm', in: { claw: 1, pearl: 1, rope: 1 }, secs: 8, group: 'wear' },
 ];
 
@@ -423,7 +437,7 @@ export const MOBS: Record<string, Mob> = {
 };
 /** The golden retriever that waits in the reeds. It befriends whoever shares food, and nothing can hurt it.
  *  Hours for `full`, `find` and `pet`; metres for the rest. */
-export const DOG = { likes: { meat_c: 20, meat: 16, fish_c: 18, fish: 14, jerky: 14, fish_d: 12, can: 16, crab_c: 12, egg_c: 8, soup: 20 } as Record<string, number>, full: 30, /** half its width */ body: 0.22, notices: 24, shy: 2.4, near: 2.6, run: 7.6, walk: 2.6, /** a romp ahead through the reeds: how long, and how long until the next, in seconds */ romp: { secs: 7, every: 75 }, warns: 28, warmth: 5, calms: 0.6, findEvery: 7, pet: 3, petEvery: 1.5, finds: [['bone', 2, 1, 2], ['flint', 2, 1, 3], ['cloth', 2, 1, 2], ['nails', 2, 3, 6], ['can', 1, 1, 1], ['obsidian', 0.8, 1, 1], ['letter', 0.6, 1, 1], ['pearl', 0.4, 1, 1]] as [string, number, number, number][],
+export const DOG = { likes: { meat_c: 20, meat: 16, fish_c: 18, fish: 14, jerky: 14, fish_d: 12, can: 16, crab_c: 12, egg_c: 8, soup: 20, skewer: 18 } as Record<string, number>, full: 30, /** half its width */ body: 0.22, notices: 24, shy: 2.4, near: 2.6, run: 7.6, walk: 2.6, /** a romp ahead through the reeds: how long, and how long until the next, in seconds */ romp: { secs: 7, every: 75 }, warns: 28, warmth: 5, calms: 0.6, findEvery: 7, pet: 3, petEvery: 1.5, finds: [['bone', 2, 1, 2], ['flint', 2, 1, 3], ['cloth', 2, 1, 2], ['nails', 2, 3, 6], ['can', 1, 1, 1], ['obsidian', 0.8, 1, 1], ['letter', 0.6, 1, 1], ['pearl', 0.4, 1, 1]] as [string, number, number, number][],
   /** what she can be sent after, and what smells of it */ scents: { game: ['meat', 'hide', 'fur', 'gut', 'fat', 'bone', 'jerky', 'meat_c'], herb: ['herb'], berry: ['berry'], mushroom: ['mushroom'], moss: ['moss'], nest: ['egg', 'feather'], goods: ['letter', 'cloth', 'rope', 'scrap', 'can'] } as Record<string, string[]>,
   /** metres she smells each from */ nose: { game: 160, plant: 140, goods: 220 }, /** hours of food a search takes */ seeks: 3, /** metres behind at which she waits for you, and at which she gives up */ waits: 11, gives: 70, /** how near a beast she stops, and how long she points, in seconds */ stops: 15, points: 25, /** seconds without getting nearer before the trail is lost */ tries: 12,
   /** metres she guards when told to stay; how near a beast is when she wakes people, how far off they hear her, and hours until she does so again */ guards: 26, wakes: 24, hears: 40, again: 2, /** the largest beast she can carry, and how far off she goes for it or takes up its blood */ mouth: 0.5, fetches: 60 };
@@ -464,8 +478,6 @@ export const TIDE = { height: 0.65, period: 12.4, washPerTide: 26, washAfterStor
 export interface Difficulty { name: string; drain: number; hurt: number; downSecs: number; aloneSecs: number; loses: number; ends: boolean; wolves: number; /** weight of dangerous events */ trouble: number; luck: number; spark: number; price: number; /** feats one may bring along */ feats: number; /** how much likelier a clumsy hand is to fail */ fail: number; /** brought along besides `NEW_KIT`: what, how many, and how worn */ kit?: [string, number, number?][] }
 /** `loses` is the share of the pack left behind after a failed rescue; `ends` closes the record instead. */
 /** How a gun behaves. */
-/** Arrows a bow takes, the best first. */
-export const ARROWS = ['iron_arrow', 'arrow'];
 export const gunOf = (k: string) => (k === 'pistol' ? FIGHT.pistol : FIGHT.gun);
 export const DIFFICULTY: Record<string, Difficulty> = {
   easy: { name: '여행자', drain: 0.65, hurt: 0.6, downSecs: 120, aloneSecs: 6, loses: 0.15, ends: false, wolves: 0.5, trouble: 0.6, luck: 0.06, spark: 0.15, price: 0.9, feats: 3, fail: 0.6, kit: [['hunting_knife', 1, 0.35], ['matches', 1], ['biscuit', 2]] },
@@ -604,10 +616,10 @@ export const WORTH: Record<string, number> = {
   pearl: 18, clover: 40, letter: 14, star: 50, white_pelt: 90, claw: 90, scale: 90, charm: 120, seed_b: 0.8, seed_p: 2,
   peach: 6, biscuit: 3, choco: 5, noodles: 4, ramen: 9, coffee: 4, coffee_c: 9, leaves: 3, black_tea: 8, antiseptic: 9, pistol: 60, bullet: 4, hunting_knife: 22, matches: 7, machete: 28, knapsack: 45, gloves: 7,
   cloth: 3, sail: 9, nails: 0.6, scrap: 3, rope: 1.5, plank: 1.5, iron: 12, hide: 4, leather: 8, fur: 12, gut: 2, bone: 1, fat: 3,
-  berry: 0.4, mushroom: 0.6, mushroom_c: 1, coconut: 2, seaweed: 0.3, egg: 1.2, egg_c: 2, crab: 1.5, crab_c: 3, fish: 2.5, fish_c: 4, meat: 3, meat_c: 5, jerky: 4, fish_d: 3.5, can: 6, soup: 8, snapper: 8, snapper_c: 11,
+  berry: 0.4, mushroom: 0.6, mushroom_c: 1, coconut: 2, seaweed: 0.3, egg: 1.2, egg_c: 2, crab: 1.5, crab_c: 3, fish: 2.5, fish_c: 4, meat: 3, meat_c: 5, jerky: 4, fish_d: 3.5, can: 6, soup: 8, skewer: 6, snapper: 8, snapper_c: 11,
   potato: 1, potato_c: 2, barley: 0.6, bread: 4, pumpkin: 5, porridge: 8, stew: 12, pine_tea: 5, bottle: 3, waterskin: 14, jerrycan: 20, water_s: 3, water_d: 3, water: 4,
   herb: 1.5, moss: 0.8, bandage: 2, dressing: 4, splint: 4, tea: 7, knife: 3, axe: 4, pick: 4, spear: 4, bow: 10, arrow: 1, iron_arrow: 3, rifle: 95, round: 9, bk_fire: 14, bk_forage: 14, bk_hunt: 14, bk_fish: 14, bk_cook: 14, bk_craft: 14, bk_farm: 14, bk_gun: 18, club: 3, shovel: 4, bait: 0.4, rod: 5, drill: 2, striker: 9, lighter: 16, torch: 2.5, lantern: 20,
-  iron_knife: 24, iron_axe: 34, iron_pick: 42, iron_spear: 36, glass_spear: 16, star_axe: 130, star_spear: 130, frame: 14, palm_hat: 3, wool_hat: 9, fur_hat: 24, shirt: 2, sweater: 12, hide_vest: 26, wraps: 4, mitts: 18, raincoat: 24, coat: 40, fur_coat: 75, scale_vest: 130, white_cloak: 140, trousers: 2, hide_trousers: 32, boots: 10, fur_boots: 36,
+  iron_knife: 24, iron_axe: 34, iron_pick: 42, iron_spear: 36, glass_spear: 16, star_axe: 130, star_spear: 130, pack: 8, frame: 14, palm_hat: 3, wool_hat: 9, fur_hat: 24, shirt: 2, sweater: 12, hide_vest: 26, wraps: 4, mitts: 18, raincoat: 24, coat: 40, fur_coat: 75, scale_vest: 130, white_cloak: 140, trousers: 2, hide_trousers: 32, boots: 10, fur_boots: 36,
 };
 /** Friends working side by side finish sooner. */
 export const TOGETHER = { near: 4, faster: 0.65, mobHp: 0.35,

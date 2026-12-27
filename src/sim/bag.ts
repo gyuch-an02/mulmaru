@@ -1,5 +1,6 @@
 // Stacks and slots.
-import { ARROWS, FRESH, gunOf, ITEMS, JOIN, WATER, type Item } from './data.ts';
+import { base } from './mix.ts';
+import { FRESH, gunOf, ITEMS, JOIN, WATER, type Item } from './data.ts';
 /** `n` how many, `d` condition 0..1 for tools and clothes, `t` the hour it spoils, `q` how finely it is made, `w` the water in a vessel and `v` how many bottles of it. */
 export interface Stack { k: string; n: number; d?: number; t?: number; q?: number; w?: string; v?: number }
 export type Bag = (Stack | null)[];
@@ -52,8 +53,10 @@ export function topUp(from: Bag, to: Bag, at: number, hour = 0): number {
   return went;
 }
 /** Puts a pack in order from slot `from` on: like with like, stacks filled up. */
-export function sort(b: Bag, from: number, hour = 0) { const order = Object.keys(ITEMS), l = b.slice(from).filter((s): s is Stack => !!s).sort((a, c) => order.indexOf(a.k) - order.indexOf(c.k)); b.fill(null, from); const rest = b.slice(from); for (const s of l) if (s.d !== undefined && !ITEMS[s.k]!.lasts) rest[rest.indexOf(null)] = s; else { const left = add(rest, s, hour); /* an old stack over the limit stays over it when there is no room to split it */ if (left) rest.find((q) => q?.k === s.k)!.n += left; } rest.sort((a, c) => (a ? order.indexOf(a.k) : 1e9) - (c ? order.indexOf(c.k) : 1e9)); rest.forEach((s, i) => { b[from + i] = s; }); }
+export function sort(b: Bag, from: number, hour = 0) { const order = Object.keys(ITEMS), place = (s: Stack) => order.indexOf(base(s.k)), l = b.slice(from).filter((s): s is Stack => !!s).sort((a, c) => place(a) - place(c) || (a.k < c.k ? -1 : +(a.k > c.k))); b.fill(null, from); const rest = b.slice(from); for (const s of l) if (s.d !== undefined && !ITEMS[s.k]!.lasts) rest[rest.indexOf(null)] = s; else { const left = add(rest, s, hour); /* an old stack over the limit stays over it when there is no room to split it */ if (left) rest.find((q) => q?.k === s.k)!.n += left; } rest.sort((a, c) => (a ? place(a) : 1e9) - (c ? place(c) : 1e9) || (a && c ? (a.k < c.k ? -1 : +(a.k > c.k)) : 0)); rest.forEach((s, i) => { b[from + i] = s; }); }
 /** Whether every stack goes in. It fills the bag it is given, so pass a copy. */
 export const fits = (b: Bag, l: Stack[], hour = 0) => l.every((s) => add(b, s, hour) === 0);
 /** Shots left in a pack for the bow or gun `k`. */
-export const quiver = (bag: Bag, k: string) => (k === 'bow' ? ARROWS : [gunOf(k).ammo]).reduce((n, a) => n + count(bag, a), 0);
+export const quiver = (bag: Bag, k: string) => (ITEMS[k]?.tool?.kind === 'bow' ? bag.reduce((n, s) => n + (s && ITEMS[s.k]!.lasts ? s.n : 0), 0) : count(bag, gunOf(k).ammo));
+/** The arrow a bow takes next: the one that strikes deepest, and of two alike the straighter. */
+export const nock = (bag: Bag) => bag.reduce<string | undefined>((b, s) => { const i = s && ITEMS[s.k]!, was = b && ITEMS[b]!; return i?.lasts && (!was || i.tip! > was.tip! || (i.tip === was.tip && (i.stray ?? 1) < (was.stray ?? 1))) ? s!.k : b; }, undefined);
