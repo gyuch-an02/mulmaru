@@ -116,12 +116,12 @@ export const ITEMS: Record<string, Item> = {
   biscuit: { name: '건빵', kg: 0.15, stack: 12, eat: { food: 18, water: -6 } },
   choco: { name: '초콜릿', kg: 0.1, stack: 12, eat: { food: 15, rest: 6, buff: ['brisk', 2] } },
   noodles: { name: '라면', kg: 0.12, stack: 10, eat: { food: 12, water: -8 } },
-  ramen: { name: '끓인 라면', kg: 0.6, stack: 4, keeps: 12, eat: { food: 46, water: 18, warm: 32, back: 'bottle', buff: ['hot', 5] } },
+  ramen: { name: '끓인 라면', kg: 0.6, stack: 4, keeps: 12, eat: { food: 46, water: 18, warm: 32, buff: ['hot', 5] } },
   coffee: { name: '커피 가루', kg: 0.05, stack: 20 },
-  coffee_c: { name: '뜨거운 커피', kg: 0.6, stack: 4, eat: { water: 26, warm: 24, rest: 24, back: 'bottle', buff: ['brisk', 8] } },
+  coffee_c: { name: '뜨거운 커피', kg: 0.6, stack: 4, eat: { water: 26, warm: 24, rest: 24, buff: ['brisk', 8] } },
   leaves: { name: '홍차 잎', kg: 0.05, stack: 20 },
-  black_tea: { name: '뜨거운 홍차', kg: 0.6, stack: 4, eat: { water: 34, warm: 26, rest: 10, back: 'bottle', buff: ['hot', 8] } },
-  soup: { name: '따뜻한 국', kg: 0.6, stack: 4, keeps: 30, eat: { food: 42, water: 22, warm: 30, back: 'bottle' } },
+  black_tea: { name: '뜨거운 홍차', kg: 0.6, stack: 4, eat: { water: 34, warm: 26, rest: 10, buff: ['hot', 8] } },
+  soup: { name: '따뜻한 국', kg: 0.6, stack: 4, keeps: 30, eat: { food: 42, water: 22, warm: 30 } },
   snapper: { name: '참돔', kg: 2.2, stack: 3, keeps: 24, eat: { food: 26, sick: 0.35 }, rare: true },
   snapper_c: { name: '구운 참돔', kg: 1.6, stack: 3, keeps: 60, eat: { food: 62, buff: ['fed', 6] } },
   potato: { name: '감자', kg: 0.2, stack: 20, keeps: 700, eat: { food: 6, sick: 0.15 } },
@@ -129,9 +129,9 @@ export const ITEMS: Record<string, Item> = {
   barley: { name: '보리', kg: 0.05, stack: 40, keeps: 2000 },
   bread: { name: '보리빵', kg: 0.3, stack: 10, keeps: 200, eat: { food: 30, buff: ['fed', 4] } },
   pumpkin: { name: '호박', kg: 1.8, stack: 4, keeps: 900, eat: { food: 14, water: 6 } },
-  porridge: { name: '호박죽', kg: 0.6, stack: 4, keeps: 40, eat: { food: 44, water: 20, warm: 26, back: 'bottle', buff: ['hot', 6] } },
-  stew: { name: '든든한 스튜', kg: 0.7, stack: 4, keeps: 40, eat: { food: 68, water: 18, warm: 30, back: 'bottle', buff: ['fed', 10] } },
-  pine_tea: { name: '솔잎차', kg: 0.6, stack: 4, eat: { water: 30, warm: 18, rest: 8, back: 'bottle', buff: ['brisk', 5] } },
+  porridge: { name: '호박죽', kg: 0.6, stack: 4, keeps: 40, eat: { food: 44, water: 20, warm: 26, buff: ['hot', 6] } },
+  stew: { name: '든든한 스튜', kg: 0.7, stack: 4, keeps: 40, eat: { food: 68, water: 18, warm: 30, buff: ['fed', 10] } },
+  pine_tea: { name: '솔잎차', kg: 0.6, stack: 4, eat: { water: 30, warm: 18, rest: 8, buff: ['brisk', 5] } },
   // Water
   water_s: { name: '바닷물', kg: 0.6, stack: 6, eat: { water: -14, sick: 0.3, back: 'bottle' } },
   bottle: { name: '빈 물병', kg: 0.1, stack: 6 },
@@ -144,7 +144,7 @@ export const ITEMS: Record<string, Item> = {
   dressing: { name: '이끼 붕대', kg: 0.08, stack: 10, cures: ['bleed', 'infect'] },
   antiseptic: { name: '소독약', kg: 0.15, stack: 6, cures: ['infect'] },
   splint: { name: '부목', kg: 0.4, stack: 5, cures: ['sprain'] },
-  tea: { name: '톱풀 차', kg: 0.6, stack: 4, cures: ['poison', 'infect'], eat: { water: 25, warm: 22, rest: 5, back: 'bottle' } },
+  tea: { name: '톱풀 차', kg: 0.6, stack: 4, cures: ['poison', 'infect'], eat: { water: 25, warm: 22, rest: 5 } },
   // Tools
   knife: { name: '돌칼', kg: 0.3, stack: 1, tool: t('knife', 1, 9, 60, 'flint') },
   axe: { name: '돌도끼', kg: 1.2, stack: 1, tool: t('axe', 1, 14, 70, 'stone') },
@@ -248,7 +248,7 @@ export const RECIPES: Recipe[] = [
   { out: 'fish_d', in: { fish: 1, salt: 1 }, secs: 4, tool: 'knife', group: 'food' },
   { out: 'snapper_c', in: { snapper: 1 }, secs: 7, at: 'fire', group: 'food' },
   { out: 'potato_c', in: { potato: 1 }, secs: 4, at: 'fire', group: 'food' },
-  { out: 'bread', n: 2, in: { barley: 6, water: 1 }, back: { bottle: 1 }, secs: 8, at: 'fire', group: 'food' },
+  { out: 'bread', n: 2, in: { barley: 6, water: 1 }, secs: 8, at: 'fire', group: 'food' },
   { out: 'porridge', n: 2, in: { pumpkin: 1, water: 2 }, secs: 9, at: 'fire', group: 'food' },
   { out: 'stew', in: { meat: 1, potato: 2, salt: 1, water: 1 }, secs: 10, at: 'fire', group: 'food' },
   { out: 'pine_tea', in: { resin: 1, berry: 3, water: 1 }, secs: 5, at: 'fire', group: 'food' },
@@ -444,6 +444,8 @@ export const TIDE = { height: 0.65, period: 12.4, washPerTide: 26, washAfterStor
 export interface Difficulty { name: string; drain: number; hurt: number; downSecs: number; aloneSecs: number; loses: number; ends: boolean; wolves: number; /** weight of dangerous events */ trouble: number; luck: number; spark: number; price: number; /** feats one may bring along */ feats: number; /** how much likelier a clumsy hand is to fail */ fail: number; /** brought along besides `NEW_KIT`: what, how many, and how worn */ kit?: [string, number, number?][] }
 /** `loses` is the share of the pack left behind after a failed rescue; `ends` closes the record instead. */
 /** How a gun behaves. */
+/** Arrows a bow takes, the best first. */
+export const ARROWS = ['iron_arrow', 'arrow'];
 export const gunOf = (k: string) => (k === 'pistol' ? FIGHT.pistol : FIGHT.gun);
 export const DIFFICULTY: Record<string, Difficulty> = {
   easy: { name: '여행자', drain: 0.65, hurt: 0.6, downSecs: 120, aloneSecs: 6, loses: 0.15, ends: false, wolves: 0.5, trouble: 0.6, luck: 0.06, spark: 0.15, price: 0.9, feats: 3, fail: 0.6, kit: [['hunting_knife', 1, 0.35], ['matches', 1], ['biscuit', 2]] },

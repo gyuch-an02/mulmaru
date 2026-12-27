@@ -46,7 +46,7 @@ export function inHand(k: string): THREE.Object3D | null {
 }
 
 /** Food and drink as it lies in the hand: the thing of the picture, at the size of a mouthful or a mug, upright. */
-const DISH = { cup: 0.21, bite: 0.15 }, isCup = (k: string) => { const e = ITEMS[k]?.eat; return !!e && (e.back === 'bottle' || !e.food); }, dishes = new Map<string, THREE.Mesh>();
+const DISH = { cup: 0.21, bite: 0.15 }, isCup = (k: string) => { const e = ITEMS[k]?.eat; return !!e && (e.back === 'bottle' || !e.food || !!(e.warm && e.water)); }, dishes = new Map<string, THREE.Mesh>();
 function dish(k: string): THREE.Object3D { let m = dishes.get(k); if (!m) { const g = shapeOf(k).clone(); g.computeBoundingBox(); const box = g.boundingBox!, size = box.getSize(vec(0, 0, 0)), mid = box.getCenter(vec(0, 0, 0)); g.translate(-mid.x, -mid.y, -mid.z); const s = (isCup(k) ? DISH.cup : DISH.bite) / Math.max(size.x, size.y, size.z); g.scale(s, s, s); m = new THREE.Mesh(g, propMat()); m.castShadow = true; dishes.set(k, m); } return m.clone(); }
 
 /** Things with a body that move. */
@@ -89,8 +89,8 @@ export class Person implements Actor {
   /** Frees the body. */
   shed() { shed(this.r); }
   /** The two halves of the bowstring and the arrow on it, which follow the drawing hand. */
-  private string: THREE.Mesh[] = []; private nock: THREE.Mesh | null = null;
-  private bend(pull: number) { const z = -0.06 - pull; this.string.forEach((m, i) => { const s = i ? -1 : 1, to = vec(0, -s * 0.6, z + 0.06), l = to.length(); m.position.set(0, s * 0.6, -0.06); m.scale.set(1, l, 1); m.quaternion.setFromUnitVectors(vec(0, 1, 0), to.divideScalar(l)); }); if (this.nock) { this.nock.visible = this.draw > 0; this.nock.position.z = z; } }
+  private string: THREE.Mesh[] = []; /** a bow with no arrow left to lay on it */ dry = false; private nock: THREE.Mesh | null = null;
+  private bend(pull: number) { const z = -0.06 - pull; this.string.forEach((m, i) => { const s = i ? -1 : 1, to = vec(0, -s * 0.6, z + 0.06), l = to.length(); m.position.set(0, s * 0.6, -0.06); m.scale.set(1, l, 1); m.quaternion.setFromUnitVectors(vec(0, 1, 0), to.divideScalar(l)); }); if (this.nock) { this.nock.visible = this.draw > 0 && !this.dry; this.nock.position.z = z; } }
   /** Puts the body behind the sights of an eye that looks along `yaw` and `pitch`: the neck under the eye, the weapon `off` from it, both arms bent to hold it, the left hand at `left` along it. The head goes, for the eye is in it. */
   behind(at: THREE.Vector3, yaw: number, pitch: number, off: V3, left: V3, k: number) {
     const near = k > 0.55, { root } = this, b = this.r.bones; b.head!.scale.setScalar(near ? 0.001 : 1); if (this.bare !== near) { this.bare = near; this.r.root.traverse((o) => { o.castShadow = !near; }); if (!near) this.inHand?.position.set(...GRIP); } if (!near || !this.inHand) return;
