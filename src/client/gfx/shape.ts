@@ -15,7 +15,7 @@ const UP = vec(0, 1, 0), bumps = noise2(5);
 /** Values every material reads; the stage keeps them up to date. */
 export const G = {
   time: T.uniform(0), wind: T.uniform(0.3), hero: T.uniform(new THREE.Vector3()), eye: T.uniform(new THREE.Vector3()), wet: T.uniform(0), snow: T.uniform(0), night: T.uniform(0), sea: T.uniform(0),
-  /** The tree being worked on, as x, z and how firmly it stays solid; and the way a felled tree goes down. */ keep: T.uniform(new THREE.Vector3()), fell: T.uniform(new THREE.Vector2(1, 0)),
+  /** 1 while the player is under a roof. */ indoors: T.uniform(0), /** 1 during a scripted scene. */ film: T.uniform(0), /** The way a felled tree goes down. */ fell: T.uniform(new THREE.Vector2(1, 0)),
 };
 
 // One block of ready-made noise replaces the long sums the graphics card would otherwise have to prepare and repeat.
@@ -142,9 +142,22 @@ export function paint({ rough = 0.86, metal = 0, glow = 0, cut = false, snow = 1
   if (moss) c = T.mix(c, T.color('#5a6b35').mul(spot.mul(0.3).add(0.9)), T.smoothstep(0.35, 0.8, n.y.add(spot.mul(0.4))).mul(moss));
   if (snow) { const s = T.smoothstep(0.3, 0.62, n.y.add(spot.mul(0.25))).mul(snowAt(P)).mul(snow); c = T.mix(c, T.color('#eaf1f8'), s); }
   m.colorNode = c.mul(T.mix(T.float(1), T.float(0.72), G.wet.mul(snow ? 1 : 0))); m.roughnessNode = T.mix(T.float(rough), T.float(rough * 0.55), G.wet); if (glow) m.emissiveNode = tone.rgb.mul(glow);
-  if (cut) { const ray = G.hero.sub(G.eye), len = ray.length(), dir = ray.div(len), to = P.sub(G.eye), along = to.dot(dir), off = to.sub(dir.mul(along)).length(), kept = T.step(a.xz.sub(G.keep.xy).length(), 0.3).mul(G.keep.z).toVarying('vKept'), open = kept.add(T.smoothstep(leaf ? 0.8 : 1.5, leaf ? 1.7 : 3.4, off.sub(along.sub(len.sub(9)).max(0).mul(leaf ? 0.05 : 0.12)))).add(T.smoothstep(len.sub(leaf ? 0.3 : 1.9), len.add(leaf ? 0.6 : -1.1), along)); m.maskNode = open.greaterThan(T.interleavedGradientNoise(T.screenCoordinate.xy).mul(0.9).add(0.05)); m.maskShadowNode = T.bool(true); }
+  // What stands before the player opens only while they are inside, to show the room; outdoors it stays whole, but for leaves that would brush the lens.
+  if (cut) { const ray = G.hero.sub(G.eye), len = ray.length(), dir = ray.div(len), to = P.sub(G.eye), along = to.dot(dir), off = to.sub(dir.mul(along)).length(), open = T.smoothstep(1.5, 3.4, off.sub(along.sub(len.sub(9)).max(0).mul(0.12))).add(T.smoothstep(len.sub(1.9), len.add(-1.1), along)).add(G.indoors.oneMinus()).min(leaf ? T.smoothstep(1.2, 3, to.length()) : 1); m.maskNode = open.greaterThan(T.interleavedGradientNoise(T.screenCoordinate.xy).mul(0.9).add(0.05)); m.maskShadowNode = T.bool(true); }
   if (sheet) { const solid = onCard.lessThan(0.5).or(sheet.a.greaterThan(0.42)); m.maskNode = m.maskNode ? T.and(m.maskNode, solid) : solid; m.maskShadowNode = solid; }
   return m;
+}
+/** Metres something must stand in front of a body before its shape shows through, so blades of grass do not count. */
+const HIDDEN = 0.45;
+const hides = new Map<string, THREE.Material>(); let ahead: any = null;
+/** Shows a body as a flat shape of one colour wherever something stands before it. The shape is painted after the island and before the body itself, which then covers it where it can be seen: so a body never hides itself, whatever its pose. */
+export function shade(root: THREE.Object3D, tint: string) {
+  let m = hides.get(tint) as THREE.MeshBasicNodeMaterial | undefined; if (!m) {
+    m = new THREE.MeshBasicNodeMaterial({ depthTest: false, depthWrite: false, fog: false }); ahead ??= T.viewportDepthTexture(T.screenUV, null, new THREE.DepthTexture(1, 1));
+    m.colorNode = T.color(tint).mul(T.mix(T.float(0.5), T.float(0.24), G.night)); m.maskNode = T.perspectiveDepthToViewZ(ahead.r, T.cameraNear, T.cameraFar).sub(T.positionView.z).greaterThan(HIDDEN).and(G.film.lessThan(0.5)); hides.set(tint, m);
+  }
+  const all: THREE.SkinnedMesh[] = []; root.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) all.push(o as THREE.SkinnedMesh); });
+  for (const o of all) { o.renderOrder = 2; const s = new THREE.SkinnedMesh(o.geometry, m); s.bind(o.skeleton, o.bindMatrix); s.frustumCulled = false; s.renderOrder = 1; root.add(s); }
 }
 /** How much snow lies at a point: the region's own and the high ground's. Filled in by the ground. */
 export let snowAt: (p: any) => any = () => T.float(0);
