@@ -137,6 +137,12 @@ export function paint({ rough = 0.86, metal = 0, glow = 0, cut = false, snow = 1
   const n = turn(T.normalGeometry).toVarying('vN'), P = T.positionWorld, spot = noise(P.mul(0.9)).toVar(), isBark = T.step(tone.w.toVarying('vW'), -0.01), card = T.attribute('uv', 'vec2').toVarying('vCard'), sheet = leaf ? T.texture(leafSheet(), card.max(0)) : null, onCard = T.step(0, card.x);
   const fade = T.smoothstep(0.05, 0.012, P.fwidth().length()).toVar(), h = relief(g, grain, isBark).mul(leaf ? isBark : 1).mul(fade).toVar(); m.normalNode = T.transformNormalToView(bumped(P, n.normalize(), h.mul(grain === 2 ? 0.075 : leaf ? 0.035 : 0.012))).normalize();
   let c = tone.rgb.toVarying('vTone').mul(b.z.toVarying('vTint')).mul(spot.mul(0.1).add(1)).mul(h.mul(grain === 2 ? 0.5 : 0.45).add(1).clamp(0.45, 1.4));
+  if (leaf) {
+    // Broken horizontal lenticels lie flush with the pale bark.
+    const pale = T.smoothstep(0.55, 0.85, tone.rgb.toVarying('vTone').g).mul(isBark);
+    const marks = noise(g.mul(T.vec3(10, 86, 10))).add(noise(g.mul(52)).mul(0.17));
+    c = c.mul(T.smoothstep(0.28, 0.47, marks).mul(pale).mul(fade).mul(0.8).oneMinus());
+  }
   if (!leaf && grain === 1) c = worn(c, g);
   if (sheet) c = c.mul(T.mix(T.float(1), sheet.r.mul(2.1), onCard)).mul(T.mix(T.vec3(1), T.vec3(1.12, 1.02, 0.7), sheet.g.sub(sheet.r).mul(4).clamp(0, 1).mul(onCard)));
   if (moss) c = T.mix(c, T.color('#5a6b35').mul(spot.mul(0.3).add(0.9)), T.smoothstep(0.35, 0.8, n.y.add(spot.mul(0.4))).mul(moss));

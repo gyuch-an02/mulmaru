@@ -22,8 +22,9 @@ import { isles, keepRoom } from './net/isles.ts';
 import { playAlone, playTogether, type Link } from './net/link.ts';
 import { FIELDS } from './sim/land.ts';
 
-const kept = JSON.parse(localStorage.getItem('mulmaru.set') ?? '{}') as Partial<Settings>, settings: Settings = { vol: kept.vol ?? 0.7, level: readLevel(kept), auto: kept.auto ?? true }, sound = new Sound(), stage = new Stage(document.getElementById('game') as HTMLCanvasElement), loading = document.querySelector<HTMLElement>('.loading')!, SUNSET = 18.35;
-const apply = () => { sound.vol = settings.vol; stage.setLevel(settings.level, settings.auto); localStorage.setItem('mulmaru.set', JSON.stringify(settings)); }; sound.vol = settings.vol; stage.setLevel(settings.level, settings.auto);
+const kept = JSON.parse(localStorage.getItem('mulmaru.set') ?? '{}') as Partial<Settings>, settings: Settings = { vol: kept.vol ?? 0.7, steady: kept.steady ?? true, level: kept.level || 'low' in kept ? readLevel(kept) : 'mid', auto: kept.auto ?? true }, sound = new Sound(), stage = new Stage(document.getElementById('game') as HTMLCanvasElement), loading = document.querySelector<HTMLElement>('.loading')!, SUNSET = 18.35;
+stage.steady = !!settings.steady;
+const apply = () => { if (stage.steady !== !!settings.steady) { stage.steady = !!settings.steady; stage.lean = 0; } sound.vol = settings.vol; stage.setLevel(settings.level, settings.auto); localStorage.setItem('mulmaru.set', JSON.stringify(settings)); }; sound.vol = settings.vol; stage.setLevel(settings.level, settings.auto);
 const save = isles().find((i) => i.seed !== undefined), seed = seedFrom(save?.seed ?? Math.floor(Math.random() * 2 ** 31)); let scene: Scene, game: Game | null = null, menu: HTMLElement | null = null, frames = 0, then = performance.now();
 
 const sceneFor = (s: number, lay: number) => { if (scene.seed !== s || scene.land.lay !== lay) { stage.clear(); scene = new Scene(stage, s, lay); } return scene; };
@@ -34,7 +35,7 @@ function begin(c: Choice) {
   link = c.how === 'load' ? playAlone({ key: c.key }, gate) : c.how === 'new' ? playAlone({ diff: c.diff, seed: seedFrom(save ? Math.floor(Math.random() * 2 ** 31) : seed), made: c.made }, gate) : playTogether(c.how === 'join' ? { code: c.code, at: c.at, last: c.last } : { diff: c.diff }, c.name, gate, c.made); g.link = link; ready = true; early.forEach(hear);
 }
 // Behind the title the dog sits in the reeds at sunset, waiting.
-const [fx, fz] = FIELDS[0]!, wait = vec(fx, 0, fz); function idle(t: number, dt: number) { const { land, things } = scene; wait.y = land.at(fx, fz); things.hero.root.visible = false; things.dogTo(fx, fz, 2.75 + Math.sin(t * 0.1) * 0.3, 'sit'); stage.goal = 11; stage.pitch = 5.5; stage.turnGoal = 2.1 + Math.sin(t * 0.05) * 0.12; scene.draw(t, dt, SUNSET, vec(fx + 1.1, wait.y + 0.55, fz + 1.9), { hp: 100, warm: 100 }, 0.5, 200); }
+const [fx, fz] = FIELDS[0]!, wait = vec(fx, 0, fz); function idle(t: number, dt: number) { const { land, things } = scene; wait.y = land.at(fx, fz); things.hero.root.visible = false; things.dogTo(fx, fz, 2.75 + Math.sin(t * 0.1) * 0.3, 'sit'); stage.goal = 11; stage.pitch = 5.5; stage.turnGoal = 2.1 + (stage.steady ? 0 : Math.sin(t * 0.05) * 0.12); scene.draw(t, dt, SUNSET, vec(fx + 1.1, wait.y + 0.55, fz + 1.9), { hp: 100, warm: 100 }, 0.5, 200); }
 /** The person being made stands on the morning beach, beside the choices. */
 let posing: { look: Look; turn: number; head: boolean } | null = null, nearness = 0;
 const model: Model = { show(look, turn, head) { if (!posing) { stage.quick = true; scene.sky = CLEAR; nearness = head ? 1 : 0; } posing = { look, turn, head }; /* the grass lies flat, so nothing hides the person */ scene.ground.bed.value = 1.35; }, hide() { posing = null; scene.ground.bed.value = 0; stage.quick = true; scene.sky = null; }, shot: (look, close) => figure(stage.renderer, { tint: 0, body: '', head: '', look }, true, close ? 0.2 : 0.35, close ? 0.145 : 0.21) };
@@ -44,7 +45,17 @@ function pose(t: number, dt: number, p: NonNullable<typeof posing>) {
 }
 /** The first pictures are up: the loading screen goes and the title comes. */
 function open() { /* what is left to paint goes on in a hurry, then the picture melts into the view it shows */ const film = loading.querySelector('video')!, left = manual || film.paused || film.ended ? 0 : film.duration - film.currentTime, melt = () => { loading.classList.add('ready'); setTimeout(() => loading.remove(), 1600); }; if (left > 0) { film.playbackRate = Math.min(8, Math.max(1, left / 1.4)); film.onended = melt; setTimeout(melt, 1900); } else melt(); const why = sessionStorage.getItem('mulmaru.why') ?? ''; sessionStorage.removeItem('mulmaru.why'); const pick = params.get('scene'); if (pick) begin({ how: 'new', diff: pick }); else { menu = title(begin, location.protocol !== 'file:', why, model); document.body.append(menu); /* the painted name moves onto the real one, so the two never show side by side */ const at = menu.querySelector('h1')?.getBoundingClientRect(); if (at) for (const h of loading.querySelectorAll('h1')) Object.assign(h.style, { left: `${at.left}px`, top: `${at.top + at.height / 2}px` }); } }
-function frame(now: number, dt: number) { if (game) { game.frame(dt); } else if (posing) pose(now, dt, posing); else idle(now, dt); if (++frames === 3) open(); }
+let breeze = 0;
+window.addEventListener('pointerdown', () => { sound.wake(); if (!game) sound.play('click'); }, true);
+window.addEventListener('keydown', e => { if (!e.repeat) sound.wake(); }, true);
+function frame(now: number, dt: number) {
+  if (!game && now >= breeze) {
+    breeze = now + 0.25;
+    sound.air({ shore: posing ? 0.9 : 0.55, wind: 0.42, rain: 0, day: 0.75, fire: 0, region: 'field', under: false, fog: 0 }, now);
+  }
+  const titleTrees = !game && !posing;
+  if (scene.ground.titleTrees !== titleTrees) { scene.ground.titleTrees = titleTrees; scene.ground.stale = true; }
+  if (game) { game.frame(dt); } else if (posing) pose(now, dt, posing); else idle(now, dt); if (++frames === 3) open(); }
 
 loading.querySelector('p')!.textContent = TIPS[Math.floor(Math.random() * TIPS.length)]!;
 /* Building the island holds this thread for seconds. A film that already plays goes on by itself, one that has not begun would wait. */

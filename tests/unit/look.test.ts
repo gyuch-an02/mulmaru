@@ -12,7 +12,21 @@ describe('how one looks', () => {
   });
   it('makes only people who pass the same check', () => { const r = rng(9); for (let i = 0; i < 200; i++) { const l = anyone(r); expect(looks(l)).toEqual(l); expect(HAIRS).toContain(l.hair); expect(BEARDS).toContain(l.beard); expect(SKINS[l.skin]).toBeDefined(); expect(DYES[l.dye]).toBeDefined(); } });
   it('fills in trousers and pack for people saved before those could be chosen', () => { const { legs: _l, pack: _p, ...old } = SEATS[1]!; expect(looks(old)).toMatchObject({ legs: 0, pack: 0 }); expect(looks({ ...old, legs: 99, pack: -1 })).toMatchObject({ legs: 0, pack: 0 }); });
-  it('turns one slider into two opposite shapes', () => { const s = shapesOf({ ...SEATS[0]!, heavy: -0.5, face: { age: -0.4 } }); expect([s.thin, s.heavy, s.young, s.age]).toEqual([0.5, 0, 0.4, 0]); });
+  it('turns one slider into two opposite shapes', () => { const s = shapesOf({ ...SEATS[0]!, heavy: -0.5, face: { age: -0.4 } }); expect([s.thin, s.heavy]).toEqual([0.5, 0]); expect(shapesOf({ ...SEATS[0]!, heavy: 0.5 })).toMatchObject({ thin: 0, heavy: 0.5 }); });
+  it('keeps wrinkle depth in the look without deforming the jaw', () => {
+    for (const age of [-1, -0.4, 0.5, 1]) {
+      const l = looks({ face: { age, jaw: 0.35, tilt: -0.7 } });
+      expect(l.face.age).toBe(age);
+      expect(shapesOf(l)).toMatchObject({ young: 0, age: 0, tilt: 0, eyeSlope: -0.7 });
+      expect(shapesOf(l)).toEqual(shapesOf(looks({ face: { jaw: 0.35, tilt: -0.7 } })));
+    }
+  });
+  it('preserves tied hairstyles and equipment colours together', () => {
+    for (const hair of ['twins', 'sidepony', 'halfup', 'lob']) {
+      const pick = { hair, sex: 'f', eyes: 4, pack: 2, legs: 1, boots: 4, tips: 3 };
+      expect(looks(pick)).toMatchObject(pick);
+    }
+  });
   it('starts the first seat from the untouched face', () => { expect(Object.values(shapesOf(SEATS[0]!)).every((v) => v === 0)).toBe(true); expect(FACES[0]).toEqual({}); });
   it('is kept with the player, saved, and shown to friends', () => {
     const w = new World(7, 'normal', rng(3)), l = anyone(rng(2)), a = w.join('a', '하나', { work: 'cook', traits: [], feats: [], look: l }), b = w.join('b', '둘'); expect(a.look).toEqual(l); expect(b.look).toEqual(SEATS[1]);

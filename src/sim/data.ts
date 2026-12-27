@@ -1,6 +1,8 @@
 // Every tunable value of the game. Rationale: design/gdd/*.md. Times are game hours unless named otherwise;
 // one game hour is SECONDS_PER_HOUR real seconds.
 
+// Elapsed island days since each survivor arrived, including sleep.
+export const GROWTH = { hairDays: 7, beardDays: [2, 5, 12], weatherDays: 7, stages: 3 } as const;
 export const SECONDS_PER_HOUR = 60;
 export const REACH = 3.4;
 export const SLOTS = 36;
