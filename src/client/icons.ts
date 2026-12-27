@@ -79,9 +79,9 @@ const CHART: Record<string, [shape: string, marks: string, hollow?: string]> = {
   mouse_l: ['M24 4c9 0 14 6 14 15v11c0 9-6 14-14 14S10 39 10 30V19C10 10 15 4 24 4Z', 'M10 21h28M24 4v17', 'M26 6.5v12.5h10c0-7-3-11.5-10-12.5ZM12.5 23.5h23V30c0 7-5 11.5-11.5 11.5S12.5 37 12.5 30Z'],
   mouse_r: ['M24 4c9 0 14 6 14 15v11c0 9-6 14-14 14S10 39 10 30V19C10 10 15 4 24 4Z', 'M10 21h28M24 4v17', 'M22 6.5v12.5H12c0-7 3-11.5 10-12.5ZM12.5 23.5h23V30c0 7-5 11.5-11.5 11.5S12.5 37 12.5 30Z'],
   mouse_w: ['M24 4c9 0 14 6 14 15v11c0 9-6 14-14 14S10 39 10 30V19C10 10 15 4 24 4Z', 'M24 11v8', 'M24 6.5C15 6.5 12.5 12 12.5 19v11c0 7 5 11.5 11.5 11.5S35.5 37 35.5 30V19c0-7-2.5-12.5-11.5-12.5Z'],
-  // An arrow and a round, standing in a row while one aims
+  // An arrow and a cartridge (not `shell`, which is the seashell), standing in a row while one aims
   shaft: ['M24 1l6 12-4-1v19l5 5v10l-7-5-7 5V36l5-5V12l-4 1Z', ''],
-  shell: ['M18 38V20c0-7 3-12 6-17 3 5 6 10 6 17v18l2 2v5H16v-5Z', 'M18 21h12M17 39h14'],
+  slug: ['M18 38V20c0-7 3-12 6-17 3 5 6 10 6 17v18l2 2v5H16v-5Z', 'M18 21h12M17 39h14'],
   wreck: ['M4 27c12 4 28 4 40-2-1 9-5 14-10 17H14C8 39 5 34 4 27ZM24 6c9 3 13 9 13 15-5 1-9 1-13 0Z', 'M21 26L20 4M15 34l7 2M27 36l6-2'],
   icewreck: ['M5 22l37 10c-3 7-8 10-13 10l-17-4C7 34 5 28 5 22Z', 'M22 25L30 4M28 9l9 12M26 14l-10 6M3 43c7-4 11 2 17 0s10 2 25-1'],
   cabin: ['M10 24h28v18H10ZM4 25L24 7l20 18Z', 'M9 25h30', 'M20 31h8v11h-8Z'],
