@@ -1,11 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ABOUT } from '../../src/client/about.ts';
 import { count, make } from '../../src/sim/bag.ts';
-import { BUILDS, ITEMS, RECIPES } from '../../src/sim/data.ts';
+import { BUILDS, ITEMS, RECIPES, STORE } from '../../src/sim/data.ts';
 import { World, type Player } from '../../src/sim/sim.ts';
 
 let w: World, p: Player; const run = (secs: number) => { for (let i = 0; i < secs * 20; i++) w.tick(0.05); };
 beforeEach(() => { w = new World(4, 'story'); w.nextEvent = 1e9; p = w.join('a', '하나'); w.mobs.clear(); p.bag.fill(null); });
+
+describe('boxes people keep', () => {
+  const box = (dx: number, k = 'box') => w.put({ k, x: p.x + dx, z: p.z, ry: 0, bag: Array(12).fill(null) });
+  it('carries_a_name_everyone_sees_and_a_blank_one_takes_it_off', () => { const o = box(1); w.act(p.id, { c: 'label', name: '훔친 이름' }); expect(o.name).toBeUndefined(); w.act(p.id, { c: 'obj', id: o.id, how: 'open' }); w.drain(); w.act(p.id, { c: 'label', name: `  먹을   것 ${'가'.repeat(40)}` }); expect(o.name!.startsWith('먹을 것 가')).toBe(true); expect([...o.name!].length).toBe(STORE.name); expect(w.drain().some((q) => q.to === null && q.ev.e === 'obj')).toBe(true); expect(World.load(w.save()).objs.get(o.id)!.name).toBe(o.name); w.act(p.id, { c: 'label', name: ' ' }); expect(o.name).toBeUndefined(); });
+  it('is_put_in_order_without_touching_the_pack', () => { const o = box(1); o.bag![3] = make('stone', 2, 0); o.bag![7] = make('stone', 3, 0); p.bag[9] = make('stone', 1, 0); w.act(p.id, { c: 'obj', id: o.id, how: 'open' }); w.act(p.id, { c: 'sort', box: true }); expect(o.bag![0]!.n).toBe(5); expect(o.bag!.filter(Boolean)).toHaveLength(1); expect(p.bag[9]!.n).toBe(1); });
+});
 
 describe('taking things apart', () => {
   it('sailcloth is cut into cloth from the pack, not made as a recipe', () => { expect(RECIPES.some((r) => 'sail' in r.in && r.out === 'cloth')).toBe(false); p.bag[0] = make('sail', 2, 0); p.bag[1] = make('knife', 1, 0); w.act(p.id, { c: 'tear', i: 0 }); run(6); expect(count(p.bag, 'sail')).toBe(1); expect(count(p.bag, 'cloth')).toBe(4); });
