@@ -31,7 +31,7 @@ const see = (p: Player, l: Stack[]) => l.forEach((s) => { if (!p.seen.includes(s
 export function deal(w: World, p: Player, m: Command) {
   const t = w.trader; if (!t.here || Math.hypot(t.x - p.x, t.z - p.z) > TRADER.reach + 2) return; const give = lines(m.give, p.bag), want = lines(m.want, t.stock); if (!give || !want || !give.length || !want.length) return w.no(p, 'deal');
   const pay = give.reduce((s, [i, n]) => s + worth(p.bag[i]!, n, w.hour, t.ask), 0), cost = want.reduce((s, [i, n]) => s + worth(t.stock[i]!, n, w.hour), 0) * markup(t.trust, w.rule.price); if (pay + 1e-6 < cost) return w.no(p, 'deal');
-  const mine = copy(p.bag), his = copy(t.stock), out = pull(mine, give), got = pull(his, want); if (!fits(mine, got)) return w.no(p, 'pack'); out.forEach((s) => add(his, s)); p.bag = mine; t.stock = his; t.trust++; see(p, got); deed(w, p, 'deal'); w.emit(p.id, { e: 'got', items: got.map((s) => [s.k, s.n]) }); stall(w, null);
+  const mine = copy(p.bag), his = copy(t.stock), out = pull(mine, give), got = pull(his, want); if (!fits(mine, got, w.hour)) return w.no(p, 'pack'); out.forEach((s) => add(his, s, w.hour)); p.bag = mine; t.stock = his; t.trust++; see(p, got); deed(w, p, 'deal'); w.emit(p.id, { e: 'got', items: got.map((s) => [s.k, s.n]) }); stall(w, null);
 }
 /** Shows the ferryman's goods to one player, or to all who look at them. */
 export function stall(w: World, id: string | null) { const t = w.trader; w.emit(id, { e: 'stall', stock: t.stock, ask: t.ask, rate: markup(t.trust, w.rule.price), open: id !== null }); }
@@ -45,7 +45,7 @@ export function swap(w: World, p: Player, m: Command) {
   const s = swapOf(w, p); if (!s) return; const q = w.players.get(other(s, p.id))!; if (m.how === 'end') return endSwap(w, p);
   if (m.how === 'put') { const l = lines(m.give, p.bag); if (!l) return; s.give[p.id] = l; s.ok = {}; return tell(w, s); }
   if (m.how !== 'ok') return; s.ok[p.id] = true; if (!s.ok[q.id]) return tell(w, s);
-  const A = lines(s.give[p.id], p.bag), B = lines(s.give[q.id], q.bag); if (!A || !B) { s.ok = {}; return tell(w, s); } const a = copy(p.bag), b = copy(q.bag), fromA = pull(a, A), fromB = pull(b, B); if (!fits(a, fromB) || !fits(b, fromA)) { s.ok = {}; w.no(p, 'pack'); w.no(q, 'pack'); return tell(w, s); }
+  const A = lines(s.give[p.id], p.bag), B = lines(s.give[q.id], q.bag); if (!A || !B) { s.ok = {}; return tell(w, s); } const a = copy(p.bag), b = copy(q.bag), fromA = pull(a, A), fromB = pull(b, B); if (!fits(a, fromB, w.hour) || !fits(b, fromA, w.hour)) { s.ok = {}; w.no(p, 'pack'); w.no(q, 'pack'); return tell(w, s); }
   p.bag = a; q.bag = b; see(p, fromB); see(q, fromA); w.emit(p.id, { e: 'got', items: fromB.map((i) => [i.k, i.n]) }); w.emit(q.id, { e: 'got', items: fromA.map((i) => [i.k, i.n]) }); endSwap(w, p);
 }
 /** Ends swaps whose people walked apart; what was laid out changes with the bag, so agreement falls. */
