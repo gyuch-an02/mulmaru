@@ -203,6 +203,8 @@ export const ITEMS: Record<string, Item> = {
   fur_boots: { name: '모피 장화', kg: 1.2, stack: 1, wear: { slot: 'feet', warm: 5, dry: 0.25, speed: 0.05, fix: 'leather' } },
 };
 
+/** Seconds a shave takes. */
+export const SHAVE = 4;
 /** What comes apart in the hands, one piece at a time: into what, how many, and the tool it takes. Worn tools and clothes give back part of what mends them (`scraps`). */
 export const SPLIT: Record<string, { to: string; n: number; tool?: ToolKind }> = { sail: { to: 'cloth', n: 4, tool: 'knife' }, log: { to: 'stick', n: 5, tool: 'axe' }, torch: { to: 'stick', n: 1 }, rope: { to: 'fibre', n: 2 }, lantern: { to: 'scrap', n: 1 } };
 
@@ -421,7 +423,10 @@ export const MOBS: Record<string, Mob> = {
 };
 /** The golden retriever that waits in the reeds. It befriends whoever shares food, and nothing can hurt it.
  *  Hours for `full`, `find` and `pet`; metres for the rest. */
-export const DOG = { likes: { meat_c: 20, meat: 16, fish_c: 18, fish: 14, jerky: 14, fish_d: 12, can: 16, crab_c: 12, egg_c: 8, soup: 20 } as Record<string, number>, full: 30, /** half its width */ body: 0.22, notices: 24, shy: 2.4, near: 2.6, run: 7.6, walk: 2.6, /** a romp ahead through the reeds: how long, and how long until the next, in seconds */ romp: { secs: 7, every: 75 }, warns: 28, warmth: 5, calms: 0.6, findEvery: 5, pet: 3, petEvery: 1.5, finds: [['stick', 6, 2, 4], ['bone', 3, 1, 1], ['feather', 2, 1, 3], ['berry', 3, 3, 6], ['cloth', 1, 1, 2], ['shell', 2, 1, 3], ['flint', 2, 1, 2]] as [string, number, number, number][] };
+export const DOG = { likes: { meat_c: 20, meat: 16, fish_c: 18, fish: 14, jerky: 14, fish_d: 12, can: 16, crab_c: 12, egg_c: 8, soup: 20 } as Record<string, number>, full: 30, /** half its width */ body: 0.22, notices: 24, shy: 2.4, near: 2.6, run: 7.6, walk: 2.6, /** a romp ahead through the reeds: how long, and how long until the next, in seconds */ romp: { secs: 7, every: 75 }, warns: 28, warmth: 5, calms: 0.6, findEvery: 7, pet: 3, petEvery: 1.5, finds: [['bone', 2, 1, 2], ['flint', 2, 1, 3], ['cloth', 2, 1, 2], ['nails', 2, 3, 6], ['can', 1, 1, 1], ['obsidian', 0.8, 1, 1], ['letter', 0.6, 1, 1], ['pearl', 0.4, 1, 1]] as [string, number, number, number][],
+  /** what she can be sent after, and what smells of it */ scents: { game: ['meat', 'hide', 'fur', 'gut', 'fat', 'bone', 'jerky', 'meat_c'], herb: ['herb'], berry: ['berry'], mushroom: ['mushroom'], moss: ['moss'], nest: ['egg', 'feather'], goods: ['letter', 'cloth', 'rope', 'scrap', 'can'] } as Record<string, string[]>,
+  /** metres she smells each from */ nose: { game: 160, plant: 140, goods: 220 }, /** hours of food a search takes */ seeks: 3, /** metres behind at which she waits for you, and at which she gives up */ waits: 11, gives: 70, /** how near a beast she stops, and how long she points, in seconds */ stops: 15, points: 25, /** seconds without getting nearer before the trail is lost */ tries: 12,
+  /** metres she guards when told to stay; how near a beast is when she wakes people, how far off they hear her, and hours until she does so again */ guards: 26, wakes: 24, hears: 40, again: 2, /** the largest beast she can carry, and how far off she goes for it or takes up its blood */ mouth: 0.5, fetches: 60 };
 /** A beast held up by a trunk or a wall this many seconds turns aside by `turn` radians for a while. */
 export const ASIDE = { after: 0.3, turn: 1.3, lasts: 0.9 };
 export const SPAWN = { near: 95, far: 160, drop: 230, perPlayer: 9, everySecs: 3 };
