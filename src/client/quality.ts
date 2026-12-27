@@ -4,7 +4,7 @@ import { clamp } from '../sim/rng.ts';
 export type LevelId = 'low' | 'mid' | 'high';
 /** `scale`: size of the 3D picture against the screen; `least`: how small the pacer may make it; `shadow`: side of the shadow map; `ao`: shade between things; `grass`: how far apart it stands. */
 export const LEVELS: Record<LevelId, { name: string; scale: number; least: number; shadow: number; ao: boolean; grass: number }> = {
-  low: { name: '낮음', scale: 0.65, least: 0.4, shadow: 1536, ao: false, grass: 1.35 },
+  low: { name: '낮음', scale: 0.65, least: 0.4, shadow: 1024, ao: false, grass: 1.35 },
   mid: { name: '보통', scale: 0.8, least: 0.5, shadow: 2048, ao: true, grass: 1.12 },
   high: { name: '높음', scale: 1, least: 0.6, shadow: 3072, ao: true, grass: 1 },
 };
