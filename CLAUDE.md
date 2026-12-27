@@ -94,7 +94,8 @@ The user asked for these on 2026-12-27.
 - Keep the Windows app's file and folder names in plain English: a Korean exe name did not launch.
 - Never write days in native Korean words: 9일, 12일.
 - Text the player reads is short noun phrases ("탄 걸림. 수리하면 덜 걸림"): both "~했다" and "~해요" were
-  turned down. The keeper's letters stay in "~습니다". Settle a tone with samples before writing it.
+  turned down. The keeper's letters stay in "~습니다". What the program tells the person at the
+  screen (joining, versions, saving, settings, errors) is also "~습니다": "호스트의 게임 버전이 낮습니다". Settle a tone with samples before writing it.
 - Shapes of a body: check that the skin, the clothes and the hair all move, and pose each body about its own joints.
   Look at every slider end, both sexes, from behind and in motion before calling a person done.
 - Smoothing that lags behind flattens fast motion: a gallop needs none.
@@ -102,6 +103,7 @@ The user asked for these on 2026-12-27.
 - Light in front of the sky was painted over by the haze pass: check such effects against the sky too.
 - Setting `stage.pitch` by hand is film mode and hides the prompts: photograph play with `goal` and `turn` only.
 - Changing the shape of the land needs a new `LAY` number, or saved camps end up under the ground.
+- A page of the book opens once and is looked at there: a picture that arrives 12 seconds late looked fine in every earlier shot.
 - Time the first start with an empty browser profile: shaders built one after another cost
   14 seconds here. `Stage.ahead` builds them side by side.
 

@@ -14,7 +14,7 @@ else {
   app.on('second-instance', () => { if (win?.isMinimized()) win.restore(); win?.focus(); }); app.on('window-all-closed', () => app.quit());
   // Rooms are written down before the app goes.
   app.on('before-quit', (e) => { if (leaving || !host) return; e.preventDefault(); leaving = true; const stop = host.close(); void Promise.race([stop, new Promise((r) => setTimeout(r, 3000))]).finally(() => app.quit()); });
-  void app.whenReady().then(open).catch((e: unknown) => { if ((e as { code?: string }).code === 'EADDRINUSE') settled(updates(), me.version); dialog.showErrorBox('물마루 실행 실패', `다른 프로그램이 같은 통로를 쓰는 중일 수 있음. 컴퓨터를 다시 켠 뒤 재실행.\n\n${String(e)}`); app.exit(1); });
+  void app.whenReady().then(open).catch((e: unknown) => { if ((e as { code?: string }).code === 'EADDRINUSE') settled(updates(), me.version); dialog.showErrorBox('물마루를 실행하지 못했습니다', `다른 프로그램이 같은 통로를 쓰고 있을 수 있습니다. 컴퓨터를 다시 켠 뒤 실행해 주십시오.\n\n${String(e)}`); app.exit(1); });
 }
 async function open() {
   host = await startHost({ pages: join(__dirname, 'dist'), saves: join(app.getPath('userData'), 'saves'), port: Number(env.MULMARU_PORT) || 47321, lanPort: Number(env.MULMARU_LAN) || 47322, bind: env.MULMARU_BIND });

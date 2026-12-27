@@ -13,7 +13,7 @@ export type ToolKind = 'knife' | 'axe' | 'pick' | 'spear' | 'bow' | 'rod' | 'fir
 /** Lasting goods: fed slows hunger, hot warms, brisk refills breath faster. */
 /** The parts of a body that can be hurt. */
 export type Part = 'head' | 'body' | 'armR' | 'armL' | 'legR' | 'legL';
-export type Buff = 'fed' | 'hot' | 'brisk';
+export type Buff = 'fed' | 'hot' | 'brisk' | 'shared';
 export interface Item {
   name: string; kg: number; stack: number;
   /** What eating or drinking it gives; `sick` is the chance of food poisoning. */
@@ -542,7 +542,25 @@ export const WORTH: Record<string, number> = {
   iron_knife: 24, iron_axe: 34, iron_pick: 42, iron_spear: 36, glass_spear: 16, star_axe: 130, star_spear: 130, frame: 14, palm_hat: 3, wool_hat: 9, fur_hat: 24, shirt: 2, sweater: 12, hide_vest: 26, wraps: 4, mitts: 18, raincoat: 24, coat: 40, fur_coat: 75, scale_vest: 130, white_cloak: 140, trousers: 2, hide_trousers: 32, boots: 10, fur_boots: 36,
 };
 /** Friends working side by side finish sooner. */
-export const TOGETHER = { near: 4, faster: 0.65, mobHp: 0.35 };
+export const TOGETHER = { near: 4, faster: 0.65, mobHp: 0.35,
+  /** Seconds to raise someone, and how they come round: in the open, or beside a fire or under a roof. While a friend has hold of them their time runs at `slower`. */
+  raise: { secs: 5, open: { hp: 24, warm: 25 }, safe: { hp: 42, warm: 55 }, slower: 0.35 },
+  /** Metres to the middle of what one drags, or to a friend dragged by the arms, and the distance at which hands lose it. */ rope: 1.45, arms: 1.05, slack: 5,
+  /** Share of the pace left with a friend, with a trunk or carcass alone, and with two at it; rest lost per metre alone. Two keep `near` to `span` metres apart, stepping back at `step`; they bear it `lift` metres up. A trunk is `half` metres long either way. */
+  load: { friend: 0.5, one: 0.4, two: 0.85, tires: 0.035, near: 2.1, span: 3.2, step: 1.4, lift: 0.72, half: 1.3 },
+  /** Metres within which logs on the ground count for building, and hours a trunk lies. */ yard: 7, lies: 96,
+  /** Pulling a friend up: metres an arm and a rope reach, the least height worth it, how steep a step must be, seconds. */ pull: { reach: 5, rope: 11, rise: 1.4, steep: 1.1, secs: 2.4 },
+  /** A shout: metres at which game bolts and hunters turn, metres and seconds of flight, seconds between shouts. */ shout: { scares: 48, calls: 75, runs: 80, secs: 9, every: 2.5 },
+  /** How long flight from one person dulls a beast to another, and what is left of its senses. */ drive: { secs: 12, sees: 0.35 },
+  /** Eating at one fire within `secs` of each other makes a meal; what it does for `hours`. */ meal: { near: 4.5, secs: 45, hours: 6, heal: 1.5, tire: 0.7 },
+  /** Degrees two close bodies give each other, and how cold it feels before they sit down to it. */ huddle: { near: 1.7, warmth: 6, sits: 11 },
+  /** A watch by the fire: metres to the sleepers, how fast the night passes, metres at which a prowler stops that, what sleep gains and what sitting saves. */ watch: { near: 12, rate: 14, alarm: 32, rest: 1.25, tire: 0.4 } };
+/** What two people have done together. `from` is how much of it is worth a line, `unit` how it is counted. */
+export const BONDS: Record<string, { name: string; icon: string; from: number; unit: string }> = {
+  raise: { name: '쓰러진 친구 일으키기', icon: 'help', from: 1, unit: '번' }, drag: { name: '쓰러진 친구 옮기기', icon: 'person', from: 5, unit: 'm' }, care: { name: '상처 치료', icon: 'bandage', from: 1, unit: '번' }, feed: { name: '먹여 주기', icon: 'soup', from: 1, unit: '번' },
+  haul: { name: '맞들고 걷기', icon: 'log', from: 10, unit: 'm' }, pull: { name: '손잡아 끌어올리기', icon: 'pull', from: 1, unit: '번' }, work: { name: '힘 합쳐 일하기', icon: 'axe', from: 1, unit: '번' }, drive: { name: '몰이사냥', icon: 'spear', from: 1, unit: '번' },
+  meal: { name: '불가에서 함께 식사', icon: 'shared', from: 1, unit: '번' }, watch: { name: '불침번', icon: 'watch', from: 1, unit: '시간' },
+};
 
 /** Things worth having done. The number is how often; each gives a little for good. */
 export const DEEDS: Record<string, { name: string; icon: string; n: number }> = {

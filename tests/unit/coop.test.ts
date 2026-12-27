@@ -5,13 +5,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
+import { TALK } from '../../src/net/room.ts';
 import { attachCoop } from '../../src/net/server.ts';
 
 let http: Server, dir: string, url: string;
 beforeAll(async () => { dir = mkdtempSync(join(tmpdir(), 'coop-')); http = createServer(); attachCoop(http, dir); await new Promise<void>((r) => http.listen(0, '127.0.0.1', r)); url = `ws://127.0.0.1:${(http.address() as AddressInfo).port}/coop`; });
 afterAll(() => { http.closeAllConnections(); http.close(); rmSync(dir, { recursive: true, force: true }); });
 type Msg = Record<string, any>;
-function dial(first: Msg) { const ws = new WebSocket(url), got: Msg[] = [], wait: [(m: Msg) => boolean, (m: Msg) => void][] = []; ws.on('open', () => ws.send(JSON.stringify(first))); ws.on('message', (t) => { const m = JSON.parse(String(t)); got.push(m); for (const w of [...wait]) if (w[0](m)) { wait.splice(wait.indexOf(w), 1); w[1](m); } }); return { ws, say: (m: unknown) => ws.send(typeof m === 'string' ? m : JSON.stringify(m)), until: (f: (m: Msg) => boolean) => { const had = got.find(f); return had ? Promise.resolve(had) : new Promise<Msg>((r) => wait.push([f, r])); }, got }; }
+function dial(first: Msg) { const ws = new WebSocket(url), got: Msg[] = [], wait: [(m: Msg) => boolean, (m: Msg) => void][] = []; ws.on('open', () => ws.send(JSON.stringify({ v: TALK, ...first }))); ws.on('message', (t) => { const m = JSON.parse(String(t)); got.push(m); for (const w of [...wait]) if (w[0](m)) { wait.splice(wait.indexOf(w), 1); w[1](m); } }); return { ws, say: (m: unknown) => ws.send(typeof m === 'string' ? m : JSON.stringify(m)), until: (f: (m: Msg) => boolean) => { const had = got.find(f); return had ? Promise.resolve(had) : new Promise<Msg>((r) => wait.push([f, r])); }, got }; }
 const is = (e: string) => (m: Msg) => m.e === e;
 
 it('friends_share_one_world_by_code_and_come_back_to_their_own_body', async () => {
@@ -24,3 +25,5 @@ it('friends_share_one_world_by_code_and_come_back_to_their_own_body', async () =
 }, 20000);
 it.each([['none', 'ZZZZ'], ['none', '../..'], ['none', '']])('a_wrong_code_is_refused_%s_%s', async (why, code) => { const c = dial({ c: 'enter', code, key: 'cccccccccc', name: 'x' }); expect((await c.until(is('refused'))).why).toBe(why); c.ws.close(); });
 it('a_fifth_player_is_refused', async () => { const a = dial({ c: 'host', diff: 'normal', key: 'host000000', name: 'a' }), { code } = await a.until(is('room')), all = [a]; for (let i = 0; i < 3; i++) { const c = dial({ c: 'enter', code, key: `guest00000${i}`, name: 'g' }); await c.until(is('hello')); all.push(c); } const five = dial({ c: 'enter', code, key: 'guest000009', name: 'g' }); expect((await five.until(is('refused'))).why).toBe('full'); [...all, five].forEach((c) => c.ws.close()); }, 20000);
+it.each([['an_older_guest', TALK - 1, 'old'], ['a_newer_guest', TALK + 1, 'new'], ['a_guest_from_before_versions', null, 'gone']])('%s_is_told_why_it_cannot_join', async (_, v, why) => { const a = dial({ c: 'host', diff: 'normal', key: 'host000001', name: 'a' }), { code } = await a.until(is('room')), b = dial({ c: 'enter', code, key: 'guest00001', name: 'b', v }); expect((await b.until((m) => m.e === 'refused' || m.e === 'hello')).why).toBe(why); [a, b].forEach((c) => c.ws.close()); });
+it('a_host_says_its_version_first', async () => { const a = dial({ c: 'host', diff: 'normal', key: 'host000002', name: 'a' }); expect((await a.until(is('hello'))).v).toBe(TALK); a.ws.close(); });
