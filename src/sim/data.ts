@@ -105,6 +105,7 @@ export const ITEMS: Record<string, Item> = {
   meat: { name: '고기', kg: 0.8, stack: 8, keeps: 30, eat: { food: 14, sick: 0.6 } },
   meat_c: { name: '구운 고기', kg: 0.6, stack: 8, keeps: 72, eat: { food: 38 } },
   jerky: { name: '말린 고기', kg: 0.2, stack: 20, keeps: 900, eat: { food: 22, water: -5 } },
+  fish_d: { name: '말린 생선', kg: 0.15, stack: 20, keeps: 900, eat: { food: 18, water: -5 } },
   can: { name: '통조림', kg: 0.4, stack: 8, eat: { food: 34, water: 6, back: 'scrap' } },
   // Packed goods from before: they keep for ever, and nobody here can make them
   peach: { name: '복숭아 통조림', kg: 0.4, stack: 8, eat: { food: 22, water: 20, back: 'scrap' } },
@@ -130,7 +131,7 @@ export const ITEMS: Record<string, Item> = {
   // Water
   water_s: { name: '바닷물', kg: 0.6, stack: 6, eat: { water: -14, sick: 0.3, back: 'bottle' } },
   bottle: { name: '빈 물병', kg: 0.1, stack: 6 },
-  water_d: { name: '흐린 물', kg: 0.6, stack: 6, eat: { water: 34, sick: 0.45, back: 'bottle' } },
+  water_d: { name: '더러운 물', kg: 0.6, stack: 6, eat: { water: 34, sick: 0.45, back: 'bottle' } },
   water: { name: '맑은 물', kg: 0.6, stack: 6, eat: { water: 38, back: 'bottle' } },
   // Care
   herb: { name: '톱풀', kg: 0.02, stack: 30, keeps: 240 },
@@ -160,6 +161,7 @@ export const ITEMS: Record<string, Item> = {
   rod: { name: '낚싯대', kg: 0.6, stack: 1, tool: t('rod', 1, 3, 40, 'rope') },
   drill: { name: '불피우개', kg: 0.3, stack: 1, tool: t('fire', 0.75, 2, 15, 'stick') },
   striker: { name: '부싯돌과 쇠', kg: 0.3, stack: 1, tool: t('fire', 0.9, 2, 60, 'flint') },
+  matches: { name: '성냥', kg: 0.02, stack: 1, tool: t('fire', 1, 1, 8, '') },
   lighter: { name: '라이터', kg: 0.05, stack: 1, tool: t('fire', 1, 1, 12, 'fat') },
   torch: { name: '횃불', kg: 0.5, stack: 4, tool: t('light', 1, 10, 1, 'resin') },
   lantern: { name: '등불', kg: 0.9, stack: 1, tool: t('light', 2, 4, 1, 'fat') },
@@ -193,6 +195,9 @@ export const ITEMS: Record<string, Item> = {
   fur_boots: { name: '모피 장화', kg: 1.2, stack: 1, wear: { slot: 'feet', warm: 5, dry: 0.25, fix: 'leather' } },
 };
 
+/** What comes apart in the hands, one piece at a time: into what, how many, and the tool it takes. Worn tools and clothes give back part of what mends them (`scraps`). */
+export const SPLIT: Record<string, { to: string; n: number; tool?: ToolKind }> = { sail: { to: 'cloth', n: 4, tool: 'knife' }, log: { to: 'stick', n: 5, tool: 'axe' }, torch: { to: 'stick', n: 1 }, rope: { to: 'fibre', n: 2 }, lantern: { to: 'scrap', n: 1 } };
+
 export interface Recipe {
   out: string; n?: number; in: Record<string, number>; secs: number;
   /** Things left over. */
@@ -205,11 +210,9 @@ export interface Recipe {
 export const RECIPES: Recipe[] = [
   { out: 'rope', in: { fibre: 4 }, secs: 2, group: 'basic' },
   { out: 'plank', n: 3, in: { log: 1 }, tool: 'axe', secs: 4, group: 'basic' },
-  { out: 'stick', n: 5, in: { log: 1 }, secs: 3, tool: 'axe', group: 'basic' },
   { out: 'nails', n: 8, in: { scrap: 1 }, secs: 5, at: 'fire', group: 'basic' },
   { out: 'iron', in: { ore: 2, coal: 1 }, secs: 8, at: 'kiln', group: 'basic' },
   { out: 'iron', in: { scrap: 3, charcoal: 2 }, secs: 8, at: 'kiln', group: 'basic' },
-  { out: 'cloth', n: 4, in: { sail: 1 }, secs: 3, tool: 'knife', group: 'basic' },
   { out: 'compost', n: 2, in: { seaweed: 4, fibre: 4 }, secs: 4, group: 'basic' },
   { out: 'knife', in: { flint: 1, stick: 1, fibre: 2 }, secs: 4, group: 'tool' },
   { out: 'axe', in: { stone: 2, stick: 1, rope: 1 }, secs: 5, group: 'tool' },
@@ -238,7 +241,7 @@ export const RECIPES: Recipe[] = [
   { out: 'water', in: { water_d: 1 }, secs: 5, at: 'fire', group: 'food' },
   { out: 'water', in: { water_s: 2 }, back: { salt: 1, bottle: 1 }, secs: 8, at: 'fire', group: 'food' },
   { out: 'jerky', in: { meat: 1, salt: 1 }, secs: 4, tool: 'knife', group: 'food' },
-  { out: 'jerky', in: { fish: 1, salt: 1 }, secs: 4, tool: 'knife', group: 'food' },
+  { out: 'fish_d', in: { fish: 1, salt: 1 }, secs: 4, tool: 'knife', group: 'food' },
   { out: 'snapper_c', in: { snapper: 1 }, secs: 7, at: 'fire', group: 'food' },
   { out: 'potato_c', in: { potato: 1 }, secs: 4, at: 'fire', group: 'food' },
   { out: 'bread', n: 2, in: { barley: 6, water: 1 }, back: { bottle: 1 }, secs: 8, at: 'fire', group: 'food' },
@@ -280,29 +283,31 @@ export const RECIPES: Recipe[] = [
 ];
 
 /** Things that stand in the world. `r` blocks walking; `roof` is the sheltered radius. */
-export interface Build { name: string; in: Record<string, number>; secs: number; r: number; roof?: number; warm?: number; bed?: boolean; box?: number; wet?: boolean; hp?: number }
+export interface Build { name: string; /** the tab it stands under on the page of buildings */ tab: 'home' | 'work' | 'food' | 'guard'; in: Record<string, number>; secs: number; r: number; roof?: number; warm?: number; box?: number; wet?: boolean; hp?: number }
+/** Where people lie on each bed: right, up and forward of its middle, pillow to the left. As many can sleep there as there are places. */
+export const BEDS: Record<string, [number, number, number][]> = { bedroll: [[0, 0.16, 0]], cot: [[0, 0.46, 0]], leanto: [[0, 0.2, 0.42], [0, 0.2, -0.44]], hut: [[-1.02, 0.16, -1.2], [1.02, 0.16, -1.2]] };
 export const BUILDS: Record<string, Build> = {
-  fire: { name: '모닥불', in: { stone: 5, stick: 4 }, secs: 4, r: 0.6 },
-  leanto: { name: '기댄 움막', in: { stick: 12, fibre: 14, rope: 2 }, secs: 8, r: 0, roof: 2.3, warm: 5, bed: true },
-  bedroll: { name: '잠자리', in: { fibre: 16, cloth: 2 }, secs: 5, r: 0, bed: true },
-  box: { name: '보관함', in: { plank: 5, rope: 1 }, secs: 6, r: 0.55, box: 20 },
-  catcher: { name: '빗물받이', in: { stick: 4, sail: 1, rope: 1 }, secs: 6, r: 0.8 },
-  rack: { name: '건조대', in: { stick: 6, rope: 2 }, secs: 6, r: 0.6 },
-  snare: { name: '올가미', in: { stick: 2, rope: 1 }, secs: 4, r: 0 },
-  trap: { name: '통발', in: { stick: 8, rope: 3 }, secs: 7, r: 0, wet: true },
-  still: { name: '태양 증류기', in: { stone: 6, sail: 1, bottle: 1 }, secs: 7, r: 0.6 },
-  plot: { name: '밭', in: { stick: 4, compost: 1 }, secs: 8, r: 0 },
-  scarecrow: { name: '허수아비', in: { stick: 4, fibre: 8, cloth: 1 }, secs: 5, r: 0.2 },
-  spikes: { name: '나무 가시', in: { stick: 8, rope: 1 }, secs: 6, r: 0.7 },
-  signal: { name: '봉화', in: { log: 4, stone: 6, resin: 2 }, secs: 9, r: 0.8 },
-  bench: { name: '작업대', in: { log: 2, plank: 4, stone: 2 }, secs: 9, r: 0.9 },
-  kiln: { name: '가마', in: { clay: 8, stone: 14 }, secs: 12, r: 0.9 },
-  hut: { name: '통나무집', in: { log: 14, plank: 10, nails: 12, rope: 4 }, secs: 20, r: 0, roof: 2.5, warm: 10, bed: true },
+  fire: { name: '모닥불', tab: 'home', in: { stone: 5, stick: 4 }, secs: 4, r: 0.6 },
+  leanto: { name: '기댄 움막', tab: 'home', in: { stick: 12, fibre: 14, rope: 2 }, secs: 8, r: 0, roof: 2.3, warm: 5 },
+  bedroll: { name: '잠자리', tab: 'home', in: { fibre: 16, cloth: 2 }, secs: 5, r: 0 },
+  box: { name: '보관함', tab: 'work', in: { plank: 5, rope: 1 }, secs: 6, r: 0.55, box: 20 },
+  catcher: { name: '빗물받이', tab: 'food', in: { stick: 4, sail: 1, rope: 1 }, secs: 6, r: 0.8 },
+  rack: { name: '건조대', tab: 'work', in: { stick: 6, rope: 2 }, secs: 6, r: 0.6 },
+  snare: { name: '올가미', tab: 'food', in: { stick: 2, rope: 1 }, secs: 4, r: 0 },
+  trap: { name: '통발', tab: 'food', in: { stick: 8, rope: 3 }, secs: 7, r: 0, wet: true },
+  still: { name: '태양 증류기', tab: 'food', in: { stone: 6, sail: 1, bottle: 1 }, secs: 7, r: 0.6 },
+  plot: { name: '밭', tab: 'food', in: { stick: 4, compost: 1 }, secs: 8, r: 0 },
+  scarecrow: { name: '허수아비', tab: 'food', in: { stick: 4, fibre: 8, cloth: 1 }, secs: 5, r: 0.2 },
+  spikes: { name: '나무 가시', tab: 'guard', in: { stick: 8, rope: 1 }, secs: 6, r: 0.7 },
+  signal: { name: '봉화', tab: 'guard', in: { log: 4, stone: 6, resin: 2 }, secs: 9, r: 0.8 },
+  bench: { name: '작업대', tab: 'work', in: { log: 2, plank: 4, stone: 2 }, secs: 9, r: 0.9 },
+  kiln: { name: '가마', tab: 'work', in: { clay: 8, stone: 14 }, secs: 12, r: 0.9 },
+  hut: { name: '통나무집', tab: 'home', in: { log: 14, plank: 10, nails: 12, rope: 4 }, secs: 20, r: 0, roof: 2.5, warm: 10 },
 };
 export const FIRE = { start: 1.5, max: 14, warmth: 34, reach: 7.5, rain: 3, charcoalPerHour: 0.5, tinder: 2, /** what lowers the chance of a spark */ spark: { wind: 0.25, rain: 0.45, wet: 0.25, resin: 0.25, least: 0.08 } };
 /** Drinking water made per hour of full sun, and how much a still or a cave pool holds. */
 export const STILL = { perHour: 0.17, holds: 3 }, DRIP = { perHour: 0.3, holds: 4 };
-export const DRYING: Record<string, { to: string; hours: number }> = { hide: { to: 'leather', hours: 20 }, meat: { to: 'jerky', hours: 14 }, fish: { to: 'jerky', hours: 12 } };
+export const DRYING: Record<string, { to: string; hours: number }> = { hide: { to: 'leather', hours: 20 }, meat: { to: 'jerky', hours: 14 }, fish: { to: 'fish_d', hours: 12 } };
 
 /** Growing or lying things. `hand` needs nothing; `tool` needs a tool and takes the whole thing away. */
 type Yield = [item: string, min: number, max: number, chance?: number];
@@ -399,7 +404,7 @@ export const MOBS: Record<string, Mob> = {
 };
 /** The golden retriever that waits in the reeds. It befriends whoever shares food, and nothing can hurt it.
  *  Hours for `full`, `find` and `pet`; metres for the rest. */
-export const DOG = { likes: { meat_c: 20, meat: 16, fish_c: 18, fish: 14, jerky: 14, can: 16, crab_c: 12, egg_c: 8, soup: 20 } as Record<string, number>, full: 30, /** half its width */ body: 0.22, notices: 24, shy: 2.4, near: 2.6, run: 7.6, walk: 2.6, warns: 28, warmth: 5, calms: 0.6, findEvery: 5, pet: 3, petEvery: 1.5, finds: [['stick', 6, 2, 4], ['bone', 3, 1, 1], ['feather', 2, 1, 3], ['berry', 3, 3, 6], ['cloth', 1, 1, 2], ['shell', 2, 1, 3], ['flint', 2, 1, 2]] as [string, number, number, number][] };
+export const DOG = { likes: { meat_c: 20, meat: 16, fish_c: 18, fish: 14, jerky: 14, fish_d: 12, can: 16, crab_c: 12, egg_c: 8, soup: 20 } as Record<string, number>, full: 30, /** half its width */ body: 0.22, notices: 24, shy: 2.4, near: 2.6, run: 7.6, walk: 2.6, /** a romp ahead through the reeds: how long, and how long until the next, in seconds */ romp: { secs: 7, every: 75 }, warns: 28, warmth: 5, calms: 0.6, findEvery: 5, pet: 3, petEvery: 1.5, finds: [['stick', 6, 2, 4], ['bone', 3, 1, 1], ['feather', 2, 1, 3], ['berry', 3, 3, 6], ['cloth', 1, 1, 2], ['shell', 2, 1, 3], ['flint', 2, 1, 2]] as [string, number, number, number][] };
 /** A beast held up by a trunk or a wall this many seconds turns aside by `turn` radians for a while. */
 export const ASIDE = { after: 0.3, turn: 1.3, lasts: 0.9 };
 export const SPAWN = { near: 95, far: 160, drop: 230, perPlayer: 9, everySecs: 3 };
@@ -409,7 +414,7 @@ export const LOOT: Record<string, { rolls: [number, number]; of: [string, number
   crate: { rolls: [2, 4], of: [['cloth', 5, 1, 3], ['nails', 5, 4, 10], ['can', 3, 1, 2], ['bottle', 3, 1, 2], ['rope', 4, 1, 2], ['scrap', 3, 1, 2], ['bandage', 2, 1, 2], ['biscuit', 2, 1, 3], ['noodles', 2, 1, 2], ['coffee', 1.5, 1, 3], ['bullet', 0.5, 2, 5]] },
   barrel: { rolls: [1, 3], of: [['fat', 3, 1, 3], ['scrap', 4, 1, 3], ['can', 2, 1, 2], ['water', 2, 1, 2], ['sail', 2, 1, 1]] },
   net: { rolls: [1, 2], of: [['rope', 6, 1, 3], ['fish', 2, 1, 2], ['seaweed', 3, 1, 3]] },
-  suitcase: { rolls: [2, 3], of: [['cloth', 6, 2, 4], ['wool_hat', 2, 1, 1], ['lighter', 1, 1, 1], ['boots', 1, 1, 1], ['bandage', 2, 1, 2], ['sweater', 1, 1, 1], ['gloves', 1.2, 1, 1], ['choco', 2, 1, 3], ['leaves', 1.5, 1, 3], ['antiseptic', 1, 1, 1], ['pistol', 0.15, 1, 1]] },
+  suitcase: { rolls: [2, 3], of: [['cloth', 6, 2, 4], ['wool_hat', 2, 1, 1], ['lighter', 1, 1, 1], ['matches', 1.5, 1, 1], ['boots', 1, 1, 1], ['bandage', 2, 1, 2], ['sweater', 1, 1, 1], ['gloves', 1.2, 1, 1], ['choco', 2, 1, 3], ['leaves', 1.5, 1, 3], ['antiseptic', 1, 1, 1], ['pistol', 0.15, 1, 1]] },
   bottle: { rolls: [1, 1], of: [['bottle', 5, 1, 1], ['letter', 3, 1, 1]] },
   driftwood: { rolls: [1, 1], of: [['stick', 5, 3, 5], ['log', 3, 1, 1], ['plank', 3, 1, 3]] },
   boat: { rolls: [6, 8], of: [['can', 5, 2, 3], ['water', 4, 1, 3], ['bandage', 3, 2, 3], ['rope', 3, 2, 3], ['sail', 3, 1, 2], ['striker', 1.5, 1, 1], ['lantern', 1, 1, 1], ['seed_p', 2, 2, 4], ['seed_b', 2, 4, 8], ['potato', 3, 3, 6], ['letter', 1.5, 1, 1], ['coat', 0.8, 1, 1], ['round', 0.8, 1, 3], ['biscuit', 4, 3, 6], ['choco', 2, 1, 3], ['bullet', 1, 3, 6], ['pistol', 0.3, 1, 1], ['knapsack', 0.5, 1, 1]] },
@@ -418,7 +423,7 @@ export const LOOT: Record<string, { rolls: [number, number]; of: [string, number
   cave: { rolls: [3, 5], of: [['obsidian', 3, 1, 2], ['bone', 4, 2, 4], ['moss', 3, 2, 4], ['coal', 3, 2, 4], ['pearl', 1, 1, 2], ['letter', 1.2, 1, 1], ['iron_arrow', 1.5, 3, 6], ['torch', 3, 1, 2], ['mushroom', 3, 2, 5]] },
   sailcloth: { rolls: [1, 1], of: [['sail', 1, 1, 2]] },
   wreck: { rolls: [4, 6], of: [['sail', 4, 1, 2], ['nails', 5, 6, 14], ['plank', 5, 2, 4], ['rope', 4, 1, 3], ['bottle', 4, 1, 2], ['can', 4, 1, 2], ['scrap', 3, 1, 3], ['bandage', 2, 1, 2]] },
-  cabin: { rolls: [4, 7], of: [['can', 5, 1, 3], ['cloth', 4, 1, 3], ['bandage', 3, 1, 2], ['coat', 1, 1, 1], ['nails', 3, 4, 10], ['lighter', 1, 1, 1], ['bottle', 3, 1, 2], ['iron_knife', 0.4, 1, 1], ['wool_hat', 1.5, 1, 1], ['coal', 2, 1, 3], ['potato', 3, 2, 5], ['seed_b', 2, 4, 8], ['salt', 2, 1, 3], ['iron_arrow', 1, 2, 5], ['round', 0.9, 1, 2], ['coffee', 2, 1, 3], ['leaves', 2, 1, 3], ['noodles', 2, 1, 3], ['peach', 2, 1, 2], ['hunting_knife', 0.6, 1, 1], ['gloves', 1, 1, 1], ['bullet', 0.8, 2, 6]] },
+  cabin: { rolls: [4, 7], of: [['can', 5, 1, 3], ['cloth', 4, 1, 3], ['bandage', 3, 1, 2], ['coat', 1, 1, 1], ['nails', 3, 4, 10], ['lighter', 1, 1, 1], ['matches', 2, 1, 1], ['bottle', 3, 1, 2], ['iron_knife', 0.4, 1, 1], ['wool_hat', 1.5, 1, 1], ['coal', 2, 1, 3], ['potato', 3, 2, 5], ['seed_b', 2, 4, 8], ['salt', 2, 1, 3], ['iron_arrow', 1, 2, 5], ['round', 0.9, 1, 2], ['coffee', 2, 1, 3], ['leaves', 2, 1, 3], ['noodles', 2, 1, 3], ['peach', 2, 1, 2], ['hunting_knife', 0.6, 1, 1], ['gloves', 1, 1, 1], ['bullet', 0.8, 2, 6]] },
   /** What a kitchen kept, a box of tools held, and somebody who did not get far was carrying. */
   cupboard: { rolls: [3, 5], of: [['can', 4, 1, 3], ['peach', 3, 1, 2], ['noodles', 3, 1, 3], ['biscuit', 3, 1, 4], ['coffee', 3, 2, 4], ['leaves', 3, 2, 4], ['choco', 2, 1, 2], ['salt', 2, 1, 3], ['bottle', 2, 1, 2]] },
   toolbox: { rolls: [3, 4], of: [['nails', 5, 8, 18], ['scrap', 4, 1, 3], ['rope', 3, 1, 2], ['hunting_knife', 1, 1, 1], ['iron_axe', 0.5, 1, 1], ['iron_pick', 0.4, 1, 1], ['machete', 0.7, 1, 1], ['gloves', 2, 1, 1], ['lighter', 0.8, 1, 1], ['fat', 2, 1, 2], ['bullet', 1, 3, 6]] },
@@ -432,12 +437,12 @@ export const LOOT: Record<string, { rolls: [number, number]; of: [string, number
 export const SEASON = { year: 28, cold: 18, regrow: 1.2, falls: 0.35 };
 export const TIDE = { height: 0.65, period: 12.4, washPerTide: 26, washAfterStorm: 30, washStays: 26 };
 
-export interface Difficulty { name: string; drain: number; hurt: number; downSecs: number; aloneSecs: number; loses: number; ends: boolean; wolves: number; /** weight of dangerous events */ trouble: number; luck: number; spark: number; price: number; /** feats one may bring along */ feats: number; /** how much likelier a clumsy hand is to fail */ fail: number }
+export interface Difficulty { name: string; drain: number; hurt: number; downSecs: number; aloneSecs: number; loses: number; ends: boolean; wolves: number; /** weight of dangerous events */ trouble: number; luck: number; spark: number; price: number; /** feats one may bring along */ feats: number; /** how much likelier a clumsy hand is to fail */ fail: number; /** brought along besides `NEW_KIT`: what, how many, and how worn */ kit?: [string, number, number?][] }
 /** `loses` is the share of the pack left behind after a failed rescue; `ends` closes the record instead. */
 /** How a gun behaves. */
 export const gunOf = (k: string) => (k === 'pistol' ? FIGHT.pistol : FIGHT.gun);
 export const DIFFICULTY: Record<string, Difficulty> = {
-  easy: { name: '여행자', drain: 0.65, hurt: 0.6, downSecs: 120, aloneSecs: 6, loses: 0.15, ends: false, wolves: 0.5, trouble: 0.6, luck: 0.06, spark: 0.15, price: 0.9, feats: 3, fail: 0.6 },
+  easy: { name: '여행자', drain: 0.65, hurt: 0.6, downSecs: 120, aloneSecs: 6, loses: 0.15, ends: false, wolves: 0.5, trouble: 0.6, luck: 0.06, spark: 0.15, price: 0.9, feats: 3, fail: 0.6, kit: [['hunting_knife', 1, 0.35], ['matches', 1], ['biscuit', 2]] },
   normal: { name: '표류자', drain: 1, hurt: 1, downSecs: 75, aloneSecs: 6, loses: 0.5, ends: false, wolves: 1, trouble: 1, luck: 0.03, spark: 0, price: 1, feats: 2, fail: 1 },
   hard: { name: '조난자', drain: 1.35, hurt: 1.4, downSecs: 40, aloneSecs: 6, loses: 1, ends: true, wolves: 1.5, trouble: 1.4, luck: 0, spark: -0.05, price: 1.15, feats: 1, fail: 1.25 },
 };
@@ -549,28 +554,28 @@ export const LUCK = { most: 0.25, fine: 0.08, perCraft: 0.04, superb: 0.25, qual
 /** Things that happen by themselves. `bad` ones wait for day three and are heard before they are seen. */
 export interface Happening { say: string; icon: string; weight: number; bad?: boolean; from?: number; night?: boolean }
 export const EVENTS: Record<string, Happening> = {
-  boat: { say: '바닷가로 떠밀려 온 구명정', icon: 'boat', weight: 3 },
-  shoal: { say: '해안으로 몰려온 물고기 떼', icon: 'fish', weight: 2.5 },
-  meteor: { say: '하늘에서 떨어진 빛', icon: 'star', weight: 1.6, night: true },
-  deer: { say: '가까이에 다친 사슴. 핏자국 추적', icon: 'bleed', weight: 2 },
-  crabs: { say: '뭍으로 올라오는 게 떼', icon: 'crab', weight: 2 },
-  fox: { say: '짐 냄새를 맡고 다가오는 여우', icon: 'fox', weight: 2, from: 2 },
-  wolves: { say: '점점 가까워지는 늑대 울음. 불가로 대피', icon: 'wolf', weight: 2.4, bad: true, night: true, from: 3 },
-  bear: { say: '고기 냄새를 맡고 다가오는 곰', icon: 'bear', weight: 1.3, bad: true, from: 5 },
+  boat: { say: '바닷가로 구명정이 떠밀려 왔습니다', icon: 'boat', weight: 3 },
+  shoal: { say: '해안으로 물고기 떼가 몰려왔습니다', icon: 'fish', weight: 2.5 },
+  meteor: { say: '하늘에서 빛이 떨어졌습니다', icon: 'star', weight: 1.6, night: true },
+  deer: { say: '가까이에 다친 사슴이 있습니다. 핏자국을 따라가십시오', icon: 'bleed', weight: 2 },
+  crabs: { say: '게 떼가 뭍으로 올라옵니다', icon: 'crab', weight: 2 },
+  fox: { say: '여우가 짐 냄새를 맡고 다가옵니다', icon: 'fox', weight: 2, from: 2 },
+  wolves: { say: '늑대 울음이 점점 가까워집니다. 불가로 피하십시오', icon: 'wolf', weight: 2.4, bad: true, night: true, from: 3 },
+  bear: { say: '곰이 고기 냄새를 맡고 다가옵니다', icon: 'bear', weight: 1.3, bad: true, from: 5 },
 };
 export const EVENT = { every: [9, 17] as [number, number], first: 6, near: 55, far: 90, stays: 30, shoal: 6 };
 
 /** The ferryman. Hours between visits, how long the boat stays, and how the price eases with trust. */
 export const TRADER = { first: 50, every: [60, 84] as [number, number], stays: 20, signal: 5, price: 1.35, least: 1.05, perDeal: 0.03, wants: 2, slots: 12, reach: 4.5, arrives: [7, 11] as [number, number],
   stock: [['nails', 4, 10, 24], ['iron', 3, 1, 3], ['cloth', 4, 3, 8], ['salt', 4, 3, 8], ['seed_b', 3, 6, 12], ['seed_p', 3, 3, 6], ['potato', 3, 5, 10], ['bread', 3, 2, 5], ['can', 3, 2, 4], ['bandage', 3, 2, 5], ['tea', 2, 1, 2], ['lighter', 1.2, 1, 1], ['striker', 2, 1, 1], ['lantern', 1.2, 1, 1], ['iron_arrow', 2.5, 6, 12], ['iron_knife', 1, 1, 1], ['iron_axe', 0.8, 1, 1], ['iron_spear', 0.8, 1, 1], ['coat', 1, 1, 1], ['boots', 1, 1, 1], ['wool_hat', 1.5, 1, 1], ['clover', 0.5, 1, 1], ['letter', 1.5, 1, 1], ['star', 0.4, 1, 1], ['frame', 1, 1, 1], ['bottle', 2, 2, 4], ['round', 1.6, 2, 5], ['rifle', 0.25, 1, 1], ['pistol', 0.4, 1, 1], ['bullet', 1.8, 5, 12], ['coffee', 3, 2, 5], ['leaves', 3, 2, 5], ['choco', 2, 2, 4], ['noodles', 2, 2, 5], ['antiseptic', 1.5, 1, 2], ['hunting_knife', 0.8, 1, 1], ['machete', 0.6, 1, 1], ['knapsack', 0.4, 1, 1], ['bk_gun', 0.5, 1, 1], ['bk_craft', 0.7, 1, 1], ['bk_cook', 0.7, 1, 1], ['bk_farm', 0.7, 1, 1]] as [string, number, number, number][],
-  asks: ['pearl', 'fur', 'leather', 'jerky', 'obsidian', 'feather', 'herb', 'iron', 'snapper', 'bread', 'pumpkin', 'coconut', 'resin', 'bone'] };
+  asks: ['pearl', 'fur', 'leather', 'jerky', 'fish_d', 'obsidian', 'feather', 'herb', 'iron', 'snapper', 'bread', 'pumpkin', 'coconut', 'resin', 'bone'] };
 /** What a thing is worth in a trade. */
 export const WORTH: Record<string, number> = {
   stick: 0.3, log: 2, stone: 0.4, flint: 1, fibre: 0.2, resin: 1.5, clay: 1, shell: 0.5, feather: 0.8, coal: 2, ore: 3, obsidian: 5, charcoal: 0.8, salt: 2, compost: 1.5,
   pearl: 18, clover: 40, letter: 14, star: 50, white_pelt: 90, claw: 90, scale: 90, charm: 120, seed_b: 0.8, seed_p: 2,
-  peach: 6, biscuit: 3, choco: 5, noodles: 4, ramen: 9, coffee: 4, coffee_c: 9, leaves: 3, black_tea: 8, antiseptic: 9, pistol: 60, bullet: 4, hunting_knife: 22, machete: 28, knapsack: 45, gloves: 7,
+  peach: 6, biscuit: 3, choco: 5, noodles: 4, ramen: 9, coffee: 4, coffee_c: 9, leaves: 3, black_tea: 8, antiseptic: 9, pistol: 60, bullet: 4, hunting_knife: 22, matches: 7, machete: 28, knapsack: 45, gloves: 7,
   cloth: 3, sail: 9, nails: 0.6, scrap: 3, rope: 1.5, plank: 1.5, iron: 12, hide: 4, leather: 8, fur: 12, gut: 2, bone: 1, fat: 3,
-  berry: 0.4, mushroom: 0.6, mushroom_c: 1, coconut: 2, seaweed: 0.3, egg: 1.2, egg_c: 2, crab: 1.5, crab_c: 3, fish: 2.5, fish_c: 4, meat: 3, meat_c: 5, jerky: 4, can: 6, soup: 8, snapper: 8, snapper_c: 11,
+  berry: 0.4, mushroom: 0.6, mushroom_c: 1, coconut: 2, seaweed: 0.3, egg: 1.2, egg_c: 2, crab: 1.5, crab_c: 3, fish: 2.5, fish_c: 4, meat: 3, meat_c: 5, jerky: 4, fish_d: 3.5, can: 6, soup: 8, snapper: 8, snapper_c: 11,
   potato: 1, potato_c: 2, barley: 0.6, bread: 4, pumpkin: 5, porridge: 8, stew: 12, pine_tea: 5, bottle: 3, water_s: 3, water_d: 3, water: 4,
   herb: 1.5, moss: 0.8, bandage: 2, dressing: 4, splint: 4, tea: 7, knife: 3, axe: 4, pick: 4, spear: 4, bow: 10, arrow: 1, iron_arrow: 3, rifle: 95, round: 9, bk_fire: 14, bk_forage: 14, bk_hunt: 14, bk_fish: 14, bk_cook: 14, bk_craft: 14, bk_farm: 14, bk_gun: 18, club: 3, shovel: 4, bait: 0.4, rod: 5, drill: 2, striker: 9, lighter: 16, torch: 2.5, lantern: 20,
   iron_knife: 24, iron_axe: 34, iron_pick: 42, iron_spear: 36, glass_spear: 16, star_axe: 130, star_spear: 130, frame: 14, palm_hat: 3, wool_hat: 9, fur_hat: 24, shirt: 2, sweater: 12, hide_vest: 26, wraps: 4, mitts: 18, raincoat: 24, coat: 40, fur_coat: 75, scale_vest: 130, white_cloak: 140, trousers: 2, hide_trousers: 32, boots: 10, fur_boots: 36,
@@ -581,7 +586,7 @@ export const TOGETHER = { near: 4, faster: 0.65, mobHp: 0.35,
   raise: { secs: 5, open: { hp: 24, warm: 25 }, safe: { hp: 42, warm: 55 }, slower: 0.35 },
   /** Metres to the middle of what one drags, or to a friend dragged by the arms, and the distance at which hands lose it. */ rope: 1.45, arms: 1.05, slack: 5,
   /** Share of the pace left with a friend, with a trunk or carcass alone, and with two at it; rest lost per metre alone. Two keep `near` to `span` metres apart, stepping back at `step`; they bear it `lift` metres up. A trunk is `half` metres long either way. */
-  load: { friend: 0.5, one: 0.4, two: 0.85, tires: 0.035, near: 2.1, span: 3.2, step: 1.4, lift: 0.72, half: 1.3 },
+  load: { friend: 0.5, one: 0.4, two: 0.85, tires: 0.035, /** radians it swings round for each metre walked */ swing: 1.4, near: 2.1, span: 3.2, step: 1.4, lift: 0.72, half: 1.3 },
   /** Metres within which logs on the ground count for building, and hours a trunk lies. */ yard: 7, lies: 96,
   /** Pulling a friend up: metres an arm and a rope reach, the least height worth it, how steep a step must be, seconds. */ pull: { reach: 5, rope: 11, rise: 1.4, steep: 1.1, secs: 2.4 },
   /** A shout: metres at which game bolts and hunters turn, metres and seconds of flight, seconds between shouts. */ shout: { scares: 48, calls: 75, runs: 80, secs: 9, every: 2.5 },
@@ -610,14 +615,14 @@ export const DEED = { carry: 0.8, breath: 2 };
 export interface Beat { id: string; at: string; off: [number, number]; /** the note pinned beside the circle on the map */ map: [string, string?]; /** a sheet to read */ page?: string[]; /** a piece of the lamp picked up here */ part?: string }
 /** In the order the map leads; the pieces can be found in any order. */
 export const STORY: Beat[] = [
-  { id: 'dog', at: '', off: [0, 0], map: ['갈대밭에 앉아 있는 누군가.', '먹을 것을 나눠 주면 다가올지도.'] },
-  { id: 'fisher', at: 'fisher', off: [-1.7, 0.75], map: ['보리의 목줄에 적힌 곳.', '어부의 집으로.'], page: ['보리를 데려와 주신 분께.', '저는 북쪽 등대를 지키던 사람입니다. 다리를 다쳐 오늘 배를 타고 섬을 떠납니다. 보리는 천둥에 놀라 달아났고, 떠나는 시간까지 찾지 못했습니다.', '보리를 만나셨다면 먹을 것을 나눠 주세요. 해 질 무렵이면 갈대밭에서 저를 기다릴 겁니다.', '섬을 나가려면 북쪽 등대를 켜야 합니다. 그 불이 켜져야 배가 옵니다. 숲속 사냥꾼의 집에 다음 쪽지를 두었습니다.'] },
-  { id: 'hunter', at: 'hunter', off: [-1.7, 0.75], map: ['등대를 켜는 법은', '다음 쪽지는 숲속 사냥꾼의 집.'], page: ['등대가 꺼진 건 고장 때문이 아닙니다. 제가 껐습니다.', '지키는 사람 없이 켜 둔 등대는 언젠가 거짓말을 합니다. 그 빛을 믿고 온 배가 바위에 부딪히면 안 되니까요.', '그래서 렌즈를 빼서 폐광에 숨겼습니다. 거기엔 곰이 드나듭니다. 창과 불을 챙기고, 혼자라면 무리하지 마세요.', '불을 다시 켜려면 렌즈, 심지, 기름이 있어야 합니다.'] },
-  { id: 'mine', at: 'mine', off: [1.5, 1.9], map: ['렌즈는 폐광에.', '곰 주의.'], part: 'lens' },
-  { id: 'hut', at: 'hut', off: [-1.7, 0.75], map: ['심지는 눈마루 산장에.', '따뜻한 옷 필요.'], part: 'wick', page: ['겨울이면 보리와 여기서 눈이 그치기를 기다렸습니다. 보리는 늘 문 쪽에 누웠습니다. 바람을 막아 주려고 그랬던 것 같습니다.', '새 심지를 말려서 여기 두었습니다. 가져가세요.', '기름은 고래 무덤에 있습니다. 마지막 배가 싣고 오던 통이 그쪽 바닷가로 떠밀려 갔습니다.'] },
-  { id: 'bones', at: 'bones', off: [1.5, 4.6], map: ['기름통은 고래 무덤에.', '북쪽 바닷가는 혹한.'], part: 'oil' },
-  { id: 'north', at: 'north', off: [0, 3.2], map: ['북쪽 등대 켜기.', '렌즈, 심지, 기름 필요.'], page: ['일지의 마지막 장.', '이 등대는 27년 동안 하루도 거르지 않고 켜졌습니다. 누가 보았는지는 모릅니다. 누군가는 보았기를 바랍니다.', '이 글을 읽는 분이 불을 켰다면, 이번에는 제가 바다 건너에서 그 빛을 보고 있을 겁니다.', '바로 배를 보내겠습니다. 보리에게 조금만 더 기다리라고 전해 주세요.'] },
-  { id: 'ship', at: '', off: [0, 0], map: ['배 도착.', '등대 아래 바닷가에서 대기 중.'], page: ['배 위에서 손을 흔드는 등대지기. 먼저 알아보고 꼬리를 치는 보리.', '함께 집으로 돌아갈지, 섬에 남아 등대를 지킬지 선택. 남아도 배는 10일마다 다시 도착.'] },
+  { id: 'dog', at: '', off: [0, 0], map: ['갈대밭에 누군가 앉아 있습니다.', '먹을 것을 나눠 주면 다가올지도 모릅니다.'] },
+  { id: 'fisher', at: 'fisher', off: [-1.7, 0.75], map: ['보리의 목줄에 적힌 곳입니다.', '어부의 집으로 가십시오.'], page: ['보리를 데려와 주신 분께.', '저는 북쪽 등대를 지키던 사람입니다. 다리를 다쳐 오늘 배를 타고 섬을 떠납니다. 보리는 천둥에 놀라 달아났고, 떠나는 시간까지 찾지 못했습니다.', '보리를 만나셨다면 먹을 것을 나눠 주세요. 해 질 무렵이면 갈대밭에서 저를 기다릴 겁니다.', '섬을 나가려면 북쪽 등대를 켜야 합니다. 그 불이 켜져야 배가 옵니다. 숲속 사냥꾼의 집에 다음 쪽지를 두었습니다.'] },
+  { id: 'hunter', at: 'hunter', off: [-1.7, 0.75], map: ['등대를 켜는 법이 적힌 쪽지가 있습니다.', '숲속 사냥꾼의 집으로 가십시오.'], page: ['등대가 꺼진 건 고장 때문이 아닙니다. 제가 껐습니다.', '지키는 사람 없이 켜 둔 등대는 언젠가 거짓말을 합니다. 그 빛을 믿고 온 배가 바위에 부딪히면 안 되니까요.', '그래서 렌즈를 빼서 폐광에 숨겼습니다. 거기엔 곰이 드나듭니다. 창과 불을 챙기고, 혼자라면 무리하지 마세요.', '불을 다시 켜려면 렌즈, 심지, 기름이 있어야 합니다.'] },
+  { id: 'mine', at: 'mine', off: [1.5, 1.9], map: ['렌즈는 폐광에 있습니다.', '곰을 조심하십시오.'], part: 'lens' },
+  { id: 'hut', at: 'hut', off: [-1.7, 0.75], map: ['심지는 눈마루 산장에 있습니다.', '따뜻한 옷이 필요합니다.'], part: 'wick', page: ['겨울이면 보리와 여기서 눈이 그치기를 기다렸습니다. 보리는 늘 문 쪽에 누웠습니다. 바람을 막아 주려고 그랬던 것 같습니다.', '새 심지를 말려서 여기 두었습니다. 가져가세요.', '기름은 고래 무덤에 있습니다. 마지막 배가 싣고 오던 통이 그쪽 바닷가로 떠밀려 갔습니다.'] },
+  { id: 'bones', at: 'bones', off: [1.5, 4.6], map: ['기름통은 고래 무덤에 있습니다.', '북쪽 바닷가는 몹시 춥습니다.'], part: 'oil' },
+  { id: 'north', at: 'north', off: [0, 3.2], map: ['북쪽 등대를 켜야 합니다.', '렌즈, 심지, 기름이 필요합니다.'], page: ['일지의 마지막 장.', '이 등대는 27년 동안 하루도 거르지 않고 켜졌습니다. 누가 보았는지는 모릅니다. 누군가는 보았기를 바랍니다.', '이 글을 읽는 분이 불을 켰다면, 이번에는 제가 바다 건너에서 그 빛을 보고 있을 겁니다.', '바로 배를 보내겠습니다. 보리에게 조금만 더 기다리라고 전해 주세요.'] },
+  { id: 'ship', at: '', off: [0, 0], map: ['배가 왔습니다.', '등대 아래 바닷가에서 기다립니다.'], page: ['등대지기가 배 위에서 손을 흔듭니다. 보리가 먼저 알아보고 꼬리를 칩니다.', '함께 집으로 돌아갈 수도, 섬에 남아 등대를 지킬 수도 있습니다. 남아도 배는 10일마다 다시 옵니다.'] },
 ];
 /** Times of the story: seconds to read and to light the lamp; hours until a ship can come, the hour it comes in, how long until it returns; metres at which the mine's bear notices, and hours until another. */
 export const TALE = { read: 1.6, light: 6, sail: 6, dawn: 6.3, again: 240, bear: 90, guards: 30 };
@@ -626,6 +631,6 @@ export const PARTS: Record<string, string> = { lens: '렌즈', wick: '심지', o
 /** Making a person on the beach: the hour, the side looked from, metres to the eye for the whole body and the head, the height of the middle, how far left of the choices one stands (share of half the picture). */
 export const POSE = { hour: 9.2, turn: 0.35, pitch: 3, whole: 5.4, head: 1.5, middle: 0.98, aside: 0.36 };
 /** The scripted scenes. Seconds from the start: when the ship breaks, when she is gone and the morning begins, the lightning as [second, how far], and seconds after waking until one stands up. Hours for the light of each. Metres: wave height, how deep a hull lies, how far out a ship anchors. */
-export const FILM = { line: '9일째 되던 밤, 난파', storm: 21.4, breaks: 7.2, sinks: 13, bolts: [[2.3, 0.35], [5.1, 0.5], [7.1, 0], [10.2, 0.3]] as [number, number][], up: 9, dawn: 6.6, home: 6.9, swell: 1.7, draught: 1.5, anchor: 46 };
+export const FILM = { line: '9일째 되던 밤, 배가 부서졌습니다', storm: 21.4, breaks: 7.2, sinks: 13, bolts: [[2.3, 0.35], [5.1, 0.5], [7.1, 0], [10.2, 0.3]] as [number, number][], up: 9, dawn: 6.6, home: 6.9, swell: 1.7, draught: 1.5, anchor: 46 };
 /** One of these is read while the game gets ready. Each holds for the rules above. */
-export const TIPS = ['끓이지 않은 물은 배탈 위험', '젖은 몸은 추위에 취약', '마른 갈대는 좋은 불쏘시개', '비와 바람 속에서는 불붙이기 어려움', '날고기 냄새는 먼 맹수를 부름', '바람을 안고 다가가면 들키기 어려움', '솜씨는 해 볼수록, 책을 읽을수록 상승', '함께 들면 통나무도 빠르게 운반'];
+export const TIPS = ['끓이지 않은 물은 배탈을 일으킵니다', '몸이 젖으면 추위를 더 탑니다', '마른 갈대는 좋은 불쏘시개입니다', '비와 바람 속에서는 불이 잘 붙지 않습니다', '날고기 냄새는 먼 맹수를 부릅니다', '바람을 안고 다가가면 짐승이 잘 알아채지 못합니다', '솜씨는 해 볼수록, 책을 읽을수록 늘어납니다', '함께 들면 통나무도 빨리 나릅니다'];

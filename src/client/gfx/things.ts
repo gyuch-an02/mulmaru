@@ -1,11 +1,11 @@
 // Everything placed on the land: ruins, buildings, crates, fires, and the people and animals moving among them.
 import type { Look } from '../../sim/look.ts';
 import type { Solid } from '../../sim/walk.ts';
-import { BUILDS, CROPS, FIGHT, FILM, FIRE, MOBS, STORY, TOGETHER } from '../../sim/data.ts';
+import { BEDS, BUILDS, CROPS, FIGHT, FILM, FIRE, MOBS, STORY, TOGETHER } from '../../sim/data.ts';
 import { CABIN, CAVE, type Land } from '../../sim/land.ts';
 import { clamp } from '../../sim/rng.ts';
 import { TICK_MS } from '../../net/room.ts';
-import type { Obj } from '../../sim/sim.ts';
+import { lies, type Obj } from '../../sim/sim.ts';
 import { animal, gull, Person, trunk, type Actor } from './actors.ts';
 import { MODELS } from './models.ts';
 import { Build, Crowd, G, painted, T, THREE, vec, type Copy, fractal, noise } from './shape.ts';
@@ -37,6 +37,8 @@ const print = () => { const b = new Build(2), dab = (r: number, x: number, z: nu
 const TRACK = { lasts: 110, step: 0.95, most: 260 };
 const blot = () => new Build(3).add(new THREE.CircleGeometry(1, 11).rotateX(-Math.PI / 2), '#5a1512', { s: [1, 1, 0.7], vary: 0 }).add(new THREE.CircleGeometry(0.4, 9).rotateX(-Math.PI / 2), '#5a1512', { p: [1.2, 0, 0.5], vary: 0 }).geo();
 
+/** Metres: how far off placed things are drawn, and how far the player walks before that is worked out anew. */
+const SHOWN = 240, REDRAW = 20;
 export class Things {
   private gulls = [...Array(7)].map(gull); private flock = { x: 1e9, z: 0 };
   private crowds = new Map<string, Crowd>(); objs = new Map<number, Obj>(); dirty = true; hero = new Person(); private friends = new Map<string, Moving & { a: Person }>(); private mobs = new Map<number, Moving>(); private lying = new Map<number, { a: Actor; up: number; /** a trunk shows once its tree is down */ from: number }>(); /** What is being carried now, by number, with how many hands. */ private loads = new Map<number, number>(); dog = animal('dog'); private dogAt: Moving; private flames: THREE.Group[] = []; private lamps: THREE.PointLight[] = []; ghost: { k: string; mesh: THREE.Mesh; ok: any } | null = null; private inside = false; private beam: THREE.Mesh; private beamI = T.uniform(0); private glow: THREE.Mesh;
@@ -52,8 +54,10 @@ export class Things {
   /** What only the page places: the trader and the boat drawn up behind. */
   get berth(): Solid[] { const q = this.seller; if (!q) return []; const x = q.x - Math.sin(q.ry) * q.sea, z = q.z - Math.cos(q.ry) * q.sea, a = q.ry + 1.25, c = Math.cos(a) * 1.5, s = Math.sin(a) * 1.5; return [[x + c, z - s, x - c, z + s, 0.8], [q.x, q.z, q.x, q.z, 0.28]]; }
 
+  /** Where the player stood when things were last laid out: only what is near that spot is drawn. */
+  private laid = { x: 1e9, z: 1e9 };
   private layout(hx: number, hz: number) {
-    const L = new Map<string, Copy[]>(), put = (k: string, o: { x: number; z: number; ry: number }, dy = 0, s = 1, lift = 0, tint = 1) => { if (!L.has(k)) L.set(k, []); L.get(k)!.push({ x: o.x, z: o.z, ry: o.ry, y: this.land.at(o.x, o.z) + dy + lift, s, tint }); }, near = (o: { x: number; z: number }) => Math.hypot(o.x - hx, o.z - hz) < 240, live = new Set<number>();
+    const L = new Map<string, Copy[]>(), put = (k: string, o: { x: number; z: number; ry: number }, dy = 0, s = 1, lift = 0, tint = 1) => { if (!L.has(k)) L.set(k, []); L.get(k)!.push({ x: o.x, z: o.z, ry: o.ry, y: this.land.at(o.x, o.z) + dy + lift, s, tint }); }, near = (o: { x: number; z: number }) => Math.hypot(o.x - hx, o.z - hz) < SHOWN, live = new Set<number>();
     for (const p of this.land.places) if (near(p)) { put(p.kind, p, p.kind === 'wreck' ? -0.75 : p.kind === 'icewreck' ? -1.1 : -0.02); if (p.kind === 'cabin' && !this.within(p, hx, hz, CABIN.w + 0.25, CABIN.d + 0.35)) { put('cabin_roof', p); if ([...this.objs.values()].some((o) => o.k === 'stove' && o.lit && Math.hypot(o.x - p.x, o.z - p.z) < 3)) put('cabin_glow', p); } if (p.kind === 'cave' && !this.within(p, hx, hz, CAVE.w + 0.3, CAVE.d + 0.4)) put('cave_roof', p); }
     if (this.seller) { const q = this.seller, off = q.sea; put('ferry', { x: q.x - Math.sin(q.ry) * off, z: q.z - Math.cos(q.ry) * off, ry: q.ry + 1.25 }, Math.max(-0.08, G.sea.value - this.land.at(q.x - Math.sin(q.ry) * off, q.z - Math.cos(q.ry) * off) - 0.3)); }
     for (const o of this.objs.values()) { if (!near(o)) continue; const indoor = this.land.places.some((p) => p.kind === 'cabin' && Math.hypot(p.x - o.x, p.z - o.z) < 3.3) || (o.k !== 'hut' && [...this.objs.values()].some((h) => h.k === 'hut' && Math.hypot(h.x - o.x, h.z - o.z) < 2.6)), up = indoor ? 0.11 : 0;
@@ -67,7 +71,7 @@ export class Things {
   private bear(dt: number) {
     const now = performance.now(); for (const [id, l] of this.lying) {
       const o = this.objs.get(id)!, p = l.a.root.position, r = l.a.root.rotation, n = this.loads.get(id) ?? 0, wood = o.k === 'trunk', k = Math.min(1, dt * 9); l.a.root.visible = now >= l.from; if (!n && l.up < 0.001 && Math.hypot(o.x - p.x, o.z - p.z) < 0.002) { if (!wood) continue; }
-      if (Math.hypot(o.x - p.x, o.z - p.z) > 8) { p.x = o.x; p.z = o.z; } p.x += (o.x - p.x) * k; p.z += (o.z - p.z) * k; r.y += (((o.ry - r.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * k; l.up += ((n > 1 ? 1 : n ? 0.45 : 0) - l.up) * Math.min(1, dt * 7);
+      if (Math.hypot(o.x - p.x, o.z - p.z) > 8) { p.x = o.x; p.z = o.z; } p.x += (o.x - p.x) * k; p.z += (o.z - p.z) * k; if (wood && Math.cos(o.ry - r.y) < -0.7) r.y += Math.PI; /* the other end is taken up: the wood itself lies still */ r.y += (((o.ry - r.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * k; l.up += ((n > 1 ? 1 : n ? 0.45 : 0) - l.up) * Math.min(1, dt * 7);
       if (!wood) { p.y = this.land.floor(p.x, p.z) + 0.16 + l.up * TOGETHER.load.lift * 0.85; continue; } const s = Math.sin(r.y) * 1.25, c = Math.cos(r.y) * 1.25, f = this.land.floor(p.x + s, p.z + c) + 0.17 + (n > 1 ? l.up * TOGETHER.load.lift : l.up / 0.45 * 0.5), b = this.land.floor(p.x - s, p.z - c) + 0.13 + (n > 1 ? l.up * TOGETHER.load.lift : 0); p.y = (f + b) / 2; r.x = -Math.atan2(f - b, 2.5);
     }
   }
@@ -139,16 +143,18 @@ export class Things {
   /** Where an animal is drawn now. */
   mobAt(id: number) { return this.mobs.get(id) ?? null; }
   posOf(id: string) { return this.friends.get(id) ?? null; }
-  private glide(m: Moving, t: number, dt: number) { const ox = m.x, oz = m.z, gap = 1.25 * TICK_MS / 1000; if (m.gx !== m.tx || m.gz !== m.tz) { m.gx = m.tx; m.gz = m.tz; m.vx = (m.tx - m.x) / gap; m.vz = (m.tz - m.z) / gap; } const step = Math.hypot(m.vx!, m.vz!) * dt, left = Math.hypot(m.tx - m.x, m.tz - m.z); if (step >= left) { m.x = m.tx; m.z = m.tz; } else { m.x += m.vx! * dt; m.z += m.vz! * dt; } const turn = ((m.try - m.ry + Math.PI * 3) % (Math.PI * 2)) - Math.PI; m.ry += turn * Math.min(1, dt * 10); const v = Math.hypot(m.x - ox, m.z - oz) / Math.max(dt, 1e-3); m.speed += (v - m.speed) * Math.min(1, dt * 7); const f = m.a instanceof Person, y = f ? this.stand(m.x, m.z, 1.25) : this.stand(m.x, m.z, 0.42, 0.42), wade = this.land.depth(m.x, m.z, G.sea.value), p = m.a.root.position; p.set(m.x, m.seen ? p.y + (y - p.y) * Math.min(1, dt * 12) : y, m.z); m.seen = 1; m.a.root.rotation.y = m.ry; const id = f && m.pose === 'down' ? [...this.friends].find(([, q]) => q === m)?.[0] : undefined; m.a.update(t, dt, { speed: m.speed, pose: m.pose, busy: m.busy, wade, floor: this.under, ...(f && { warm: m.pose === 'sit' && [...this.objs.values()].some((o) => o.lit && Math.hypot(o.x - m.x, o.z - m.z) < 3.2), haul: this.hands(m.holds ?? ''), back: !!m.holds && (m.x - ox) * Math.sin(m.ry) + (m.z - oz) * Math.cos(m.ry) < 0, hauled: !!id && (this.mine === id || [...this.friends.values()].some((q) => q.holds === id)) }) }); }
+  private glide(m: Moving, t: number, dt: number) { const ox = m.x, oz = m.z, gap = 1.25 * TICK_MS / 1000; if (m.gx !== m.tx || m.gz !== m.tz) { m.gx = m.tx; m.gz = m.tz; m.vx = (m.tx - m.x) / gap; m.vz = (m.tz - m.z) / gap; } const step = Math.hypot(m.vx!, m.vz!) * dt, left = Math.hypot(m.tx - m.x, m.tz - m.z); if (step >= left) { m.x = m.tx; m.z = m.tz; } else { m.x += m.vx! * dt; m.z += m.vz! * dt; } const turn = ((m.try - m.ry + Math.PI * 3) % (Math.PI * 2)) - Math.PI; m.ry += turn * Math.min(1, dt * 10); const v = Math.hypot(m.x - ox, m.z - oz) / Math.max(dt, 1e-3); m.speed += (v - m.speed) * Math.min(1, dt * 7); const f = m.a instanceof Person, y = f ? this.stand(m.x, m.z, 1.25) + (m.pose === 'sleep' ? this.bedAt(m.x, m.z) : 0) : this.stand(m.x, m.z, 0.42, 0.42), wade = this.land.depth(m.x, m.z, G.sea.value), p = m.a.root.position; p.set(m.x, m.seen ? p.y + (y - p.y) * Math.min(1, dt * 12) : y, m.z); m.seen = 1; m.a.root.rotation.y = m.ry; const id = f && m.pose === 'down' ? [...this.friends].find(([, q]) => q === m)?.[0] : undefined; m.a.update(t, dt, { speed: m.speed, pose: m.pose, busy: m.busy, wade, floor: this.under, ...(f && { warm: m.pose === 'sit' && [...this.objs.values()].some((o) => o.lit && Math.hypot(o.x - m.x, o.z - m.z) < 3.2), haul: this.hands(m.holds ?? ''), back: !!m.holds && (m.x - ox) * Math.sin(m.ry) + (m.z - oz) * Math.cos(m.ry) < 0, hauled: !!id && (this.mine === id || [...this.friends.values()].some((q) => q.holds === id)) }) }); }
   /** What the player's own hands are on. */
   mine = '';
   /** How a load is held. */
   hands(what: string): '' | 'drag' | 'bear' { return !what ? '' : (this.loads.get(Number(what.slice(1))) ?? 1) > 1 ? 'bear' : 'drag'; }
+  /** How high the bed is under someone asleep here. */
+  bedAt(x: number, z: number) { for (const o of this.objs.values()) if (BEDS[o.k] && Math.hypot(o.x - x, o.z - z) < 3) for (const s of lies(o)) if (Math.hypot(s.x - x, s.z - z) < 0.3) return s.y; return 0; }
   /** Ground height for planting feet. */
   readonly under = (x: number, z: number) => this.floor(x, z);
 
   update(t: number, dt: number, hx: number, hz: number, happy: number) {
-    const inside = this.roofed(hx, hz); if (inside !== this.inside) { this.inside = inside; this.dirty = true; } G.indoors.value += ((inside ? 1 : 0) - G.indoors.value) * Math.min(1, dt * 6); if (this.dirty) { this.layout(hx, hz); this.dirty = false; } this.bear(dt); for (const f of this.friends.values()) this.glide(f, t, dt); for (const m of this.mobs.values()) this.glide(m, t, dt); this.dog.wag = clamp(happy + (this.dogAt.pose === 'run' ? 0.5 : 0)); this.glide(this.dogAt, t, dt); this.wheel(t, dt, hx, hz); this.flights(t, dt);
+    const inside = this.roofed(hx, hz); if (inside !== this.inside) { this.inside = inside; this.dirty = true; } G.indoors.value += ((inside ? 1 : 0) - G.indoors.value) * Math.min(1, dt * 6); if (this.dirty || Math.hypot(hx - this.laid.x, hz - this.laid.z) > REDRAW) { this.layout(hx, hz); this.dirty = false; this.laid = { x: hx, z: hz }; } this.bear(dt); for (const f of this.friends.values()) this.glide(f, t, dt); for (const m of this.mobs.values()) this.glide(m, t, dt); this.dog.wag = clamp(happy + (this.dogAt.pose === 'run' ? 0.5 : 0)); this.glide(this.dogAt, t, dt); this.wheel(t, dt, hx, hz); this.flights(t, dt);
     const lit = [...this.objs.values()].filter((o) => o.lit).map((o) => ({ o, d: Math.hypot(o.x - hx, o.z - hz) })).sort((a, b) => a.d - b.d).slice(0, LIGHTS), flick = (i: number) => 0.9 + 0.1 * Math.sin(t * 11 + i) * Math.sin(t * 7.3 + i * 2); for (let i = 0; i < LIGHTS; i++) { const f = this.flames[i]!, l = this.lamps[i]!, q = lit[i]; f.visible = !!q && q.d < 130; if (!q || !f.visible) { l.intensity = 0; continue; } const y = this.floor(q.o.x, q.o.z), size = 0.62 + 0.5 * clamp((q.o.fuel ?? 1) / (FIRE.max * 0.4)), stove = q.o.k === 'stove', home = stove && !inside ? this.land.places.find((p) => p.kind === 'cabin' && Math.hypot(p.x - q.o.x, p.z - q.o.z) < 3) : undefined; f.position.set(q.o.x, y + (stove ? 0.2 : 0.1), q.o.z); f.scale.setScalar(stove ? size * 0.5 : size); l.position.set(q.o.x, y + 1.05, q.o.z); l.intensity = (7 + 11 * G.night.value) * size * flick(i);
       // From outside, the fire shows as light on the doorstep and smoke from the chimney.
       const smoke = f.children[3]!; smoke.position.set(0, 0, 0); if (home) { const c = Math.cos(home.ry), s = Math.sin(home.ry), k = f.scale.x; smoke.position.set((home.x + CHIMNEY.x * c + CHIMNEY.z * s - q.o.x) / k, CHIMNEY.y / k, (home.z - CHIMNEY.x * s + CHIMNEY.z * c - q.o.z) / k); l.position.set(home.x + STEP.z * s, y + STEP.y, home.z + STEP.z * c); l.intensity = (16 + 22 * G.night.value) * flick(i); } }

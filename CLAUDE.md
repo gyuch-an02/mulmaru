@@ -93,9 +93,9 @@ The user asked for these on 2026-12-27.
 - An effect that cannot be seen in the picture is not working: draw its value to check.
 - Keep the Windows app's file and folder names in plain English: a Korean exe name did not launch.
 - Never write days in native Korean words: 9일, 12일.
-- Text the player reads is short noun phrases ("탄 걸림. 수리하면 덜 걸림"): both "~했다" and "~해요" were
-  turned down. The keeper's letters stay in "~습니다". What the program tells the person at the
-  screen (joining, versions, saving, settings, errors) is also "~습니다": "호스트의 게임 버전이 낮습니다". Settle a tone with samples before writing it.
+- Whatever tells the player something is a polite sentence ("탄이 걸렸습니다", "불가로 피하십시오"): notices, story,
+  map notes, first-day hints, loading tips, joining, versions, errors. What describes a thing (items, perks, conditions,
+  numbers, buttons) is a short noun phrase ("짐 한도 증가"). "~했다" and "~해요" were turned down. Settle a tone with samples before writing it.
 - Shapes of a body: check that the skin, the clothes and the hair all move, and pose each body about its own joints.
   Look at every slider end, both sexes, from behind and in motion before calling a person done.
 - Smoothing that lags behind flattens fast motion: a gallop needs none.
@@ -111,6 +111,9 @@ The user asked for these on 2026-12-27.
 - Names of earned feats are nicknames people really use (독서광, 인간승리, 수쉐프), not "~한 사람".
 - Timing `pipe.render()` in a loop needs `renderer._nodes.nodeFrame.update()` before each one, or the scene is drawn only once.
 - With one mouse button held, the browser reports the other only as `mousedown`, never `pointerdown`: aiming on the right and firing on the left needs mouse events.
+- A film for a page must be VP8 (`tools/ui/film.mjs`): the graphics card refused our VP9 and it stood still on its first picture. It must also be playing before the island is built.
+- What floats over the game in `.root` needs `pointer-events: auto`, or clicks fall through to what is under it.
+- What `hello` creates must be cleared on a reconnect, or it is there twice (two maps).
 - What a friend should see must be in `say` in `game.ts` too, or it is not sent while standing still.
 
 ## Look After Every Change

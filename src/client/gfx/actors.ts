@@ -1,10 +1,12 @@
 // People, animals and the dog: one smooth body each, posed by code every frame.
 import { TALL } from '../../sim/look.ts';
+import { ITEMS } from '../../sim/data.ts';
 import { clamp, lerp, rng } from '../../sim/rng.ts';
 import { cadence, foot, glance, keys, leg, paw } from './gait.ts';
 import { skinMat, type Rig } from './flesh.ts';
 import { creature, KINDS, loadBeasts, portrait } from './beasts.ts';
 import { clothing, shed, survivor, type Outfit } from './hero.ts';
+import { shapeOf } from './wares.ts';
 import { rockGeo, Build, shade, THREE, vec, type V3 } from './shape.ts';
 
 const X = vec(1, 0, 0), ease = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -43,6 +45,10 @@ export function inHand(k: string): THREE.Object3D | null {
   const m = any ? lump(b) : null; held.set(k, m); return m?.clone() ?? null;
 }
 
+/** Food and drink as it lies in the hand: the thing of the picture, at the size of a mouthful or a mug, upright. */
+const DISH = { cup: 0.21, bite: 0.15 }, isCup = (k: string) => { const e = ITEMS[k]?.eat; return !!e && (e.back === 'bottle' || !e.food); }, dishes = new Map<string, THREE.Mesh>();
+function dish(k: string): THREE.Object3D { let m = dishes.get(k); if (!m) { const g = shapeOf(k).clone(); g.computeBoundingBox(); const box = g.boundingBox!, size = box.getSize(vec(0, 0, 0)), mid = box.getCenter(vec(0, 0, 0)); g.translate(-mid.x, -mid.y, -mid.z); const s = (isCup(k) ? DISH.cup : DISH.bite) / Math.max(size.x, size.y, size.z); g.scale(s, s, s); m = new THREE.Mesh(g, propMat()); m.castShadow = true; dishes.set(k, m); } return m.clone(); }
+
 /** Things with a body that move. */
 export interface Actor { root: THREE.Group; update(t: number, dt: number, s: Frame): void }
 /** How a body feels, 0 to 1 each. */
@@ -53,6 +59,8 @@ const CALM: Mood = { cold: 0, tired: 0, hurt: 0 }, ZERO: V3 = [0, 0, 0];
 
 /** The middle of the closed right hand, from the wrist; tools/hero/export.py prints it. */
 const GRIP: V3 = [0.03, -0.1, -0.003];
+/** The mouth, from the base of the skull. */
+const MOUTH: V3 = [0, 0.022, 0.12];
 /** The top of the neck, seen from the eye. */
 const NECK: V3 = [0, -0.15, -0.04];
 /** One stroke of the breaststroke, as shares of it: a long glide, the arms sweep out and in, the heels draw up, arms shoot forward and the legs kick.
@@ -90,7 +98,7 @@ export class Person implements Actor {
     this.bendTo('R', spot(off), 1); this.bendTo('L', spot([off[0] + left[0], off[1] + left[1], off[2] + left[2]]), 1); const hand = b.handR!; hand.updateWorldMatrix(true, false); const m = new THREE.Matrix4().compose(spot(off), turn, vec(1, 1, 1)).premultiply(hand.matrixWorld.clone().invert()); m.decompose(this.inHand.position, this.inHand.quaternion, this.inHand.scale);
   }
   private bare = false;
-  hold(k: string) { if (k === this.item) return; this.item = k; if (this.inHand) this.inHand.removeFromParent(); this.inHand = inHand(k); if (this.inHand) { this.inHand.traverse((o) => { o.renderOrder = 2; }); this.inHand.position.set(...GRIP); this.r.bones.handR!.add(this.inHand); } this.string = []; this.nock = null; if (k === 'bow' && this.inHand) { this.string = [0, 1].map(() => new THREE.Mesh(CORD, CORDED)); const n = (this.nock = new THREE.Mesh(NOCK, NOCKED)); n.position.x = -0.022; this.inHand.add(...this.string, n); this.bend(0); } }
+  hold(k: string) { if (k === this.item) return; this.item = k; if (this.inHand) this.inHand.removeFromParent(); this.inHand = ITEMS[k]?.eat ? dish(k) : inHand(k); if (this.inHand) { this.inHand.traverse((o) => { o.renderOrder = 2; }); this.inHand.position.set(...GRIP); this.r.bones.handR!.add(this.inHand); } this.string = []; this.nock = null; if (k === 'bow' && this.inHand) { this.string = [0, 1].map(() => new THREE.Mesh(CORD, CORDED)); const n = (this.nock = new THREE.Mesh(NOCK, NOCKED)); n.position.x = -0.022; this.inHand.add(...this.string, n); this.bend(0); } }
   /** Where the flame of a torch or lantern is, or null. */
   lamp(out: THREE.Vector3): boolean { if (!this.inHand?.visible || (this.item !== 'torch' && this.item !== 'lantern')) return false; this.inHand.updateWorldMatrix(true, false); out.set(0, this.item === 'torch' ? 0 : -0.22, this.item === 'torch' ? 0.5 : 0).applyMatrix4(this.inHand.matrixWorld); return true; }
   private yaw = 0; private spin = 0; private acc = 0; private was = 0; private doing = ''; private since = 0; private grip = 0; private seed = Math.random() * 9;
@@ -102,15 +110,15 @@ export class Person implements Actor {
   update(t: number, dt: number, { speed, pose, busy, wade = 0, mood = CALM, floor, warm = false, haul = '', back: rear = false, hauled = false }: Frame) {
     const b = this.r.bones, P: Record<string, V3> = {}, set = (n: string, x: number, y = 0, z = 0) => { P[n] = [x, y, z]; }, SIDES = [['L', 1], ['R', -1]] as const, add = (n: string, x: number, y = 0, z = 0) => { const q = (P[n] ??= [0, 0, 0]); q[0] += x; q[1] += y; q[2] += z; };
     if (busy !== this.doing) { this.doing = busy; this.since = t; } const e = t - this.since, ry = this.root.rotation.y, d = Math.max(dt, 1e-3), turned = ((ry - this.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; this.yaw = ry; this.spin = ease(this.spin, clamp(turned / d, -9, 9), Math.min(1, dt * 8)); this.acc = ease(this.acc, clamp((speed - this.was) / d, -16, 16), Math.min(1, dt * 7)); this.was = speed;
-    const { cold, tired, hurt } = mood, run = clamp((speed - 3.7) / 1.6), move = clamp(speed / 0.9), low = pose === 'sneak', still = 1 - move, br = Math.sin(t * lerp(1.6, 2.6, tired)); let lift = 0, tilt = 0, quick = 13, feet = true, grip = 0, at = 0, aim: number | null = null; // aim: how far below level a held shaft points, whatever the arm does
+    const { cold, tired, hurt } = mood, run = clamp((speed - 3.7) / 1.6), move = clamp(speed / 0.9), low = pose === 'sneak', still = 1 - move, br = Math.sin(t * lerp(1.6, 2.6, tired)); let lift = 0, tilt = 0, quick = 13 + run * 45 /* smoothing flattens a runner's fast arms */, feet = true, grip = 0, at = 0, bite = -1, sip = false, aim: number | null = null; // aim: how far below level a held shaft points, whatever the arm does
 
     // Feet first: each is planted while it is down and the hips ride above them.
     const duty = lerp(0.62, 0.37, clamp((speed - 1) / 4.4)), front = lerp(0.3, 0.36, run) * (1 - tired * 0.12), back = lerp(0.42, 0.56, run) * (1 - tired * 0.1), old = this.phase; this.phase += dt * cadence(speed, duty, (front + back) * 1.06) * 0.84 * (rear ? -1 : 1); const f = this.phase; if (Math.floor(f * 2) !== Math.floor(old * 2) && move > 0.3) this.steps++;
     const fore = Math.cos(f * Math.PI * 2), side = Math.sin(f * Math.PI * 2), bob = Math.cos((f - duty / 2) * Math.PI * 4), lean = lerp(0.05, 0.24, run) * move + clamp(this.acc * 0.016, -0.16, 0.14) + tired * 0.07, bank = -clamp(this.spin * speed * 0.011, -0.2, 0.2), shift = Math.sin(t * 0.42 + this.seed) * 0.05 * still;
-    lift = lerp(-0.006, lerp(-0.004 + bob * 0.013, -0.075 - bob * 0.042, run), move) - (low ? 0.24 : 0) - tired * 0.012; const hx = lean + (low ? 0.36 : 0), hy = -fore * lerp(0.1, 0.17, run) * move, hz = bank + side * 0.045 * move + shift;
-    const stand: Record<string, [z: number, y: number, pitch: number]> = {}; for (const [n, q] of SIDES) { const w = foot(f + (q > 0 ? 0 : 0.5), duty), limp = q > 0 ? 1 - hurt * 0.4 : 1, z = (w.along > 0 ? w.along * front : w.along * back) * limp; stand[n] = [z * move + (still * (q > 0 ? 0.022 : -0.028)) + (low ? 0.05 : 0), 0.1 + (w.up * lerp(0.1, 0.32, run) + w.heel * lerp(0.075, 0.13, run)) * move, (w.heel * lerp(0.6, 0.95, run) - Math.max(0, w.along - 0.55) * 0.75) * move]; if (hurt && q > 0 && w.down) lift -= 0.045 * hurt * move; }
+    lift = lerp(-0.006, lerp(-0.004 + bob * 0.013, -0.055 - bob * 0.05, run), move) - (low ? 0.24 : 0) - tired * 0.012; const hx = lean + (low ? 0.36 : 0), hy = -fore * lerp(0.1, 0.15, run) * move, hz = bank + side * 0.045 * move + shift;
+    const stand: Record<string, [z: number, y: number, pitch: number]> = {}; for (const [n, q] of SIDES) { const w = foot(f + (q > 0 ? 0 : 0.5), duty), limp = q > 0 ? 1 - hurt * 0.4 : 1, z = (w.along > 0 ? w.along * front : w.along * back) * limp; stand[n] = [z * move + (still * (q > 0 ? 0.022 : -0.028)) + (low ? 0.05 : 0), 0.1 + (w.up * lerp(0.1, 0.4, run) + w.heel * lerp(0.075, 0.14, run)) * move, (w.heel * lerp(0.6, 0.95, run) - Math.max(0, w.along - 0.55) * 0.75) * move]; if (hurt && q > 0 && w.down) lift -= 0.045 * hurt * move; }
     set('hips', hx, hy, hz); set('chest', 0.02 + lerp(0.02, 0.07, run) * move + br * 0.014 + tired * 0.15, -hy * 2.3 - this.spin * 0.012, -hz * 1.25); set('head', -hx * 0.75 - 0.03 + tired * 0.17 * still, hy * 1.1 + clamp(this.spin * 0.1, -0.5, 0.5) + glance(t, this.seed) * 0.6 * still, -bank * 0.5);
-    for (const [n, q] of SIDES) { const sw = Math.cos((f - 0.03) * Math.PI * 2) * q; set(`arm${n}`, sw * lerp(0.4, 0.78, run) * move * (1 - tired * 0.35) - hx * 0.5 + br * 0.012, 0, q * (0.08 + run * 0.1 + clamp(wade - 0.3) * 0.75)); set(`fore${n}`, -lerp(0.2, 0.34, move) - run * 1.1 - Math.max(0, -sw) * lerp(0.35, 0.4, run) * move); }
+    for (const [n, q] of SIDES) { const sw = Math.cos((f - 0.03) * Math.PI * 2) * q; /* Running, the elbow stays bent, drives back past the ribs and brings the fist up before the chest. */ set(`arm${n}`, (sw * lerp(0.4, 0.72, run) + run * 0.12) * move * (1 - tired * 0.35) - hx * 0.5 + br * 0.012, 0, q * (0.08 + run * 0.08 + clamp(wade - 0.3) * 0.75)); set(`fore${n}`, -lerp(0.2, 0.34, move) - run * 1.3 - Math.max(0, -sw) * lerp(0.35, 0.3, run) * move, 0, -q * run * 0.22); }
     if (low) { set('chest', 0.34); set('head', -0.6, glance(t, this.seed) * 0.7); for (const [n, q] of SIDES) { set(`arm${n}`, -0.55 + fore * q * 0.2 * move, 0, q * 0.16); set(`fore${n}`, -0.85); } }
     // Cold hunches the shoulders, hugs the arms and shakes them.
     if (cold > 0.05) { const j = Math.sin(t * 41) * 0.016 * cold * (0.6 + 0.4 * Math.sin(t * 2.3)); add('chest', 0.12 * cold, 0, j); add('head', 0.05 * cold, 0, -j * 1.6); const h = clamp((cold - 0.35) * 2) * lerp(1, 0.45, move); for (const [n, q] of SIDES) { const A = P[`arm${n}`]!, F = P[`fore${n}`]!; A[0] = lerp(A[0], -0.72 + j * 2, h); A[2] = lerp(A[2], -q * 0.42, h); F[0] = lerp(F[0], -1.95, h); } }
@@ -134,7 +142,7 @@ export class Person implements Actor {
     else if (busy === 'reload') { const [dip, l] = keys(clamp(e / 2.6), [[0, 0.1, 0.36], [0.16, 0.95, 0.3], [0.4, 0.95, 0.06], [0.58, 0.95, 0.1], [0.8, 0.5, 0.3], [1, 0.1, 0.36]]) as [number, number]; set('chest', 0.16, 0.12); set('head', 0.34, -0.06); set('armR', -0.25, 0, 0.14); set('foreR', -1.25); aim = dip * 0.75; grip = 1; at = l; quick = 16; }
     else if (busy === 'read') { plant(0.05, -0.05, 0.01); set('chest', 0.12); set('head', 0.42, Math.sin(t * 1.5) * 0.09); hands(-0.72, -1.45, -0.72, -1.45, -0.16); }
     else if (busy === 'fill') { kneel(); set('hips', 0.3); set('chest', 0.72); set('head', -0.1); hands(-1.05 + Math.sin(t * 2) * 0.03, -0.12, -0.6, -1.0, 0.05); }
-    else if (busy === 'eat' || busy === 'drink') { const k = busy === 'eat' ? Math.max(0, Math.sin(t * 3.2)) : clamp(e * 2.2); set('armR', lerp(-0.7, busy === 'eat' ? -1.12 : -1.5, k), 0, 0.34); set('foreR', lerp(-1.55, -2.05, k)); set('head', busy === 'drink' ? -0.44 * k : 0.12 + Math.sin(t * 13) * 0.02); if (pose === 'sit') { feet = false; lift = -0.76; set('hips', -0.1); set('chest', 0.34); for (const [n, q] of SIDES) { set(`leg${n}`, -2.3 + q * 0.05, 0, q * 0.14); set(`shin${n}`, 2.2); set(`foot${n}`, 0.2); } set('armL', -1.1, 0, -0.1); set('foreL', -0.5); quick = 9; } }
+    else if (busy === 'eat' || busy === 'drink') { sip = isCup(this.item); const [k] = keys(e, sip ? [[0, 0], [0.5, 1], [1.35, 1], [1.8, 0]] : [[0, 0], [0.4, 1], [0.6, 1], [0.95, 0.15], [1.3, 1], [1.5, 1], [1.8, 0.1]]) as [number]; bite = k; quick = 12; set('chest', sip ? -0.05 * k : 0.05 * k + 0.02); set('head', sip ? -0.3 * k : 0.13 * k + (1 - k) * (0.05 + Math.sin(t * 15) * 0.022)); if (pose === 'sit') { feet = false; lift = -0.76; set('hips', -0.1); set('chest', 0.34); for (const [n, q] of SIDES) { set(`leg${n}`, -2.3 + q * 0.05, 0, q * 0.14); set(`shin${n}`, 2.2); set(`foot${n}`, 0.2); } set('armL', -1.1, 0, -0.1); set('foreL', -0.5); quick = 9; } }
     else if (busy === 'fish') { const tug = Math.max(0, Math.sin(t * 0.9)) ** 8; plant(0.16, -0.12, 0.03); set('chest', 0.1 - tug * 0.16, 0.08); set('head', 0.16); set('armR', -0.95 - tug * 0.2, 0, 0.12); set('foreR', -0.6 - tug * 0.35 + Math.sin(t * 1.3) * 0.03); aim = -0.5 - tug * 0.35; grip = 1; at = -0.24; }
     else if (busy === 'tend') { const s = t * 6; plant(0.12, -0.12, 0.05); set('hips', 0.1); set('chest', 0.26, Math.sin(t * 1.7) * 0.05); set('head', 0.24); hands(-1.05 + Math.sin(s) * 0.12, -0.75 + Math.cos(s) * 0.18, -0.95, -0.85, 0.12); quick = 20; }
     else if (busy === 'feed') { const k = Math.min(1, e * 2.4), s = Math.sin(t * 3.4) * 0.05; plant(0.2, -0.16, 0.03); set('hips', 0.06); set('chest', 0.12, 0.22 * k); set('head', 0.06, -0.16); set('armR', lerp(-0.5, -1.62, k) + s, 0, 0.12); set('foreR', lerp(-1.2, -0.42, k) - s); set('armL', -0.95, 0, -0.05); set('foreL', -0.8); }
@@ -162,7 +170,7 @@ export class Person implements Actor {
       for (const [n, q] of SIDES) { const c = t * 4.2 + (q > 0 ? 0 : Math.PI); // Still: the hands sweep out and in just under the surface, the legs circle by turns.
         set(`arm${n}`, lerp(-0.75 + Math.cos(s) * 0.08, ax, go), 0, q * lerp(0.62 + Math.sin(s) * 0.32, az, go)); set(`fore${n}`, lerp(-0.85 + Math.sin(s) * 0.2, fx, go)); set(`leg${n}`, lerp(-0.85 + Math.sin(c) * 0.3, lx, go), 0, q * lerp(0.28 + Math.cos(c) * 0.16, lz, go)); set(`shin${n}`, lerp(1.15 + Math.cos(c) * 0.45, sx, go)); set(`foot${n}`, lerp(0.35, tx, go)); }
     }
-    if (pose === 'sleep' || pose === 'down') { feet = false; grip = 0; tilt = pose === 'down' ? 1.5 : -1.52; lift = pose === 'down' ? -0.86 : -0.8; quick = 5; for (const [n, q] of SIDES) { set(`leg${n}`, pose === 'down' ? 0.1 * q : -0.35); set(`shin${n}`, 0.55); set(`foot${n}`, 0.3); set(`arm${n}`, pose === 'down' ? -2.5 : -0.35, 0, q * (pose === 'down' ? 0.5 : -0.25)); set(`fore${n}`, -0.9); } set('hips', 0); set('chest', Math.sin(t * 1.1) * 0.03); set('head', 0.1); if (hauled) { for (const [n, q] of SIDES) { set(`arm${n}`, -2.95, 0, -q * 0.08); set(`fore${n}`, -0.08); set(`leg${n}`, 0.03 * q); set(`shin${n}`, 0.12); } tilt = 1.36; lift = -0.72; set('head', 0.3); } }
+    if (pose === 'sleep' || pose === 'down') { feet = false; grip = 0; tilt = pose === 'down' ? 1.5 : -1.52; lift = pose === 'down' ? -0.86 : -0.8; quick = 5; for (const [n, q] of SIDES) { set(`leg${n}`, pose === 'down' ? 0.1 * q : -0.35); set(`shin${n}`, 0.55); set(`foot${n}`, 0.3); set(`arm${n}`, pose === 'down' ? -2.5 : 0.12, 0, q * (pose === 'down' ? 0.5 : 0.2)); set(`fore${n}`, pose === 'down' ? -0.9 : -1.15 - q * 0.1, 0, pose === 'down' ? 0 : -q * 1.0); } set('hips', 0); set('chest', Math.sin(t * 1.1) * 0.03); set('head', 0.1); if (hauled) { for (const [n, q] of SIDES) { set(`arm${n}`, -2.95, 0, -q * 0.08); set(`fore${n}`, -0.08); set(`leg${n}`, 0.03 * q); set(`shin${n}`, 0.12); } tilt = 1.36; lift = -0.72; set('head', 0.3); } }
     if (this.flinch > 0) { this.flinch = Math.max(0, this.flinch - dt * 2.6); const k = Math.sin(this.flinch * Math.PI) ; add('chest', 0.38 * k, 0.3 * k, 0.12 * k); add('head', 0.3 * k); add('armL', -0.5 * k, 0, 0.2 * k); lift -= 0.05 * k; }
 
     // A roll: tucked in, once over the shoulder and up onto the feet again.
@@ -174,9 +182,17 @@ export class Person implements Actor {
       const s = Math.sin(ry), c = Math.cos(ry), { x, y, z } = this.root.position, under: Record<string, number> = { L: 0, R: 0 }; if (floor && wade < 0.6) for (const [n, q] of SIDES) under[n] = clamp(floor(x + s * stand[n]![0] + c * q * 0.11, z + c * stand[n]![0] - s * q * 0.11) - y, -0.3, 0.3); lift += Math.min(0, under.L!, under.R!) * 0.65;
       const H = P.hips!; for (const [n] of SIDES) { const [fz, fy, pitch] = stand[n]!, [h, k] = leg(fz, fy - 0.1 + this.ankle + under[n]! - this.hip - lift, this.r.rest[`shin${n}`]!.length(), this.r.rest[`foot${n}`]!.length()); set(`leg${n}`, h - H[0], -H[1], -H[2] + (n === 'L' ? 0.055 : -0.055) * still); set(`shin${n}`, k); set(`foot${n}`, pitch - h - k); } }
     const k = Math.min(1, dt * quick), fast = Math.min(1, dt * (feet ? Math.max(quick, 12 + 18 * move) : quick)); for (const [n, bone] of Object.entries(b)) { const q = P[n] ?? ZERO, r = (this.cur[n] ??= new THREE.Euler()), j = /leg|shin|foot|hips/.test(n) ? fast : k; r.x = ease(r.x, q[0], j); r.y = ease(r.y, q[1], j); r.z = ease(r.z, q[2], j); bone.rotation.copy(r); }
-    this.lift = ease(this.lift, lift, Math.min(1, dt * (warm ? 4 : 16))); this.blend = ease(this.blend, tilt, Math.min(1, dt * 6)); this.surge = ease(this.surge, surge, Math.min(1, dt * 12)); this.r.root.position.z = this.surge; this.r.root.position.y = this.lift + (Math.abs(this.blend) > 0.6 ? 0.1 : 0); b.hips!.rotation.x += this.blend + over;
+    this.lift = ease(this.lift, lift, Math.min(1, dt * (warm ? 4 : 16 + run * 45))); this.blend = ease(this.blend, tilt, Math.min(1, dt * 6)); this.surge = ease(this.surge, surge, Math.min(1, dt * 12)); this.r.root.position.z = this.surge; this.r.root.position.y = this.lift + (Math.abs(this.blend) > 0.6 ? 0.1 : 0); b.hips!.rotation.x += this.blend + over;
     if (this.item === 'bow') this.bend(this.draw > 0 ? clamp(this.draw * 1.15) * 0.4 : 0);
-    this.grip = ease(this.grip, this.inHand ? grip : 0, Math.min(1, dt * 14)); if (this.inHand && this.grip > 0.02) this.reach(at);
+    this.raise(bite, sip, dt); this.grip = ease(this.grip, this.inHand ? grip : 0, Math.min(1, dt * 14)); if (this.inHand && this.grip > 0.02) this.reach(at);
+  }
+  private fed = 0;
+  /** Brings what is in the right hand from before the chest (0) to the mouth (1), and tips a cup there. Below 0 the hand goes back to what it did. */
+  private raise(k: number, sip: boolean, dt: number) {
+    this.fed = ease(this.fed, k < 0 ? 0 : 1, Math.min(1, dt * 9)); if (!this.inHand || !ITEMS[this.item]?.eat) return; if (k < 0 && this.fed < 0.02) { this.inHand.position.set(...GRIP); this.inHand.quaternion.identity(); return; }
+    k = Math.max(0, k); this.root.updateWorldMatrix(true, true); const { head, chest, handR } = this.r.bones, yaw = new THREE.Quaternion().setFromAxisAngle(vec(0, 1, 0), this.root.rotation.y), tip = sip ? 1.75 * k * k : 0, up = vec(0, Math.cos(tip), -Math.sin(tip)).applyQuaternion(yaw), on = vec(0, 0, 1).applyQuaternion(yaw), side = vec(-1, 0, 0).applyQuaternion(yaw), mouth = head!.localToWorld(vec(...MOUTH));
+    const lips = sip ? mouth.addScaledVector(up, -DISH.cup * 0.5) : mouth.addScaledVector(on, DISH.bite * 0.42), low = chest!.localToWorld(vec(0, 0, 0)).addScaledVector(on, 0.27).addScaledVector(side, 0.1); low.y -= 0.02; const to = low.lerp(lips, k), hold = to.clone(); this.bendTo('R', to, this.fed);
+    handR!.updateWorldMatrix(true, false); new THREE.Matrix4().compose(hold, yaw.clone().multiply(new THREE.Quaternion().setFromAxisAngle(vec(1, 0, 0), -tip)), vec(1, 1, 1)).premultiply(handR!.matrixWorld.clone().invert()).decompose(this.inHand.position, this.inHand.quaternion, this.inHand.scale);
   }
   /** Bends the left arm so its hand closes on what the right one holds, `along` metres up the haft. */
   private reach(along: number) { this.r.bones.chest!.updateWorldMatrix(true, true); this.bendTo('L', this.inHand!.localToWorld(vec(0, 0, along)), this.grip); }

@@ -46,6 +46,11 @@ describe('joining strength', () => {
     const o = trunk(), id = `o${o.id}`; w.act(p.id, { c: 'grab', id }); const one = w.view(p.id).me.load; w.act(q.id, { c: 'grab', id }); const two = w.view(p.id).me.load; expect([one, two]).toEqual([T.load.one, T.load.two]);
     expect(pace({ ...p, load: one } as any, false, 0)).toBeLessThan(pace({ ...p, load: two } as any, false, 0)); for (let i = 0; i < 12; i++) { step(p, 0, 0.3); step(q, 0, 0.3); } expect(o.x).toBeCloseTo((p.x + q.x) / 2, 1); expect(bondOf(w, p.id, q.id).haul).toBeGreaterThan(2);
   });
+  it('a_trunk_between_two_never_spins', () => {
+    const o = trunk(), id = `o${o.id}`; q.x = p.x; q.z = p.z + 2.8; for (const r of [p, q]) w.act(r.id, { c: 'grab', id }); let most = 0;
+    for (let i = 0; i < 24; i++) for (const r of [p, q]) { const was = o.ry; step(r, 0.25, 0); most = Math.max(most, Math.abs(Math.atan2(Math.sin(o.ry - was), Math.cos(o.ry - was)))); } expect(p.holds && q.holds).toBeTruthy(); expect(most).toBeLessThan(0.35);
+  });
+  it('a_trunk_dragged_from_its_side_swings_round_slowly', () => { const o = trunk(); o.ry = Math.PI / 2; const was = o.ry; w.act(p.id, { c: 'grab', id: `o${o.id}` }); step(p, 0, -0.2); expect(Math.abs(Math.asin(Math.sin(o.ry - was)))).toBeLessThan(0.4); });
   it('one_drags_a_trunk_alone', () => { const o = trunk(), z = o.z; w.act(p.id, { c: 'grab', id: `o${o.id}` }); for (let i = 0; i < 16; i++) step(p, 0, -0.25); expect(o.z).toBeLessThan(z - 2); });
   it('a_dropped_hand_leaves_the_trunk_where_it_is', () => { const o = trunk(); w.act(p.id, { c: 'grab', id: `o${o.id}` }); w.act(p.id, { c: 'roll', x: 1, z: 0 }); expect(p.holds).toBe(''); expect(w.objs.has(o.id)).toBe(true); });
   it('a_trunk_is_shouldered_log_by_log', () => { for (const s of p.bag.keys()) p.bag[s] = null; const o = trunk(); expect(w.view(p.id).me.logs).toBe(6); w.act(p.id, { c: 'obj', id: o.id, how: 'take' }); expect(count(p.bag, 'log')).toBe(6); expect(w.objs.has(o.id)).toBe(false); });
@@ -69,4 +74,23 @@ describe('resting together', () => {
   });
   it('all_asleep_still_passes_fastest', () => { p.asleep = q.asleep = true; p.body.rest = q.body.rest = 10; w.tick(0.05); expect(w.rate).toBe(BODY.sleepRate); });
   it('what_two_did_is_kept_in_the_save_and_full_hands_are_not', () => { q.wounds.bleed = 5; give(p, 'bandage'); w.act(p.id, { c: 'care', id: q.id, i: slot(p, 'bandage') }); run(5); p.holds = q.id; const l = World.load(JSON.parse(JSON.stringify(w.save()))); expect(bondOf(l, p.id, q.id).care).toBe(1); expect(l.players.get(p.id)!.holds).toBe(''); });
+});
+
+describe('one island for two', () => {
+  const g = () => w.dog;
+  const calm = () => { w.mobs.clear(); (w as any).sinceSpawn = 0; g().find = 1e9; };
+  it('the_dog_comes_to_whoever_calls_her', () => {
+    g().friend = p.id; Object.assign(g(), { x: p.x + 2, z: p.z, mode: 'sit' }); q.x = p.x + 30; q.z = p.z; w.act(q.id, { c: 'dog', how: 'call' }); for (let i = 0; i < 100; i++) { calm(); w.tick(0.1); }
+    expect(Math.hypot(g().x - q.x, g().z - q.z)).toBeLessThan(6);
+  });
+  it('the_dog_keeps_one_pace_beside_someone_walking', () => {
+    g().friend = p.id; Object.assign(g(), { x: p.x - 3, z: p.z, mode: 'sit', play: 0 }); let was = 'sit', turns = 0;
+    for (let i = 0; i < 160; i++) { calm(); p.x += 0.34 * Math.sin(i / 90); p.z += 0.34 * Math.cos(i / 90); p.ry = i / 90 + (i % 20 < 10 ? 0.8 : -0.8); w.tick(0.1); if (g().mode !== was) { was = g().mode; turns++; } }
+    expect(turns).toBeLessThan(5); expect(Math.hypot(g().x - p.x, g().z - p.z)).toBeLessThan(9);
+  });
+  it('tells_what_was_done_to_whoever_did_it', () => {
+    const o = fire(); w.drain(); give(q, 'stick', 2); q.x = p.x; q.z = p.z; w.act(q.id, { c: 'obj', id: o.id, how: 'fuel', i: slot(q, 'stick') }); expect(w.drain().find((m) => m.ev.e === 'did')).toMatchObject({ to: q.id, ev: { what: 'fuel', k: 'stick' } });
+    give(p, 'berry', 2); p.body.food = 20; w.act(p.id, { c: 'use', i: slot(p, 'berry') }); run(2.2); expect(w.drain().find((m) => m.ev.e === 'did')).toMatchObject({ to: p.id, ev: { what: 'eat', k: 'berry' } });
+    q.body.food = 20; w.act(p.id, { c: 'care', id: q.id, i: slot(p, 'berry') }); run(2.2); expect(w.drain().find((m) => m.ev.e === 'did')).toMatchObject({ to: p.id, ev: { what: 'feed', k: 'berry', whom: q.id } });
+  });
 });

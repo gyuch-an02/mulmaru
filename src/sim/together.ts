@@ -28,10 +28,12 @@ export const hands = (w: World, what: string) => w.here().filter((p) => p.holds 
 const thingOf = (w: World, what: string) => (what[0] === 'o' ? w.objs.get(Number(what.slice(1))) : undefined);
 /** What the load in one's hands leaves of the pace. */
 export const dragOf = (w: World, p: Player) => (!p.holds ? 1 : thingOf(w, p.holds) ? (hands(w, p.holds).length > 1 ? T.load.two : T.load.one) : T.load.friend);
+/** One person has a trunk by the end nearer to them: `ry` points along it to that end. */
+const nearEnd = (o: Obj, p: Spot) => { if (o.k === 'trunk' && Math.sin(o.ry) * (p.x - o.x) + Math.cos(o.ry) * (p.z - o.z) < 0) o.ry += o.ry > 0 ? -Math.PI : Math.PI; };
 /** Takes hold of someone fallen, a trunk or a large carcass. */
 export function grab(w: World, p: Player, m: Command) {
   if (p.holds) return; const what = String(m.id), o = thingOf(w, what), q = o ? undefined : w.players.get(what), at = o ?? q; if (!at || (o ? !bulky(o) : !q!.on || !q!.down) || dist(at, p) > REACH + (o?.k === 'trunk' ? T.load.half : 0.5) || barred(w.land, w.objs.values(), p, at)) return;
-  if (hands(w, what).length >= (o ? 2 : 1)) return w.no(p, 'held'); p.holds = what; w.emit(p.id, { e: 'snd', k: 'pick' });
+  if (hands(w, what).length >= (o ? 2 : 1)) return w.no(p, 'held'); p.holds = what; if (o && hands(w, what).length < 2) nearEnd(o, p); w.emit(p.id, { e: 'snd', k: 'pick' });
 }
 /** Lets go. What was carried stays where it is. */
 export function letGo(w: World, p: Player) { const o = thingOf(w, p.holds); p.holds = ''; if (o) w.changed(o); }
@@ -39,11 +41,13 @@ export function letGo(w: World, p: Player) { const o = thingOf(w, p.holds); p.ho
 export function checkHolds(w: World) {
   for (const p of w.here()) if (p.holds) { const o = thingOf(w, p.holds), q = o ? undefined : w.players.get(p.holds), at = o ?? q; if (!at || p.down || p.asleep || (q && (!q.down || !q.on)) || dist(at, p) > T.slack) letGo(w, p); }
 }
+/** Turns a load towards `to` by no more than its hands moved, so that it swings round and never flips. A trunk is the same either way when `ends` are held. */
+const swing = (at: { ry: number }, to: number, gone: number, ends = false) => { let d = Math.atan2(Math.sin(to - at.ry), Math.cos(to - at.ry)); if (ends && Math.abs(d) > Math.PI / 2) d -= Math.sign(d) * Math.PI; const m = gone * T.load.swing, ry = at.ry + Math.max(-m, Math.min(m, d)); at.ry = Math.atan2(Math.sin(ry), Math.cos(ry)); };
 /** After a step of someone with full hands: one drags the load behind like something on a rope, two bear it between them. */
 export function haul(w: World, p: Player, gone: number) {
   const o = thingOf(w, p.holds), q = o ? undefined : w.players.get(p.holds), at = o ?? q; if (!at) return; const team = hands(w, p.holds), mate = team.find((r) => r !== p);
-  if (o && mate) { o.x = (p.x + mate.x) / 2; o.z = (p.z + mate.z) / 2; o.ry = Math.atan2(p.x - mate.x, p.z - mate.z); bond(w, p, mate, 'haul', gone / 2); w.tire(p, gone * T.load.tires * 0.3); return; }
-  const d = dist(at, p), far = d - (q ? T.arms : T.rope); at.ry = Math.atan2(p.x - at.x, p.z - at.z); if (far > 0) { const to = walk(w.land, w.objs.values(), w.gone, at, (p.x - at.x) / d * far, (p.z - at.z) / d * far, true); at.x = to.x; at.z = to.z; } w.tire(p, gone * T.load.tires); if (q) bond(w, p, q, 'drag', gone);
+  if (o && mate) { o.x = (p.x + mate.x) / 2; o.z = (p.z + mate.z) / 2; swing(o, Math.atan2(p.x - mate.x, p.z - mate.z), gone, o.k === 'trunk'); bond(w, p, mate, 'haul', gone / 2); w.tire(p, gone * T.load.tires * 0.3); return; }
+  if (o) nearEnd(o, p); const d = dist(at, p), far = d - (q ? T.arms : T.rope); swing(at, Math.atan2(p.x - at.x, p.z - at.z), gone); if (far > 0) { const to = walk(w.land, w.objs.values(), w.gone, at, (p.x - at.x) / d * far, (p.z - at.z) / d * far, true); at.x = to.x; at.z = to.z; } w.tire(p, gone * T.load.tires); if (q) bond(w, p, q, 'drag', gone);
 }
 /** What is being carried now, for the page to move: number, place, way it points, how many hands. */
 export function hauled(w: World): [number, number, number, number, number][] { const out = new Map<string, [number, number, number, number, number]>(), r = (v: number) => Math.round(v * 100) / 100; for (const p of w.here()) { const o = thingOf(w, p.holds); if (o) out.set(p.holds, [o.id, r(o.x), r(o.z), r(o.ry), (out.get(p.holds)?.[4] ?? 0) + 1]); } return [...out.values()]; }
@@ -56,7 +60,7 @@ export const logsNear = (w: World, p: Spot) => yard(w, p).reduce((s, o) => s + (
 export function takeLogs(w: World, p: Spot, n: number) { for (const o of yard(w, p)) { if (!n) break; const q = Math.min(n, o.n ?? 0); n -= q; o.n = (o.n ?? 0) - q; if (o.n) w.changed(o); else w.remove(o.id); } return n; }
 /** A felled tree whose logs would weigh its feller down stays on the ground in one piece. Returns what goes into the pack. */
 export function leaveTrunk<S extends { k: string; n: number }>(w: World, p: Player, at: Spot, got: S[]): S[] {
-  const log = got.find((s) => s.k === 'log'); if (!log || weight(p.bag) + log.n * ITEMS.log!.kg <= carry(p).free) return got; const ry = Math.atan2(at.x - p.x, at.z - p.z), to = walk(w.land, w.objs.values(), w.gone, at, Math.sin(ry) * 1.95, Math.cos(ry) * 1.95, true); w.put({ k: 'trunk', x: to.x, z: to.z, ry, n: log.n, due: w.hour + T.lies }); return got.filter((s) => s !== log);
+  const log = got.find((s) => s.k === 'log'); if (!log || weight(p.bag) + log.n * ITEMS.log!.kg <= carry(p).free) return got; const ry = Math.atan2(at.x - p.x, at.z - p.z), to = walk(w.land, w.objs.values(), w.gone, at, Math.sin(ry) * 1.95, Math.cos(ry) * 1.95, true); w.put({ k: 'trunk', x: to.x, z: to.z, ry, n: log.n, due: w.hour + T.lies }); w.did(p, 'trunk', 'log'); return got.filter((s) => s !== log);
 }
 /** Shoulders as many logs of a trunk as one can still carry. */
 export function takeTrunk(w: World, p: Player, o: Obj) { const n = Math.min(o.n ?? 0, Math.floor((carry(p).max - weight(p.bag)) / ITEMS.log!.kg)); if (n < 1) return w.no(p, 'load'); for (const q of hands(w, `o${o.id}`)) letGo(w, q); o.n! -= n; if (o.n) w.changed(o); else w.remove(o.id); w.give(p, [{ k: 'log', n }]); }

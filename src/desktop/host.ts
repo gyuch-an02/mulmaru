@@ -8,7 +8,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { attachCoop, CODE } from '../net/server.ts';
 
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.glb': 'model/gltf-binary', '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.glb': 'model/gltf-binary', '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.webp': 'image/webp', '.webm': 'video/webm', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json' };
 const ASK = /^mulmaru find ([A-Z]{4})$/, HERE = /^mulmaru here ([A-Z]{4}) (\d{1,5})$/, FIND = { tries: 5, every: 350 };
 export interface HostOptions { /** the built page */ pages: string; saves: string; /** the page's own port, on this computer only */ port: number; /** the port friends use, for the game and for finding it */ lanPort: number; /** which network card to open; a check keeps to 127.0.0.1 */ bind?: string }
 export interface Host { url: string; openLan(): Promise<string[]>; find(code: string): Promise<string | null>; close(): Promise<void> }
