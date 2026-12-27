@@ -20,6 +20,8 @@ export interface Item {
   name: string; kg: number; stack: number;
   /** What eating or drinking it gives; `sick` is the chance of food poisoning. */
   eat?: { food?: number; water?: number; warm?: number; rest?: number; sick?: number; back?: string; /** a lasting good and its hours */ buff?: [Buff, number] };
+  /** Bottles of water that go into it. */
+  holds?: number;
   /** Hours until it spoils. */
   keeps?: number;
   tool?: { kind: ToolKind; power: number; hurt: number; uses: number; fix: string };
@@ -135,6 +137,8 @@ export const ITEMS: Record<string, Item> = {
   // Water
   water_s: { name: '바닷물', kg: 0.6, stack: 6, eat: { water: -14, sick: 0.3, back: 'bottle' } },
   bottle: { name: '빈 물병', kg: 0.1, stack: 6 },
+  waterskin: { name: '가죽 물주머니', kg: 0.3, stack: 1, holds: 3 },
+  jerrycan: { name: '제리캔', kg: 1, stack: 1, holds: 10 },
   water_d: { name: '더러운 물', kg: 0.6, stack: 6, eat: { water: 34, sick: 0.45, back: 'bottle' } },
   water: { name: '맑은 물', kg: 0.6, stack: 6, eat: { water: 38, back: 'bottle' } },
   // Care
@@ -241,6 +245,7 @@ export const RECIPES: Recipe[] = [
   { out: 'iron_knife', in: { iron: 1, bone: 1, leather: 1 }, secs: 9, at: 'bench', group: 'tool' },
   { out: 'iron_axe', in: { iron: 2, stick: 1, leather: 1 }, secs: 10, at: 'bench', group: 'tool' },
   { out: 'iron_pick', in: { iron: 3, stick: 2, leather: 1 }, secs: 10, at: 'bench', group: 'tool' },
+  { out: 'waterskin', in: { leather: 1, rope: 1, resin: 1 }, secs: 7, group: 'tool' },
   { out: 'lantern', in: { scrap: 2, bottle: 1, fat: 1 }, secs: 8, at: 'bench', group: 'tool' },
   { out: 'water', in: { water_d: 1 }, secs: 5, at: 'fire', group: 'food' },
   { out: 'water', in: { water_s: 2 }, back: { salt: 1, bottle: 1 }, secs: 8, at: 'fire', group: 'food' },
@@ -413,6 +418,8 @@ export const DOG = { likes: { meat_c: 20, meat: 16, fish_c: 18, fish: 14, jerky:
 export const ASIDE = { after: 0.3, turn: 1.3, lasts: 0.9 };
 export const SPAWN = { near: 95, far: 160, drop: 230, perPlayer: 9, everySecs: 3 };
 
+/** Water: what a bottle of it weighs without the bottle; seconds to boil a vessel and for each bottle in it; what a rain catcher holds and gathers in a quarter of an hour of full rain. */
+export const WATER = { kg: 0.5, boil: [3, 0.7] as [number, number], rain: { holds: 20, fills: 0.35 } };
 /** Loot rolls: [item, weight, min, max]. */
 export const LOOT: Record<string, { rolls: [number, number]; of: [string, number, number, number][] }> = {
   crate: { rolls: [2, 4], of: [['cloth', 5, 1, 3], ['nails', 5, 4, 10], ['can', 3, 1, 2], ['bottle', 3, 1, 2], ['rope', 4, 1, 2], ['scrap', 3, 1, 2], ['bandage', 2, 1, 2], ['biscuit', 2, 1, 3], ['noodles', 2, 1, 2], ['coffee', 1.5, 1, 3], ['bullet', 0.5, 2, 5]] },
@@ -426,11 +433,11 @@ export const LOOT: Record<string, { rolls: [number, number]; of: [string, number
   meteor: { rolls: [2, 2], of: [['star', 3, 1, 2], ['obsidian', 2, 2, 4], ['ore', 1, 2, 3]] },
   cave: { rolls: [3, 5], of: [['obsidian', 3, 1, 2], ['bone', 4, 2, 4], ['moss', 3, 2, 4], ['coal', 3, 2, 4], ['pearl', 1, 1, 2], ['letter', 1.2, 1, 1], ['iron_arrow', 1.5, 3, 6], ['torch', 3, 1, 2], ['mushroom', 3, 2, 5]] },
   sailcloth: { rolls: [1, 1], of: [['sail', 1, 1, 2]] },
-  wreck: { rolls: [4, 6], of: [['sail', 4, 1, 2], ['nails', 5, 6, 14], ['plank', 5, 2, 4], ['rope', 4, 1, 3], ['bottle', 4, 1, 2], ['can', 4, 1, 2], ['scrap', 3, 1, 3], ['bandage', 2, 1, 2]] },
-  cabin: { rolls: [4, 7], of: [['can', 5, 1, 3], ['cloth', 4, 1, 3], ['bandage', 3, 1, 2], ['coat', 1, 1, 1], ['nails', 3, 4, 10], ['lighter', 1, 1, 1], ['matches', 2, 1, 1], ['bottle', 3, 1, 2], ['iron_knife', 0.4, 1, 1], ['wool_hat', 1.5, 1, 1], ['coal', 2, 1, 3], ['potato', 3, 2, 5], ['seed_b', 2, 4, 8], ['salt', 2, 1, 3], ['iron_arrow', 1, 2, 5], ['round', 0.9, 1, 2], ['coffee', 2, 1, 3], ['leaves', 2, 1, 3], ['noodles', 2, 1, 3], ['peach', 2, 1, 2], ['hunting_knife', 0.6, 1, 1], ['gloves', 1, 1, 1], ['bullet', 0.8, 2, 6]] },
+  wreck: { rolls: [4, 6], of: [['sail', 4, 1, 2], ['nails', 5, 6, 14], ['plank', 5, 2, 4], ['rope', 4, 1, 3], ['bottle', 4, 1, 2], ['can', 4, 1, 2], ['scrap', 3, 1, 3], ['bandage', 2, 1, 2], ['jerrycan', 1.2, 1, 1]] },
+  cabin: { rolls: [4, 7], of: [['jerrycan', 1, 1, 1], ['can', 5, 1, 3], ['cloth', 4, 1, 3], ['bandage', 3, 1, 2], ['coat', 1, 1, 1], ['nails', 3, 4, 10], ['lighter', 1, 1, 1], ['matches', 2, 1, 1], ['bottle', 3, 1, 2], ['iron_knife', 0.4, 1, 1], ['wool_hat', 1.5, 1, 1], ['coal', 2, 1, 3], ['potato', 3, 2, 5], ['seed_b', 2, 4, 8], ['salt', 2, 1, 3], ['iron_arrow', 1, 2, 5], ['round', 0.9, 1, 2], ['coffee', 2, 1, 3], ['leaves', 2, 1, 3], ['noodles', 2, 1, 3], ['peach', 2, 1, 2], ['hunting_knife', 0.6, 1, 1], ['gloves', 1, 1, 1], ['bullet', 0.8, 2, 6]] },
   /** What a kitchen kept, a box of tools held, and somebody who did not get far was carrying. */
   cupboard: { rolls: [3, 5], of: [['can', 4, 1, 3], ['peach', 3, 1, 2], ['noodles', 3, 1, 3], ['biscuit', 3, 1, 4], ['coffee', 3, 2, 4], ['leaves', 3, 2, 4], ['choco', 2, 1, 2], ['salt', 2, 1, 3], ['bottle', 2, 1, 2]] },
-  toolbox: { rolls: [3, 4], of: [['nails', 5, 8, 18], ['scrap', 4, 1, 3], ['rope', 3, 1, 2], ['hunting_knife', 1, 1, 1], ['iron_axe', 0.5, 1, 1], ['iron_pick', 0.4, 1, 1], ['machete', 0.7, 1, 1], ['gloves', 2, 1, 1], ['lighter', 0.8, 1, 1], ['fat', 2, 1, 2], ['bullet', 1, 3, 6]] },
+  toolbox: { rolls: [3, 4], of: [['jerrycan', 0.6, 1, 1], ['nails', 5, 8, 18], ['scrap', 4, 1, 3], ['rope', 3, 1, 2], ['hunting_knife', 1, 1, 1], ['iron_axe', 0.5, 1, 1], ['iron_pick', 0.4, 1, 1], ['machete', 0.7, 1, 1], ['gloves', 2, 1, 1], ['lighter', 0.8, 1, 1], ['fat', 2, 1, 2], ['bullet', 1, 3, 6]] },
   hiker: { rolls: [4, 6], of: [['choco', 3, 1, 3], ['biscuit', 3, 1, 3], ['noodles', 2, 1, 2], ['coffee', 2, 1, 3], ['bandage', 3, 1, 2], ['antiseptic', 2, 1, 2], ['water', 2, 1, 1], ['knapsack', 0.9, 1, 1], ['bullet', 1.6, 3, 8], ['round', 1, 1, 3], ['machete', 0.8, 1, 1], ['hunting_knife', 1, 1, 1], ['lighter', 1, 1, 1], ['letter', 1, 1, 1], ['wool_hat', 1, 1, 1]] },
   shelf: { rolls: [1, 1], of: [['bk_fire', 1, 1, 1], ['bk_forage', 1, 1, 1], ['bk_hunt', 1, 1, 1], ['bk_fish', 1, 1, 1], ['bk_cook', 1, 1, 1], ['bk_craft', 1, 1, 1], ['bk_farm', 1, 1, 1], ['bk_gun', 0.7, 1, 1]] },
   tower: { rolls: [3, 5], of: [['fat', 4, 1, 3], ['scrap', 4, 1, 3], ['lantern', 1, 1, 1], ['can', 3, 1, 2], ['coat', 0.7, 1, 1], ['rope', 3, 1, 2], ['round', 0.8, 1, 2], ['coffee', 2, 1, 3], ['biscuit', 2, 1, 3], ['bullet', 1.2, 3, 6], ['pistol', 0.3, 1, 1]] },
@@ -582,7 +589,7 @@ export const WORTH: Record<string, number> = {
   peach: 6, biscuit: 3, choco: 5, noodles: 4, ramen: 9, coffee: 4, coffee_c: 9, leaves: 3, black_tea: 8, antiseptic: 9, pistol: 60, bullet: 4, hunting_knife: 22, matches: 7, machete: 28, knapsack: 45, gloves: 7,
   cloth: 3, sail: 9, nails: 0.6, scrap: 3, rope: 1.5, plank: 1.5, iron: 12, hide: 4, leather: 8, fur: 12, gut: 2, bone: 1, fat: 3,
   berry: 0.4, mushroom: 0.6, mushroom_c: 1, coconut: 2, seaweed: 0.3, egg: 1.2, egg_c: 2, crab: 1.5, crab_c: 3, fish: 2.5, fish_c: 4, meat: 3, meat_c: 5, jerky: 4, fish_d: 3.5, can: 6, soup: 8, snapper: 8, snapper_c: 11,
-  potato: 1, potato_c: 2, barley: 0.6, bread: 4, pumpkin: 5, porridge: 8, stew: 12, pine_tea: 5, bottle: 3, water_s: 3, water_d: 3, water: 4,
+  potato: 1, potato_c: 2, barley: 0.6, bread: 4, pumpkin: 5, porridge: 8, stew: 12, pine_tea: 5, bottle: 3, waterskin: 14, jerrycan: 20, water_s: 3, water_d: 3, water: 4,
   herb: 1.5, moss: 0.8, bandage: 2, dressing: 4, splint: 4, tea: 7, knife: 3, axe: 4, pick: 4, spear: 4, bow: 10, arrow: 1, iron_arrow: 3, rifle: 95, round: 9, bk_fire: 14, bk_forage: 14, bk_hunt: 14, bk_fish: 14, bk_cook: 14, bk_craft: 14, bk_farm: 14, bk_gun: 18, club: 3, shovel: 4, bait: 0.4, rod: 5, drill: 2, striker: 9, lighter: 16, torch: 2.5, lantern: 20,
   iron_knife: 24, iron_axe: 34, iron_pick: 42, iron_spear: 36, glass_spear: 16, star_axe: 130, star_spear: 130, frame: 14, palm_hat: 3, wool_hat: 9, fur_hat: 24, shirt: 2, sweater: 12, hide_vest: 26, wraps: 4, mitts: 18, raincoat: 24, coat: 40, fur_coat: 75, scale_vest: 130, white_cloak: 140, trousers: 2, hide_trousers: 32, boots: 10, fur_boots: 36,
 };

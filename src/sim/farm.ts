@@ -1,5 +1,5 @@
 // Plots: sow, water, wait, gather. Rules in design/gdd/farming-and-trade.md.
-import { count, make, take } from './bag.ts';
+import { count, make, pour, take, water } from './bag.ts';
 import { CROPS, FARM, KNOW } from './data.ts';
 import type { Command, Obj, Player, World } from './sim.ts';
 import { deed, knows, level, practise, quick } from './skills.ts';
@@ -9,7 +9,7 @@ import { airTemp, type Weather } from './weather.ts';
 export function tend(w: World, p: Player, o: Obj, how: string, m: Command) {
   const c = o.v ? CROPS[o.v] : undefined;
   if (how === 'sow' && !o.v) { const k = Object.hasOwn(CROPS, String(m.k)) ? String(m.k) : Object.keys(CROPS).find((q) => count(p.bag, CROPS[q]!.seed)); if (!k || !count(p.bag, CROPS[k]!.seed)) return w.no(p, 'seed'); return w.start(p, 'sow', 2.4 * quick(p, 'farm'), () => { if (o.v || !take(p.bag, CROPS[k]!.seed, 1)) return; if (w.fumble(p, 'farm')) return practise(w, p, 'farm'); o.v = k; o.n = 0; practise(w, p, 'farm', 2); w.changed(o); w.did(p, 'sow', CROPS[k]!.seed); }); }
-  if (how === 'water') { const k = ['water_d', 'water'].find((q) => count(p.bag, q)); if (!k) return w.no(p, 'item', 'water_d'); if ((o.wet ?? 0) > FARM.holds - 6) return w.no(p, 'full'); return w.start(p, 'pour', 1.4, () => { if (!take(p.bag, k, 1)) return; o.wet = Math.min(FARM.holds, (o.wet ?? 0) + FARM.perWater); practise(w, p, 'farm'); w.give(p, [make('bottle', 1, w.hour)]); w.changed(o); w.did(p, 'water', k); }); }
+  if (how === 'water') { const k = ['water_d', 'water'].find((q) => water(p.bag, q)); if (!k) return w.no(p, 'item', 'water_d'); if ((o.wet ?? 0) > FARM.holds - 6) return w.no(p, 'full'); return w.start(p, 'pour', 1.4, () => { if (!water(p.bag, k)) return; const empty = pour(p.bag, k, 1); o.wet = Math.min(FARM.holds, (o.wet ?? 0) + FARM.perWater); practise(w, p, 'farm'); w.give(p, [make('bottle', empty, w.hour)]); w.changed(o); w.did(p, 'water', k); }); }
   if (how === 'feed' && !o.rich) { if (!count(p.bag, 'compost')) return w.no(p, 'item', 'compost'); return w.start(p, 'sow', 1.6, () => { if (o.rich || !take(p.bag, 'compost', 1)) return; o.rich = true; w.changed(o); w.did(p, 'rich', 'compost'); }); }
   if (how === 'reap' && c) { if ((o.n ?? 0) < 1) return w.no(p, 'unripe'); return w.start(p, 'pick', 2.6 * quick(p, 'farm'), () => { if (!o.v || (o.n ?? 0) < 1) return; const k = (o.rich ? FARM.compost : 1) * (1 + 0.08 * level(p, 'farm')) * (knows(p, 'green') ? KNOW.green : 1), got = w.yields(c.gives).map((s) => ({ ...s, n: Math.max(1, Math.round(s.n * k)) })); o.v = undefined; o.n = 0; o.rich = false; practise(w, p, 'farm', 6); deed(w, p, 'crop'); w.changed(o); w.give(p, got); }); }
 }

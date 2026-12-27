@@ -110,7 +110,7 @@ The user asked for these on 2026-12-27.
 - A local `npm run app` has no `releases` address, so that app never updates itself: set `version` and `releases` for a copy the user keeps.
 - Names of earned feats are nicknames people really use (독서광, 인간승리, 수쉐프), not "~한 사람".
 - Timing `pipe.render()` in a loop needs `renderer._nodes.nodeFrame.update()` before each one, or the scene is drawn only once.
-- With one mouse button held, the browser reports the other only as `mousedown`, never `pointerdown`: aiming on the right and firing on the left needs mouse events.
+- With one mouse button held, the browser reports the other only as `mousedown`, never `pointerdown`: holding the left to aim and pressing the right to fire needs mouse events. Letting the left go never fires (the user decided this twice).
 - A film for a page must be VP8 (`tools/ui/film.mjs`): the graphics card refused our VP9 and it stood still on its first picture. It must also be playing before the island is built.
 - What floats over the game in `.root` needs `pointer-events: auto`, or clicks fall through to what is under it.
 - What `hello` creates must be cleared on a reconnect, or it is there twice (two maps).
