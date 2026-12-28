@@ -470,7 +470,7 @@ export const ASIDE = { after: 0.3, turn: 1.3, lasts: 0.9 };
 export const SPAWN = { near: 95, far: 160, drop: 230, perPlayer: 9, everySecs: 3 };
 
 /** Water: what a bottle of it weighs without the bottle; seconds to boil a vessel and for each bottle in it; what a rain catcher holds and gathers in a quarter of an hour of full rain. */
-export const WATER = { kg: 0.5, rain: { holds: 20, fills: 0.35 } };
+export const WATER = { kg: 0.5, /** seconds to pour bottles into a vessel: to begin with, and for each */ pour: [1, 0.4] as const, rain: { holds: 20, fills: 0.35 } };
 /** Loot rolls: [item, weight, min, max]. */
 export const LOOT: Record<string, { rolls: [number, number]; of: [string, number, number, number][] }> = {
   crate: { rolls: [2, 4], of: [['cloth', 5, 1, 3], ['nails', 5, 4, 10], ['can', 3, 1, 2], ['bottle', 3, 1, 2], ['rope', 4, 1, 2], ['scrap', 3, 1, 2], ['bandage', 2, 1, 2], ['biscuit', 2, 1, 3], ['noodles', 2, 1, 2], ['coffee', 1.5, 1, 3], ['bullet', 0.5, 2, 5]] },

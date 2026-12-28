@@ -5,6 +5,7 @@ import { deepAt } from '../../sim/deep.ts';
 import { CHUNK, PAD, POOL, SIZE, type Bend, type Lake, type Land, type PropAt } from '../../sim/land.ts';
 import { clamp, hash, lerp, rng, step } from '../../sim/rng.ts';
 import { MODELS } from './models.ts';
+import { Prints, TRACK } from './prints.ts';
 import { Crowd, foliage, G, paint, painted, setSnow, T, THREE, vec, type Copy, cells, fractal, noise } from './shape.ts';
 import { spline, type Stage } from './stage.ts';
 
@@ -54,6 +55,7 @@ const CHORE = { ms: 2.5, leap: 25 };
 const goOn = <R>(work: Generator<void, R>, ms = Infinity): IteratorResult<void, R> => { const end = performance.now() + ms; let s = work.next(); while (!s.done && performance.now() < end) s = work.next(); return s; };
 
 export class Ground {
+  /** The footprints pressed into it. */ prints = new Prints();
   titleTrees = false;
   private chunks = new Map<string, { mesh: THREE.Mesh; props: PropAt[] }>(); private crowds = new Map<string, Crowd[]>(); private grass: Crowd[]; private reeds: Crowd[]; private flowers: Crowd[]; private ferns: Crowd[]; private floes: Crowd[]; private mat: THREE.Material; private sea: THREE.Mesh; private at = vec(1e9, 0, 0); private zoomAt = 0; private level: LevelId = 'high'; dirty = true; gone = new Set<string>(); shaking = new Map<string, number>(); private falling = new Map<string, number>(); private near = T.uniform(60); private reedFar = T.uniform(60); dog = T.uniform(new THREE.Vector3(0, -99, 0)); private lakes: THREE.Mesh[] = [];
   constructor(readonly land: Land, private stage: Stage) {
@@ -83,7 +85,9 @@ export class Ground {
     c = T.mix(c, T.mix(sand.rgb.mul(mid.mul(0.12).add(1.02)), soil.rgb.mul(0.85), T.smoothstep(0.02, 0.42, fractal(p.mul(T.vec3(0.13, 0.13, 0.21)), 3)).mul(0.72)).mul(noise(p.mul(T.vec3(7, 1, 7))).mul(0.09).add(noise(p.mul(T.vec3(1.1, 1, 1.7))).mul(0.1)).add(0.98)), T.smoothstep(2.75, 1.75, y.add(mid.mul(0.45)).add(big.mul(0.5)))); const strata = noise(T.vec3(p.x.mul(0.12), y.mul(0.85).add(mid.mul(0.5)), p.z.mul(0.12))); c = T.mix(c, rock.rgb.mul(strata.mul(0.24).add(1)), T.smoothstep(0.86, 0.74, up.add(mid.mul(0.05))));
     const snow = this.lying(soil.a), white = T.smoothstep(0.12, 0.42, snow.add(y.sub(45).div(140).max(0).mul(snow)).add(big.mul(0.12)).sub(0.22)).mul(T.smoothstep(0.62, 0.8, up.add(mid.mul(0.07)))).mul(T.smoothstep(0.5, 1.6, y)).toVar(); c = T.mix(c, T.mix(T.color('#dfe9f4'), T.color('#f8fbfe'), mid.mul(0.5).add(0.5)), white);
     c = c.mul(fine.mul(0.075).add(1)); const wet = T.smoothstep(G.sea.add(0.55), G.sea.add(0.08), y.add(mid.mul(0.12))).toVar(); c = c.mul(T.mix(T.float(1), T.float(0.66), wet.max(G.wet.mul(0.6).mul(white.oneMinus()))));
-    m.colorNode = c; m.roughnessNode = T.mix(T.float(0.95), T.float(0.42), wet.max(G.wet.mul(0.45))); const near = T.smoothstep(0.06, 0.015, p.fwidth().length()), grit = fractal(p.mul(T.vec3(11, 4, 11)), 3).mul(near).toVar(), pebble = T.smoothstep(0.16, 0.05, cells(T.vec3(p.x.mul(3.1), p.z.mul(3.1), 1))).mul(T.smoothstep(0.1, 0.5, mid.add(fine.mul(0.5)))).mul(near).mul(white.oneMinus()).toVar(); m.colorNode = T.mix(c.mul(grit.mul(0.3).add(1)), c.mul(T.vec3(0.62, 0.61, 0.62)), pebble.mul(0.75)); m.normalNode = T.bumpMap(fine.mul(0.05).add(grit.mul(0.045)).add(pebble.mul(0.05)).add(mid.mul(0.1)).add(strata.mul(T.smoothstep(0.86, 0.7, up)).mul(0.5)), 1); return m;
+    // Feet press it down: earth and wet sand darken in the print, snow turns blue in the shade of its walls and stands up around it.
+    const foot = this.prints.read(p), takes = T.smoothstep(0.76, 0.88, up).mul(T.smoothstep(0.2, 0.08, p.fwidth().length())).toVar(), trod = foot.press.mul(takes).toVar(), heap = foot.rim.mul(takes); c = c.mul(T.mix(trod.mul(0.42).oneMinus().add(heap.mul(0.1)), T.float(1), white)); c = T.mix(c, c.mul(T.vec3(0.5, 0.62, 0.82)), trod.mul(white)).mul(heap.mul(white).mul(0.05).add(1));
+    m.colorNode = c; m.roughnessNode = T.mix(T.float(0.95), T.float(0.42), wet.max(G.wet.mul(0.45))); const near = T.smoothstep(0.06, 0.015, p.fwidth().length()), grit = fractal(p.mul(T.vec3(11, 4, 11)), 3).mul(near).toVar(), pebble = T.smoothstep(0.16, 0.05, cells(T.vec3(p.x.mul(3.1), p.z.mul(3.1), 1))).mul(T.smoothstep(0.1, 0.5, mid.add(fine.mul(0.5)))).mul(near).mul(white.oneMinus()).toVar(); m.colorNode = T.mix(c.mul(grit.mul(0.3).add(1)), c.mul(T.vec3(0.62, 0.61, 0.62)), pebble.mul(0.75)); m.normalNode = T.bumpMap(fine.mul(0.05).add(grit.mul(0.045)).add(pebble.mul(0.05)).add(mid.mul(0.1)).add(strata.mul(T.smoothstep(0.86, 0.7, up)).mul(0.5)), 1).sub(T.cameraViewMatrix.mul(T.vec4(T.vec3(foot.slope.x, 0, foot.slope.y).mul(T.mix(T.float(TRACK.deep[0]), T.float(TRACK.deep[1]), white)).mul(takes), 0)).xyz).normalize(); return m;
   }
   /** Blades take the colour of the ground they grow from, lean with the wind and part around whoever walks through. */
   private bladeMat(read: (k: number, p: any) => any, far: any, tall: number) {

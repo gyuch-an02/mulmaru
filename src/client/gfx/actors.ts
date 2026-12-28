@@ -107,7 +107,7 @@ export class Person implements Actor {
   lamp(out: THREE.Vector3): boolean { const m = this.aside ?? this.inHand, k = this.aside ? base(this.by) : this.plain; if (!m?.visible || (k !== 'torch' && k !== 'lantern')) return false; m.updateWorldMatrix(true, false); out.set(0, k === 'torch' ? 0 : -0.22, k === 'torch' ? REACH.flame : 0).applyMatrix4(m.matrixWorld); return true; }
   private yaw = 0; private spin = 0; private acc = 0; private was = 0; private doing = ''; private since = 0; private grip = 0; private seed = Math.random() * 9;
   /** Counts footfalls, for the sound of steps. */
-  steps = 0;
+  steps = 0; /** which foot came down last (1 left, -1 right) and how far ahead of the body, for its print */ side = 1; ahead = 0.3;
   /** Set to 1 to start a roll or a wave; each runs down by itself. */
   rolling = 0; waving = 0; /** a shout, hands to the mouth */ calling = 0; /** how far a held blow or the bow is drawn, above 0 while held */ draw = 0;
   /** Poses the body for this frame. The angles of every action are here; the arithmetic is in gait.ts. */
@@ -117,7 +117,7 @@ export class Person implements Actor {
     const { cold, tired, hurt } = mood, run = clamp((speed - 3.7) / 1.6), move = clamp(speed / 0.9), low = pose === 'sneak', still = 1 - move, br = Math.sin(t * lerp(1.6, 2.6, tired)); let lift = 0, tilt = 0, quick = 13 + run * 45 /* smoothing flattens a runner's fast arms */, feet = true, grip = 0, at = 0, bite = -1, sip = false, aim: number | null = null, dug = -1, claw = -1; // aim: how far below level a held shaft points, whatever the arm does
 
     // Feet first: each is planted while it is down and the hips ride above them.
-    const duty = lerp(0.62, 0.37, clamp((speed - 1) / 4.4)), front = lerp(0.3, 0.36, run) * (1 - tired * 0.12), back = lerp(0.42, 0.56, run) * (1 - tired * 0.1), old = this.phase; this.phase += dt * cadence(speed, duty, (front + back) * 1.06) * 0.84 * (rear ? -1 : 1); const f = this.phase; if (Math.floor(f * 2) !== Math.floor(old * 2) && move > 0.3) this.steps++;
+    const duty = lerp(0.62, 0.37, clamp((speed - 1) / 4.4)), front = lerp(0.3, 0.36, run) * (1 - tired * 0.12), back = lerp(0.42, 0.56, run) * (1 - tired * 0.1), old = this.phase; this.phase += dt * cadence(speed, duty, (front + back) * 1.06) * 0.84 * (rear ? -1 : 1); const f = this.phase; if (Math.floor(f * 2) !== Math.floor(old * 2) && move > 0.3) { this.steps++; this.side = Math.floor(f * 2) % 2 ? -1 : 1; this.ahead = front; }
     const fore = Math.cos(f * Math.PI * 2), side = Math.sin(f * Math.PI * 2), bob = Math.cos((f - duty / 2) * Math.PI * 4), lean = lerp(0.05, 0.24, run) * move + clamp(this.acc * 0.016, -0.16, 0.14) + tired * 0.07, bank = -clamp(this.spin * speed * 0.011, -0.2, 0.2), shift = Math.sin(t * 0.42 + this.seed) * 0.05 * still;
     lift = lerp(-0.006, lerp(-0.004 + bob * 0.013, -0.055 - bob * 0.05, run), move) - (low ? 0.24 : 0) - tired * 0.012; const hx = lean + (low ? 0.36 : 0), hy = -fore * lerp(0.1, 0.15, run) * move, hz = bank + side * 0.045 * move + shift;
     const stand: Record<string, [z: number, y: number, pitch: number]> = {}; for (const [n, q] of SIDES) { const w = foot(f + (q > 0 ? 0 : 0.5), duty), limp = q > 0 ? 1 - hurt * 0.4 : 1, z = (w.along > 0 ? w.along * front : w.along * back) * limp; stand[n] = [z * move + (still * (q > 0 ? 0.022 : -0.028)) + (low ? 0.05 : 0), 0.1 + (w.up * lerp(0.1, 0.4, run) + w.heel * lerp(0.075, 0.14, run)) * move, (w.heel * lerp(0.6, 0.95, run) - Math.max(0, w.along - 0.55) * 0.75) * move]; if (hurt && q > 0 && w.down) lift -= 0.045 * hurt * move; }
