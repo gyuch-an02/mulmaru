@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { add, count, make } from '../../src/sim/bag.ts';
-import { BODY, BUILDS, SECONDS_PER_HOUR, TOGETHER } from '../../src/sim/data.ts';
+import { BODY, BUILDS, ITEMS, SECONDS_PER_HOUR, TOGETHER } from '../../src/sim/data.ts';
 import { rng } from '../../src/sim/rng.ts';
 import { pace, World, type Player } from '../../src/sim/sim.ts';
-import { bondOf, canPull, leaveTrunk } from '../../src/sim/together.ts';
+import { bondOf, canPull, leaveTrunk, refuses } from '../../src/sim/together.ts';
 
 const T = TOGETHER;
 let w: World, p: Player, q: Player;
@@ -26,6 +26,11 @@ describe('saving each other', () => {
   it('a_friend_can_be_fed_and_the_giver_keeps_the_bottle', () => {
     q.body.water = 20; give(p, 'water'); const had = count(p.bag, 'bottle'); w.act(p.id, { c: 'care', id: q.id, i: slot(p, 'water') }); run(3);
     expect(q.body.water).toBeGreaterThan(30); expect(count(p.bag, 'bottle')).toBe(had + 1); expect(p.body.water).toBeLessThan(100);
+  });
+  it('says_why_a_friend_does_not_take_food', () => {
+    const q = { asleep: false, food: 20, water: 100, wounds: [] as string[] }, cure = Object.values(ITEMS).find((i) => i.eat && i.cures)!;
+    expect(refuses(ITEMS.berry!, q)).toBe(''); expect(refuses(ITEMS.berry!, { ...q, food: 100 })).toBe('full'); expect(refuses(ITEMS.water!, q)).toBe('quenched'); expect(refuses(ITEMS.berry!, { ...q, asleep: true })).toBe('asleep');
+    expect(refuses(cure, { ...q, food: 100, wounds: [cure.cures![0]!] })).toBe('');
   });
   it('a_full_friend_is_not_fed', () => { q.body.food = q.body.water = 100; give(p, 'berry'); w.act(p.id, { c: 'care', id: q.id, i: slot(p, 'berry') }); expect(p.busy).toBeNull(); });
   it('care_ends_when_the_friend_walks_away', () => { q.wounds.bleed = 5; give(p, 'bandage'); const had = count(p.bag, 'bandage'); w.act(p.id, { c: 'care', id: q.id, i: slot(p, 'bandage') }); q.x += 9; run(5); expect(count(p.bag, 'bandage')).toBe(had); });

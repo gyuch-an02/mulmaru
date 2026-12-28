@@ -3,6 +3,7 @@
 import { weight } from './bag.ts';
 import { BONDS, HUNT, ITEMS, MOBS, REACH, TOGETHER } from './data.ts';
 import type { Land } from './land.ts';
+import type { Item } from './data.ts';
 import { absorbed, prowls } from './reading.ts';
 import { clamp } from './rng.ts';
 import { burden, carry, heft, practise } from './skills.ts';
@@ -24,6 +25,8 @@ export function bond(w: World, p: Player, q: Player, k: string, n = 1) {
 // ---- carrying --------------------------------------------------------------------------------------
 /** Whether a thing is too heavy for a pack and has to be dragged or carried by two. */
 export const bulky = (o: Pick<Obj, 'k' | 'v'>) => o.k === 'trunk' || (o.k === 'corpse' && MOBS[o.v!]!.size >= HUNT.whole);
+/** Why a friend does not take this food or drink from another's hand: asleep, full, or not thirsty. Empty when they do. */
+export const refuses = (it: Item, q: { asleep: boolean; food: number; water: number; wounds: string[] }): '' | 'asleep' | 'full' | 'quenched' => { const { food = 0, water = 0 } = it.eat ?? {}; return q.asleep ? 'asleep' : (food > 0 && q.food <= T.full) || (water > 0 && q.water <= T.full) || it.cures?.some((c) => q.wounds.includes(c)) ? '' : food > 0 ? 'full' : 'quenched'; };
 /** Everyone whose hands are on this: a person's id, or `o` and the number of a thing. */
 export const hands = (w: World, what: string) => w.here().filter((p) => p.holds === what);
 const thingOf = (w: World, what: string) => (what[0] === 'o' ? w.objs.get(Number(what.slice(1))) : undefined);

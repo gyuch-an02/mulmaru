@@ -19,7 +19,7 @@ import { missing, next, placeOf } from '../sim/story.ts';
 import type { Mix, Sound } from './audio.ts';
 import { sideOf } from './ear.ts';
 import { moodOf } from './music.ts';
-import { bulky, canPull } from '../sim/together.ts';
+import { bulky, canPull, refuses } from '../sim/together.ts';
 import { clearView, HomeFilm, LampFilm, Opening, type Film } from './films.ts';
 import { FALL, Ground, LOOK } from './gfx/ground.ts';
 import { G, THREE, vec } from './gfx/shape.ts';
@@ -43,6 +43,8 @@ import { deepAt, DEEPS, wayOut } from '../sim/deep.ts';
 /** The faint light of each deep cave. */
 const GLIMMER: Record<string, string> = { cove: '#4d7f86', den: '#7d6a4c', windcave: '#66707c', icecave: '#8199ae' };
 
+/** Why a friend cannot be fed what the hand holds out. */
+const WONT = { asleep: '친구가 자는 중', full: '친구가 배부름', quenched: '친구가 목마르지 않음' };
 /** What the player reads when something they did is done: the thing, hours, and the friend it was for. */
 const DID: Record<string, (it: string, h: number, who: string) => string> = {
   fuel: (it, h) => `${josa(it, '을를')} 넣었습니다${h ? `. ${h < 1 ? `${Math.round(h * 60)}분` : `${Math.round(h)}시간`}쯤 더 탑니다` : ''}`, light: () => '불이 붙었습니다', hang: (it, h) => `${josa(it, '을를')} 널었습니다. ${h}시간 뒤에 마릅니다`, fix: (it) => `${josa(it, '을를')} 고쳤습니다`,
@@ -283,8 +285,9 @@ export class Game {
     for (const p of v.pl) {
       if (p.down) { offer(p.id, score(p.x, p.z) - 5, p.x, p.z, 0.8, [act('E', 'help', '일으키기', { c: 'help', id: p.id }), ...(v.pl.some((q) => q.holds === p.id) ? [] : [hang(p.id, false)])]); continue; } if (p.over) continue;
       // One who bleeds comes first; else a friend waits behind the things in reach until the mouse is on them.
-      const s = score(p.x, p.z), sore = p.wounds.includes('bleed') || Object.keys(p.hurts).some((k) => p.hurts[k as keyof typeof p.hurts]! > 0.05 && !p.bound.includes(k as never)), heal = bag.findIndex((q) => q && ITEMS[q.k]!.cures && !ITEMS[q.k]!.eat && ITEMS[q.k]!.cures!.some((c) => p.wounds.includes(c) || (c === 'bleed' && sore))), it = this.held() ? inside(this.held()!) : undefined, [, , water, food] = p.body4 as [number, number, number, number], feed = !p.asleep && it?.eat && (((it.eat.food ?? 0) > 0 && food < 96) || ((it.eat.water ?? 0) > 0 && water < 96));
-      if (s < 50 && !p.busy) offer(p.id, s - 1, p.x, p.z, 1.6, [...(heal >= 0 ? [act('E', bag[heal]!.k, '치료해 주기', { c: 'care', id: p.id, i: heal })] : feed ? [act('E', held, '먹여 주기', { c: 'care', id: p.id, i: v.me.sel })] : []), act('F', 'hp', '몸 살펴보기', () => this.ui.body(p.id)), act('G', 'swap', '교환하기', { c: 'swapwith', how: 'ask', id: p.id }), ...(this.follower.who ? [] : [act('N', 'boots', '따라가기', () => this.tail())])], { shy: heal >= 0 && p.wounds.includes('bleed') ? 0 : 6 });
+      const s = score(p.x, p.z), sore = p.wounds.includes('bleed') || Object.keys(p.hurts).some((k) => p.hurts[k as keyof typeof p.hurts]! > 0.05 && !p.bound.includes(k as never)), heal = bag.findIndex((q) => q && ITEMS[q.k]!.cures && !ITEMS[q.k]!.eat && ITEMS[q.k]!.cures!.some((c) => p.wounds.includes(c) || (c === 'bleed' && sore))), it = this.held() ? inside(this.held()!) : undefined, [, , water, food] = p.body4 as [number, number, number, number], feed = it?.eat && { c: 'care', id: p.id, i: v.me.sel }, why = it?.eat && refuses(it, { asleep: p.asleep, food, water, wounds: p.wounds });
+      if (s < 50 && !p.busy) offer(p.id, s - 1, p.x, p.z, 1.6, [...(heal >= 0 ? [act('E', bag[heal]!.k, '치료해 주기', { c: 'care', id: p.id, i: heal })] : feed ? [act('E', held, why ? WONT[why] : '먹여 주기', feed, !!why)] : []), act('F', 'hp', '몸 살펴보기', () => this.ui.body(p.id)), act('G', 'swap', '교환하기', { c: 'swapwith', how: 'ask', id: p.id }), ...(this.follower.who ? [] : [act('N', 'boots', '따라가기', () => this.tail())])], { shy: heal >= 0 && p.wounds.includes('bleed') ? 0 : 6 });
+      else if (s < 50 && feed) offer(p.id, s - 1, p.x, p.z, 1.6, [act('E', held, '친구가 다른 일을 하는 중', () => {}, true)], { shy: 6 });
       else if (s >= 50 && !p.holds && canPull(land, m, p, rope)) offer(p.id, 1.2, p.x, p.z, 1.9, [act('E', 'pull', rope ? '밧줄로 끌어올리기' : '손잡아 올리기', { c: 'pull', id: p.id })]);
     }
     { const deep = deepAt(m.x, m.z), c = deep ? wayOut(deep) : DEEPS.map((d) => crack(land, d.id)).find((q) => q && Math.hypot(q.x - m.x, q.z - m.z) < DEEP.reach); if (c) offer('crack', score(c.x, c.z), c.x, c.z, 1.3, [act('E', 'cave', deep ? '밖으로 나가기' : '더 깊이 들어가기', { c: 'crawl' })]); }

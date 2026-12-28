@@ -683,7 +683,7 @@ export const WORTH: Record<string, number> = {
   iron_knife: 24, iron_axe: 34, iron_pick: 42, iron_spear: 36, glass_spear: 16, star_axe: 130, star_spear: 130, pack: 8, frame: 14, palm_hat: 3, wool_hat: 9, fur_hat: 24, shirt: 2, sweater: 12, hide_vest: 26, wraps: 4, mitts: 18, raincoat: 24, coat: 40, fur_coat: 75, scale_vest: 130, white_cloak: 140, trousers: 2, hide_trousers: 32, boots: 10, fur_boots: 36,
 };
 /** Friends working side by side finish sooner. */
-export const TOGETHER = { near: 4, faster: 0.65, mobHp: 0.35,
+export const TOGETHER = { near: 4, faster: 0.65, mobHp: 0.35, /** above this much food or water a friend takes no more */ full: 96,
   /** Seconds to raise someone, and how they come round: in the open, or beside a fire or under a roof. While a friend has hold of them their time runs at `slower`. */
   raise: { secs: 5, open: { hp: 24, warm: 25 }, safe: { hp: 42, warm: 55 }, slower: 0.35 },
   /** Metres to the middle of what one drags, or to a friend dragged by the arms, and the distance at which hands lose it. */ rope: 1.45, arms: 1.05, slack: 5,
