@@ -1,5 +1,6 @@
 // The island's own ideas: a boat washed in, a falling star, wolves in the night. Rules in design/gdd/events-and-luck.md.
 import { DIFFICULTY, EVENT, EVENTS } from './data.ts';
+import { deepAt } from './deep.ts';
 import { befall } from './finds.ts';
 import { lerp } from './rng.ts';
 import type { Player, World } from './sim.ts';
@@ -32,9 +33,9 @@ export function happen(w: World, k: string, p: Player): boolean {
 }
 /** Decides whether something happens now. */
 export function fate(w: World) {
-  const here = w.here().filter((p) => !p.down); if (w.hour < w.nextEvent || !here.length) return; const night = daylight(w.hour) < 0.3, p = here[Math.floor(w.rand() * here.length)]!;
+  const here = w.here().filter((p) => !p.down && !deepAt(p.x, p.z)); if (w.hour < w.nextEvent || !here.length) return; const night = daylight(w.hour) < 0.3, p = here[Math.floor(w.rand() * here.length)]!;
   const list = Object.entries(EVENTS).filter(([k, e]) => e.weight && k !== w.lastEvent && (!e.night || night) && w.day >= (e.from ?? 1) && (k !== 'bear' || p.bag.some((s) => s && (s.k === 'meat' || s.k === 'fish')))).map(([k, e]): [string, number] => [k, e.weight * (e.bad ? w.rule.trouble : 1)]);
   const k = pickOf(w, list); w.nextEvent = w.hour + (k && happen(w, k, p) ? lerp(EVENT.every[0], EVENT.every[1], w.rand()) : 0.5); if (w.nextEvent > w.hour + 1) w.lastEvent = k;
 }
 /** A letter from a bottle names a place; the chest there is real. */
-export function letter(w: World, p: Player) { const at = spotNear(w, p.x, p.z, 110, 380, 300) ?? spotNear(w, 0, 300, 0, 300, 400); if (!at) return false; w.put({ k: 'mound', ...at, ry: w.rand() * 6 }); w.emit(null, { e: 'letter', ...at, id: p.id }); return true; }
+export function letter(w: World, p: Player) { p = w.land.outside(p); const at = spotNear(w, p.x, p.z, 110, 380, 300) ?? spotNear(w, 0, 300, 0, 300, 400); if (!at) return false; w.put({ k: 'mound', ...at, ry: w.rand() * 6 }); w.emit(null, { e: 'letter', ...at, id: p.id }); return true; }

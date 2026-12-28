@@ -1,3 +1,4 @@
+import { deepAt } from '../../src/sim/deep.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { make } from '../../src/sim/bag.ts';
 import { BOOK, ITEMS, SKILL, type Skill } from '../../src/sim/data.ts';
@@ -39,6 +40,6 @@ describe('books', () => {
   it('an_older_camp_keeps_its_read_books', () => { const d = JSON.parse(w.save()) as { players: Record<string, unknown>[] }; for (const o of d.players) { delete o.pages; o.read = ['bk_hunt']; } const again = World.load(JSON.stringify(d), rng(1)) as World; expect([...again.players.values()][0]!.pages).toEqual({ bk_hunt: 1 }); });
   it('every_island_hides_better_books_and_all_volumes_exist', () => {
     for (const k of ['fire', 'forage', 'hunt', 'fish', 'cook', 'craft', 'farm', 'gun'] as Skill[]) for (const v of [1, 2, 3]) expect(ITEMS[bookOf(k, v)]?.book).toBe(k);
-    for (const seed of [11, 22, 33]) { const far = [...new World(seed, 'normal', rng(seed)).objs.values()].filter((o) => o.v === 'crate').flatMap((o) => o.bag ?? []).filter((s) => s && ITEMS[s.k]!.book), n = (v: number) => far.filter((s) => ITEMS[s!.k]!.vol === v).length; expect(n(2)).toBeGreaterThanOrEqual(3); expect(n(3)).toBeGreaterThanOrEqual(1); expect(n(3)).toBeLessThanOrEqual(2); }
+    for (const seed of [11, 22, 33]) { const far = [...new World(seed, 'normal', rng(seed)).objs.values()].filter((o) => o.v === 'crate' && !deepAt(o.x, o.z)).flatMap((o) => o.bag ?? []).filter((s) => s && ITEMS[s.k]!.book), n = (v: number) => far.filter((s) => ITEMS[s!.k]!.vol === v).length; expect(n(2)).toBeGreaterThanOrEqual(3); expect(n(3)).toBeGreaterThanOrEqual(1); expect(n(3)).toBeLessThanOrEqual(2); }
   });
 });

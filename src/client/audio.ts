@@ -4,7 +4,7 @@ import { clamp } from '../sim/rng.ts';
 import { EAR } from './ear.ts';
 import { moodOf, PLAYS, Score, type Cue, type Mood, type Note } from './music.ts';
 
-export interface Air { shore: number; brook?: number; wind: number; rain: number; day: number; fire: number; region: string; under: boolean; fog: number; /** what the music should fit; told from the light and the rain when left out */ mood?: Mood; /** which side the sea, the brook and the fire are on, -1 left to 1 right */ sides?: { shore: number; brook: number; fire: number } }
+export interface Air { shore: number; brook?: number; wind: number; rain: number; day: number; fire: number; region: string; under: boolean; fog: number; /** what the music should fit; told from the light and the rain when left out */ mood?: Mood; /** which side the sea, the brook and the fire are on, -1 left to 1 right */ sides?: { shore: number; brook: number; fire: number }; /** under the rock, where only water drips */ deep?: boolean }
 /** What has a volume of its own. */
 export type Part = 'music' | 'fx' | 'nature';
 export type Mix = Record<Part, number>;
@@ -165,6 +165,7 @@ export class Sound {
       case 'reload': for (const [d, f] of [[0, 1500], [0.13, 900], [1.1, 1900], [1.7, 1100]] as const) { this.hiss(t + d, 0.05, 'bandpass', f * r, 0.2 * v, f * 0.6, 2.5); this.tone(t + d, 0.04, f / 5, 0.07 * v, f / 8, 'triangle'); } break;
       case 'jam': this.hiss(t, 0.04, 'bandpass', 2400, 0.25, 1600, 3); this.tone(t, 0.05, 420, 0.1, 260, 'triangle'); break;
       case 'struck': this.tone(t, 0.12, 130, 0.3 * v, 60, 'triangle'); this.hiss(t, 0.08, 'lowpass', 900, 0.2 * v); break;
+      case 'pierce': this.hiss(t, 0.05, 'highpass', 2600, 0.3 * v); this.tone(t, 0.09, 240, 0.4 * v, 90, 'triangle'); /* the shaft hums */ this.tone(t + 0.02, 0.32, 172, 0.1 * v, 160, 'sawtooth'); this.hiss(t + 0.03, 0.16, 'lowpass', 700, 0.3 * v, 240); break;
       case 'crit': this.tone(t, 0.2, 95, 0.5 * v, 38, 'triangle'); this.hiss(t, 0.12, 'bandpass', 1600, 0.35 * v, 500, 1.2); break;
       case 'chime': for (const [i, f] of [294, 440, 392].entries()) this.pluck(t + i * 0.3, f, 0.075); break;
       case 'bell': [659, 880].forEach((f, i) => this.pluck(t + i * 0.16, f, 0.07)); break;
@@ -188,12 +189,13 @@ export class Sound {
     }
   }
   /** Follows where the player stands. Called every frame. */
+  /** Now and then a drop falls, under the rock. */ private drip(time: number) { if (time > this.next) { this.next = time + 1.5 + Math.random() * 5; this.play('drink', 0.55 + Math.random() * 0.35); } }
   air(a: Air, time: number) {
     const ac = this.ac; if (!ac) return; const now = ac.currentTime, set = (k: string, v: number, f?: number) => { this.bed[k]!.g.gain.setTargetAtTime(v, now, 0.6); if (f) this.bed[k]!.f.frequency.setTargetAtTime(f, now, 0.6); }, from = a.sides ?? { shore: 0, brook: 0, fire: 0 }, any = () => (Math.random() * 2 - 1) * EAR.most, gust = 0.7 + 0.3 * Math.sin(time * 0.31) * Math.sin(time * 0.17 + 1), hush = a.under ? 0.4 : 1;
     set('sea', a.shore * (0.13 + 0.09 * Math.sin(time * 0.7) * Math.sin(time * 0.23)) * hush, 420 + 160 * Math.sin(time * 0.7)); set('wind', a.wind * 0.17 * gust * hush, 300 + a.wind * 420 * gust); set('rain', a.rain * (a.under ? 0.05 : 0.13), a.under ? 700 : 1900); set('brook', (a.brook ?? 0) ** 1.5 * 0.1 * hush, 850 + 160 * Math.sin(time * 1.9) * Math.sin(time * 0.83)); set('leaf', a.wind * (a.region === 'forest' || a.region === 'coast' ? 0.022 : 0.006) * gust * hush);
     this.bed.sea!.p.pan.setTargetAtTime(from.shore * 0.6 /* the sea is wide */, now, 0.4); this.bed.brook!.p.pan.setTargetAtTime(from.brook, now, 0.4);
     if (a.fire > 0 && time > this.crackle) { this.crackle = time + 0.05 + Math.random() ** 2 * 0.5; this.to = this.way('nature', from.fire); this.hiss(now, 0.02 + Math.random() * 0.04, 'highpass', 1200 + Math.random() * 3000, 0.11 * a.fire * Math.random(), 1500); this.to = this.parts.fx; }
-    if (time > this.next) { this.next = time + 1.6 + Math.random() * 5; if (a.rain < 0.3) { if (a.day > 0.5) this.play(a.shore > 0.4 && Math.random() < 0.6 ? 'gull' : a.region === 'summit' || a.region === 'ice' || a.region === 'ridge' ? '' : 'bird', Math.random() * 0.6, any()); else if (a.region === 'marsh') this.play('frog', Math.random() * 0.6, any()); else if (a.region !== 'summit' && a.region !== 'ice') { this.next = time + 0.5 + Math.random(); this.play('cricket', Math.random() * 0.6, any()); } } }
+    if (a.deep) this.drip(time); else if (time > this.next) { this.next = time + 1.6 + Math.random() * 5; if (a.rain < 0.3) { if (a.day > 0.5) this.play(a.shore > 0.4 && Math.random() < 0.6 ? 'gull' : a.region === 'summit' || a.region === 'ice' || a.region === 'ridge' ? '' : 'bird', Math.random() * 0.6, any()); else if (a.region === 'marsh') this.play('frog', Math.random() * 0.6, any()); else if (a.region !== 'summit' && a.region !== 'ice') { this.next = time + 0.5 + Math.random(); this.play('cricket', Math.random() * 0.6, any()); } } }
     if (!PLAYS) return; const cue = this.score!.step(a.mood ?? moodOf({ danger: false, storm: a.rain > 0.8, hour: a.day > 0.5 ? 12 : 0 }), now); if (cue) this.perform(cue);
   }
 }
