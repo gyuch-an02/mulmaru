@@ -2,6 +2,7 @@
 import { guards } from './dog.ts';
 import { count, make, pour, take, water } from './bag.ts';
 import { CROPS, FARM, KNOW } from './data.ts';
+import { worth } from './sites.ts';
 import type { Command, Obj, Player, World } from './sim.ts';
 import { deed, knows, level, practise, quick } from './skills.ts';
 import { airTemp, type Weather } from './weather.ts';
@@ -18,7 +19,7 @@ export function tend(w: World, p: Player, o: Obj, how: string, m: Command) {
 export function grow(w: World, o: Obj, h: number, sky: Weather) {
   const left = Math.ceil(o.wet ?? 0); o.wet = Math.min(FARM.holds, (o.wet ?? 0) + sky.rain * FARM.rain * h); const c = o.v ? CROPS[o.v] : undefined; if (!c) return; const was = o.n ?? 0; if (was >= 1) return;
   if (o.wet > 0 && airTemp(w.land, sky, o.x, o.z, w.hour) >= c.coldest) o.n = Math.min(1, was + h / c.hours); o.wet = Math.max(0, o.wet - h);
-  const near = (x: number, z: number, r: number) => Math.hypot(o.x - x, o.z - z) < r, safe = [...w.objs.values()].some((q) => q.k === 'scarecrow' && near(q.x, q.z, FARM.scare)) || near(w.dog.x, w.dog.z, guards(w.dog, FARM.scare)) || w.here().some((p) => near(p.x, p.z, 10));
+  const near = (x: number, z: number, r: number) => Math.hypot(o.x - x, o.z - z) < r, safe = [...w.objs.values()].some((q) => q.k === 'scarecrow' && near(q.x, q.z, worth(q.k, q.of).range)) || near(w.dog.x, w.dog.z, guards(w.dog, FARM.scare)) || w.here().some((p) => near(p.x, p.z, 10));
   if (!safe && was > 0.15 && w.rand() < FARM.nibble * h * 4) { o.n = Math.max(0.05, was - 0.3); w.emit(o.by ?? null, { e: 'nibbled' }); }
   if (Math.floor((o.n ?? 0) * 4) !== Math.floor(was * 4) || /* the hours left are read beside the plot */ Math.ceil(o.wet) !== left || (o.wet > 0) !== (o.dry !== true)) { o.dry = o.wet <= 0; w.changed(o); }
 }

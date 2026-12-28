@@ -9,6 +9,8 @@ import { cartridge, pointed } from './tools.ts';
 import { BODY, packBody, STRAP } from './hero.ts';
 import { grow, type Cone } from './flesh.ts';
 import { MODELS } from './models.ts';
+import { modelOf } from './raised.ts';
+import { fits, read } from '../../sim/sites.ts';
 import { Build, bumped, clump, dyed, fractal, grainOf, leafSheet, noise, STUFF, relief, rockGeo, rockShade, madeOf, worn, THREE, T, vec, type V3 } from './shape.ts';
 
 const TAU = Math.PI * 2, ring = (n: number, f: (a: number, i: number) => void) => { for (let i = 0; i < n; i++) f(i / n * TAU, i); };
@@ -160,11 +162,11 @@ const bare = (g: THREE.BufferGeometry) => { const q = g.index ? g.toNonIndexed()
 /** Every picture there is: items, buildings and what lies about. */
 const NAMES = [...new Set([...Object.keys(ITEMS), ...Object.keys(BUILDS), 'crate', 'barrel', 'suitcase', 'driftwood', 'net', 'stove', 'cot', 'nest', 'dog', 'boat', 'ferry', 'cave', 'mound', 'pool', 'meteor'])];
 /** The shape a picture is taken of. */
-export function shapeOf(k: string): THREE.BufferGeometry { const f = MAKE[k] ?? COOKED[k]; if (f) { const g = f(); return g instanceof Build ? g.geo() : g; } const mix = k.includes('-') || k === 'bow' ? BREWS[k] : undefined; if (mix && MIXED[mix.mix]) { const g = MIXED[mix.mix]!(mix.parts, base(k)); return g instanceof Build ? g.geo() : g; } if (ITEMS[k]?.wear || k === 'dog') return garment(k); const held = inHand(k) as THREE.Mesh | null; if (held && mix?.mix === 'bow') return mergeGeometries([held.geometry, new Build(1).limb([[0, -0.6, -0.06], [0, 0.6, -0.06]], 0.004, 0.004, mix.parts[2] === 'rope' ? '#b7a06c' : '#eee', { seg: 1, sides: 4 }).geo()]); return held ? held.geometry : k === 'hut' ? MODELS.hut_roof!.make(3).geo() : k === 'cave' ? new Build(1).add(MODELS.cave!.make(7).geo(), '#ffffff').add(MODELS.cave_roof!.make(7).geo(), '#ffffff').geo() : MODELS[k]!.make(3).geo(); }
+export function shapeOf(k: string): THREE.BufferGeometry { const f = MAKE[k] ?? COOKED[k]; if (f) { const g = f(); return g instanceof Build ? g.geo() : g; } const mix = k.includes('-') || k === 'bow' ? BREWS[k] : undefined; if (mix && MIXED[mix.mix]) { const g = MIXED[mix.mix]!(mix.parts, base(k)); return g instanceof Build ? g.geo() : g; } if (ITEMS[k]?.wear || k === 'dog') return garment(k); const held = inHand(k) as THREE.Mesh | null; if (held && mix?.mix === 'bow') return mergeGeometries([held.geometry, new Build(1).limb([[0, -0.6, -0.06], [0, 0.6, -0.06]], 0.004, 0.004, mix.parts[2] === 'rope' ? '#b7a06c' : '#eee', { seg: 1, sides: 4 }).geo()]); return held ? held.geometry : k.startsWith('hut') ? mergeGeometries([modelOf(k).make(3).geo(), modelOf(k.replace('hut', 'hut_roof')).make(3).geo()]) : k === 'cave' ? mergeGeometries([MODELS.cave!.make(7).geo(), MODELS.cave_roof!.make(7).geo()]) : modelOf(k).make(3).geo(); }
 
 const taken = new Set<string>(), PX = 192; let studio: { scene: THREE.Scene; skins: THREE.Material[]; renderer: THREE.WebGPURenderer } | null = null, turn: Promise<unknown> = Promise.resolve();
 /** The class that shows a picture, or null when there is none. A mixture is photographed when somebody first looks for it. */
-export function picture(k: string): string | null { if (!taken.has(k)) { if (!studio || !Object.hasOwn(BREWS, k)) return null; taken.add(k); turn = turn.then(() => shoot([k], 1)).catch((e) => { taken.delete(k); console.warn('no picture of', k, e); }); } return `photo of-${k}`; }
+export function picture(k: string): string | null { if (!taken.has(k)) { if (!studio || !(Object.hasOwn(BREWS, k) || (k.includes('__') && fits(...read(k))))) return null; taken.add(k); turn = turn.then(() => shoot([k], 1)).catch((e) => { taken.delete(k); console.warn('no picture of', k, e); }); } return `photo of-${k}`; }
 
 /** Knocks a clean model about: every edge goes a little out of true, as with things made and used by hand. */
 function roughen(geo: THREE.BufferGeometry) { const p = geo.attributes.position!, s = geo.boundingSphere ?? (geo.computeBoundingSphere(), geo.boundingSphere!), R = s.radius, a = 0.011 * R, f = (u: number, v: number, w: number) => Math.sin(u * 7.3 + v * 4.1) + 0.7 * Math.sin(v * 15.7 + w * 9.2) + 0.5 * Math.sin(w * 27 + u * 19); for (let i = 0; i < p.count; i++) { const x = p.getX(i) / R, y = p.getY(i) / R, z = p.getZ(i) / R; p.setXYZ(i, x * R + a * f(x, y, z), y * R + a * f(y, z, x), z * R + a * f(z, x, y)); } p.needsUpdate = true; geo.boundingSphere = null; }

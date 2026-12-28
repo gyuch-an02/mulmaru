@@ -10,7 +10,7 @@ test('@boot the title appears and a new game answers the keys', async ({ page })
   await page.evaluate(() => window.game!.step(3, false));
   await page.click('[data-to=alone]'); await page.click('[data-diff=normal]'); await page.click('[data-next]'); await page.click('[data-start]'); await page.waitForFunction(() => window.game?.scene === 'play' && !!window.game.state);
   const walked = await page.evaluate(() => { const g = window.game!, at = () => g.state as { x: number; z: number }; g.step(20, false); const a = { ...at() }; g.hold('KeyS', true); g.step(40, false); g.hold('KeyS', false); return Math.hypot(at().x - a.x, at().z - a.z); });
-  const vitals = () => page.evaluate(() => getComputedStyle(document.querySelector('.hud')!).visibility), turn = async () => { await page.keyboard.press('Tab'); await page.evaluate(() => window.game!.step(3, false)); };
-  await turn(); expect(await vitals()).toBe('hidden'); await turn(); expect(await vitals()).toBe('visible'); // the book hides them only while it is open
+  const quick = () => page.evaluate(() => getComputedStyle(document.querySelector('.bar')!).visibility), turn = async () => { await page.keyboard.press('Tab'); await page.evaluate(() => window.game!.step(3, false)); };
+  await turn(); expect(await quick()).toBe('hidden'); await turn(); expect(await quick()).toBe('visible'); // the book hides the quick slots only while it is open
   expect(walked).toBeGreaterThan(0.5); expect(errors).toEqual([]);
 });
