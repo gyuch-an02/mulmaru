@@ -2,7 +2,7 @@
 // Players send Commands, the world answers with Events and snapshots. Nothing here touches the DOM or the network.
 import { islandLook, looks, type Look } from './look.ts';
 import { add, count, fill, fits, has, inside, joins, make, move, nock, pour, quiver, room, sort, spend, spill, take, weight, type Bag, type Stack, topUp } from './bag.ts';
-import { STORE, ASIDE, BEDS, BODY, BUILDS, DEEP, DIFFICULTY, DOG, DRIP, gunOf, DRYING, FIGHT, FINDS, FIRE, FISHING, FUME, HOTBAR, HUNT, HURTS, ITEMS, JOIN, KNOW, LAY, LAIR, LAIRS, LOOT, LOG, LUCK, SLACK, MOBS, MOVE, NEW_KIT, PARTS_OF_BODY, PROPS, RAW, REACH, RECIPES, SEASON, SECONDS_PER_HOUR, SIGHT, SKILL, SLOTS, SPAWN, SPLIT, STILL, TIDE, TOGETHER, TRADER, WEARS, type Buff, type Item, type Part, type Recipe, type Skill, type Slot, type ToolKind, WATER, SIP, SHAVE } from './data.ts';
+import { STORE, ASIDE, BEDS, BODY, BUILDS, DEEP, DIFFICULTY, DOG, DRIP, gunOf, DRYING, FIGHT, FINDS, FIRE, FISHING, FUME, HOTBAR, HUNT, HURTS, ITEMS, JOIN, KNOW, LAY, LAIR, LAIRS, LOOT, LOG, LUCK, SLACK, MOBS, MOVE, NEW_KIT, PARTS_OF_BODY, PROPS, RAW, REACH, RECIPES, SEASON, SECONDS_PER_HOUR, SIGHT, SKILL, SLOTS, SPAWN, SPLIT, STEEPEST, STILL, TIDE, TOGETHER, TRADER, WEARS, type Buff, type Item, type Part, type Recipe, type Skill, type Slot, type ToolKind, WATER, SIP, SHAVE } from './data.ts';
 import { fate, happen, letter } from './events.ts';
 import { alight, clefts, flaming, kindled, wane, work } from './finds.ts';
 import { able, bring, carried, fallen, guards, lead, mouthful, rouse, seek, wounded, type Fetch, type Trail } from './dog.ts';
@@ -72,10 +72,10 @@ export class World {
   // ---- the first day ----------------------------------------------------------------------------
   roll(table: string, r = this.rand): Stack[] { const t = LOOT[table]!, n = Math.floor(lerp(t.rolls[0], t.rolls[1] + 1, r() * 0.999)), sum = t.of.reduce((s, o) => s + o[1], 0), out: Stack[] = []; for (let i = 0; i < n; i++) { let p = r() * sum; for (const [k, w, a, b] of t.of) { p -= w; if (p <= 0) { const s = make(k, Math.floor(lerp(a, b + 1, r() * 0.999)), this.hour); if (s.d) s.d = 0.35 + r() * 0.5; out.push(s); break; } } } return out; }
   bagOf(items: Stack[], size: number): Bag { const b: Bag = Array(size).fill(null); items.forEach((s) => add(b, s)); return b; }
-  put(o: Omit<Obj, 'id'>): Obj { const it = { ...o, id: this.nextId++ }; this.objs.set(it.id, it); if (o.k === 'hut') this.level(); this.emit(null, { e: 'obj', o: it }); return it; }
-  remove(id: number) { const was = this.objs.get(id); if (!was) return; this.objs.delete(id); if (was.k === 'hut') this.level(); this.emit(null, { e: 'gone', id }); }
+  put(o: Omit<Obj, 'id'>): Obj { const it = { ...o, id: this.nextId++ }; this.objs.set(it.id, it); if (BUILDS[o.k]?.roof) this.level(); this.emit(null, { e: 'obj', o: it }); return it; }
+  remove(id: number) { const was = this.objs.get(id); if (!was) return; this.objs.delete(id); if (BUILDS[was.k]?.roof) this.level(); this.emit(null, { e: 'gone', id }); }
   /** Houses stand on level ground. */
-  private level() { this.land.level([...this.objs.values()].filter((o) => o.k === 'hut')); }
+  private level() { this.land.level([...this.objs.values()].filter((o) => BUILDS[o.k]?.roof)); }
   changed(o: Obj) { this.emit(null, { e: 'obj', o }); }
   /** Better books lie where few get to: one of the second volume in every tower and mine, and one or two of the third. */
   private shelve() {
@@ -347,14 +347,15 @@ export class World {
       // The pack on the back stays there with its wear; only a new body makes it new.
       if (r.onto && on) { if (BREWS[on.k]!.parts[0] === BREWS[r.out]!.parts[0]) { out.d = on.d; if (on.q) out.q = on.q; else delete out.q; } for (const s of back) if (s.k === 'knapsack') s.d = on.d; p.wear.back = out; this.emit(p.id, { e: 'got', items: [[r.out, 1]] }); this.give(p, back); } else /* what was poured out leaves its bottle */ this.give(p, [out, ...back]); if (out.q) this.emit(p.id, { e: 'fine', k: r.out, q: out.q }); }, true, undefined, t?.k);
   }
-  /** Whether a building may stand here; the page uses it for the preview too. */
-  canBuild(k: string, x: number, z: number): boolean {
-    if (!Object.hasOwn(BUILDS, k)) return false; const b = BUILDS[k]!, y = this.land.at(x, z), dep = this.land.depth(x, z, 0); if (b.wet ? dep < 0.25 || dep > 1.8 : dep > 0.02 || y < 0.5) return false; if (deepAt(x, z) && (b.roof || walled(this.land, [], { x, z }))) return false; if (!b.wet && this.land.slope(x, z) > (k === 'hut' ? 0.3 : 0.45)) return false; const rad = k === 'hut' ? 3.6 : k === 'leanto' ? 1.9 : Math.max(0.6, b.r);
-    for (const o of this.objs.values()) if (BUILDS[o.k] || o.k === 'cache' || o.k === 'cot' || o.home) { const other = o.k === 'hut' ? 3.4 : o.k === 'leanto' ? 1.8 : 0.6, inside = (o.k === 'hut' || o.k === 'leanto') && !b.roof; if (!inside && Math.hypot(o.x - x, o.z - z) < rad + other) return false; if (inside && Math.hypot(o.x - x, o.z - z) < 0.5) return false; }
-    for (const p of this.land.places) if (p.kind !== 'camp' && Math.hypot(p.x - x, p.z - z) < (b.roof ? 9 : 0)) return false; return !this.land.propsNear(x, z, rad + 1).some((q) => PROPS[q.kind]!.r > 0 && !this.gone.has(q.id));
+  /** What keeps a building from standing here, or nothing; the page uses it for the preview too. */
+  barred(k: string, x: number, z: number): string | null {
+    if (!Object.hasOwn(BUILDS, k)) return 'place'; const b = BUILDS[k]!, dep = this.land.depth(x, z, 0); if (b.wet) { if (dep < 0.25 || dep > 1.8) return 'shallow'; } else if (dep > 0.02 || this.land.at(x, z) < 0.5) return 'shore'; if (deepAt(x, z) && (b.roof || walled(this.land, [], { x, z }))) return 'cave'; if (!b.wet && this.land.slope(x, z) > (STEEPEST[k] ?? STEEPEST.any!)) return 'steep'; const rad = k === 'hut' ? 3.6 : k === 'leanto' ? 1.9 : Math.max(0.6, b.r);
+    for (const o of this.objs.values()) if (BUILDS[o.k] || o.k === 'cache' || o.k === 'cot' || o.home) { const other = o.k === 'hut' ? 3.4 : o.k === 'leanto' ? 1.8 : 0.6, inside = (o.k === 'hut' || o.k === 'leanto') && !b.roof; if (Math.hypot(o.x - x, o.z - z) < (inside ? 0.5 : rad + other)) return 'crowd'; }
+    for (const p of this.land.places) if (p.kind !== 'camp' && Math.hypot(p.x - x, p.z - z) < (b.roof ? 9 : 0)) return 'ruin'; return this.land.propsNear(x, z, rad + 1).some((q) => PROPS[q.kind]!.r > 0 && !this.gone.has(q.id)) ? 'trees' : null;
   }
+  canBuild(k: string, x: number, z: number): boolean { return !this.barred(k, x, z); }
   private build(p: Player, k: string, x: number, z: number, ry: number, picked?: unknown) {
-    const b = Object.hasOwn(BUILDS, k) ? BUILDS[k] : null; if (!b || x !== x || z !== z || ry !== ry || Math.hypot(x - p.x, z - p.z) > 8) return; const of = site.fits(k, picked) ? [...picked] : undefined, need = site.needs(k, of), W = site.worth(k, of), miss = this.lacks(p, need); if (miss) return this.no(p, 'item', miss); if (!this.canBuild(k, x, z)) return this.no(p, 'place');
+    const b = Object.hasOwn(BUILDS, k) ? BUILDS[k] : null; if (!b || x !== x || z !== z || ry !== ry || Math.hypot(x - p.x, z - p.z) > 8) return; const of = site.fits(k, picked) ? [...picked] : undefined, need = site.needs(k, of), W = site.worth(k, of), miss = this.lacks(p, need); if (miss) return this.no(p, 'item', miss); const bar = this.barred(k, x, z); if (bar) return this.no(p, bar);
     this.start(p, 'build', b.secs * W.secs * quick(p, 'craft'), () => { if (this.lacks(p, need) || !this.canBuild(k, x, z)) return this.no(p, 'place'); this.pay(p, need); this.tire(p, b.secs * 0.2); practise(this, p, 'craft', 4); if (k === 'hut') deed(this, p, 'house'); if (BEDS[k]) p.home = { x, z: z + 1.5 };
       this.jot(p, `built:${k}`); const o = this.put({ k, x, z, ry, by: p.id, ...(of ? { of } : {}), ...(b.box ? { bag: Array(W.slots).fill(null) as Bag } : {}), ...(k === 'fire' ? { fuel: FIRE.start, lit: false } : {}), ...(k === 'snare' || k === 'trap' ? { due: this.hour + (8 + this.rand() * 18) * W.hours } : {}), ...(k === 'catcher' || k === 'still' || k === 'plot' ? { n: 0 } : {}), ...(k === 'plot' ? { wet: 6 } : {}), ...(k === 'spikes' ? { hp: W.uses } : {}) }); if (k === 'hut') this.setHearth(o); }, true, `b${Math.round(x)},${Math.round(z)}`);
   }
