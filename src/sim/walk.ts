@@ -8,7 +8,9 @@ import { apart, deepAt, keepOff, rock, through } from './deep.ts';
 
 /** How close to its wall a thing may stand and still be reached. */
 const LEAN = 0.4;
-const WALL = 0.16, STEEP = 1.15, EDGE = SIZE / 2 - 40, HUT = { w: 2.2, d: 1.8 };
+const WALL = 0.16, STEEP = 1.15, EDGE = SIZE / 2 - 40;
+/** Half the size of a house people build. */
+export const HUT = { w: 2.2, d: 1.8 };
 /** Half the width of a person. */
 export const BODY = 0.28;
 /** The longest single step in metres: less than any wall is thick, so a fast move on a slow computer cannot jump one. */
@@ -20,7 +22,8 @@ export type Solid = [ax: number, az: number, bx: number, bz: number, r: number];
 
 /** A point given in a thing's own metres: x to its right, z out of its front. */
 export const outOf = (o: Placed, x: number, z: number): Spot => { const c = Math.cos(o.ry), s = Math.sin(o.ry); return { x: o.x + x * c + z * s, z: o.z - x * s + z * c }; };
-const into = (o: Placed, p: Spot): Spot => { const c = Math.cos(o.ry), s = Math.sin(o.ry), x = p.x - o.x, z = p.z - o.z; return { x: x * c - z * s, z: x * s + z * c }; };
+/** The other way round: where a point is in a thing's own metres. */
+export const into = (o: Placed, p: Spot): Spot => { const c = Math.cos(o.ry), s = Math.sin(o.ry), x = p.x - o.x, z = p.z - o.z; return { x: x * c - z * s, z: x * s + z * c }; };
 /** Four walls with a doorway on the front. */
 const room = (w: number, d: number, door: number, r: number): Solid[] => [[-w, d, -w, -d, r], [-w, -d, w, -d, r], [w, -d, w, d, r], [-w, d, -door - r, d, r], [door + r, d, w, d, r]];
 const HOUSE = room(CABIN.w, CABIN.d, CABIN.door, WALL), LODGE = room(HUT.w, HUT.d, CABIN.door, WALL), HULL: Solid[] = [[-8, 0, -5, 0, 1.7], [-5, 0, 4.5, 0, 2.3], [4.5, 0, 8, 0, 1.4]];
@@ -33,7 +36,7 @@ const SHAPES: Record<string, Solid[]> = {
   bones: [[-7, 0, 6, -0.2, 0.3], [-9.4, 0, -7.8, 0, 1.2], ...Array.from({ length: 9 }, (_, i) => i).flatMap((i): Solid[] => { const x = -4.5 + i * 1.05, z = (2.6 * Math.sin((i + 1.5) / 11 * Math.PI) + 0.5) * 0.86; return [[x, z, x, z, 0.12], [x, -z, x, -z, 0.12]]; })],
   leanto: [[-1.5, -1.05, 1.5, -1.05, 0.2], [-1.5, -1, -1.5, 0, 0.1], [1.5, -1, 1.5, 0, 0.1], [-1.5, 0.9, -1.5, 0.9, 0.07], [1.5, 0.9, 1.5, 0.9, 0.07]],
   bench: [[-0.55, 0, 0.55, 0, 0.36]], rack: [[-0.8, 0, 0.8, 0, 0.3]], box: [[-0.25, 0, 0.25, 0, 0.32]], stove: [[-0.35, -0.08, 0.35, -0.08, 0.38]], cot: [[-0.6, 0, 0.6, 0, 0.42]],
-  boat: [[-1.1, 0, 1.1, 0, 0.6]], cache: [[0, 0, 0, 0, 0.42]],
+  boat: [[-1.1, 0, 1.1, 0, 0.6]], cache: [[0, 0, 0, 0, 0.42]], struck: [[0, 0, 0, 0, 0.42]], whale: [[-3, 0, 1.6, 0, 1.05], [1.6, 0, 3.6, 0, 0.5]],
 };
 /** How far from its middle anything can reach. */
 const WIDE = 13;
@@ -49,7 +52,7 @@ export function crack(land: Land, id: string): Placed | null { const c = land.pl
 export function solids(land: Land, objs: Iterable<Obj>, gone: { has(id: string): boolean }, x: number, z: number, r: number): Solid[] {
   const out: Solid[] = [], near = (o: Spot, far: number) => Math.abs(o.x - x) < far + r && Math.abs(o.z - z) < far + r;
   for (const q of land.propsNear(x, z, r + 1.4)) { const s = PROPS[q.kind]!.r * q.s; if (s && !gone.has(q.id)) out.push([q.x, q.z, q.x, q.z, s]); }
-  for (const o of objs) { if (!near(o, 4)) continue; const parts = SHAPES[o.k === 'cache' && o.v === 'boat' ? 'boat' : o.k], s = BUILDS[o.k]?.r; if (parts) out.push(...turned(o, parts)); else if (s) out.push([o.x, o.z, o.x, o.z, s * 0.9]); }
+  for (const o of objs) { if (!near(o, 5)) continue; const parts = SHAPES[o.k === 'cache' && o.v === 'boat' ? 'boat' : o.k], s = BUILDS[o.k]?.r; if (parts) out.push(...turned(o, parts)); else if (s) out.push([o.x, o.z, o.x, o.z, s * 0.9]); }
   for (const [p, parts] of built(land)) if (parts.length && near(p, WIDE)) out.push(...parts);
   return out;
 }

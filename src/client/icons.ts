@@ -35,8 +35,11 @@ export const DRAW: Record<string, string> = {
   potato: `${L}|M6 27c-1-10 8-17 20-16 11 0 17 7 16 15-1 9-9 14-19 13C13 39 7 35 6 27Z;|M16 21l3 2M28 18l3 1M24 30l3 1M34 26l2 2M15 31l2 1`,
   pearl: `${C}|M4 28c2 11 11 16 20 16s18-5 20-16c-12 5-28 5-40 0ZM24 5c6 0 10 4 10 9s-4 10-10 10-10-5-10-10 4-9 10-9Z;|M19 13c1-3 3-4 5-4M13 35l2 5M24 36v6M35 35l-2 5`,
   star: `${Y}|M24 3l6 14 15 2-11 10 3 15-13-7-13 7 3-15L3 19l15-2Z;|M24 13l-3 8-7 1`,
+  vent: `${S}|M3 40c2-9 7-13 14-12l4 6h6l4-6c7-1 12 3 14 12Z;|M18 24c-4-5 4-7 0-13M25 26c-4-6 4-9 0-17M32 24c-4-5 4-7 0-13`,
+  whale: `${S}|M3 25c3-9 14-12 23-9 6 2 9 6 12 6 1-4-1-6-3-9 4 0 6 2 7 4 2-2 4-2 5-2-1 5-3 9-6 13-5 8-13 12-22 11C10 38 2 33 3 25Z;|M4 28c5 2 11 2 16-1M11 33l3-4M17 36l3-5M23 36l3-5M15 22l1 1`,
   letter: `${C}|M5 11h38v27H5Z;|M5 12l19 16 19-16M6 37l13-13M42 37L29 24`,
-  frame: `${W}|M12 14c0-9 24-9 24 0v29H12Z;${D}|M16 27h16v11H16Z;|M12 21h24M19 7c0-5 10-5 10 0M24 27v5M8 20v17M40 20v17`,
+  frame: `${W}|M15 4h5l-4 40h-6ZM28 4h5l5 40h-6ZM11 30h26v5H11Z;|M15 12h18M14 21h20M37 31l6 7M11 31l-6 7`,
+  pack: `${W}|M12 14c0-9 24-9 24 0v29H12Z;${D}|M16 27h16v11H16Z;|M12 21h24M19 7c0-5 10-5 10 0M24 27v5M8 20v17M40 20v17`,
   still: `${C}|M4 28c6-10 34-10 40 0l-7 14H11Z;${B}|M24 2c4 6 6 7 6 11 0 3-3 5-6 5s-6-2-6-5c0-4 2-5 6-11Z;|M4 28c10 5 30 5 40 0M13 36h22`,
   plot: `${D}|M3 31h42v12H3Z;${G}|M13 30C6 29 3 24 4 17c6 1 9 6 9 13ZM13 30c0-7 3-11 9-12 1 7-3 12-9 12ZM34 30c-7-1-10-6-9-13 6 1 9 6 9 13ZM34 30c0-7 3-11 9-12 1 7-3 12-9 12Z;|M8 37h8M21 37h8M34 37h7`,
   scarecrow: `${Y}|M12 11h24l-6-2-2-6h-8l-2 6Z;${C}|M17 11h14c1 9-15 9-14 0Z;${R}|M4 20h40v6l-11 1 3 13H12l3-13-11-1Z;|M24 40v6M20 31l3 3M28 31l-3 3`,
@@ -56,7 +59,7 @@ export const DRAW: Record<string, string> = {
   charm: `${C}|M24 25l9 9-9 11-9-11Z;|M24 25C10 22 6 13 8 3M24 25c14-3 18-12 16-22M24 31v7`,
   salt: `${C}|M4 41l8-16 8-4 7-13 9 15 8 18Z;|M12 25l7 9M27 8l1 14M19 34l5 3M36 23l-5 9`,
 };
-const EXTRA: Record<string, string> = { waterskin: 'bottle', jerrycan: 'bottle', hide: 'leather', white_pelt: 'leather', scale: 'leather', seed_p: 'seed_b', fish_d: 'fish_c', snapper: 'fish', snapper_c: 'fish_c', potato_c: 'potato', porridge: 'soup', stew: 'soup', pine_tea: 'tea', water_s: 'water', iron_arrow: 'arrow', bait: 'meat', striker: 'flint', iron_spear: 'spear', star_spear: 'spear', star_axe: 'axe', hide_vest: 'coat', scale_vest: 'coat', white_cloak: 'coat', wraps: 'mitts', compost: 'plot', trunk: 'log', bk_fire: 'book', bk_forage: 'book', bk_hunt: 'book', bk_fish: 'book', bk_cook: 'book', bk_craft: 'book', bk_farm: 'book', bk_gun: 'book', crate: 'box', barrel: 'open', suitcase: 'bag', cupboard: 'open', toolbox: 'box', hiker: 'bag', peach: 'can', biscuit: 'can', choco: 'can', noodles: 'can', ramen: 'soup', coffee: 'can', coffee_c: 'tea', leaves: 'can', black_tea: 'tea', antiseptic: 'bottle', pistol: 'rifle', bullet: 'round', hunting_knife: 'knife', machete: 'knife', knapsack: 'bag', gloves: 'mitts', driftwood: 'log', drift: 'log', net: 'rope', sailcloth: 'sail', reed: 'fibre', stones: 'stone', sticks: 'stick', weed: 'seaweed', nest: 'egg', moss_: 'moss', glass: 'obsidian', bundle: 'bag', cot: 'sleep', stove: 'fire', water_: 'thirst', old_bear: 'bear', white_wolf: 'wolf', spear_: 'spear', trader: 'ferry' };
+const EXTRA: Record<string, string> = { waterskin: 'bottle', jerrycan: 'bottle', hide: 'leather', white_pelt: 'leather', scale: 'leather', boltwood: 'log', sulfur: 'salt', baleen: 'comb', seed_p: 'seed_b', fish_d: 'fish_c', snapper: 'fish', snapper_c: 'fish_c', potato_c: 'potato', porridge: 'soup', stew: 'soup', pine_tea: 'tea', water_s: 'water', iron_arrow: 'arrow', bait: 'meat', striker: 'flint', iron_spear: 'spear', star_spear: 'spear', star_axe: 'axe', hide_vest: 'coat', scale_vest: 'coat', white_cloak: 'coat', wraps: 'mitts', compost: 'plot', trunk: 'log', bk_fire: 'book', bk_forage: 'book', bk_hunt: 'book', bk_fish: 'book', bk_cook: 'book', bk_craft: 'book', bk_farm: 'book', bk_gun: 'book', crate: 'box', barrel: 'open', suitcase: 'bag', cupboard: 'open', toolbox: 'box', hiker: 'bag', peach: 'can', biscuit: 'can', choco: 'can', noodles: 'can', ramen: 'soup', coffee: 'can', coffee_c: 'tea', leaves: 'can', black_tea: 'tea', antiseptic: 'bottle', pistol: 'rifle', bullet: 'round', hunting_knife: 'knife', machete: 'knife', knapsack: 'bag', gloves: 'mitts', driftwood: 'log', drift: 'log', net: 'rope', sailcloth: 'sail', reed: 'fibre', stones: 'stone', sticks: 'stick', weed: 'seaweed', nest: 'egg', moss_: 'moss', glass: 'obsidian', bundle: 'bag', cot: 'sleep', stove: 'fire', water_: 'thirst', old_bear: 'bear', white_wolf: 'wolf', spear_: 'spear', trader: 'ferry' };
 
 const NS = 'http://www.w3.org/2000/svg'; let ruler: SVGPathElement | null = null; const inkCache = new Map<string, string>();
 /** Turns a path into the outline of a pen stroke of uneven width. */
@@ -106,6 +109,8 @@ export const drawn = (name: string) => !!(CHART[name] ?? NEED[name] ?? DRAW[name
 export const icon = (name: string, cls = '') => brushed(name).replace(/class="mark[^"]*"/, `class="ic mark ${cls}"`);
 /** A thing one can hold, wear or set down: its photograph, or its mark when there is none. */
 export function thing(name: string): string { const photo = picture(name) ?? picture(EXTRA[name] ?? ''); return photo ? `<i class="ic ${photo}"></i>` : icon(name); }
+/** Inks every mark ahead of time, one whenever the page has a moment, so that none is inked in the middle of play. */
+export function inkAhead() { const left = [...new Set([...Object.keys(DRAW), ...Object.keys(EXTRA), ...Object.keys(CHART), ...Object.keys(NEED)])], next = () => { const k = left.pop(); if (!k) return; brushed(k); requestIdleCallback(next, { timeout: 60 }); }; requestIdleCallback(next); }
 /** The SVG of a picture on the map: the needs' brush, bone white, or red for what matters most. */
 export function brushed(name: string): string {
   const shut = (l: string) => /z\s*$/i.test(l);

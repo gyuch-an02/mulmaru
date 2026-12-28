@@ -1,7 +1,7 @@
 // Bodies grown around bones: rounded cones are blended into one smooth skin, turned into triangles and bound to
 // the bones they came from. People and animals are both made this way, so they share one clean, modelled look.
 import { lerp } from '../../sim/rng.ts';
-import { bumped, G, noise, THREE, T, vec, type V3 } from './shape.ts';
+import { bumped, G, grainOf, madeOf, noise, THREE, T, vec, type V3 } from './shape.ts';
 
 /** A cone from a to b with round ends. `k` is how softly it melts into its neighbours; `flat` squashes it across x, y, z. */
 export interface Cone { a: V3; b: V3; ra: number; rb: number; col: string; bone: number; k?: number; flat?: V3; /** keeps a sharp border and wins the colour */ over?: boolean; /** what covers it: 0 bare skin or hide, 1 cloth, 2 hair */ wear?: number; /** carves a hollow instead of adding */ cut?: boolean }
@@ -40,10 +40,12 @@ export function grow(cones: Cone[], cell: number): THREE.BufferGeometry {
 const EDGES: [number, number, number, number, number, number][] = []; for (let a = 0; a < 8; a++) for (const b of [1, 2, 4]) if (!(a & b)) { const c = a | b; EDGES.push([a & 1, (a >> 1) & 1, a >> 2, c & 1, (c >> 1) & 1, c >> 2]); }
 
 /** Skin, cloth with folds and weave, and hair in strands, told apart by the fourth part of the vertex colour. */
-export function skinMat(rough = 0.78): THREE.MeshStandardNodeMaterial {
+export function skinMat(rough = 0.78, /** its corners say what it is made of */ made = false): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial(), tone = T.attribute('tone', 'vec4'), kind = tone.w.toVarying('vWear'), g = T.positionGeometry.toVarying('vRest'), P = T.positionWorld, near = T.smoothstep(0.02, 0.004, P.fwidth().length()), cloth = T.smoothstep(0.5, 0.9, kind).mul(T.smoothstep(1.6, 1.3, kind)), hair = T.smoothstep(1.4, 1.8, kind);
   const fold = noise(g.mul(T.vec3(8, 4.5, 8)).add(noise(g.mul(5)).mul(0.8))).abs().oneMinus().pow(3), weave = noise(g.mul(190)).mul(near), strand = noise(g.mul(T.vec3(95, 14, 95))), h = fold.mul(0.016).add(weave.mul(0.00022)).mul(cloth).add(strand.mul(0.0022).mul(hair)).add(noise(g.mul(75)).mul(0.0004).mul(near));
-  m.normalNode = T.transformNormalToView(bumped(P, T.normalWorldGeometry, h)).normalize(); m.colorNode = tone.rgb.toVarying('vSkin').mul(fold.mul(cloth).mul(0.28).add(T.mix(T.float(1), T.float(0.88), cloth))).mul(noise(g.mul(6)).mul(0.09).add(weave.mul(0.12)).add(strand.mul(hair).mul(0.75)).add(1)); m.emissiveNode = tone.rgb.toVarying('vSkinE').mul(T.mix(T.float(0.16), T.float(0.03), G.night)); m.roughnessNode = T.mix(T.mix(T.float(rough * 0.8), T.float(0.94), cloth), T.float(0.8), hair); return m;
+  m.normalNode = T.transformNormalToView(bumped(P, T.normalWorldGeometry, h)).normalize(); m.colorNode = tone.rgb.toVarying('vSkin').mul(fold.mul(cloth).mul(0.28).add(T.mix(T.float(1), T.float(0.88), cloth))).mul(noise(g.mul(6)).mul(0.09).add(weave.mul(0.12)).add(strand.mul(hair).mul(0.75)).add(1)); m.emissiveNode = tone.rgb.toVarying('vSkinE').mul(T.mix(T.float(0.16), T.float(0.03), G.night)); m.roughnessNode = T.mix(T.mix(T.float(rough * 0.8), T.float(0.94), cloth), T.float(0.8), hair);
+  if (made) { const card = T.attribute('uv', 'vec2').toVarying('vMade'), s = madeOf(g.mul(T.modelScale), T.normalGeometry, card.x.negate().sub(1), grainOf(card)); m.normalNode = T.transformNormalToView(bumped(P, T.normalWorldGeometry, h.add(s.h))).normalize(); m.colorNode = (m.colorNode as any).mul(T.mix(T.vec3(1), s.c, s.on)); m.emissiveNode = (m.emissiveNode as any).mul(T.mix(T.vec3(1), s.c, s.on)); m.roughnessNode = T.mix(m.roughnessNode as any, s.r, s.on); }
+  return m;
 }
 /** Painted meshes as one loose geometry with the picture's colours on its corners. `keep` picks triangles by their first corner. */
 export function tinted(list: [geo: THREE.BufferGeometry, map: THREE.Texture, tint: string, keep?: (corner: number) => boolean][]): THREE.BufferGeometry {

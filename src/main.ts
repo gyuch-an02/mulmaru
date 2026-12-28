@@ -8,9 +8,10 @@ import { animal, warmUp } from './client/gfx/actors.ts';
 import { KINDS } from './client/gfx/beasts.ts';
 import { loadHero } from './client/gfx/hero.ts';
 import { vec } from './client/gfx/shape.ts';
+import { inkAhead } from './client/icons.ts';
 import { photograph } from './client/gfx/wares.ts';
 import { Stage } from './client/gfx/stage.ts';
-import { readLevel } from './client/quality.ts';
+import { LEVELS, lower, readLevel } from './client/quality.ts';
 import { title, type Choice } from './client/ui.ts';
 import { install, manual, params, seedFrom } from './hook.ts';
 import type { Model } from './client/mirror.ts';
@@ -22,7 +23,7 @@ import { isles, keepRoom } from './net/isles.ts';
 import { playAlone, playTogether, type Link } from './net/link.ts';
 import { FIELDS } from './sim/land.ts';
 
-const kept = JSON.parse(localStorage.getItem('mulmaru.set') ?? '{}') as Partial<Settings>, settings: Settings = { vol: kept.vol ?? 0.7, steady: kept.steady ?? true, level: kept.level || 'low' in kept ? readLevel(kept) : 'mid', auto: kept.auto ?? true }, sound = new Sound(), stage = new Stage(document.getElementById('game') as HTMLCanvasElement), loading = document.querySelector<HTMLElement>('.loading')!, SUNSET = 18.35;
+const kept = JSON.parse(localStorage.getItem('mulmaru.set') ?? '{}') as Partial<Settings>, settings: Settings = { vol: kept.vol ?? 0.7, steady: kept.steady ?? true, level: kept.level || 'low' in kept ? readLevel(kept) : 'mid', auto: kept.auto ?? true, picked: kept.picked === true }, sound = new Sound(), stage = new Stage(document.getElementById('game') as HTMLCanvasElement), loading = document.querySelector<HTMLElement>('.loading')!, SUNSET = 18.35;
 stage.steady = !!settings.steady;
 const apply = () => { if (stage.steady !== !!settings.steady) { stage.steady = !!settings.steady; stage.lean = 0; } sound.vol = settings.vol; stage.setLevel(settings.level, settings.auto); localStorage.setItem('mulmaru.set', JSON.stringify(settings)); }; sound.vol = settings.vol; stage.setLevel(settings.level, settings.auto);
 const save = isles().find((i) => i.seed !== undefined), seed = seedFrom(save?.seed ?? Math.floor(Math.random() * 2 ** 31)); let scene: Scene, game: Game | null = null, menu: HTMLElement | null = null, frames = 0, then = performance.now();
@@ -60,6 +61,6 @@ function frame(now: number, dt: number) {
 loading.querySelector('p')!.textContent = TIPS[Math.floor(Math.random() * TIPS.length)]!;
 /* Building the island holds this thread for seconds. A film that already plays goes on by itself, one that has not begun would wait. */
 if (!manual) { const film = loading.querySelector('video')!; await Promise.race([new Promise((r) => { if (film.currentTime > 0) r(0); film.addEventListener('timeupdate', r, { once: true }); film.play().catch(r); }), new Promise((r) => setTimeout(r, 1500))]); }
-const bodies = warmUp(); await stage.start(); await Promise.all([bodies, loadHero()]); scene = new Scene(stage, seed, save?.lay); await photograph(stage.renderer); if (!manual) { const beasts = KINDS.map((k) => animal(k)); beasts.forEach((b) => stage.scene.add(b.root)); scene.things.hero.dress({ tint: 0, body: '', head: '' }); await stage.warm(vec(-43, 2, 725)); beasts.forEach((b) => stage.scene.remove(b.root)); } stage.reveal(Array(65536).keys(), true);
+const bodies = warmUp(); await stage.start(); await Promise.all([bodies, loadHero()]); scene = new Scene(stage, seed, save?.lay); await photograph(stage.renderer); inkAhead(); if (!manual) { const beasts = KINDS.map((k) => animal(k)); beasts.forEach((b) => stage.scene.add(b.root)); scene.things.hero.dress({ tint: 0, body: '', head: '' }); scene.things.hero.hold('bow'); await stage.warm(vec(-43, 2, 725)); beasts.forEach((b) => stage.scene.remove(b.root)); scene.things.hero.hold(''); } stage.reveal(Array(65536).keys(), true);
 install({ get scene() { return game ? 'play' : 'title'; }, get state() { return game?.state ?? null; }, press: (c: string) => game?.press(c), hold: (c: string, on: boolean) => game?.hold(c, on), step: (n = 1, draw = true) => { stage.blind = true; for (let i = 0; i < n; i++) { if (i === n - 1) stage.blind = !draw; frame(performance.now() / 1000, 1 / 60); } stage.blind = false; }, get frames() { return frames; }, get world() { return (game?.link as { world?: unknown } | undefined)?.world; }, get stage() { return stage; }, get game() { return game; } } as never);
-if (!manual) stage.renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.min(0.1, (now - then) / 1000); then = now; /* the first seconds are busy with loading and say nothing about the card */ if (stage.auto && !document.hidden && frames > 240) stage.pacer.push(dt); frame(now / 1000, dt); });
+if (!manual) stage.renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.min(0.1, (now - then) / 1000); then = now; /* the first seconds are busy with loading and say nothing about the card */ if (stage.auto && !document.hidden && frames > 240) { stage.pacer.push(dt); /* what the player chose by hand stays */ if (stage.pacer.beaten && !settings.picked && settings.level !== 'low') { settings.level = lower(settings.level); apply(); game?.ui.say('sun', `화면이 느려 화질을 '${LEVELS[settings.level].name}'으로 낮췄습니다`); } } frame(now / 1000, dt); });

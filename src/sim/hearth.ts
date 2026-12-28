@@ -1,6 +1,7 @@
 // Food and water left on a fire: put on, left to itself, taken off. Rules in design/gdd/items-and-crafting.md.
 import { count, has, make, pour, type Stack } from './bag.ts';
 import { COOK, ITEMS, KNOW, RECIPES, SECONDS_PER_HOUR, type Recipe } from './data.ts';
+import { BREWS } from './mix.ts';
 import { clamp } from './rng.ts';
 import type { Obj, Player, World } from './sim.ts';
 import { knows, level, practise, quick, skillFor, spoils, wasted } from './skills.ts';
@@ -50,12 +51,12 @@ export function lift(w: World, p: Player, o: Obj) {
     const back = (raw: Pan['raw']) => { for (const [k, n, t] of raw) if (k === 'water') wet += n; else if (n > 0) got.push({ ...make(k, n, w.hour), ...(t === undefined ? {} : { t }) }); };
     for (const q of l) {
       if (q.s) { got.push(q.s); if (q.at !== undefined) { practise(w, p, 'cook'); if (!p.seen.includes('water')) p.seen.push('water'); } continue; }
-      const kinds = new Set(q.raw.map((x) => x[0])), r = RECIPES.find((x) => x.out === q.k && rests(x) && Object.keys(x.in).length === kinds.size && Object.keys(x.in).every((k) => kinds.has(k))); if (q.at === undefined || !r) { back(q.raw); continue; }
+      const kinds = new Set(q.raw.map((x) => x[0])), r = [...(BREWS[q.k] ? [BREWS[q.k]!.r] : []), ...RECIPES].find((x) => x.out === q.k && rests(x) && Object.keys(x.in).length === kinds.size && Object.keys(x.in).every((k) => kinds.has(k))); if (q.at === undefined || !r) { back(q.raw); continue; }
       let n = 0; for (let i = 0; i < q.n; i++) {
         if (w.fumble(p, 'cook', 'cook', spoils(p, r, w.diff))) { const lost = wasted(r.in, knows(p, 'salvage') ? KNOW.salvage : undefined); back(Object.entries(r.in).map(([k, m]) => [k, m - (lost[k] ?? 0), q.raw.find((x) => x[0] === k)![2]])); practise(w, p, 'cook', 1); continue; }
         n += r.n ?? 1; if (r.out !== 'water' /* it would come with a bottle of its own */ && w.rand() < 0.05 * level(p, 'cook')) n++; practise(w, p, 'cook', 1.5); w.tally(p, 'cook'); for (const [k, m] of Object.entries(r.back ?? {})) got.push(make(k, m, w.hour));
       }
-      if (n) { const s = make(r.out, n, q.at); if (q.bad && s.t !== undefined) s.t = w.hour; got.push(s); w.jot(p, 'made', n); }
+      if (n) { const s = make(r.out, n, q.at); if (q.bad && s.t !== undefined) s.t = w.hour; got.push(s); w.jot(p, 'made', n); w.tryOut(p, r.out); }
     }
     w.give(p, got); if (wet) w.draw(p, 'water', wet); w.changed(o);
   });
