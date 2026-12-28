@@ -37,7 +37,7 @@ export const fractal = (v: any, n = 3): any => { const p = T.vec3(v); let s = no
 export const cells = (v: any): any => T.texture3D(noiseBlocks()[1], T.vec3(v).div(WRAP)).level(0).r;
 
 /** What a thing can be made of, by the number the shaders know it by. */
-export const STUFF: Record<string, number> = { cloth: 1, sail: 2, leather: 3, fur: 4, white_pelt: 4, stick: 5, log: 5, plank: 5, bone: 6, shell: 6, iron: 7, nails: 7, star: 7, scrap: 7.4, stone: 8, flint: 8, obsidian: 9, rope: 10, fibre: 11, gut: 12, scale: 13 };
+export const STUFF: Record<string, number> = { cloth: 1, sail: 2, leather: 3, fur: 4, white_pelt: 4, stick: 5, log: 5, plank: 5, boltwood: 5, baleen: 6, bone: 6, shell: 6, iron: 7, nails: 7, star: 7, scrap: 7.4, stone: 8, flint: 8, obsidian: 9, rope: 10, fibre: 11, gut: 12, scale: 13 };
 const dyes = new Map<string, number>();
 /** Tells what the colours of a table stand for, so that whatever is built in them gets the surface of its material. */
 export function dyed<K extends Record<string, string>>(table: K): K { for (const [k, c] of Object.entries(table)) if (STUFF[k]) dyes.set(c, STUFF[k]!); return table; }

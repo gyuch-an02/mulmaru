@@ -1,5 +1,6 @@
 /** The tools a hand holds, built from what they are made of. They lie along z, the business end forward and the edge down (-y). */
 import { BREWS } from '../../sim/mix.ts';
+import { HEART, SULFUR } from './finds.ts';
 import { Build, dyed, rockGeo, STUFF, THREE, vec, type V3 } from './shape.ts';
 
 type Pt = [y: number, z: number];
@@ -7,8 +8,8 @@ const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a
 /** The same dice for the same numbers, 0 to 1. */
 const dice = (a: number, b: number, c: number) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
 /** Colours of materials: what cuts or strikes, what it stands on, and what ties it. */
-const EDGES: Record<string, string> = dyed({ stone: '#77787a', flint: '#646870', obsidian: '#1c1824', iron: '#aab2ba', star: '#8fa3cc', bone: '#e6dcc4', shell: '#dcc6b2', scrap: '#8a6d58', nails: '#8f959b' });
-const HAFTS: Record<string, string> = dyed({ stick: '#8d6a48', bone: '#d8ccb0', plank: '#b0925f', log: '#6e5338' }), STAR_HAFT = '#4a382b';
+const EDGES: Record<string, string> = dyed({ stone: '#77787a', flint: '#646870', obsidian: '#1c1824', iron: '#aab2ba', star: '#8fa3cc', bone: '#e6dcc4', shell: '#dcc6b2', scrap: '#8a6d58', nails: '#8f959b', claw: '#3a302a' });
+const HAFTS: Record<string, string> = dyed({ stick: '#8d6a48', bone: '#d8ccb0', plank: '#b0925f', log: '#6e5338', boltwood: '#3d3027', baleen: '#443c34' }), STAR_HAFT = '#4a382b';
 const TIES: Record<string, [col: string, thick: number]> = { rope: ['#8a7650', 0.0062], gut: ['#b99a80', 0.0042], leather: ['#6b4226', 0.0068], fibre: ['#8f9460', 0.0055], cloth: ['#b8aa8c', 0.0062] };
 for (const [k, [c]] of Object.entries(TIES)) dyed({ [k]: c });
 for (const c of [STAR_HAFT, '#3a2b22', '#6a4c34', '#7a5a3e', '#6d4a30', '#a5835c']) dyed({ stick: c });
@@ -48,10 +49,12 @@ function crossed(b: Build, z: number, rx: number, ry: number, far: number, [col,
 function haft(b: Build, of: string, from: number, to: number, r: number, { tip = 0.92, col = HAFTS[of]!, foot = true } = {}): Build {
   const L = to - from, seed = Math.round(L * 100);
   if (of === 'bone') { bar(b, [[0, from], [0.003, mix(from, to, 0.5)], [0, to]], (t) => { const k = r * (0.86 + 0.34 * Math.abs(2 * t - 1) ** 3); return [k, k * 0.92]; }, col); for (const x of [-0.72, 0.72]) b.ball(r * 1.05, col, { p: [x * r, 0, from], s: [1, 1.05, 0.95] }); return b; }
+  if (of === 'baleen') return bar(b, [[0, from], [0.012, mix(from, to, 0.5)], [0, to]], (t) => [r * mix(1, tip, t), r * mix(0.8, tip * 0.7, t)], col, { square: 0.7, sides: 12, N: 24 });
   if (of === 'plank') return bar(b, [[0, from], [0, to]], (t) => { const k = 1 + (foot ? 0.16 * clamp(1 - t * L / 0.07) : 0); return [r * 0.88 * k, r * 1.08 * k * mix(1, tip, t)]; }, col, { square: 0.5, sides: 12, N: 16 });
   const n = Math.max(3, Math.round(L / 0.16)), pts = Array.from({ length: n + 1 }, (_, i): Pt => [(i === 0 || i === n ? 0 : (dice(i, seed, 2) - 0.5) * 0.009), mix(from, to, i / n)]);
   bar(b, pts, (t) => { const k = r * mix(1.04, tip, t) * (1 + (foot ? 0.14 * clamp(1 - t * L / 0.05) : 0)); return [k, k]; }, col, { rough: 0.13, seed, N: Math.round(18 + L * 18) });
   for (let i = 0; i < Math.round(L / 0.24); i++) { const z = mix(from, to, 0.16 + i * 0.24 / L * 0.95), a = dice(i, seed, 5) * 6.3; if (Math.abs(z) > 0.07) b.ball(r * 0.5, col, { p: [Math.cos(a) * r * 0.74, Math.sin(a) * r * 0.74, z], s: [1, 1, 1.7], shade: () => 0.72 }); }
+  /* the way the lightning went, pale in the char */ if (of === 'boltwood') { const m = Math.max(5, Math.round(L / 0.05)); b.limb(Array.from({ length: m + 1 }, (_, i): V3 => { const a = 0.5 + i * 0.5 + (i % 2 ? 0.6 : -0.25), k = r * mix(1.04, tip, i / m) * 0.96; return [Math.cos(a) * k, Math.sin(a) * k, mix(from + 0.01, to - 0.01, i / m)]; }), 0.0052, 0.0036, HEART, { sides: 4, seg: m * 4 }); }
   return b.add(new THREE.CircleGeometry(r * 0.8, 10), '#c9a878', { p: [0, 0, from - 0.0012], r: [0, Math.PI, 0], of: STUFF.stick! });
 }
 /** Lays a worked piece in its own light and dark. */
@@ -103,12 +106,13 @@ const MADE: Record<string, (b: Build, parts: string[]) => void> = {
     haft(b, shaft!, -0.38, z - (forged ? 0.1 : 0.12), r, { tip: 0.86, ...(shaft === 'stick' ? { col: '#6a4c34' } : {}) });
     if (forged) { lay(b, pointed(head!, z - 0.14, z + 0.2, 0.039, 0.011), col); bar(b, [[0, z - 0.21], [0, z - 0.05]], (t) => [mix(0.02, 0.0085, t), mix(0.02, 0.0085, t)], col, { N: 8, sides: 14, shade: () => 0.74 }); b.add(new THREE.TorusGeometry(0.0195, 0.0034, 6, 16), col, { p: [0, 0, z - 0.207] }); wind(b, [0, 0, z - 0.27], [0, 0, z - 0.218], r * 0.92, cord); }
     else { lay(b, pointed(head!, z - 0.155, z + 0.15, head === 'bone' ? 0.034 : 0.043, 0.0145), col); wind(b, [0, 0, z - 0.19], [0, 0, z - 0.115], (u) => mix(r * 0.94, 0.0172, u), cord); crossed(b, z - 0.108, 0.0165, 0.0195, 0.016, cord); }
-    if (barb !== '0') for (const [i, q] of [-0.09, -0.16].entries()) for (const s of [-1, 1]) b.limb([[0, s * 0.012, z + q + 0.02], [0, s * 0.045, z + q - 0.012], [0, s * (0.068 - i * 0.008), z + q - 0.06]], 0.007, 0.0015, EDGES[barb!]!, { seg: 5, sides: 6 });
+    if (barb !== '0') for (const [i, q] of [-0.09, -0.16].entries()) for (const s of [-1, 1]) b.limb([[0, s * 0.012, z + q + 0.02], [0, s * 0.045, z + q - 0.012], [0, s * (0.068 - i * 0.008), z + q - 0.06]], barb === 'claw' ? 0.0105 : 0.007, 0.0015, EDGES[barb!]!, { seg: 5, sides: barb === 'claw' ? 9 : 6 });
   },
   knife: (b, [head, shaft, wrap]) => {
     const forged = FORGED.has(head!), cord = TIES[wrap!]!, z = -0.066;
     haft(b, shaft!, z, 0.046, 0.0145, { tip: 1.02, ...(shaft === 'stick' ? { col: '#6d4a30' } : {}) }); wind(b, [0, 0, -0.04], [0, 0, forged ? 0.026 : 0.04], 0.0145, [cord[0], cord[1] * 0.62]);
-    if (forged) { bladed(b, 0.044, 0.245, 0.0155, (t) => 0.0175 + 0.004 * Math.sin(t * Math.PI), 0.0034, '#c3cad0'); b.box(0.021, 0.048, 0.008, EDGES.iron!, { p: [0, -0.002, 0.044], round: 0.003, shade: () => 0.62 }); }
+    if (forged) { bladed(b, 0.044, 0.245, 0.0155, (t) => 0.0175 + 0.004 * Math.sin(t * Math.PI), 0.0034, head === 'star' ? '#59627a' : '#c3cad0'); b.box(0.021, 0.048, 0.008, EDGES.iron!, { p: [0, -0.002, 0.044], round: 0.003, shade: () => 0.62 }); }
+    else if (head === 'claw') bar(b, [[-0.004, 0.02], [0.012, 0.09], [0.01, 0.16], [-0.022, 0.232]], (t) => [mix(0.0105, 0.0012, t ** 1.5), mix(0.021, 0.0015, t ** 1.3)], EDGES.claw!, { N: 34, sides: 12, shade: (_, y) => (y > 0.012 ? 1.5 : 0.95) });
     else if (head === 'shell') lay(b, flake(40, 26, (t, v) => [v * 0.036 * Math.sin(Math.PI * (0.16 + t * 0.8)) ** 0.7, mix(0.035, 0.2, t)], (t, v) => 0.0062 * (1 - v * v) ** 0.5 * (1 + 0.3 * Math.sin(v * 19)) * (1 - t ** 4), 0, 1, (t, v) => 0.82 + 0.2 * Math.sin(v * 19) + 0.12 * Math.sin(t * 40)), EDGES.shell!);
     else lay(b, pointed(head!, 0.012, 0.225, 0.029, 0.0105), EDGES[head!]!);
   },
@@ -127,21 +131,21 @@ const MADE: Record<string, (b: Build, parts: string[]) => void> = {
     wind(b, [0, 0.004, 0.6], [0, 0.004, 0.67], head === 'shell' ? 0.02 : 0.025, TIES[tie!]!);
   },
   rod: (b, [shaft, line, hook, float]) => {
-    const r = shaft === 'plank' ? 0.0165 : 0.0145, col = line === 'gut' ? '#e4d8c4' : '#8a7650', t = line === 'gut' ? 0.0022 : 0.0036; haft(b, shaft!, -0.22, 1.12, r, { tip: shaft === 'bone' ? 1 : 0.36, ...(shaft === 'stick' ? { col: '#a5835c' } : {}) });
+    const r = shaft === 'plank' ? 0.0165 : 0.0145, col = line === 'gut' ? '#e4d8c4' : '#8a7650', t = line === 'gut' ? 0.0022 : 0.0036; haft(b, shaft!, -0.22, 1.12, r, { tip: shaft === 'bone' ? 1 : shaft === 'baleen' ? 0.28 : 0.36, ...(shaft === 'stick' ? { col: '#a5835c' } : {}) });
     wind(b, [0, 0, 0.14], [0, 0, 0.24], r, [col, t * 1.5]); const eyes = [0.45, 0.76, 1.08].map((z) => [0, r * mix(1, 0.4, (z + 0.22) / 1.34) + 0.008, z] as V3); for (const q of eyes) { b.add(new THREE.TorusGeometry(0.0065, 0.0016, 5, 12), EDGES.iron!, { p: q }); wind(b, [0, 0, q[2] - 0.012], [0, 0, q[2] + 0.012], q[1] - 0.007, [col, 0.0018]); } b.limb([[0, r, 0.24], ...eyes], t * 0.55, t * 0.55, col, { seg: 8, sides: 4 });
     b.limb([[0, r + 0.004, 0.2], [0, r + 0.016, 0.14], [0, r + 0.034, 0.105], [0, r + 0.046, 0.125], [0, r + 0.04, 0.15]], 0.0034, 0.0012, EDGES[hook!]!, { seg: 18, sides: 6 }).limb([[0, r + 0.04, 0.15], [0, r + 0.033, 0.136]], 0.0018, 0.0005, EDGES[hook!]!, { seg: 1, sides: 4 });
     if (float === 'pearl') b.ball(0.017, '#efe9e4', { p: [0, r + 0.014, 0.32], vary: 0 }); if (float === 'feather') b.strip([[0, r + 0.006, 0.27], [0, r + 0.02, 0.34], [0, r + 0.026, 0.42]], 0.03, 0.003, '#c9c3b4').limb([[0, r + 0.007, 0.25], [0, r + 0.029, 0.425]], 0.0025, 0.001, '#efe9dc', { sides: 5 });
   },
   torch: (b, [shaft, wick, feed]) => {
-    const black = feed === 'charcoal', col = black ? '#1b1918' : ({ fibre: '#4a3a28', cloth: '#85745a', sail: '#a8997a' } as Record<string, string>)[wick!]!, fat = wick === 'sail' ? 0.062 : 0.05, R = (u: number) => 0.012 + fat * Math.sin(Math.PI * mix(0.1, 0.94, u)) ** 0.6; haft(b, shaft!, -0.13, 0.3, 0.019);
+    const black = feed === 'charcoal', col = black ? '#1b1918' : feed === 'sulfur' ? '#a8913c' : ({ fibre: '#4a3a28', cloth: '#85745a', sail: '#a8997a' } as Record<string, string>)[wick!]!, fat = wick === 'sail' ? 0.062 : 0.05, R = (u: number) => 0.012 + fat * Math.sin(Math.PI * mix(0.1, 0.94, u)) ** 0.6; haft(b, shaft!, -0.13, 0.3, 0.019);
     b.ball(1, col, { p: [0, 0, 0.33], s: [fat, fat, fat * 1.62], shade: () => 0.6 }); wind(b, [0, 0, 0.25], [0, 0, 0.41], R, [col, 0.008], 11); wind(b, [0, 0, 0.225], [0, 0, 0.255], 0.021, TIES.fibre!);
-    if (feed !== '0' && !black) for (let i = 0; i < 6; i++) { const a = i * 1.1, z = 0.35 - (i % 3) * 0.025; b.ball(0.012, feed === 'fat' ? '#cbb98c' : '#8a4f1c', { p: [Math.cos(a) * fat * 1.08, Math.sin(a) * fat * 1.08, z], s: [1, 1, 1.9] }); }
+    if (feed !== '0' && !black) for (let i = 0; i < 6; i++) { const a = i * 1.1, z = 0.35 - (i % 3) * 0.025; b.ball(0.012, feed === 'fat' ? '#cbb98c' : feed === 'sulfur' ? SULFUR : '#8a4f1c', { p: [Math.cos(a) * fat * 1.08, Math.sin(a) * fat * 1.08, z], s: [1, 1, 1.9] }); }
   },
   bow: (b, [staff, back, , grip]) => {
     const plank = staff === 'plank', wood = plank ? '#a88a62' : HAFTS.stick!, arc: Pt[] = [[-0.625, -0.05], [-0.595, -0.058], [-0.3, 0.1], [0, 0.13], [0.3, 0.1], [0.595, -0.058], [0.625, -0.05]], body = (t: number): [number, number] => { const q = Math.abs(2 * t - 1), hand = clamp((0.15 - q) / 0.05); return [mix(plank ? 0.023 : 0.018, 0.0075, q ** 1.7) * (1 - hand * 0.28), mix(0.0125, 0.0065, q) + hand * 0.006]; };
     bar(b, arc, body, wood, { square: plank ? 0.55 : 0.8, sides: 12, N: 60, rough: plank ? 0 : 0.08, seed: 3 }); const c = new THREE.CatmullRomCurve3(arc.map(([y, z]) => vec(0, y, z))), on = (t: number, up = 0): V3 => { const q = c.getPointAt(t), d = c.getTangentAt(t); return [0, q.y - d.z * up, q.z + d.y * up]; };
     // Horn or iron lies on the belly's other side and is bound on with gut.
-    if (back !== '0') for (const s of [0, 1]) { const at = (u: number) => (s ? 1 - u : u), pts = [0.02, 0.1, 0.2, 0.3, 0.38].map((u) => { const q = on(at(u), body(u)[1] + 0.003); return [q[1], q[2]] as Pt; }); bar(b, pts, (u) => [body(u * 0.36 + 0.02)[0] * 0.86, 0.0048 * (1 - u ** 6 * 0.6)], back === 'bone' ? EDGES.bone! : back === 'iron' ? '#8f979e' : (EDGES[back!] ?? '#8f979e'), { square: 0.55, N: 24 }); }
+    if (back !== '0') for (const s of [0, 1]) { const at = (u: number) => (s ? 1 - u : u), pts = [0.02, 0.1, 0.2, 0.3, 0.38].map((u) => { const q = on(at(u), body(u)[1] + 0.003); return [q[1], q[2]] as Pt; }); bar(b, pts, (u) => [body(u * 0.36 + 0.02)[0] * 0.86, 0.0048 * (1 - u ** 6 * 0.6)], back === 'bone' ? EDGES.bone! : back === 'iron' ? '#8f979e' : back === 'baleen' ? HAFTS.baleen! : (EDGES[back!] ?? '#8f979e'), { square: 0.55, N: 24 }); }
     const gut = TIES.gut!, tied = back !== '0' ? [0.035, 0.13, 0.25, 0.37] : [0.035]; for (const u of tied) for (const s of [0, 1]) { const t = s ? 1 - u : u, a = on(t - 0.008, 0.002), e = on(t + 0.008, 0.002), [w, h] = body(u); wind(b, a, e, Math.max(w, h + (back !== '0' ? 0.004 : 0)) * 0.98, [gut[0], 0.0028]); }
     if (grip !== '0') wind(b, [0, -0.058, 0.128], [0, 0.058, 0.128], 0.0195, [TIES[grip!]?.[0] ?? TIES.leather![0], 0.0052]);
   },

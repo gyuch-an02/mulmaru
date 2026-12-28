@@ -6,6 +6,7 @@ import { ITEMS, MOBS, RECIPES, WORTH } from '../../src/sim/data.ts';
 import { price } from '../../src/sim/trade.ts';
 import { base, bondsOf, BREWS, common, fitted, learned, likes, MIXES, nameOf, treats } from '../../src/sim/mix.ts';
 import { burden, carry, scraps, spread } from '../../src/sim/skills.ts';
+import { SITES } from '../../src/sim/sites.ts';
 import { fittingsOn, shapeOf } from '../../src/client/gfx/wares.ts';
 import { pace, World, type Player } from '../../src/sim/sim.ts';
 
@@ -93,3 +94,9 @@ it('test_the_ferryman_knows_what_a_thing_is_made_of', () => {
   expect(price('axe')).toBe(WORTH.axe); expect(price('axe-obsidian-stick-rope')).toBeCloseTo(WORTH.axe! + 10 - 0.8); expect(price('rod-stick-rope-bone-pearl')).toBeCloseTo(WORTH.rod! + 18);
   for (const k of Object.keys(BREWS)) { expect(price(k), k).toBeGreaterThan(0); expect(price(k), k).toBeGreaterThanOrEqual((WORTH[base(k)] ?? 1) / 2); }
 });
+it('test_rare_materials_have_many_uses_and_a_thing_of_them_is_rare', () => {
+  for (const q of ['star', 'white_pelt', 'scale', 'claw', 'boltwood', 'sulfur', 'baleen']) { const uses = Object.values(MIXES).flatMap((m) => m.seats).filter((s) => Object.hasOwn(s.of, q)).length + Object.values(SITES).flatMap((s) => s.seats).filter((s) => Object.hasOwn(s.of, q)).length + RECIPES.filter((r) => Object.hasOwn(r.in, q)).length; expect(uses, q).toBeGreaterThanOrEqual(3); }
+  const knife = nameOf('knife', ['star', 'bone', 'leather']), claw = ITEMS[nameOf('knife', ['claw', 'stick', 'leather'])]!; expect(ITEMS[knife]!.tool!.hurt).toBeGreaterThan(ITEMS.iron_knife!.tool!.hurt); expect(ITEMS[knife]!.tool!.uses).toBe(700); expect(ITEMS[knife]!.rare).toBe(true); expect(scraps(make(knife, 1, 0))).toBeNull();
+  expect(claw.tool!.fix).toBe('bone'); expect(claw.tool!.bleed).toBe(18); expect(ITEMS['knife-obsidian-bone-leather']!.rare).toBeUndefined();
+});
+it('test_any_tool_of_star_iron_earns_the_deed', () => { const k = nameOf('knife', ['star', 'stick', 'leather']); w.put({ k: 'bench', x: p.x, z: p.z + 1.5, ry: 0, by: p.id }); fill(BREWS[k]!.r.in); w.act(p.id, { c: 'craft', k }); run(30); expect(count(p.bag, k)).toBe(1); expect(p.deeds.star).toBe(1); });

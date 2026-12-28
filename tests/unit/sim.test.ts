@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { add, count, make, move, type Bag } from '../../src/sim/bag.ts';
-import { BUILDS, CROPS, DIFFICULTY, DRYING, FISHING, ITEMS, LOOT, MOBS, PROPS, RECIPES, REGIONS, SECONDS_PER_HOUR } from '../../src/sim/data.ts';
+import { BUILDS, CROPS, DIFFICULTY, DRYING, FINDS, FISHING, ITEMS, LOOT, MOBS, PROPS, RECIPES, REGIONS, SECONDS_PER_HOUR } from '../../src/sim/data.ts';
 import { Land } from '../../src/sim/land.ts';
 import { rng } from '../../src/sim/rng.ts';
 import { pace, pack, unpack, World, type Player } from '../../src/sim/sim.ts';
@@ -27,6 +27,7 @@ describe('data', () => {
       for (const k of grow) { const q = PROPS[k]!; q.hand?.gives.forEach((y) => have.add(y[0])); if (q.tool && kinds.has(q.tool.kind)) q.tool.gives.forEach((y) => have.add(y[0])); }
       if (kinds.has('spear')) Object.values(MOBS).forEach((m) => m.gives.forEach((y) => have.add(y[0])));
       for (const [k, b] of Object.entries(BUILDS)) if (Object.keys(b.in).every((q) => have.has(q))) built.add(k);
+      for (const f of Object.values(FINDS)) if (kinds.has(f.tool)) f.gives.forEach((y) => have.add(y[0]));
       if (kinds.has('rod')) FISHING.of.forEach((f) => have.add(f[0])); if (built.has('plot')) Object.values(CROPS).forEach((c) => have.has(c.seed) && c.gives.forEach((y) => have.add(y[0])));
       if (built.has('rack')) Object.entries(DRYING).forEach(([k, d]) => have.has(k) && have.add(d.to));
       for (const r of RECIPES) if (Object.keys(r.in).every((q) => have.has(q)) && (!r.tool || kinds.has(r.tool)) && (!r.at || built.has(r.at))) [r.out, ...Object.keys(r.back ?? {})].forEach((k) => have.add(k));
