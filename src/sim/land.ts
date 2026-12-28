@@ -24,7 +24,7 @@ export const FIELDS: [number, number, number][] = [[-150, 610, 95], [190, 610, 8
 export const CABIN = { w: 2.6, d: 2.1, door: 0.62 };
 
 /** Ground made level for a house someone builds: metres from its middle that lie flat, and where the old slope is whole again. The flat reaches past the walls by more than one square of the drawn ground. */
-export const PAD = { flat: 4.6, rim: 8 };
+export const PAD = { flat: 4.6, rim: 8 }, /** and the smaller one of a lean-to */ PATCH = { flat: 2.4, rim: 5.5 };
 /** The same for a cave, whose mouth is wide. */
 export const CAVE = { w: 3.1, d: 2.7, door: 1.15 };
 
@@ -160,15 +160,15 @@ export class Land {
   streamAt(x: number, z: number, pad = 0): Bend | null { const c = this.wet.get(this.cell(x, z)); if (!c) return null; const r = this.rivers[c[0]]!; let out: Bend | null = null, near = 1e9; for (let i = Math.max(0, c[1] - 1); i < Math.min(r.length - 1, c[1] + 2); i++) { const p = r[i]!, q = r[i + 1]!, l = (q.x - p.x) ** 2 + (q.z - p.z) ** 2 || 1, t = clamp(((x - p.x) * (q.x - p.x) + (z - p.z) * (q.z - p.z)) / l), d = Math.hypot(p.x + (q.x - p.x) * t - x, p.z + (q.z - p.z) * t - z), w = lerp(p.w, q.w, t); if (d < near && d < w * 1.35 + pad) { near = d; out = { x: p.x, z: p.z, y: lerp(p.y, q.y, t), w, dx: p.dx, dz: p.dz }; } } return out; }
   private findShore() { for (let k = 0; k < 420; k++) { const a = k / 420 * Math.PI * 2, p = this.toShore(a, 0.95); this.shore.push({ ...p, ry: -a }); } }
 
-  private base?: Land; private pads: { x: number; z: number; y: number }[] = [];
+  private base?: Land; private pads: { x: number; z: number; y: number; flat: number; rim: number }[] = [];
   /** The same island to build on: only the ground levelled on it is its own. */
   own(): Land { const l = Object.create(this) as Land; l.base = this; l.pads = []; return l; }
   /** Levels the ground under these houses, and lets it go wherever a house no longer stands. */
-  level(houses: { x: number; z: number }[]) { this.pads = houses.map(({ x, z }) => ({ x, z, y: this.wild(x, z) })); }
+  level(roofed: { k: string; x: number; z: number }[]) { const of = (hut: boolean) => roofed.filter((o) => (o.k === 'hut') === hut).map(({ x, z }) => ({ x, z, y: this.wild(x, z), ...(hut ? PAD : PATCH) })); /* houses last, so that nothing bends their floor */ this.pads = [...of(false), ...of(true)]; }
   /** How near the closest levelled place is, in metres. */
   padAt(x: number, z: number) { return this.pads.reduce((m, p) => Math.min(m, Math.hypot(p.x - x, p.z - z)), Infinity); }
   /** Ground height in metres; the calm sea is at 0. */
-  at(x: number, z: number): number { if (deepAt(x, z)) return DEEP.floor; let y = this.wild(x, z); for (const p of this.pads) { const d = Math.hypot(p.x - x, p.z - z); if (d < PAD.rim) y = lerp(p.y, y, step(PAD.flat, PAD.rim, d)); } return y; }
+  at(x: number, z: number): number { if (deepAt(x, z)) return DEEP.floor; let y = this.wild(x, z); for (const p of this.pads) { const d = Math.hypot(p.x - x, p.z - z); if (d < p.rim) y = lerp(p.y, y, step(p.flat, p.rim, d)); } return y; }
   /** Where a spot is on the island: the mouth of the cave for whoever is deep inside it. */
   outside<T extends { x: number; z: number }>(p: T): T { const d = deepAt(p.x, p.z), q = d && this.places.find((c) => c.id === d.id); return q ? { ...p, x: q.x, z: q.z } : p; }
   /** The ground as it was before anyone built. */
@@ -181,7 +181,9 @@ export class Land {
   }
   /** How thick the tall reed stands here, 0 to 1. */
   fieldAt(x: number, z: number) { let m = 0; for (const [a, b, r] of FIELDS) { const d = Math.hypot(a - x, b - z); if (d < r * 1.4) m = Math.max(m, 1 - step(r * 0.6, r * 1.1, d + this.nz.fbm(x * 0.03, z * 0.03, 3) * r * 0.7)); } return m ? m * step(2.2, 3.4, this.at(x, z)) : 0; }
-  slope(x: number, z: number) { return Math.hypot(this.at(x + 1, z) - this.at(x - 1, z), this.at(x, z + 1) - this.at(x, z - 1)) / 2; }
+  slope(x: number, z: number) { return Math.hypot(...this.tilt(x, z)); }
+  /** How much the ground rises a metre along x and along z. */
+  tilt(x: number, z: number): [number, number] { return [(this.at(x + 1, z) - this.at(x - 1, z)) / 2, (this.at(x, z + 1) - this.at(x, z - 1)) / 2]; }
   regionAt(x: number, z: number) { if (this.places && deepAt(x, z)) ({ x, z } = this.outside({ x, z })); return REGIONS[this.region[this.cell(x, z)]!]!; }
   /** Region temperature blended across borders. */
   mix(x: number, z: number) { return this.weights(x, z).w; }

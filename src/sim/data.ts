@@ -331,6 +331,8 @@ export const RECIPES: Recipe[] = [
 
 /** Things that stand in the world, made of what is usual; `sites.ts` tells what else they can be made of. `r` blocks walking; `roof` is the sheltered radius. */
 export interface Build { name: string; /** the tab it stands under on the page of buildings */ tab: 'home' | 'work' | 'food' | 'guard'; in: Record<string, number>; secs: number; r: number; roof?: number; box?: number; wet?: boolean; hp?: number }
+/** The steepest ground, in metres of rise a metre, a building stands on. Those with a roof level it; a bed lies as the ground does. */
+export const STEEPEST: Record<string, number> = { any: 0.8, leanto: 0.6, hut: 0.45, bedroll: 0.45 };
 /** Where people lie on each bed: right, up and forward of its middle, pillow to the left. As many can sleep there as there are places. */
 export const BEDS: Record<string, [number, number, number][]> = { bedroll: [[0, 0.16, 0]], cot: [[0, 0.46, 0]], leanto: [[0, 0.2, 0.42], [0, 0.2, -0.44]], hut: [[-1.02, 0.16, -1.2], [1.02, 0.16, -1.2]] };
 export const BUILDS: Record<string, Build> = {

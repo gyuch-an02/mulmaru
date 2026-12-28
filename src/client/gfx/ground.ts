@@ -1,6 +1,6 @@
 // The land as seen: painted ground, water, and everything that grows, streamed around the player.
 import { LEVELS, type LevelId } from '../quality.ts';
-import { PROPS } from '../../sim/data.ts';
+import { BUILDS, PROPS } from '../../sim/data.ts';
 import { deepAt } from '../../sim/deep.ts';
 import { CHUNK, PAD, POOL, SIZE, type Bend, type Lake, type Land, type PropAt } from '../../sim/land.ts';
 import { clamp, hash, lerp, rng, step } from '../../sim/rng.ts';
@@ -129,7 +129,7 @@ export class Ground {
     const moved = Math.hypot(this.at.x - x, this.at.z - z) > 5 || Math.abs(Math.log(zoom / (this.zoomAt || 1))) > 0.12 || this.level !== this.stage.level; this.level = this.stage.level; if (moved || this.dirty) this.plant(x, z, zoom); const leap = Math.hypot(this.at.x - x, this.at.z - z) > CHORE.leap; if (leap || ((moved || this.stale) && !this.sowing)) { this.at.set(x, 0, z); this.zoomAt = zoom; this.stale = false; this.sowing = this.sow(x, z, zoom); } if (this.sowing && goOn(this.sowing, leap ? Infinity : CHORE.ms).done) this.sowing = null; this.dirty = false;
   }
   /** Lays the ground anew where a house came or went. */
-  private settle() { const homes = [...this.litter()].filter((o) => o.k === 'hut'), key = homes.map((o) => `${o.x},${o.z}`).join(' '); if (key === this.houses) return; const spots = `${key} ${this.houses}`.split(' ').filter(Boolean).map((s) => s.split(',').map(Number)); this.houses = key; this.raising = null; this.land.level(homes); for (const [k, c] of this.chunks) { const [cx, cz] = k.split('_').map(Number) as [number, number]; if (!spots.some(([x, z]) => Math.hypot(x! - clamp(x!, cx * CHUNK, (cx + 1) * CHUNK), z! - clamp(z!, cz * CHUNK, (cz + 1) * CHUNK)) < PAD.rim + 2)) continue; this.stage.scene.remove(c.mesh); c.mesh.geometry.dispose(); this.chunks.set(k, this.chunk(cx, cz)); } this.dirty = this.stale = true; this.levelled(); }
+  private settle() { const homes = [...this.litter()].filter((o) => BUILDS[o.k]?.roof), key = homes.map((o) => `${o.x},${o.z},${o.k}`).join(' '); if (key === this.houses) return; const spots = `${key} ${this.houses}`.split(' ').filter(Boolean).map((s) => s.split(',').map(Number)); this.houses = key; this.raising = null; this.land.level(homes); for (const [k, c] of this.chunks) { const [cx, cz] = k.split('_').map(Number) as [number, number]; if (!spots.some(([x, z]) => Math.hypot(x! - clamp(x!, cx * CHUNK, (cx + 1) * CHUNK), z! - clamp(z!, cz * CHUNK, (cz + 1) * CHUNK)) < PAD.rim + 2)) continue; this.stage.scene.remove(c.mesh); c.mesh.geometry.dispose(); this.chunks.set(k, this.chunk(cx, cz)); } this.dirty = this.stale = true; this.levelled(); }
   /** A felled tree tips over away from this spot, lies a moment and is gone. */
   topple(id: string, at: { x: number; z: number }, from: { x: number; z: number }) { const d = Math.hypot(at.x - from.x, at.z - from.z) || 1; G.fell.value.set((at.x - from.x) / d, (at.z - from.z) / d); this.falling.set(id, performance.now()); }
   private plant(x: number, z: number, zoom: number) {

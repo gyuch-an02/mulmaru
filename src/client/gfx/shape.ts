@@ -176,7 +176,8 @@ export interface PaintOpts { /** has leaf cards */ leaf?: boolean; /** surface r
 export function paint({ rough = 0.86, metal = 0, glow = 0, cut = false, snow = 1, moss = 0, both = false, leaf = false, grain = 1 }: PaintOpts = {}): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial({ side: both ? THREE.DoubleSide : THREE.FrontSide, metalness: metal }), a = T.attribute('ia', 'vec4'), b = T.attribute('ib', 'vec4'), tone = T.attribute('tone', 'vec4'), turn = (v: any) => T.vec3(v.x.mul(b.x).add(v.z.mul(b.y)), v.y, v.z.mul(b.x).sub(v.x.mul(b.y)));
   const g = T.positionGeometry, ph = G.time.mul(1.4).add(a.x.mul(0.21)).add(a.z.mul(0.17)), lift = g.y.max(0).mul(0.14), sway = T.vec3(T.sin(ph).mul(0.5).add(T.sin(ph.mul(2.7).add(g.x.mul(1.7))).mul(0.22)).add(0.45), T.float(0), T.cos(ph.mul(0.8)).mul(0.3)).mul(G.wind).mul(lift.mul(lift).add(lift.mul(0.35))).mul(tone.w.abs());
-  m.positionNode = turn(g).mul(a.w).add(a.xyz).add(sway).add(T.vec3(T.sin(G.time.mul(38)), 0, T.cos(G.time.mul(31))).mul(b.w.mul(T.step(b.w, 1.5))).mul(g.y.mul(0.012).add(0.012)));
+  const c0 = T.attribute('ic', 'vec2'), foot = turn(g).mul(a.w).toVar();
+  m.positionNode = foot.add(T.vec3(0, foot.x.mul(c0.x).add(foot.z.mul(c0.y)), 0)).add(a.xyz).add(sway).add(T.vec3(T.sin(G.time.mul(38)), 0, T.cos(G.time.mul(31))).mul(b.w.mul(T.step(b.w, 1.5))).mul(g.y.mul(0.012).add(0.012)));
   // Felled: the copy tips over about its foot by the angle carried in `shake` above 2.
   if (cut) { const o = turn(g).mul(a.w).toVar(), tip = b.w.sub(2).max(0), along = o.x.mul(G.fell.x).add(o.z.mul(G.fell.y)).toVar(), go = along.mul(T.cos(tip).sub(1)).add(o.y.mul(T.sin(tip))); m.positionNode = (m.positionNode as any).add(T.vec3(G.fell.x.mul(go), o.y.mul(T.cos(tip).sub(1)).sub(along.mul(T.sin(tip))), G.fell.y.mul(go))); }
   const n = turn(T.normalGeometry).toVarying('vN'), P = T.positionWorld, spot = noise(P.mul(0.9)).toVar(), isBark = T.step(tone.w.toVarying('vW'), -0.01), card = T.attribute('uv', 'vec2').toVarying('vCard'), sheet = leaf ? T.texture(leafSheet(), card.max(0)) : null, onCard = T.step(0, card.x);
@@ -214,7 +215,7 @@ export function shade(root: THREE.Object3D, tint: string) {
 export let snowAt: (p: any) => any = () => T.float(0);
 export function setSnow(f: (p: any) => any) { snowAt = f; }
 
-export interface Copy { x: number; y: number; z: number; ry: number; s: number; tint?: number; shake?: number }
+export interface Copy { x: number; y: number; z: number; ry: number; s: number; tint?: number; shake?: number; /** how the ground rises under it along x and z: it leans its foot to that and stays upright */ lean?: [number, number] }
 const mats = new Map<string, THREE.MeshStandardNodeMaterial>();
 /** The same material for the same options, so the graphics card prepares each only once. */
 export const painted = (o: PaintOpts = {}) => { const k = JSON.stringify(Object.entries(o).sort()); let m = mats.get(k); if (!m) mats.set(k, m = paint(o)); return m; };
@@ -228,11 +229,11 @@ export function foliage(o: PaintOpts) {
 
 /** Every copy of one model, drawn together. */
 export class Crowd {
-  mesh: THREE.Mesh; private a: THREE.InstancedBufferAttribute; private b: THREE.InstancedBufferAttribute; private geo: THREE.InstancedBufferGeometry;
+  mesh: THREE.Mesh; private a: THREE.InstancedBufferAttribute; private b: THREE.InstancedBufferAttribute; private c: THREE.InstancedBufferAttribute; private geo: THREE.InstancedBufferGeometry;
   constructor(geo: THREE.BufferGeometry, mat: THREE.Material, readonly max: number, scene: THREE.Object3D, cast = true, veil?: THREE.Material) {
     this.geo = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'tone', 'uv']) this.geo.setAttribute(k, geo.attributes[k]!); this.a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.b = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4);
-    this.a.setUsage(THREE.DynamicDrawUsage); this.b.setUsage(THREE.DynamicDrawUsage); this.geo.setAttribute('ia', this.a); this.geo.setAttribute('ib', this.b); this.geo.instanceCount = 0; this.mesh = new THREE.Mesh(this.geo, mat); this.mesh.frustumCulled = false; this.mesh.castShadow = cast; this.mesh.receiveShadow = true; this.mesh.visible = false; scene.add(this.mesh);
+    this.c = new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2); this.c.setUsage(THREE.DynamicDrawUsage); this.geo.setAttribute('ic', this.c); this.a.setUsage(THREE.DynamicDrawUsage); this.b.setUsage(THREE.DynamicDrawUsage); this.geo.setAttribute('ia', this.a); this.geo.setAttribute('ib', this.b); this.geo.instanceCount = 0; this.mesh = new THREE.Mesh(this.geo, mat); this.mesh.frustumCulled = false; this.mesh.castShadow = cast; this.mesh.receiveShadow = true; this.mesh.visible = false; scene.add(this.mesh);
     if (veil) { const v = new THREE.Mesh(this.geo, veil); v.frustumCulled = false; v.renderOrder = -1; this.mesh.add(v); }
   }
-  set(list: Copy[]) { const n = Math.min(this.max, list.length), a = this.a.array as Float32Array, b = this.b.array as Float32Array; for (let i = 0; i < n; i++) { const c = list[i]!, k = i * 4; a[k] = c.x; a[k + 1] = c.y; a[k + 2] = c.z; a[k + 3] = c.s; b[k] = Math.cos(c.ry); b[k + 1] = Math.sin(c.ry); b[k + 2] = c.tint ?? 1; b[k + 3] = c.shake ?? 0; } this.a.needsUpdate = this.b.needsUpdate = true; this.geo.instanceCount = n; this.mesh.visible = n > 0; }
+  set(list: Copy[]) { const n = Math.min(this.max, list.length), a = this.a.array as Float32Array, b = this.b.array as Float32Array, l = this.c.array as Float32Array; for (let i = 0; i < n; i++) { const c = list[i]!, k = i * 4; a[k] = c.x; a[k + 1] = c.y; a[k + 2] = c.z; a[k + 3] = c.s; b[k] = Math.cos(c.ry); b[k + 1] = Math.sin(c.ry); b[k + 2] = c.tint ?? 1; b[k + 3] = c.shake ?? 0; l[i * 2] = c.lean?.[0] ?? 0; l[i * 2 + 1] = c.lean?.[1] ?? 0; } this.a.needsUpdate = this.b.needsUpdate = this.c.needsUpdate = true; this.geo.instanceCount = n; this.mesh.visible = n > 0; }
 }
