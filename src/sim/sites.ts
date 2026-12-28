@@ -34,6 +34,8 @@ export const SITES: Record<string, Site> = {
       { name: '문', free: true, spot: spot(SE), at: [0.75, 1.1, 1.9], of: { plank: { n: 5, tell: '여우가 못 들어옴', warm: 0.5, draught: -0.15, shut: true }, leather: { n: 3, tell: '드리운 가죽', warm: 1, draught: -0.1 }, fur: { n: 2, tell: '드리운 털가죽', warm: 1.5, draught: -0.12 }, scale: { n: 1, tell: '비늘을 덧댄 문, 바람도 못 듦', warm: 1.5, draught: -0.25, shut: true } } },
       { name: '화덕', free: true, spot: spot(E), at: [1.7, 2.7, 0.9], of: { stone: { n: 16, tell: '장작이 오래감', fuel: 1.3 }, clay: { n: 12, tell: '불을 피우면 집이 훈훈함', heat: 4 } } },
     ], call: ([, w]) => WALLS[w!]! },
+  burrow: { law: '날이 풀리거나 가까이에 불이 있으면 녹음', plain: ['0'], with: { stick: 8 }, base: { warm: 6, draught: 0.3 },
+    seats: [{ name: '깔개', free: true, spot: spot(SE), at: [0, 0.15, 0.4], of: { fibre: { n: 6, tell: '냉기를 막음', warm: 1 }, moss: { n: 5, tell: '푹신함', warm: 1, rest: 1.12 }, fur: { n: 2, tell: '아주 푹신함', warm: 2.5, rest: 1.2 } } }] },
   bedroll: { law: '속은 푹신함을, 덮개는 따뜻함을 정함', plain: ['fibre', 'cloth'],
     seats: [{ name: '속', spot: spot(NW), of: { fibre: { n: 16, tell: '바스락거림' }, moss: { n: 12, tell: '푹신함', warm: 0.5, rest: 1.08 }, feather: { n: 10, tell: '아주 푹신함', warm: 1.5, rest: 1.18 } } }, { name: '덮개', spot: spot(SE), of: { cloth: { n: 2, tell: '가벼움' }, sail: { n: 1, tell: '비를 가림', leak: -0.6 }, leather: { n: 2, tell: '바람을 막음', warm: 2, leak: -0.3 }, fur: { n: 2, tell: '아주 따뜻함', warm: 5 }, white_pelt: { n: 1, tell: '가장 따뜻함', warm: 9, rest: 1.08, leak: -0.2 } } }] },
   box: { law: '두꺼울수록 짐승이 못 열고, 이음새가 단단할수록 많이 들어감', plain: ['plank', 'rope'], base: { slots: 20 },
