@@ -1,7 +1,7 @@
 // The whole game without a picture: one World that a server (co-op) or the page itself (alone) ticks.
 // Players send Commands, the world answers with Events and snapshots. Nothing here touches the DOM or the network.
 import { islandLook, looks, type Look } from './look.ts';
-import { add, count, fill, fits, has, inside, joins, make, move, nock, pour, quiver, room, sort, spend, spill, take, weight, type Bag, type Stack, topUp } from './bag.ts';
+import { add, count, decant, fill, fits, has, inside, joins, make, move, nock, pour, quiver, room, sort, spend, spill, take, weight, type Bag, type Stack, topped, topUp } from './bag.ts';
 import { STORE, ASIDE, BEDS, BODY, BUILDS, DEEP, DIFFICULTY, DOG, DRIP, gunOf, DRYING, FIGHT, FINDS, FIRE, FISHING, FUME, HOTBAR, HUNT, HURTS, ITEMS, JOIN, KNOW, LAY, LAIR, LAIRS, LOOT, LOG, LUCK, SLACK, MOBS, MOVE, NEW_KIT, PARTS_OF_BODY, PROPS, RAW, REACH, RECIPES, SEASON, SECONDS_PER_HOUR, SIGHT, SKILL, SLOTS, SPAWN, SPLIT, STEEPEST, STILL, TIDE, TOGETHER, TRADER, WEARS, type Buff, type Item, type Part, type Recipe, type Skill, type Slot, type ToolKind, WATER, SIP, SHAVE } from './data.ts';
 import { fate, happen, letter } from './events.ts';
 import { alight, clefts, flaming, kindled, wane, work } from './finds.ts';
@@ -199,6 +199,7 @@ export class World {
       case 'fish': return this.fish(p);
       case 'dog': return this.dogDo(p, String(m.how), String(m.k ?? ''));
       case 'shave': return this.shave(p, int(m.i, SLOTS));
+      case 'decant': { const i = int(m.i, SLOTS), s = p.bag[i], n = topped(p.bag, i)[1]; if (n < 1) return; return this.start(p, 'pour', WATER.pour[0] + n * WATER.pour[1], () => { if (p.bag[i] !== s) return; const empty = decant(p.bag, i); if (!empty) return; this.give(p, [make('bottle', empty, this.hour)]); this.did(p, 'decant', s!.k); }); }
       case 'tear': return this.tear(p, int(m.i, SLOTS), m.all === true);
       case 'join': { const i = int(m.i, SLOTS), t = i >= 0 ? p.bag[i] : null; if (!t || !joins(p.bag, i)) return; return this.start(p, 'make', JOIN.secs, () => { const q = p.bag[i] === t ? joins(p.bag, i) : null; if (!q) return; t.d = q.d; p.bag[q.j] = null; this.did(p, 'fix', t.k); }, false); }
       case 'fix': return this.fix(p, int(m.i, SLOTS), m.slot);

@@ -17,6 +17,10 @@ export const room = (b: Bag, k: string) => b.reduce((s, i) => s + (i?.k === 'bot
 export function spill(i: Stack, n = i.v ?? 0) { i.v = (i.v ?? 0) - n; if (i.v <= 0) { delete i.v; delete i.w; } }
 /** Fills vessels first, then bottles. Returns how many bottles were filled; they leave the pack and come back full through `give`. */
 export function fill(b: Bag, k: string, n: number): number { for (const i of b) { const q = Math.min(n, free(i, k)); if (i && q > 0) { i.w = k; i.v = (i.v ?? 0) + q; n -= q; } } const q = Math.min(n, count(b, 'bottle')); take(b, 'bottle', q); return q; }
+/** The water a vessel would take from the bottles of a pack, and how many bottles of it: clean water, or more of what is already in it. */
+export function topped(b: Bag, i: number): [k: string, n: number] { const s = b[i] ?? null, k = s?.w ?? 'water'; return [k, Math.min(free(s, k), b.reduce((n, q) => n + (q?.k === k ? q.n : 0), 0))]; }
+/** Pours bottles of the pack into the vessel at `i`. Returns how many bottles that empties. */
+export function decant(b: Bag, i: number): number { const [k, n] = topped(b, i), s = b[i]!; let left = n; if (!n) return 0; for (let j = b.length - 1; j >= 0 && left > 0; j--) { const q = b[j]; if (q?.k !== k) continue; const c = Math.min(left, q.n); q.n -= c; left -= c; if (!q.n) b[j] = null; } s.w = k; s.v = (s.v ?? 0) + n; return n; }
 /** Pours water out, vessels first. Returns how many bottles that empties. */
 export function pour(b: Bag, k: string, n: number): number { for (const i of b) if (i?.v && i.w === k && n > 0) { const q = Math.min(n, i.v); spill(i, q); n -= q; } const q = n; for (let j = b.length - 1; j >= 0 && n > 0; j--) { const i = b[j]; if (i?.k === k) { const c = Math.min(n, i.n); i.n -= c; n -= c; if (!i.n) b[j] = null; } } return q - n; }
 /** Takes all that is needed. Returns the bottles emptied by it. */

@@ -1,5 +1,6 @@
 // Everything placed on the land: ruins, buildings, crates, fires, and the people and animals moving among them.
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Walker } from './prints.ts';
 import { base } from '../../sim/mix.ts';
 import type { Look } from '../../sim/look.ts';
 import { crack, type Solid } from '../../sim/walk.ts';
@@ -43,10 +44,6 @@ const FLASH = new THREE.ConeGeometry(0.13, 0.7, 7).rotateX(-Math.PI / 2).transla
 /** A soft round puff, dark at no edge. */
 const puff = () => { const n = 32, d = new Uint8Array(n * n * 4).fill(255); for (let i = 0; i < n * n; i++) { const r = Math.hypot((i % n) - 15.5, Math.floor(i / n) - 15.5) / 16; d[i * 4 + 3] = 255 * clamp(1 - r) ** 1.6; } const t = new THREE.DataTexture(d, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
 let soft: THREE.DataTexture | null = null;
-/** Two prints of a foot in the dust: toes ahead. */
-const print = () => { const b = new Build(2), dab = (r: number, x: number, z: number, l = 1) => b.add(new THREE.CircleGeometry(r, 9).rotateX(-Math.PI / 2), '#2e251c', { p: [x, 0, z], s: [1, 1, l], vary: 0 }); for (const s of [-1, 1]) { const z = s * 0.3; dab(0.1, s * 0.13, z, 1.15); for (const q of [-1, 0, 1]) dab(0.042, s * 0.13 + q * 0.075, z + 0.16 - Math.abs(q) * 0.03, 1.3); } return b.geo(); };
-/** Tracks last this many seconds, and one is left every so many metres. */
-const TRACK = { lasts: 110, step: 0.95, most: 260 };
 const blot = () => new Build(3).add(new THREE.CircleGeometry(1, 11).rotateX(-Math.PI / 2), '#5a1512', { s: [1, 1, 0.7], vary: 0 }).add(new THREE.CircleGeometry(0.4, 9).rotateX(-Math.PI / 2), '#5a1512', { p: [1.2, 0, 0.5], vary: 0 }).geo();
 
 /** Metres: how far off placed things are drawn, and how far the player walks before that is worked out anew. */
@@ -65,7 +62,7 @@ export class Things {
     const thick = smokeMat('#ddd08a', '#6f6a48', 0.42), reek = smokeMat('#6d6863', '#3b3d42', 0.34); for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(sg, i ? thick : reek); m.frustumCulled = m.visible = false; m.renderOrder = 5; scene.add(m); this.plumes.push({ m, of: i ? 'sulfur' : 'wood' }); }
     for (let i = 0; i < BLAZES; i++) { const g = new THREE.Group(); for (let j = 0; j < 3; j++) { const f = new THREE.Mesh(plane, fm); f.rotation.y = j * Math.PI / 3; f.renderOrder = 4; g.add(f); } g.visible = false; scene.add(g); this.blazes.push(g); }
     for (let i = 0; i < LIGHTS + 1; i++) { const l = new THREE.PointLight('#ffa35c', 0, 17, 1.35); scene.add(l); this.lamps.push(l); } scene.add(this.hero.root, this.dog.root, ...this.gulls.map((g) => g.root), this.dark); this.dark.frustumCulled = this.dark.visible = false; this.dogAt = { a: this.dog, x: 0, z: 0, ry: 0, tx: 0, tz: 0, try: 0, pose: 'sit', busy: '', speed: 0, seen: 0, hp: 1 };
-    const bm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), along = T.positionGeometry.z.div(60); bm.colorNode = T.color('#ffe2a8').mul(0.75); bm.opacityNode = along.oneMinus().max(0).pow(2.2).mul(T.normalView.z.abs().pow(2.4)).mul(this.beamI).mul(0.5); this.beam = new THREE.Mesh(new THREE.CylinderGeometry(6, 0.7, 60, 32, 1, true).rotateX(Math.PI / 2).translate(0, 0, 30), bm); this.beam.frustumCulled = false; const gm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), face = T.normalView.z.abs(); gm.colorNode = T.color('#ffd98c').mul(3); gm.opacityNode = face.pow(3).mul(this.beamI); this.glow = new THREE.Mesh(new THREE.SphereGeometry(1.7, 20, 14), gm); scene.add(this.beam, this.glow); /* stains and tracks lie ready, so the first one is not a hitch */ this.stains(0); this.trail(0);
+    const bm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), along = T.positionGeometry.z.div(60); bm.colorNode = T.color('#ffe2a8').mul(0.75); bm.opacityNode = along.oneMinus().max(0).pow(2.2).mul(T.normalView.z.abs().pow(2.4)).mul(this.beamI).mul(0.5); this.beam = new THREE.Mesh(new THREE.CylinderGeometry(6, 0.7, 60, 32, 1, true).rotateX(Math.PI / 2).translate(0, 0, 30), bm); this.beam.frustumCulled = false; const gm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), face = T.normalView.z.abs(); gm.colorNode = T.color('#ffd98c').mul(3); gm.opacityNode = face.pow(3).mul(this.beamI); this.glow = new THREE.Mesh(new THREE.SphereGeometry(1.7, 20, 14), gm); scene.add(this.beam, this.glow); /* stains lie ready, so the first one is not a hitch */ this.stains(0);
   }
   // ponytail: a look once built stays for the visit; drop the unused ones if people rebuild hundreds of times.
   private crowd(name: string, max = 40) { const m = modelOf(name); this.crowds.set(name, new Crowd(m.make(7).geo(), painted(m.mat), max, this.stage.scene)); }
@@ -151,12 +148,9 @@ export class Things {
   /** A stain on the ground that dries away. */
   bleed(x: number, z: number, now: number) { this.marks.push({ x, z, at: now, s: 0.12 + Math.random() * 0.16 }); if (this.marks.length > 80) this.marks.shift(); this.stains(now); }
   private stains(now: number) { this.stain ??= new Crowd(blot(), painted({ snow: 0, rough: 0.4, grain: 0 }), 80, this.stage.scene, false); this.marks = this.marks.filter((q) => now - q.at < 150); this.stain.set(this.marks.map((q) => ({ x: q.x, z: q.z, y: this.floor(q.x, q.z) + 0.03, ry: q.at * 7, s: q.s * clamp((150 - now + q.at) / 30) }))); }
-  private steps: { x: number; z: number; ry: number; at: number; s: number; k: number }[] = []; private track: Crowd | null = null; private last = new Map<number, { x: number; z: number }>(); /** How much longer tracks can be read, for a practised eye. */ reads = 1;
-  /** Beasts leave tracks behind them on dry ground. */
-  private trail(now: number) {
-    for (const [id, m] of this.mobs) { const q = this.last.get(id), d = q ? Math.hypot(m.x - q.x, m.z - q.z) : 9, size = MOBS[m.k!]!.size; if (d < TRACK.step) continue; this.last.set(id, { x: m.x, z: m.z }); if (d > 6 || this.land.at(m.x, m.z) < 0.15) continue; this.steps.push({ x: m.x, z: m.z, ry: m.ry, at: now, s: size, k: 1 }); }
-    for (const id of this.last.keys()) if (!this.mobs.has(id)) this.last.delete(id); const life = TRACK.lasts * this.reads; this.steps = this.steps.filter((q) => now - q.at < life).slice(-TRACK.most); this.track ??= new Crowd(print(), painted({ snow: 0, rough: 1, grain: 0 }), TRACK.most, this.stage.scene, false); this.track.set(this.steps.map((q) => ({ x: q.x, z: q.z, y: this.floor(q.x, q.z) + 0.025, ry: q.ry, s: q.s * clamp((life - now + q.at) / 12) })));
-  }
+  /** How much longer tracks can be read, for a practised eye. */ reads = 1;
+  /** Everyone whose feet leave prints. */
+  *walkers(hero: { x: number; z: number; ry: number }): Iterable<Walker> { const by = (id: string, m: { x: number; z: number; ry: number }, a: Person): Walker => ({ id, kind: 'person', x: m.x, z: m.z, ry: m.ry, foot: { n: a.steps, side: a.side, ahead: a.ahead } }); yield by('me', hero, this.hero); for (const [id, f] of this.friends) yield by(id, f, f.a); for (const [id, m] of this.mobs) yield { id: `m${id}`, kind: m.k!, x: m.x, z: m.z, ry: m.ry }; yield { id: 'dog', kind: 'dog', x: this.dogAt.x, z: this.dogAt.z, ry: this.dogAt.ry }; }
   private pots = new Map<string, THREE.Object3D>();
   /** What cooks on the fires: raw until it is done, against the stones of a campfire or along the shelf of a stove. */
   private cooking() {
@@ -171,11 +165,10 @@ export class Things {
     for (const q of [...this.puffs]) { q.t += dt; const k = q.t / q.life; if (k >= 1) { this.stage.scene.remove(q.m); q.mat.dispose(); this.puffs.splice(this.puffs.indexOf(q), 1); continue; } q.mat.opacity = q.o * (1 - k); if (q.v) { q.v.y -= 9.8 * dt; q.m.position.addScaledVector(q.v, dt); } if (q.rise) { q.m.position.y += dt * q.rise; q.m.scale.multiplyScalar(1 + dt * 1.6); } }
     for (const f of [...this.flying]) { const d = Math.min(f.left, FIGHT.arrow.speed * dt); f.left -= d; f.x += f.dx * d; f.z += f.dz * d; const k = 1 - f.left / f.far, g = this.floor(f.x, f.z), y = f.y + (f.far - f.left) * f.rise + Math.sin(k * Math.PI) * f.far * 0.02 - k * k * 1.1 + (f.stone ? Math.sin(k * Math.PI) * 0.9 : 0); f.m.position.set(f.x, Math.max(g + 0.1, y), f.z); f.m.rotation.x = k * 0.2 - Math.atan(f.rise); if (f.left <= 0.01) { this.stage.scene.remove(f.m); this.flying.splice(this.flying.indexOf(f), 1); } }
     for (const q of [...this.shafts]) { q.t += dt; const k = q.t / HIT.hum; if (k >= 1) this.shafts.splice(this.shafts.indexOf(q), 1); q.m.rotateX(Math.cos(q.t * 70) * 0.05 * Math.max(0, 1 - k)); }
-    if (t - this.trod > 0.5) { this.trod = t; this.trail(t); }
     if (this.marks.length && t - this.dried > 2) { this.dried = t; this.stains(t); } const q = this.falling; if (q) { q.t += dt; const k = q.t / 2.4, h = Math.max(0, 1 - k) * 190; q.m.position.set(q.x - h * 0.68, q.y + h, q.z); (q.m.material as THREE.MeshBasicMaterial).opacity = k > 1 ? 1 - (k - 1) * 2 : clamp(k * 3); if (k > 1.5) { this.stage.scene.remove(q.m); this.falling = null; } }
     if (this.seller) this.seller.a.update(t, dt, { speed: 0, pose: 'idle', busy: '', wade: 0, floor: this.under });
   }
-  private dried = 0; private trod = 0;
+  private dried = 0;
   private within(p: { x: number; z: number; ry: number }, x: number, z: number, w: number, d: number) { const c = Math.cos(p.ry), s = Math.sin(p.ry), dx = x - p.x, dz = z - p.z; return Math.abs(dx * c - dz * s) < w && Math.abs(dx * s + dz * c) < d; }
   /** The shelter somebody is about to change, shown as it would become; with its roof on while that is what is picked. */
   private trial: { id: number; of: string[]; roof: boolean } | null = null; try(t: { id: number; of: string[]; roof: boolean } | null) { if (JSON.stringify(t) !== JSON.stringify(this.trial)) { this.trial = t; this.dirty = true; } }
