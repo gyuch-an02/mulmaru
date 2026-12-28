@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { add, count, make } from '../../src/sim/bag.ts';
 import { FIGHT, FISHING, ITEMS, MOBS } from '../../src/sim/data.ts';
+import { DEEPS } from '../../src/sim/deep.ts';
 import { rng } from '../../src/sim/rng.ts';
 import { World, type MobAt, type Player } from '../../src/sim/sim.ts';
 
@@ -28,7 +29,7 @@ describe('fight', () => {
   });
   it('a_hurt_animal_bleeds_a_trail', () => { const m = front('deer', 20); m.bleed = w.clock + FIGHT.bleedSecs; run(9); expect(w.drain().filter((o) => o.ev.e === 'blood').length).toBeGreaterThan(2); expect(m.hp).toBeLessThan(MOBS.deer!.hp); });
   it('armour_softens_and_spikes_wound', () => { p.wear.body = make('scale_vest', 1, 0); w.rand = () => 0.99; const m = front('bear', 1.5); m.mad = p.id; run(2); const soft = 100 - p.body.hp; expect(soft).toBeGreaterThan(5); expect(soft).toBeLessThan(MOBS.bear!.hurt * 0.85); w.mobs.clear(); const q = front('boar', 8), hp = q.hp; q.mad = p.id; w.put({ k: 'spikes', x: p.x, z: p.z - 4, ry: 0, hp: 5 }); run(4); expect(q.hp).toBeLessThan(hp); });
-  it('a_lord_waits_at_its_lair_and_stays_gone_once_slain', () => { const l = w.land.places.find((q) => q.id === 'den')!; p.x = l.x + 40; p.z = l.z; run(4); const m = [...w.mobs.values()].find((q) => q.k === 'old_bear')!; expect(m).toBeTruthy(); wield('star_spear'); m.hp = 1; p.x = m.x; p.z = m.z + 1.5; w.act(p.id, { c: 'hit', ry: Math.PI, hold: 0 }); expect(w.mobs.has(m.id)).toBe(false); w.mobs.clear(); p.x = l.x + 40; p.z = l.z; run(6); expect([...w.mobs.values()].some((q) => q.k === 'old_bear')).toBe(false); });
+  it('a_lord_waits_at_its_lair_and_stays_gone_once_slain', () => { const l = DEEPS.find((q) => q.id === 'den')!, door = { x: l.x + l.rooms[0]![0], z: l.z + l.rooms[0]![1] }; Object.assign(p, door); run(4); const m = [...w.mobs.values()].find((q) => q.k === 'old_bear')!; expect(m).toBeTruthy(); wield('star_spear'); m.hp = 1; p.x = m.x; p.z = m.z + 1.5; w.act(p.id, { c: 'hit', ry: Math.PI, hold: 0 }); expect(w.mobs.has(m.id)).toBe(false); w.mobs.clear(); Object.assign(p, door); run(6); expect([...w.mobs.values()].some((q) => q.k === 'old_bear')).toBe(false); });
 });
 
 describe('fishing', () => {

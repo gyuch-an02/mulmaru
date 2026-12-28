@@ -533,6 +533,24 @@ export const PARTS_OF_BODY: Record<Part, PartInfo> = {
 /** How many days the journal keeps. */
 export const LOG = { days: 100 };
 export const HURTS = { full: 40, least: 0.12, clothed: 0.12, warmest: 16, heals: 0.018, asleep: 2, bound: 3, off: { blow: 0.4, sway: 0.7, pace: 0.2, tire: 0.6, breath: 0.5 } };
+/** The deep part of the caves (`deep.ts`). `at` is how far out on both axes each lies and `half` how much map it takes, `floor` its height and `warm` how much milder it is than a night outside. */
+export const DEEP: { at: number; half: number; floor: number; warm: number; crawl: number; lodes: number; reach: number; pool: number; pillar: { room: number; wide: number }; air: Record<string, number>; plans: Record<string, { rooms: [number, number, number][]; halls: [number, number, number][] }>; grows: Record<string, [string, number][]>; holds: [string, string][]; life: Record<string, [string, number]>; rest: number } = {
+  at: 930, half: 50, floor: 6, warm: 6, /** seconds to squeeze through the crack */ crawl: 1.4, /** lodes for each metre of a room's radius */ lodes: 0.75, reach: 1.9, /** water in a pool */ pool: 4, /** rooms from this radius on have pillars this thick */ pillar: { room: 8, wide: 0.95 },
+  air: { cove: 13, den: 9, windcave: 7, icecave: -5 },
+  plans: {
+    cove: { rooms: [[2, 38, 4.5], [-5, 22, 7], [14, 13, 5], [-25, 12, 5.5], [-6, -3, 9], [17, -11, 6.5], [-22, -20, 6], [2, -31, 8.5]], halls: [[0, 1, 1.8], [1, 2, 1.6], [1, 3, 1.7], [1, 4, 2.2], [2, 5, 1.6], [4, 5, 1.8], [4, 6, 1.7], [6, 7, 1.8]] },
+    den: { rooms: [[-30, 30, 4.5], [-14, 25, 6], [4, 31, 5], [-20, 5, 6.5], [6, 10, 8], [28, 18, 5.5], [22, -8, 6], [0, -24, 10]], halls: [[0, 1, 1.8], [1, 2, 1.7], [1, 3, 1.9], [2, 4, 1.8], [4, 5, 1.7], [4, 6, 2], [3, 7, 1.7], [6, 7, 2.1]] },
+    windcave: { rooms: [[34, 6, 4.5], [18, 4, 6], [9, 22, 5.5], [2, -8, 8], [-14, 14, 6.5], [18, -26, 6], [-20, -18, 6.5], [-34, 2, 7.5]], halls: [[0, 1, 1.8], [1, 2, 1.7], [1, 3, 2], [2, 4, 1.7], [3, 5, 1.7], [3, 6, 1.9], [4, 7, 1.8], [6, 7, 1.8]] },
+    icecave: { rooms: [[0, -38, 4.5], [4, -22, 6.5], [-16, -14, 6], [22, -12, 5.5], [2, 0, 9], [-24, 8, 5.5], [22, 14, 6.5], [-2, 28, 10]], halls: [[0, 1, 1.8], [1, 2, 1.7], [1, 3, 1.7], [1, 4, 2], [2, 5, 1.7], [3, 6, 1.7], [4, 7, 2.2], [5, 7, 1.8]] },
+  },
+  grows: {
+    cove: [['shell', 4], ['boulder', 2], ['coal', 2], ['ore', 1.5], ['moss', 2], ['stones', 2]], den: [['mushroom', 4], ['moss', 3], ['boulder', 2], ['coal', 2], ['ore', 1.5], ['sticks', 1.5]],
+    windcave: [['ore', 4], ['coal', 4], ['glass', 1.5], ['boulder', 2], ['stones', 1]], icecave: [['glass', 3], ['ore', 2.5], ['boulder', 2], ['stones', 2], ['coal', 1.5]],
+  },
+  /** What stands in the rooms, from the middle on to the deepest: the table it is filled from and its shape. */
+  holds: [['cave', 'bundle'], ['mine', 'crate'], ['hiker', 'hiker'], ['cave', 'crate'], ['treasure', 'crate']],
+  /** The beasts that keep to the rooms, and hours until others move in. */ life: { cove: ['crab', 6], windcave: ['wolf', 2], icecave: ['wolf', 1] }, rest: 72,
+};
 export const LAIR = { again: 192, near: 85, out: 16 };
 
 /** Fishing: seconds to a bite, seconds to answer it, and what may be on the hook [item, weight, min, max]. */

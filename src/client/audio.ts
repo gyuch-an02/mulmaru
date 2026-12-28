@@ -2,7 +2,7 @@
 import { audioContext } from '../hook.ts';
 import { clamp } from '../sim/rng.ts';
 
-export interface Air { shore: number; brook?: number; wind: number; rain: number; day: number; fire: number; region: string; under: boolean; fog: number }
+export interface Air { shore: number; brook?: number; wind: number; rain: number; day: number; fire: number; region: string; under: boolean; fog: number; /** under the rock, where only water drips */ deep?: boolean }
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
 
 export class Sound {
@@ -156,11 +156,12 @@ export class Sound {
     }
   }
   /** Follows where the player stands. Called every frame. */
+  /** Now and then a drop falls, under the rock. */ private drip(time: number) { if (time > this.next) { this.next = time + 1.5 + Math.random() * 5; this.play('drink', 0.55 + Math.random() * 0.35); } }
   air(a: Air, time: number) {
     const ac = this.ac; if (!ac) return; const now = ac.currentTime, set = (k: string, v: number, f?: number) => { this.bed[k]!.g.gain.setTargetAtTime(v, now, 0.6); if (f) this.bed[k]!.f.frequency.setTargetAtTime(f, now, 0.6); }, gust = 0.7 + 0.3 * Math.sin(time * 0.31) * Math.sin(time * 0.17 + 1), hush = a.under ? 0.4 : 1;
     set('sea', a.shore * (0.13 + 0.09 * Math.sin(time * 0.7) * Math.sin(time * 0.23)) * hush, 420 + 160 * Math.sin(time * 0.7)); set('wind', a.wind * 0.17 * gust * hush, 300 + a.wind * 420 * gust); set('rain', a.rain * (a.under ? 0.05 : 0.13), a.under ? 700 : 1900); set('brook', (a.brook ?? 0) ** 1.5 * 0.1 * hush, 850 + 160 * Math.sin(time * 1.9) * Math.sin(time * 0.83)); set('leaf', a.wind * (a.region === 'forest' || a.region === 'coast' ? 0.022 : 0.006) * gust * hush);
     if (a.fire > 0 && time > this.crackle) { this.crackle = time + 0.05 + Math.random() ** 2 * 0.5; this.hiss(now, 0.02 + Math.random() * 0.04, 'highpass', 1200 + Math.random() * 3000, 0.11 * a.fire * Math.random(), 1500); }
-    if (time > this.next) { this.next = time + 1.6 + Math.random() * 5; if (a.rain < 0.3) { if (a.day > 0.5) this.play(a.shore > 0.4 && Math.random() < 0.6 ? 'gull' : a.region === 'summit' || a.region === 'ice' || a.region === 'ridge' ? '' : 'bird', Math.random() * 0.6); else if (a.region === 'marsh') this.play('frog', Math.random() * 0.6); else if (a.region !== 'summit' && a.region !== 'ice') { this.next = time + 0.5 + Math.random(); this.play('cricket', Math.random() * 0.6); } } }
+    if (a.deep) this.drip(time); else if (time > this.next) { this.next = time + 1.6 + Math.random() * 5; if (a.rain < 0.3) { if (a.day > 0.5) this.play(a.shore > 0.4 && Math.random() < 0.6 ? 'gull' : a.region === 'summit' || a.region === 'ice' || a.region === 'ridge' ? '' : 'bird', Math.random() * 0.6); else if (a.region === 'marsh') this.play('frog', Math.random() * 0.6); else if (a.region !== 'summit' && a.region !== 'ice') { this.next = time + 0.5 + Math.random(); this.play('cricket', Math.random() * 0.6); } } }
     // A handful of notes now and then, more of them when the light is low.
     if (time > this.songNext) { if (this.song <= 0) { this.song = 9 + Math.floor(Math.random() * 9); this.songNext = time + 45 + Math.random() * 80; } else { this.song--; const night = a.day < 0.5, root = night ? 146.8 : 196, n = SCALE[clamp(Math.floor(Math.random() * SCALE.length), 0, night ? 6 : 9)]!; this.pluck(now + 0.02, root * 2 ** (n / 12), 0.05 + Math.random() * 0.03); if (Math.random() < 0.35) this.pluck(now + 0.03, root / 2 * 2 ** (SCALE[Math.floor(Math.random() * 4)]! / 12), 0.05); this.songNext = time + [0.45, 0.9, 0.9, 1.8, 2.7][Math.floor(Math.random() * 5)]!; } }
   }
