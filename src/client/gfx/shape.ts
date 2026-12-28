@@ -219,12 +219,20 @@ const mats = new Map<string, THREE.MeshStandardNodeMaterial>();
 /** The same material for the same options, so the graphics card prepares each only once. */
 export const painted = (o: PaintOpts = {}) => { const k = JSON.stringify(Object.entries(o).sort()); let m = mats.get(k); if (!m) mats.set(k, m = paint(o)); return m; };
 
+/** Leaves lie many deep, and painting each of them took half the time of a picture in the woods. So a crowd of leaves is drawn twice: `veil` finds the foremost ones without painting, then `skin` paints only those. */
+let leaves: { skin: THREE.Material; veil: THREE.Material } | null = null;
+export function foliage(o: PaintOpts) {
+  if (leaves) return leaves; const skin = paint(o), veil = new THREE.MeshBasicNodeMaterial({ side: skin.side, colorWrite: false, /* a hair behind, or the skin would fight with it */ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
+  veil.positionNode = skin.positionNode; veil.maskNode = skin.maskNode; skin.depthWrite = false; return (leaves = { skin, veil });
+}
+
 /** Every copy of one model, drawn together. */
 export class Crowd {
   mesh: THREE.Mesh; private a: THREE.InstancedBufferAttribute; private b: THREE.InstancedBufferAttribute; private geo: THREE.InstancedBufferGeometry;
-  constructor(geo: THREE.BufferGeometry, mat: THREE.Material, readonly max: number, scene: THREE.Object3D, cast = true) {
+  constructor(geo: THREE.BufferGeometry, mat: THREE.Material, readonly max: number, scene: THREE.Object3D, cast = true, veil?: THREE.Material) {
     this.geo = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'tone', 'uv']) this.geo.setAttribute(k, geo.attributes[k]!); this.a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.b = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4);
     this.a.setUsage(THREE.DynamicDrawUsage); this.b.setUsage(THREE.DynamicDrawUsage); this.geo.setAttribute('ia', this.a); this.geo.setAttribute('ib', this.b); this.geo.instanceCount = 0; this.mesh = new THREE.Mesh(this.geo, mat); this.mesh.frustumCulled = false; this.mesh.castShadow = cast; this.mesh.receiveShadow = true; this.mesh.visible = false; scene.add(this.mesh);
+    if (veil) { const v = new THREE.Mesh(this.geo, veil); v.frustumCulled = false; v.renderOrder = -1; this.mesh.add(v); }
   }
   set(list: Copy[]) { const n = Math.min(this.max, list.length), a = this.a.array as Float32Array, b = this.b.array as Float32Array; for (let i = 0; i < n; i++) { const c = list[i]!, k = i * 4; a[k] = c.x; a[k + 1] = c.y; a[k + 2] = c.z; a[k + 3] = c.s; b[k] = Math.cos(c.ry); b[k + 1] = Math.sin(c.ry); b[k + 2] = c.tint ?? 1; b[k + 3] = c.shake ?? 0; } this.a.needsUpdate = this.b.needsUpdate = true; this.geo.instanceCount = n; this.mesh.visible = n > 0; }
 }

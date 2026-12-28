@@ -55,7 +55,7 @@ export class Scene {
 
 /** The subject ending a Korean word takes. */
 const MOVE_MS = 100, DIGIT = /^Digit([1-9])$/, HELD = new Set(['axe', 'pick']);
-export interface Settings { steady?: boolean; vol: number; level: LevelId; /** the 3D picture shrinks by itself while the graphics card cannot keep up */ auto: boolean }
+export interface Settings { steady?: boolean; vol: number; level: LevelId; /** the 3D picture shrinks by itself while the graphics card cannot keep up, and the level goes down when that is not enough */ auto: boolean; /** the level was chosen by hand, so it stays */ picked?: boolean }
 /** Sitting down to a fire: seconds of standing still, and how close it must be. */
 /** Charging a blow or a bow: seconds to full, and how fast one walks meanwhile. */
 const DRAW = { blow: 0.65, bow: 0.95, gun: 1.5, tap: 0.18, slow: 0.45 };

@@ -4,7 +4,7 @@ import { PROPS } from '../../sim/data.ts';
 import { CHUNK, PAD, POOL, SIZE, type Bend, type Lake, type Land, type PropAt } from '../../sim/land.ts';
 import { clamp, hash, lerp, rng, step } from '../../sim/rng.ts';
 import { MODELS } from './models.ts';
-import { Crowd, G, paint, painted, setSnow, T, THREE, vec, type Copy, cells, fractal, noise } from './shape.ts';
+import { Crowd, foliage, G, paint, painted, setSnow, T, THREE, vec, type Copy, cells, fractal, noise } from './shape.ts';
 import { spline, type Stage } from './stage.ts';
 
 interface Look { sand: string; grass: string; soil: string; rock: string; water: string; murk: number; thick: number; snow: number; light: string; mist: number }
@@ -66,7 +66,7 @@ export class Ground {
     this.mat = this.groundMat(read); const grassMat = this.bladeMat(read, this.near, 0.5), reedMat = this.bladeMat(read, this.reedFar, 1);
     const make = (k: string, max: number, mat: THREE.Material = painted(MODELS[k]!.mat), cast = false) => [...Array(MODELS[k]!.n ?? 1)].map((_, i) => new Crowd(MODELS[k]!.make(i * 13 + 3).geo(), mat, max, stage.scene, cast));
     this.grass = make('grass', 7000, grassMat); this.reeds = make('reeds', 6500, reedMat, true); this.flowers = make('flower', 500); this.ferns = make('fern', 700); this.floes = make('floe', 160);
-    for (const k of [...Object.keys(PROPS), 'stump']) { const m = MODELS[k]!, mat = painted(m.mat), big = TREES.has(k); this.crowds.set(k, [...Array(m.n ?? 1)].flatMap((_, i) => { const a = new Crowd(m.make(i * 17 + 5).geo(), mat, big ? 700 : 260, stage.scene, m.cast ?? true); return m.far ? [a, new Crowd(m.far(i * 17 + 5).geo(), mat, 1800, stage.scene, true)] : [a]; })); }
+    for (const k of [...Object.keys(PROPS), 'stump']) { const m = MODELS[k]!, { skin: mat, veil } = m.mat?.leaf ? foliage(m.mat) : { skin: painted(m.mat), veil: undefined }, big = TREES.has(k); this.crowds.set(k, [...Array(m.n ?? 1)].flatMap((_, i) => { const a = new Crowd(m.make(i * 17 + 5).geo(), mat, big ? 700 : 260, stage.scene, m.cast ?? true, veil); return m.far ? [a, new Crowd(m.far(i * 17 + 5).geo(), mat, 1800, stage.scene, true, veil)] : [a]; })); }
     const water = this.waterMat(bed, read, false); this.sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900, 90, 90).rotateX(-Math.PI / 2), water); this.sea.frustumCulled = false; this.sea.receiveShadow = true; this.sea.renderOrder = 1; stage.scene.add(this.sea);
     const lakeMat = this.waterMat(bed, read, true), ice = new THREE.MeshStandardNodeMaterial({ roughness: 0.22 }), p = T.positionWorld, crack = T.smoothstep(0.07, 0.0, cells(T.vec3(p.x.mul(0.25), p.z.mul(0.25), 0)).sub(0.62).abs()); ice.colorNode = T.mix(T.color('#a9d3e6'), T.color('#f2f9fd'), noise(p.mul(0.3)).mul(0.5).add(0.5).mul(0.6).add(crack.mul(0.5)));
     for (const l of land.lakes) { const m = new THREE.Mesh(sheet(l), l.ice ? ice : lakeMat); m.position.set(l.x, l.y, l.z); m.receiveShadow = true; m.renderOrder = 1; stage.scene.add(m); this.lakes.push(m); }
