@@ -2,8 +2,9 @@ import { STUFF } from '../../src/client/gfx/shape.ts';
 // Things made of materials one picks: numbers, discovery, saving, and everything that reads a thing by its name.
 import { beforeEach, expect, it } from 'vitest';
 import { add, alike, count, make, nock, quiver, sort } from '../../src/sim/bag.ts';
-import { ITEMS, MOBS, RECIPES } from '../../src/sim/data.ts';
-import { base, BREWS, common, fitted, likes, MIXES, nameOf, treats } from '../../src/sim/mix.ts';
+import { ITEMS, MOBS, RECIPES, WORTH } from '../../src/sim/data.ts';
+import { price } from '../../src/sim/trade.ts';
+import { base, bondsOf, BREWS, common, fitted, learned, likes, MIXES, nameOf, treats } from '../../src/sim/mix.ts';
 import { burden, carry, scraps, spread } from '../../src/sim/skills.ts';
 import { fittingsOn, shapeOf } from '../../src/client/gfx/wares.ts';
 import { pace, World, type Player } from '../../src/sim/sim.ts';
@@ -73,3 +74,22 @@ it('test_a_frame_beats_the_best_pack_for_logs_only', () => {
 it('test_what_is_built_knows_its_material', () => { const kinds = (k: string) => { const u = shapeOf(k).attributes.uv!, s = new Set<number>(); for (let i = 0; i < u.count; i++) s.add(Math.round((-1 - u.getX(i)) * 10) / 10); return s; };
   expect(kinds('axe-iron-bone-leather'.replace('axe-iron', 'iron_axe-iron'))).toEqual(new Set([STUFF.iron, STUFF.bone, STUFF.leather])); expect(kinds('shovel-scrap-bone-leather')).toContain(STUFF.scrap); expect(kinds('axe')).toContain(STUFF.stone);
   const g = fittingsOn('pack-leather-bone-gut-cloth-sail')!.geo().attributes.uv!, on = new Set<number>(); for (let i = 0; i < g.count; i++) on.add(Math.round(-1 - g.getX(i))); for (const k of ['bone', 'gut', 'cloth', 'sail', 'iron']) expect(on, k).toContain(STUFF[k]); });
+it('test_every_bond_joins_two_seats_and_leaves_plain_things_alone', () => {
+  for (const [m, M] of Object.entries(MIXES)) { for (const q of Object.keys(M.bonds ?? {})) expect(Object.values(BREWS).some((b) => b.mix === m && bondsOf(m, b.parts).some((x) => x.b === M.bonds![q])), `${m} ${q}`).toBe(true); for (const p of [...Object.values(M.plain), ...Object.values(M.like ?? {}), ...(M.known ?? []).map((k) => BREWS[k]!.parts.join('-'))]) expect(bondsOf(m, p.split('-')), `${m} ${p}`).toEqual([]); }
+});
+it('test_two_materials_change_each_other', () => {
+  const t = (k: string) => ITEMS[k]!.tool!, q = (k: string) => ITEMS[k]!.wear!; expect(t('axe-obsidian-bone-rope').uses).toBe(Math.round(70 * 0.57 * 1.3 * 0.7)); expect(t('axe-obsidian-bone-rope').uses).toBeLessThan(t('axe-obsidian-stick-rope').uses); expect(t('pick-bone-bone-rope').uses).toBeGreaterThan(t('pick-bone-stick-rope').uses * 1.5); expect(t('spear-bone-stick-rope-shell').bleed).toBe(18);
+  expect(q('coat-fur-0-gut-resin'.replace('coat', 'fur_coat')).warm).toBeLessThan(q('fur_coat').warm); expect(q('hide_trousers-leather-leather-gut').guard).toBeCloseTo(q('hide_trousers').guard! + 0.08);
+});
+it('test_a_bond_learned_on_one_tool_is_known_on_the_others', () => { const known = learned(['axe-obsidian-bone-rope']); expect(known.has(bondsOf('spear', ['obsidian', 'bone', 'rope', '0'])[0]!.b.tell)).toBe(true); expect(known.has(bondsOf('axe', ['flint', 'stick', 'gut'])[0]!.b.tell)).toBe(false); });
+it('test_no_tie_is_best_at_everything', () => {
+  for (const [m, h] of [['axe', 'stone-stick'], ['spear', 'bone-stick'], ['club', 'stick-stone'], ['shovel', 'stone-stick'], ['pick', 'stone-stick']] as const) { const [r, g, l] = ['rope', 'gut', 'leather'].map((x) => ITEMS[nameOf(m, [...h.split('-'), x, ...(m === 'spear' ? ['0'] : [])])]!.tool!) as [NonNullable<(typeof ITEMS)[string]['tool']>, NonNullable<(typeof ITEMS)[string]['tool']>, NonNullable<(typeof ITEMS)[string]['tool']>]; expect(l.uses, m).toBeGreaterThan(g.uses); expect(g.uses).toBeGreaterThan(r.uses); expect(l.puff!).toBeGreaterThan(r.puff ?? 1); expect(l.cut!).toBeLessThan(r.cut ?? 1); expect(g.uses / g.damp!).toBeLessThan(r.uses); }
+});
+it('test_sinew_goes_slack_in_the_wet_and_leather_tires', () => {
+  const worn = (k: string, wet: number) => { const s = make(k, 1, 0); p.bag[0] = s; p.wet = wet; w.wearDown(p, s, 1); return 1 - s.d!; }, G = 'axe-stone-stick-gut'; expect(worn(G, 0.8)).toBeCloseTo(worn(G, 0) * 1.8); expect(worn('axe', 0.8)).toBeCloseTo(worn('axe', 0)); expect(ITEMS.star_spear!.tool!.damp).toBe(1.8); expect(ITEMS.bow!.tool!.damp).toBeUndefined();
+  const breath = (k: string) => { p.bag.fill(null); p.bag[0] = make(k, 1, 0); p.sel = 0; p.breath = 100; p.busy = null; w.act(p.id, { c: 'hit', ry: 0, hold: 0 }); return 100 - p.breath; }; expect(breath('club-stick-stone-leather')).toBeGreaterThan(breath('club')); expect(breath('club-stick-stone-gut')).toBeLessThan(breath('club'));
+});
+it('test_the_ferryman_knows_what_a_thing_is_made_of', () => {
+  expect(price('axe')).toBe(WORTH.axe); expect(price('axe-obsidian-stick-rope')).toBeCloseTo(WORTH.axe! + 10 - 0.8); expect(price('rod-stick-rope-bone-pearl')).toBeCloseTo(WORTH.rod! + 18);
+  for (const k of Object.keys(BREWS)) { expect(price(k), k).toBeGreaterThan(0); expect(price(k), k).toBeGreaterThanOrEqual((WORTH[base(k)] ?? 1) / 2); }
+});

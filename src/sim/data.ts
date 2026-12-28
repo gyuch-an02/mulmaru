@@ -24,7 +24,7 @@ export interface Item {
   holds?: number;
   /** Hours until it spoils. */
   keeps?: number;
-  tool?: { kind: ToolKind; power: number; hurt: number; uses: number; fix: string; /** of a mixture (`mix.ts`), beside the plain thing: pace of work, how far a shot strays, time to draw, how long a beast reels, wait for a bite, hours of burning, how often rare things bite */ cut?: number; sway?: number; draw?: number; stun?: number; wait?: number; burn?: number; lure?: number; /** metres of reach, seconds a wound bleeds, chance of one more, seconds more to strike, degrees */ reach?: number; bleed?: number; more?: number; hold?: number; glow?: number };
+  tool?: { kind: ToolKind; power: number; hurt: number; uses: number; fix: string; /** of a mixture (`mix.ts`), beside the plain thing: pace of work, how far a shot strays, time to draw, how long a beast reels, wait for a bite, hours of burning, how often rare things bite */ cut?: number; sway?: number; draw?: number; stun?: number; wait?: number; burn?: number; lure?: number; /** metres of reach, seconds a wound bleeds, chance of one more, seconds more to strike, degrees */ reach?: number; bleed?: number; more?: number; hold?: number; glow?: number; /** times the breath a blow takes, times the wear while its owner is soaked */ puff?: number; damp?: number };
   /** What is told of a mixture; the plain things are in `about.ts`. */
   about?: string;
   /** Hours it burns in a fire. */
@@ -307,13 +307,13 @@ export const RECIPES: Recipe[] = [
   { out: 'charm', in: { claw: 1, pearl: 1, rope: 1 }, secs: 8, group: 'wear' },
 ];
 
-/** Things that stand in the world. `r` blocks walking; `roof` is the sheltered radius. */
-export interface Build { name: string; /** the tab it stands under on the page of buildings */ tab: 'home' | 'work' | 'food' | 'guard'; in: Record<string, number>; secs: number; r: number; roof?: number; warm?: number; box?: number; wet?: boolean; hp?: number }
+/** Things that stand in the world, made of what is usual; `sites.ts` tells what else they can be made of. `r` blocks walking; `roof` is the sheltered radius. */
+export interface Build { name: string; /** the tab it stands under on the page of buildings */ tab: 'home' | 'work' | 'food' | 'guard'; in: Record<string, number>; secs: number; r: number; roof?: number; box?: number; wet?: boolean; hp?: number }
 /** Where people lie on each bed: right, up and forward of its middle, pillow to the left. As many can sleep there as there are places. */
 export const BEDS: Record<string, [number, number, number][]> = { bedroll: [[0, 0.16, 0]], cot: [[0, 0.46, 0]], leanto: [[0, 0.2, 0.42], [0, 0.2, -0.44]], hut: [[-1.02, 0.16, -1.2], [1.02, 0.16, -1.2]] };
 export const BUILDS: Record<string, Build> = {
   fire: { name: '모닥불', tab: 'home', in: { stone: 5, stick: 4 }, secs: 4, r: 0.6 },
-  leanto: { name: '기댄 움막', tab: 'home', in: { stick: 12, fibre: 14, rope: 2 }, secs: 8, r: 0, roof: 2.3, warm: 5 },
+  leanto: { name: '기댄 움막', tab: 'home', in: { stick: 12, fibre: 14, rope: 2 }, secs: 8, r: 0, roof: 2.3 },
   bedroll: { name: '잠자리', tab: 'home', in: { fibre: 16, cloth: 2 }, secs: 5, r: 0 },
   box: { name: '보관함', tab: 'work', in: { plank: 5, rope: 1 }, secs: 6, r: 0.55, box: 20 },
   catcher: { name: '빗물받이', tab: 'food', in: { stick: 4, sail: 1, rope: 1 }, secs: 6, r: 0.8 },
@@ -323,11 +323,11 @@ export const BUILDS: Record<string, Build> = {
   still: { name: '태양 증류기', tab: 'food', in: { stone: 6, sail: 1, bottle: 1 }, secs: 7, r: 0.6 },
   plot: { name: '밭', tab: 'food', in: { stick: 4, compost: 1 }, secs: 8, r: 0 },
   scarecrow: { name: '허수아비', tab: 'food', in: { stick: 4, fibre: 8, cloth: 1 }, secs: 5, r: 0.2 },
-  spikes: { name: '나무 가시', tab: 'guard', in: { stick: 8, rope: 1 }, secs: 6, r: 0.7 },
+  spikes: { name: '가시 울타리', tab: 'guard', in: { stick: 8, rope: 1 }, secs: 6, r: 0.7 },
   signal: { name: '봉화', tab: 'guard', in: { log: 4, stone: 6, resin: 2 }, secs: 9, r: 0.8 },
   bench: { name: '작업대', tab: 'work', in: { log: 2, plank: 4, stone: 2 }, secs: 9, r: 0.9 },
   kiln: { name: '가마', tab: 'work', in: { clay: 8, stone: 14 }, secs: 12, r: 0.9 },
-  hut: { name: '통나무집', tab: 'home', in: { log: 14, plank: 10, nails: 12, rope: 4 }, secs: 20, r: 0, roof: 2.5, warm: 10 },
+  hut: { name: '집', tab: 'home', in: { log: 14, plank: 10, fibre: 20, nails: 12, rope: 4 }, secs: 20, r: 0, roof: 2.5 },
 };
 /** Cooking left on a fire: places on it, portions in one, seconds to put on and take off, and how much longer each further portion takes. */
 export const COOK = { spots: 3, most: 10, lay: 1.2, lift: 0.8, more: 0.3, reach: 3.6 };
@@ -588,6 +588,8 @@ export const HUNT = { down: 1.45, up: 0.7, /** kilograms of raw meat and hides t
   stone: { range: 15, hurt: 9, stagger: 1.6 }, /** seconds to take each part, times the size of the beast */ part: { meat: 4, hide: 3.5, rest: 2 }, whole: 0.6 };
 /** Reading: seconds, the practice a book gives, and the level from which it has nothing new to say. */
 export const BOOK = { secs: 7, xp: 40, upTo: 3 };
+/** How wet (0 to 1) somebody is before the sinew of a tool goes slack. */
+export const SLACK = 0.4;
 /** Which things in the pack a tab shows. */
 export const RAW = ['meat', 'fish', 'snapper', 'hide', 'fur', 'gut', 'crab'];
 export const LUCK = { most: 0.25, fine: 0.08, perCraft: 0.04, superb: 0.25, quality: [1, 1.15, 1.3], lasts: [1, 1.4, 1.9] };

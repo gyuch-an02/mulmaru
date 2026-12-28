@@ -7,7 +7,9 @@ import { clamp } from './rng.ts';
 
 /** How close to its wall a thing may stand and still be reached. */
 const LEAN = 0.4;
-const WALL = 0.16, STEEP = 1.15, EDGE = SIZE / 2 - 40, HUT = { w: 2.2, d: 1.8 };
+const WALL = 0.16, STEEP = 1.15, EDGE = SIZE / 2 - 40;
+/** Half the size of a house people build. */
+export const HUT = { w: 2.2, d: 1.8 };
 /** Half the width of a person. */
 export const BODY = 0.28;
 /** The longest single step in metres: less than any wall is thick, so a fast move on a slow computer cannot jump one. */
@@ -19,7 +21,8 @@ export type Solid = [ax: number, az: number, bx: number, bz: number, r: number];
 
 /** A point given in a thing's own metres: x to its right, z out of its front. */
 export const outOf = (o: Placed, x: number, z: number): Spot => { const c = Math.cos(o.ry), s = Math.sin(o.ry); return { x: o.x + x * c + z * s, z: o.z - x * s + z * c }; };
-const into = (o: Placed, p: Spot): Spot => { const c = Math.cos(o.ry), s = Math.sin(o.ry), x = p.x - o.x, z = p.z - o.z; return { x: x * c - z * s, z: x * s + z * c }; };
+/** The other way round: where a point is in a thing's own metres. */
+export const into = (o: Placed, p: Spot): Spot => { const c = Math.cos(o.ry), s = Math.sin(o.ry), x = p.x - o.x, z = p.z - o.z; return { x: x * c - z * s, z: x * s + z * c }; };
 /** Four walls with a doorway on the front. */
 const room = (w: number, d: number, door: number, r: number): Solid[] => [[-w, d, -w, -d, r], [-w, -d, w, -d, r], [w, -d, w, d, r], [-w, d, -door - r, d, r], [door + r, d, w, d, r]];
 const HOUSE = room(CABIN.w, CABIN.d, CABIN.door, WALL), LODGE = room(HUT.w, HUT.d, CABIN.door, WALL), HULL: Solid[] = [[-8, 0, -5, 0, 1.7], [-5, 0, 4.5, 0, 2.3], [4.5, 0, 8, 0, 1.4]];
