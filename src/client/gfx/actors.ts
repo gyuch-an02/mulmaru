@@ -88,6 +88,8 @@ export class Person implements Actor {
     this.bendTo('R', spot(off), 1); this.bendTo('L', spot([off[0] + left[0], off[1] + left[1], off[2] + left[2]]), 1); const hand = b.handR!; hand.updateWorldMatrix(true, false); const m = new THREE.Matrix4().compose(spot(off), turn, vec(1, 1, 1)).premultiply(hand.matrixWorld.clone().invert()); m.decompose(this.inHand.position, this.inHand.quaternion, this.inHand.scale);
   }
   private bare = false;
+  /** What is in the hand. */
+  get held() { return this.item; }
   hold(k: string) { if (k === this.item) return; this.item = k; this.plain = base(k); if (this.inHand) this.inHand.removeFromParent(); this.inHand = ITEMS[k]?.eat ? dish(k) : inHand(k); if (this.inHand) { this.inHand.traverse((o) => { o.renderOrder = 2; }); this.inHand.position.set(...GRIP); this.r.bones.handR!.add(this.inHand); } this.string = []; this.nock = null; if (ITEMS[k]?.tool?.kind === 'bow' && this.inHand) { this.string = [0, 1].map(() => new THREE.Mesh(CORD, CORDED)); const n = (this.nock = new THREE.Mesh(NOCK, NOCKED)); n.position.x = -0.022; this.inHand.add(...this.string, n); this.bend(0); } }
   /** Where the flame of a torch or lantern is, or null. */
   lamp(out: THREE.Vector3): boolean { if (!this.inHand?.visible || (this.plain !== 'torch' && this.plain !== 'lantern')) return false; this.inHand.updateWorldMatrix(true, false); out.set(0, this.plain === 'torch' ? 0 : -0.22, this.plain === 'torch' ? REACH.flame : 0).applyMatrix4(this.inHand.matrixWorld); return true; }

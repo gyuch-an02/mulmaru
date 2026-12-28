@@ -14,17 +14,17 @@ const CUT = (part: string) => /^(hair|beard|brows|lashes)/.test(part);
 const COATS: Record<string, string> = { raincoat: '#b9a980', coat: '#5a626c', fur_coat: '#84705e', scale_vest: '#66704f', white_cloak: '#d8d4ca' };
 const FURRED = new Set(['fur_coat', 'white_cloak']);
 /** What a material makes of the colour of a coat, and of hats, trousers, vests and boots. */
-const DYED: Record<string, string> = { cloth: '#5a626c', leather: '#7d5638', sail: '#b9a980', fur: '#84705e', white_pelt: '#d8d4ca', scale: '#66704f' }, HUES: Record<string, string> = { cloth: '#a5a294', leather: '#b98a5e', sail: '#d8cba6', fur: '#927a64', fibre: '#ffffff' };
+const DYED: Record<string, string> = { cloth: '#5a626c', leather: '#7d5638', sail: '#b9a980', fur: '#84705e', white_pelt: '#d8d4ca', scale: '#66704f' }, HUES: Record<string, string> = { cloth: '#a5a294', leather: '#b98a5e', sail: '#d8cba6', fur: '#927a64', fibre: '#ffffff', scale: '#878a72', white_pelt: '#e2ddd2' };
 const madeOf = (k: string) => (k.includes('-') ? BREWS[k]?.parts : undefined), wax = (col: string, parts: string[]) => (parts.at(-1) === 'resin' || parts.at(-1) === 'fat' ? `#${new THREE.Color(col).multiplyScalar(0.72).getHexString()}` : col);
 /** The colour of a coat, and whether fur shows at its neck. */
 const coatOf = (k: string) => { const q = madeOf(k); return q ? wax(DYED[q[0]!]!, q) : COATS[k]!; }, furred = (k: string) => { const q = madeOf(k); return q ? q[0] === 'fur' || q[0] === 'white_pelt' || q[1] === 'fur' : FURRED.has(k); };
 /** The colour of any other garment of picked materials. */
-const stuffOf = (k: string) => { const q = madeOf(k); return q && wax(HUES[q[0]!]!, q); };
+const stuffOf = (k: string) => { const q = madeOf(k); return q && wax(HUES[skin(q)]!, q); }, /** what shows on the outside: white fur is turned out over a hat or a boot */ skin = (q: string[]) => (q[1] === 'white_pelt' ? q[1] : q[0]!);
 /** The colour of what is worn on the legs or under a coat, or none for the clothes one came in. */
 const wornCol = (k?: string) => (k ? stuffOf(k) ?? PLAINS[k] : undefined), PLAINS: Record<string, string> = { hide_trousers: '#b98a5e', hide_vest: '#b98a5e', sweater: '#8d8a7c' };
 const legsOf = (o: Outfit, l: Look) => wornCol(o.legs) ?? (l.legs ? TROUSERS[l.legs]![1] : FABRIC[l.pants]!);
 /** What a glove is of, by its material: colour, thickness in metres, cuff. And what is sewn on its palm or on a knee. */
-const GLOVE: Record<string, [string, number, string]> = { cloth: ['#b7a68a', 0.003, '#9c8c70'], leather: ['#8f6440', 0.0045, '#6b4d33'], fur: ['#8b6a48', 0.009, '#d8c7a8'], gloves: ['#8a7a58', 0.004, '#5b5f52'] }, PATCH: Record<string, string> = { leather: '#5a3822', resin: '#8a4f1c', cloth: '#d2c6a8', bone: '#e6dcc4' };
+const GLOVE: Record<string, [string, number, string]> = { cloth: ['#b7a68a', 0.003, '#9c8c70'], leather: ['#8f6440', 0.0045, '#6b4d33'], fur: ['#8b6a48', 0.009, '#d8c7a8'], scale: ['#5f6350', 0.0055, '#6b4d33'], gloves: ['#8a7a58', 0.004, '#5b5f52'] }, PATCH: Record<string, string> = { leather: '#5a3822', resin: '#8a4f1c', cloth: '#d2c6a8', bone: '#e6dcc4' };
 /** The colour of each kind of strap of a frame. */
 export const STRAP: Record<string, string> = dyed({ rope: '#8a7a5a', gut: '#cbb298', leather: '#6b4226' });
 /** Colours of the body of a pack and its upper part. */
@@ -91,7 +91,7 @@ const BEARD: Record<string, number> = { stubble: 0.45, short: 1, full: 1, lip: 0
 /** How strongly brows and lashes are laid on: their pictures are thin. */
 const HAIRS_ON = 1.9;
 /** The number of what a piece of clothing is made of; 0 leaves the sculpted cloth as it is. */
-const kindOf = (part: string, o: Outfit): number => { const of = (k: string | undefined, i = 0) => STUFF[(k && BREWS[k]?.parts[i]) || ''] ?? 0; if (part === 'pack') return of(o.back) || (o.back === 'knapsack' || o.back?.startsWith('knapsack-') ? 2 : 0); if (part.startsWith('straps')) return !o.back ? 0 : base(o.back) === 'frame' ? of(o.back, 1) : sewn(o) ? of(o.back, 2) : 0; if (part === 'collar') return 4; if (part === 'fur_hat') return 4; if (part.endsWith('_hat')) return part === 'palm_hat' && BREWS[o.head]?.parts[0] === 'fibre' ? 0 : of(o.head); return of(part === 'coat' ? o.body : part === 'top' || part === 'inner' ? o.under : part === 'legs' ? o.legs : part === 'boots' ? o.feet : undefined); };
+const kindOf = (part: string, o: Outfit): number => { const of = (k: string | undefined, i = 0) => { const q = k ? BREWS[k]?.parts : undefined; return STUFF[(q && (i ? q[i]! : skin(q))) || ''] ?? 0; }; if (part === 'pack') return of(o.back) || (o.back === 'knapsack' || o.back?.startsWith('knapsack-') ? 2 : 0); if (part.startsWith('straps')) return !o.back ? 0 : base(o.back) === 'frame' ? of(o.back, 1) : sewn(o) ? of(o.back, 2) : 0; if (part === 'collar') return 4; if (part === 'fur_hat') return 4; if (part.endsWith('_hat')) return part === 'palm_hat' && BREWS[o.head]?.parts[0] === 'fibre' ? 0 : of(o.head); return of(part === 'coat' ? o.body : part === 'top' || part === 'inner' ? o.under : part === 'legs' ? o.legs : part === 'boots' ? o.feet : undefined); };
 /** How bright a colour looks. */
 const lum = (c: { r: number; g: number; b: number }) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
 /** What is dyed with the pack. */
@@ -132,6 +132,7 @@ function cloth(name: string, o: Outfit): THREE.Material {
       c = T.mix(c, T.uniform(new THREE.Color(knee)).mul(lit.mul(0.7).add(0.35)).mul(slat).mul(seam.mul(0.55).oneMinus()), on);
     }
   }
+  if (part === 'boots' && furTop(o.feet) || part.endsWith('_hat') && furTop(o.head)) c = tone.mul(T.luminance(t.rgb).mul(2.6).add(0.3).min(1)); /* white fur, whatever the picture under it */
   if (part === 'boots' && !o.feet) {
     const denim = T.uniform(new THREE.Color(legsOf(o, l))).mul(T.luminance(t.rgb).add(0.26));
     const sole = T.vec3(0.69, 0.66, 0.58);
@@ -157,6 +158,8 @@ function cloth(name: string, o: Outfit): THREE.Material {
   m.colorNode = c; m.emissiveNode = c.mul(T.mix(T.float(0.14), T.float(0.03), G.night)); if (normal && !kind) { m.normalMap = normal; m.normalScale.setScalar(1.3); } if (/^(brows|lashes)/.test(part)) { /* fine hairs are laid over the skin, not cut out */ m.transparent = true; m.depthWrite = false; m.opacityNode = t.a.mul(HAIRS_ON).min(1); } else if (cut) { const kept = t.a.greaterThan(part.startsWith('hair') ? 0.52 : 0.32); /* the shoulder cut: long hair ending in uneven strands */ m.maskNode = l.hair === 'lob' ? kept.and(T.positionGeometry.y.greaterThan(T.luminance(t.rgb).mul(0.03).add(LOB))) : kept; } mats.set(key, m); return m;
 }
 
+/** Whether the white wolf's fur is what shows. */
+const furTop = (k?: string) => !!k && madeOf(k)?.[1] === 'white_pelt';
 const kneeOf = (o: Outfit) => (o.legs && madeOf(o.legs)?.[1]) || '0';
 /** Gloves grown out of the skin of the hands: thicker for fur, with a cuff and what is sewn on the palm. */
 function gloves(k: string, skin: THREE.BufferGeometry, wrist: number): [geo: () => THREE.BufferGeometry, mat: THREE.Material] {
@@ -231,7 +234,8 @@ export function shed(r: Rig) { r.root.traverse((o) => { const g = (o as THREE.Me
 export function clothing(k: string): THREE.BufferGeometry {
   const own = stuffOf(k), full = k; k = base(k); const hide = own ?? (k === 'hide_trousers' ? '#c79a6c' : k === 'hide_vest' ? '#b98a5e' : k === 'sweater' ? '#8d8a7c' : k === 'fur_boots' ? '#d8a878' : '#ffffff'), on = (p: string) => (k.endsWith('_hat') ? p === k : /boots/.test(k) ? p === 'boots' : /trousers/.test(k) ? p === 'legs' : k in COATS ? p === 'coat' || (p === 'collar' && furred(full)) : p === 'top');
   const g = tinted([...parts].filter(([n]) => on(n.replace(/_\d+$/, ''))).map(([n, p]) => [p.geo, p.map, n === 'coat' ? coatOf(full) : n === 'collar' ? '#ffffff' : n === 'top' && hide === '#ffffff' ? SHIRTS[0]![1] : hide]));
-  const of = k === 'fur_hat' ? 4 : k === 'palm_hat' && (!full.includes('-') || full.startsWith('palm_hat-fibre')) ? 0 : STUFF[BREWS[full]?.parts[0] ?? ''] ?? 0; g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from({ length: g.attributes.position!.count * 2 }, (_, i) => -1 - (i & 1 ? 1 : of)), 2)); return g;
+  if (furTop(full)) { const t = g.attributes.tone!, w = new THREE.Color(HUES.white_pelt); for (let i = 0; i < t.count; i++) { const l = Math.min(1, lum({ r: t.getX(i), g: t.getY(i), b: t.getZ(i) }) * 2.6 + 0.3); t.setXYZ(i, w.r * l, w.g * l, w.b * l); } }
+  const of = k === 'fur_hat' ? 4 : k === 'palm_hat' && (!full.includes('-') || full.startsWith('palm_hat-fibre')) ? 0 : STUFF[BREWS[full] ? skin(BREWS[full]!.parts) : ''] ?? 0; g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from({ length: g.attributes.position!.count * 2 }, (_, i) => -1 - (i & 1 ? 1 : of)), 2)); return g;
 }
 /** The sculpted pack by itself, as the pictures show it, dyed in what its body is made of. */
 export function packBody(of: string): THREE.BufferGeometry {

@@ -1,6 +1,7 @@
 // Every still thing on the island, built from code. +y up, front towards +z, 1 unit is 1 metre.
 import { CABIN, CAVE } from '../../sim/land.ts';
 import { clamp, lerp, rng, step } from '../../sim/rng.ts';
+import { struck, vent, whale } from './finds.ts';
 import { Build, cards, clump, rockGeo, rockShade, softBox, THREE, vec, type Card, type PaintOpts, type V3 } from './shape.ts';
 
 export interface Model { make: (seed: number) => Build; n?: number; far?: (seed: number) => Build; mat?: PaintOpts; cast?: boolean; /** another mesh drawn at the same place with its own material */ also?: string }
@@ -211,6 +212,6 @@ export const MODELS: Record<string, Model> = {
   ship_f: { make: (s) => ship(s, 1), mat: { both: true, snow: 0 } }, ship_a: { make: (s) => ship(s, -1), mat: { both: true, snow: 0 } }, sheet: { make: sheet, mat: { both: true, snow: 0 } }, lens: { make: lens, mat: { rough: 0.3, snow: 0 } }, oil: { make: oil, mat: { rough: 0.5, snow: 0.3 } },
   wreck: { make: (s) => wreck(s), mat: { both: true, cut: true, snow: 0.6 } }, icewreck: { make: (s) => wreck(s, false), mat: { both: true, cut: true } }, tower: { make: tower, mat: { cut: true } }, mine: { make: mine, mat: { cut: true } }, camp: { make: tent, mat: { both: true, cut: true, snow: 0.5 } }, bones: { make: bones, mat: { cut: true } },
   cave: { make: cave, mat: { grain: 2, rough: 0.94, snow: 0, moss: 0.25, cut: true } }, cave_roof: { make: caveRoof, mat: { ...stone, moss: 0.5, cut: true, both: true } }, pool: { make: pool, mat: { rough: 0.18, snow: 0, grain: 0 } }, mound: { make: mound, mat: { snow: 0.6 } }, arrow: { make: arrowIn('#54565a'), mat: { both: true, snow: 0 } }, iron_arrow: { make: arrowIn('#aab2ba'), mat: { both: true, snow: 0 } },
-  still: { make: stillAt, mat: { both: true, snow: 0.3, rough: 0.5 } }, plot: { make: plot, mat: { snow: 0.4 } }, signal: { make: signal, mat: { snow: 0.4 } }, boat: { make: (s) => boat(s), mat: { both: true, snow: 0.5 } }, ferry: { make: (s) => boat(s, true), mat: { both: true, snow: 0.3 } }, meteor: { make: meteor, mat: { grain: 2, rough: 0.6, snow: 0 } },
+  still: { make: stillAt, mat: { both: true, snow: 0.3, rough: 0.5 } }, plot: { make: plot, mat: { snow: 0.4 } }, signal: { make: signal, mat: { snow: 0.4 } }, boat: { make: (s) => boat(s), mat: { both: true, snow: 0.5 } }, ferry: { make: (s) => boat(s, true), mat: { both: true, snow: 0.3 } }, struck: { make: struck, mat: { snow: 0.3, cut: true, both: true } }, vent: { make: (s) => vent(s), mat: { snow: 0, grain: 2, rough: 0.9 } }, vent_bare: { make: (s) => vent(s, false), mat: { snow: 0, grain: 2, rough: 0.9 } }, whale: { make: whale, mat: { snow: 0.3, rough: 0.42, grain: 0, both: true } }, meteor: { make: meteor, mat: { grain: 2, rough: 0.6, snow: 0 } },
   ...Object.fromEntries(['potato', 'barley', 'pumpkin'].flatMap((k) => [0, 1, 2, 3].map((i) => [`${k}_${i}`, { make: crop(k, i / 3), mat: { both: true, leaf: true, snow: 0.3 } }]))),
 };

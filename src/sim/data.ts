@@ -24,7 +24,7 @@ export interface Item {
   holds?: number;
   /** Hours until it spoils. */
   keeps?: number;
-  tool?: { kind: ToolKind; power: number; hurt: number; uses: number; fix: string; /** of a mixture (`mix.ts`), beside the plain thing: pace of work, how far a shot strays, time to draw, how long a beast reels, wait for a bite, hours of burning, how often rare things bite */ cut?: number; sway?: number; draw?: number; stun?: number; wait?: number; burn?: number; lure?: number; /** metres of reach, seconds a wound bleeds, chance of one more, seconds more to strike, degrees */ reach?: number; bleed?: number; more?: number; hold?: number; glow?: number; /** times the breath a blow takes, times the wear while its owner is soaked */ puff?: number; damp?: number };
+  tool?: { kind: ToolKind; power: number; hurt: number; uses: number; fix: string; /** of a mixture (`mix.ts`), beside the plain thing: pace of work, how far a shot strays, time to draw, how long a beast reels, wait for a bite, hours of burning, how often rare things bite */ cut?: number; sway?: number; draw?: number; stun?: number; wait?: number; burn?: number; lure?: number; /** metres of reach, seconds a wound bleeds, chance of one more, seconds more to strike, degrees */ reach?: number; bleed?: number; more?: number; hold?: number; glow?: number; /** metres farther off that every beast but a lord keeps from its smoke */ fume?: number; /** times the breath a blow takes, times the wear while its owner is soaked */ puff?: number; damp?: number };
   /** What is told of a mixture; the plain things are in `about.ts`. */
   about?: string;
   /** Hours it burns in a fire. */
@@ -42,6 +42,8 @@ export interface Item {
   lasts?: number;
   /** How far this arrow strays beside a plain one, and the seconds its wound bleeds. */
   stray?: number; bleed?: number;
+  /** Seconds a beast it hits goes on burning. */
+  flame?: number;
   cures?: ('bleed' | 'sprain' | 'infect' | 'poison')[];
   builds?: string;
 }
@@ -69,6 +71,9 @@ export const ITEMS: Record<string, Item> = {
   clover: { name: '네잎클로버', kg: 0.01, stack: 1, luck: 0.05, rare: true },
   letter: { name: '병 속 편지', kg: 0.1, stack: 10, rare: true },
   star: { name: '별쇠', kg: 1, stack: 10, rare: true },
+  boltwood: { name: '벼락나무', kg: 0.6, stack: 10, rare: true },
+  sulfur: { name: '유황', kg: 0.1, stack: 20, fuel: 0.5, rare: true },
+  baleen: { name: '고래수염', kg: 0.2, stack: 10, rare: true },
   white_pelt: { name: '흰 늑대 가죽', kg: 1.8, stack: 1, rare: true },
   claw: { name: '늙은 곰의 발톱', kg: 0.2, stack: 1, rare: true },
   scale: { name: '늙은 악어 비늘', kg: 1.5, stack: 1, rare: true },
@@ -243,6 +248,7 @@ export const RECIPES: Recipe[] = [
   { out: 'pick', mix: 'pick', in: { stone: 3, stick: 2, rope: 1 }, secs: 6, group: 'tool' },
   { out: 'spear', mix: 'spear', in: { stick: 2, flint: 1, rope: 1 }, secs: 5, group: 'tool' },
   { out: 'drill', in: { stick: 2, fibre: 3 }, secs: 4, group: 'tool' },
+  { out: 'matches', in: { sulfur: 2, stick: 1 }, secs: 5, group: 'tool' },
   { out: 'striker', in: { flint: 1, scrap: 1 }, secs: 5, group: 'tool' },
   { out: 'club', mix: 'club', in: { stick: 3, stone: 1, rope: 1 }, secs: 5, group: 'tool' },
   { out: 'shovel', mix: 'shovel', in: { stick: 2, stone: 1, rope: 1 }, secs: 5, group: 'tool' },
@@ -505,6 +511,8 @@ export const FIGHT = {
   /** A fierce beast that notices someone growls for `warn` seconds before it comes, and lets go of whoever walks `yields` metres back meanwhile without running, for `calm` seconds. `brace` is the crouch before each charge.
    *  `dares`: the share of its sight at which it picks a fight; smaller on the `first` day, growing by `grows` a day; the `wind` can hide no more of a person from their eyes than this. A shot or arrow aimed by eye starts at `eye` metres; `tall` is how high a body stands for its size. */
   warn: 1.3, yields: 2, calm: 9, brace: 0.55, dares: { hunter: 0.7, night: 0.45, temper: 0.85, ambush: 0.9, first: 0.6, grows: 0.2, wind: 0.85 }, eye: 1.55, tall: 1.35,
+  /** A burning arrow: life a beast loses a second, the rain that puts it out, how deep water does, and how near and low it must pass a laid fire to light it. */
+  fire: { perSec: 2.6, drowns: 0.75, wades: 0.35, r: 0.9, catches: 1.1 },
   arrow: { speed: 34, range: 42, hold: 24 }, spikes: { hurt: 14, r: 1.4, uses: 14 },
   /** The old hunting rifle: one round at a time. `sway` is how far it strays at worst, in radians, and `held` the share of that a full aim takes off;
    *  `loud` is how far it is heard, `scares` how near a hunter must be to run from it, `jam` the chance a worn-out one jams; the rest are seconds. */
@@ -594,8 +602,18 @@ export const SLACK = 0.4;
 export const RAW = ['meat', 'fish', 'snapper', 'hide', 'fur', 'gut', 'crab'];
 export const LUCK = { most: 0.25, fine: 0.08, perCraft: 0.04, superb: 0.25, quality: [1, 1.15, 1.3], lasts: [1, 1.4, 1.9] };
 
+/** What lies in the world only for a while, or comes back by itself (`finds.ts`): where, what works it and how long that takes, how many times it gives, and the hours until it is gone (`stays`) or gives `again`. */
+export interface Find { name: string; region: string; tool: ToolKind; act: string; busy: string; skill: Skill; secs: number; times: number; gives: Yield[]; stays?: number; again?: number; many?: number; /** metres from its middle to where one stands and works */ r: number; icon: string }
+export const FINDS: Record<string, Find> = {
+  struck: { name: '벼락 맞은 나무', region: 'forest', tool: 'axe', act: '베기', busy: 'chop', skill: 'wood', secs: 9, times: 1, gives: [['boltwood', 3, 5], ['charcoal', 2, 4], ['stick', 1, 3]], stays: 60, r: 0.4, icon: 'storm' },
+  vent: { name: '김 나는 바위틈', region: 'ridge', tool: 'pick', act: '캐기', busy: 'mine', skill: 'mine', secs: 7, times: 1, gives: [['sulfur', 3, 5], ['stone', 1, 2]], again: 96, many: 6, r: 0.6, icon: 'vent' },
+  whale: { name: '떠밀려 온 고래', region: 'ice', tool: 'knife', act: '수염과 고기 베기', busy: 'skin', skill: 'hunt', secs: 8, times: 4, gives: [['baleen', 1, 3], ['meat', 3, 5], ['fat', 2, 4], ['bone', 1, 2]], stays: 72, r: 2.4, icon: 'whale' },
+};
+/** Hours of smoke a piece of sulphur gives a fire, and how far off beasts and thieves then keep from it. */
+export const FUME = { hours: 2, r: 24 };
+
 /** Things that happen by themselves. `bad` ones wait for day three and are heard before they are seen. */
-export interface Happening { say: string; icon: string; weight: number; bad?: boolean; from?: number; night?: boolean }
+export interface Happening { say: string; icon: string; /** 0 for what never comes by chance */ weight: number; bad?: boolean; from?: number; night?: boolean }
 export const EVENTS: Record<string, Happening> = {
   boat: { say: '바닷가로 구명정이 떠밀려 왔습니다', icon: 'boat', weight: 3 },
   shoal: { say: '해안으로 물고기 떼가 몰려왔습니다', icon: 'fish', weight: 2.5 },
@@ -605,6 +623,8 @@ export const EVENTS: Record<string, Happening> = {
   fox: { say: '여우가 짐 냄새를 맡고 다가옵니다', icon: 'fox', weight: 2, from: 2 },
   wolves: { say: '늑대 울음이 점점 가까워집니다. 불가로 피하십시오', icon: 'wolf', weight: 2.4, bad: true, night: true, from: 3 },
   bear: { say: '곰이 고기 냄새를 맡고 다가옵니다', icon: 'bear', weight: 1.3, bad: true, from: 5 },
+  whale: { say: '북쪽 유빙 해안에 고래가 떠밀려 왔습니다', icon: 'whale', weight: 1, from: 3 },
+  struck: { say: '깊은 숲에서 벼락 맞은 나무가 연기를 피웁니다', icon: 'storm', weight: 0 },
 };
 export const EVENT = { every: [9, 17] as [number, number], first: 6, near: 55, far: 90, stays: 30, shoal: 6 };
 
@@ -615,7 +635,7 @@ export const TRADER = { first: 50, every: [60, 84] as [number, number], stays: 2
 /** What a thing is worth in a trade. */
 export const WORTH: Record<string, number> = {
   stick: 0.3, log: 2, stone: 0.4, flint: 1, fibre: 0.2, resin: 1.5, clay: 1, shell: 0.5, feather: 0.8, coal: 2, ore: 3, obsidian: 5, charcoal: 0.8, salt: 2, compost: 1.5,
-  pearl: 18, clover: 40, letter: 14, star: 50, white_pelt: 90, claw: 90, scale: 90, charm: 120, seed_b: 0.8, seed_p: 2,
+  pearl: 18, clover: 40, letter: 14, star: 50, boltwood: 14, sulfur: 6, baleen: 16, white_pelt: 90, claw: 90, scale: 90, charm: 120, seed_b: 0.8, seed_p: 2,
   peach: 6, biscuit: 3, choco: 5, noodles: 4, ramen: 9, coffee: 4, coffee_c: 9, leaves: 3, black_tea: 8, antiseptic: 9, pistol: 60, bullet: 4, hunting_knife: 22, matches: 7, machete: 28, knapsack: 45, gloves: 7,
   cloth: 3, sail: 9, nails: 0.6, scrap: 3, rope: 1.5, plank: 1.5, iron: 12, hide: 4, leather: 8, fur: 12, gut: 2, bone: 1, fat: 3,
   berry: 0.4, mushroom: 0.6, mushroom_c: 1, coconut: 2, seaweed: 0.3, egg: 1.2, egg_c: 2, crab: 1.5, crab_c: 3, fish: 2.5, fish_c: 4, meat: 3, meat_c: 5, jerky: 4, fish_d: 3.5, can: 6, soup: 8, skewer: 6, snapper: 8, snapper_c: 11,

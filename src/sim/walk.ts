@@ -35,7 +35,7 @@ const SHAPES: Record<string, Solid[]> = {
   bones: [[-7, 0, 6, -0.2, 0.3], [-9.4, 0, -7.8, 0, 1.2], ...Array.from({ length: 9 }, (_, i) => i).flatMap((i): Solid[] => { const x = -4.5 + i * 1.05, z = (2.6 * Math.sin((i + 1.5) / 11 * Math.PI) + 0.5) * 0.86; return [[x, z, x, z, 0.12], [x, -z, x, -z, 0.12]]; })],
   leanto: [[-1.5, -1.05, 1.5, -1.05, 0.2], [-1.5, -1, -1.5, 0, 0.1], [1.5, -1, 1.5, 0, 0.1], [-1.5, 0.9, -1.5, 0.9, 0.07], [1.5, 0.9, 1.5, 0.9, 0.07]],
   bench: [[-0.55, 0, 0.55, 0, 0.36]], rack: [[-0.8, 0, 0.8, 0, 0.3]], box: [[-0.25, 0, 0.25, 0, 0.32]], stove: [[-0.35, -0.08, 0.35, -0.08, 0.38]], cot: [[-0.6, 0, 0.6, 0, 0.42]],
-  boat: [[-1.1, 0, 1.1, 0, 0.6]], cache: [[0, 0, 0, 0, 0.42]],
+  boat: [[-1.1, 0, 1.1, 0, 0.6]], cache: [[0, 0, 0, 0, 0.42]], struck: [[0, 0, 0, 0, 0.42]], whale: [[-3, 0, 1.6, 0, 1.05], [1.6, 0, 3.6, 0, 0.5]],
 };
 /** How far from its middle anything can reach. */
 const WIDE = 13;
@@ -48,7 +48,7 @@ function built(land: Land) { let l = stands.get(land); if (!l) { l = land.places
 export function solids(land: Land, objs: Iterable<Obj>, gone: { has(id: string): boolean }, x: number, z: number, r: number): Solid[] {
   const out: Solid[] = [], near = (o: Spot, far: number) => Math.abs(o.x - x) < far + r && Math.abs(o.z - z) < far + r;
   for (const q of land.propsNear(x, z, r + 1.4)) { const s = PROPS[q.kind]!.r * q.s; if (s && !gone.has(q.id)) out.push([q.x, q.z, q.x, q.z, s]); }
-  for (const o of objs) { if (!near(o, 4)) continue; const parts = SHAPES[o.k === 'cache' && o.v === 'boat' ? 'boat' : o.k], s = BUILDS[o.k]?.r; if (parts) out.push(...turned(o, parts)); else if (s) out.push([o.x, o.z, o.x, o.z, s * 0.9]); }
+  for (const o of objs) { if (!near(o, 5)) continue; const parts = SHAPES[o.k === 'cache' && o.v === 'boat' ? 'boat' : o.k], s = BUILDS[o.k]?.r; if (parts) out.push(...turned(o, parts)); else if (s) out.push([o.x, o.z, o.x, o.z, s * 0.9]); }
   for (const [p, parts] of built(land)) if (parts.length && near(p, WIDE)) out.push(...parts);
   return out;
 }
