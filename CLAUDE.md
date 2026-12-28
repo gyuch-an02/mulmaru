@@ -128,6 +128,7 @@ The user asked for these on 2026-12-27.
 - A mixture (`mix.ts`) is named `axe-flint-bone-gut`: a table read by a thing's name needs `base(k)` first. A bow of bone was not drawn before the eye because of this.
 - Work that takes over 4 ms while walking (grass, land, map) goes on a little in each frame (`goOn` in `ground.ts`), and `Stage.warm` must see everything once, also what lies out of sight, or its shader is built in play. Before blaming the game for a stutter, look with `nvidia-smi` and the process list: test apps of another session share the card.
 - `strip` in `shape.ts` turns black on a material with `both: true`: use limbs or sheets there. Pieces made of finished shapes are put together with `mergeGeometries`, for `Build.add` paints them over (the house in the book was white).
+- The host settles a blow at the click, the weapon arrives 0.1 s later: show what a blow does (sound, stop, fall) at `SWING.lands`, and look at the still picture of that moment from the side.
 - Time the graphics card alone (`trackTimestamp: true`, `resolveTimestampsAsync`), both ways in turn: whole-frame times hid what was slow. Leaves many deep are found first and painted once (`foliage` in `shape.ts`).
 - A blade is never a cone or a triangle: give it a back, a belly, a ground edge or struck scars (`flake` in `tools.ts`), and keep hafts short. `roughen` bends thin things, so what a hand holds goes without it.
 

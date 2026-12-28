@@ -11,12 +11,13 @@ import { animal, dish, gull, Person, trunk, type Actor } from './actors.ts';
 import { pooled } from './models.ts';
 import { modelOf, roofOf } from './raised.ts';
 import { HEARTH, looks, partsOf, worth } from '../../sim/sites.ts';
+import { Jolt, SWING, type Feel } from '../blow.ts';
 import { Build, Crowd, G, painted, T, THREE, vec, type Copy, fractal, noise } from './shape.ts';
 import type { Stage } from './stage.ts';
 import { FALL } from './ground.ts';
 
 export interface Seen { x: number; z: number; ry: number; pose: string; aim?: boolean; dry?: boolean; busy: string; held: string; body: string; head: string; tint: number; look: Look; /** what the hands are on */ holds?: string }
-interface Moving { a: Actor; /** the kind of beast */ k?: string; x: number; z: number; ry: number; tx: number; tz: number; try: number; pose: string; busy: string; speed: number; seen: number; hp: number; burn?: boolean; /** the last place heard of, and the even pace that gets there by the next word */ gx?: number; gz?: number; vx?: number; vz?: number; holds?: string }
+interface Moving { a: Actor; /** the kind of beast */ k?: string; x: number; z: number; ry: number; tx: number; tz: number; try: number; pose: string; busy: string; speed: number; seen: number; hp: number; burn?: boolean; /** the last place heard of, and the even pace that gets there by the next word */ gx?: number; gz?: number; vx?: number; vz?: number; holds?: string; /** a blow of the player's own that it just took */ jolt?: Jolt; /** it fell to that blow */ fell?: boolean }
 const LIGHTS = 5, BLAZES = 8, tmp = vec(0, 0, 0);
 
 /** Soft flames: noise climbing three crossed cards. */
@@ -109,6 +110,14 @@ export class Things {
   kickOf(id: string) { const f = this.friends.get(id); if (f) f.a.kick = 1; }
   /** A stone thrown from the hand. */
   hurl(x: number, z: number, ry: number, far: number) { this.shoot(x, z, ry, far); const f = this.flying[this.flying.length - 1]!; f.m.geometry = PEBBLE; f.stone = true; }
+  /** An animal the player hit stands still until the weapon arrives. */
+  brace(id: number, secs: number) { const m = this.mobs.get(id); if (m) { const lag = m.jolt?.lag ?? 0; (m.jolt = new Jolt(secs)).lag = lag; } }
+  /** It dies of the blow that is on its way: true if its body must wait for that. */
+  falls(x: number, z: number) { const m = [...this.mobs.values()].find((q) => q.jolt?.still && !q.fell && Math.hypot(q.tx - x, q.tz - z) < 2); if (m) m.fell = true; return !!m; }
+  /** Those that fell and have stood long enough are gone; true when none is left standing. */
+  clear() { let none = true; for (const [id, m] of this.mobs) if (m.fell) { if (m.jolt!.still) none = false; else { this.stage.scene.remove(m.a.root); this.mobs.delete(id); } } return none; }
+  /** The weapon met it, coming from there. */
+  jolt(id: number, x: number, z: number, f: (size: number, gone: boolean) => Feel) { const m = this.mobs.get(id), q = f(m ? MOBS[m.k!]!.size : 1, !m || !!m.fell); if (m?.fell) m.pose = 'hurt'; if (m) (m.jolt ??= new Jolt(0)).land(q, Math.atan2(m.x - x, m.z - z)); return q; }
   /** An arrow stops where it struck. */
   strike(x: number, z: number) { const f = this.flying.find((q) => Math.hypot(q.x - x, q.z - z) < 5); if (f) f.left = 0; }
   /** A stain on the ground that dries away. */
@@ -153,14 +162,14 @@ export class Things {
   preview(k: string | null, x = 0, z = 0, ry = 0, ok = true) { if (this.ghost && this.ghost.k !== k) { this.stage.scene.remove(this.ghost.mesh); this.ghost = null; } if (!k) return; if (!this.ghost) { const good = T.uniform(1), m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }); m.colorNode = T.mix(T.color('#e0533a'), T.color('#f7edcf'), good).mul(T.normalWorld.y.mul(0.25).add(0.75)); m.opacityNode = T.float(0.55); const mesh = new THREE.Mesh(modelOf(k).make(7).geo(), m); mesh.renderOrder = 7; this.stage.scene.add(mesh); this.ghost = { k, mesh, ok: good }; } this.ghost.mesh.position.set(x, this.land.at(x, z) + 0.02, z); this.ghost.mesh.rotation.y = ry; this.ghost.ok.value = ok ? 1 : 0; }
 
   people(list: (Seen & { id: string })[]) { const live = new Set<string>(); for (const p of list) { live.add(p.id); let f = this.friends.get(p.id); if (!f) { f = { a: new Person(), x: p.x, z: p.z, ry: p.ry, tx: p.x, tz: p.z, try: p.ry, pose: '', busy: '', speed: 0, seen: 0, hp: 1 }; this.stage.scene.add(f.a.root); this.friends.set(p.id, f); } f.a.dress(p); f.a.hold(p.held); f.tx = p.x; f.tz = p.z; f.try = p.ry; f.pose = p.pose; f.a.draw = p.aim ? 0.8 : 0; f.a.dry = !!p.dry; f.busy = p.busy; f.holds = p.holds; } for (const [id, f] of this.friends) if (!live.has(id)) { this.stage.scene.remove(f.a.root); this.friends.delete(id); } }
-  herd(list: readonly (readonly [number, string, number, number, number, string, number, boolean])[]) { const live = new Set<number>(); for (const [id, k, x, z, ry, mode, hp, burn] of list) { live.add(id); let m = this.mobs.get(id); if (!m) { m = { a: animal(k), k, x, z, ry, tx: x, tz: z, try: ry, pose: '', busy: '', speed: 0, seen: 0, hp: 1 }; this.stage.scene.add(m.a.root); this.mobs.set(id, m); } m.tx = x; m.tz = z; m.try = ry; m.pose = mode; m.hp = hp; m.burn = burn; } for (const [id, m] of this.mobs) if (!live.has(id)) { this.stage.scene.remove(m.a.root); this.mobs.delete(id); } }
+  herd(list: readonly (readonly [number, string, number, number, number, string, number, boolean])[]) { const live = new Set<number>(); for (const [id, k, x, z, ry, mode, hp, burn] of list) { live.add(id); let m = this.mobs.get(id); if (!m) { m = { a: animal(k), k, x, z, ry, tx: x, tz: z, try: ry, pose: '', busy: '', speed: 0, seen: 0, hp: 1 }; this.stage.scene.add(m.a.root); this.mobs.set(id, m); } m.tx = x; m.tz = z; m.try = ry; m.pose = mode; m.hp = hp; m.burn = burn; } for (const [id, m] of this.mobs) if (!live.has(id) && /* one that fell to the player's blow stands until the weapon has met it */ !m.jolt?.still) { this.stage.scene.remove(m.a.root); this.mobs.delete(id); } }
   dogTo(x: number, z: number, ry: number, mode: string) { const d = this.dogAt; if (Math.hypot(d.x - x, d.z - z) > 20) { d.x = x; d.z = z; } d.tx = x; d.tz = z; d.try = ry; d.pose = mode; }
   /** Gulls wheel over the nearest shore by day and leave when it storms. */
   private wheel(t: number, dt: number, hx: number, hz: number) {
     let best: { x: number; z: number } | null = null, d = 150; for (const p of this.land.shore) { const q = Math.hypot(p.x - hx, p.z - hz); if (q < d) { d = q; best = p; } } const out = G.night.value > 0.55 || G.wind.value > 0.85 || !best; if (best) { const k = this.flock.x > 1e8 ? 1 : Math.min(1, dt * 0.25); this.flock.x += (best.x - this.flock.x) * k; this.flock.z += (best.z - this.flock.z) * k; }
     this.gulls.forEach((g, i) => { g.root.visible = !out; if (out) return; const r = 11 + i * 3.1, a = t * (0.3 + (i % 3) * 0.05) * (i % 2 ? 1 : -1) + i * 1.9, s = i % 2 ? 1 : -1, y = 6.5 + (i % 4) * 1.7 + Math.sin(t * 0.4 + i * 2) * 1.6, glide = clamp(Math.sin(t * 0.55 + i * 1.7) * 2 + 0.6), f = Math.sin(t * 8.5 + i * 2) * (1 - glide); g.root.position.set(this.flock.x + Math.cos(a) * r * 1.35, y, this.flock.z + Math.sin(a) * r); g.root.rotation.set(-Math.cos(t * 0.4 + i * 2) * 0.12, Math.atan2(-Math.sin(a) * 1.35 * s, Math.cos(a) * s), -s * 0.34, 'YXZ'); g.wings.forEach((w, k) => { const q = k ? -1 : 1; w.rotation.z = q * (0.16 + f * 0.6); w.children[0]!.rotation.z = q * (-0.3 + Math.sin(t * 8.5 + i * 2 - 0.9) * (1 - glide) * 0.55); }); });
   }
-  swingOf(id: string) { const f = this.friends.get(id); if (f) f.a.swing = 1; }
+  swingOf(id: string, bow = false) { const f = this.friends.get(id); if (f) f.a.swing = bow ? 1 : 1 - SWING.from; }
   /** A friend rolls or waves. */
   rollOf(id: string) { const f = this.friends.get(id); if (f) f.a.rolling = 1; }
   callOf(id: string) { const f = this.friends.get(id); if (f) f.a.calling = 1; }
@@ -181,7 +190,7 @@ export class Things {
   readonly under = (x: number, z: number) => this.floor(x, z);
 
   update(t: number, dt: number, hx: number, hz: number, happy: number) {
-    const inside = this.roofed(hx, hz); if (inside !== this.inside) { this.inside = inside; this.dirty = true; } G.indoors.value += ((inside ? 1 : 0) - G.indoors.value) * Math.min(1, dt * 6); if (this.dirty || Math.hypot(hx - this.laid.x, hz - this.laid.z) > REDRAW) { this.layout(hx, hz); this.cooking(); this.dirty = false; this.laid = { x: hx, z: hz }; } this.bear(dt); for (const f of this.friends.values()) this.glide(f, t, dt); for (const m of this.mobs.values()) this.glide(m, t, dt); this.dog.wag = clamp(happy + (this.dogAt.pose === 'run' ? 0.5 : 0)); this.glide(this.dogAt, t, dt); this.wheel(t, dt, hx, hz); this.flights(t, dt);
+    const inside = this.roofed(hx, hz); if (inside !== this.inside) { this.inside = inside; this.dirty = true; } G.indoors.value += ((inside ? 1 : 0) - G.indoors.value) * Math.min(1, dt * 6); if (this.dirty || Math.hypot(hx - this.laid.x, hz - this.laid.z) > REDRAW) { this.layout(hx, hz); this.cooking(); this.dirty = false; this.laid = { x: hx, z: hz }; } this.bear(dt); for (const f of this.friends.values()) this.glide(f, t, dt); for (const m of this.mobs.values()) { const j = m.jolt; if (!j) { this.glide(m, t, dt); continue; } const waits = j.waits > 0, still = j.still, [x, z] = j.step(dt); if (waits) continue; this.glide(m, t - j.lag, still ? 0 : dt); m.a.root.position.x += x; m.a.root.position.z += z; } this.dog.wag = clamp(happy + (this.dogAt.pose === 'run' ? 0.5 : 0)); this.glide(this.dogAt, t, dt); this.wheel(t, dt, hx, hz); this.flights(t, dt);
     const lit = [...this.objs.values()].filter((o) => o.lit).map((o) => ({ o, d: Math.hypot(o.x - hx, o.z - hz) })).sort((a, b) => a.d - b.d).slice(0, LIGHTS), flick = (i: number) => 0.9 + 0.1 * Math.sin(t * 11 + i) * Math.sin(t * 7.3 + i * 2); for (let i = 0; i < LIGHTS; i++) { const f = this.flames[i]!, l = this.lamps[i]!, q = lit[i]; f.visible = !!q && q.d < 130; if (!q || !f.visible) { l.intensity = 0; continue; } const y = this.floor(q.o.x, q.o.z), size = 0.62 + 0.5 * clamp((q.o.fuel ?? 1) / (FIRE.max * 0.4)), stove = q.o.k === 'stove', home = stove && !inside ? this.land.places.find((p) => p.kind === 'cabin' && Math.hypot(p.x - q.o.x, p.z - q.o.z) < 3) : undefined; f.position.set(q.o.x, y + (stove ? 0.2 : 0.1), q.o.z); f.scale.setScalar(stove ? size * 0.5 : size); l.position.set(q.o.x, y + 1.05, q.o.z); l.intensity = (7 + 11 * G.night.value) * size * flick(i);
       // From outside, the fire shows as light on the doorstep and smoke from the chimney.
       const smoke = f.children[3]!; smoke.position.set(0, 0, 0); if (home) { const c = Math.cos(home.ry), s = Math.sin(home.ry), k = f.scale.x; smoke.position.set((home.x + CHIMNEY.x * c + CHIMNEY.z * s - q.o.x) / k, CHIMNEY.y / k, (home.z - CHIMNEY.x * s + CHIMNEY.z * c - q.o.z) / k); l.position.set(home.x + STEP.z * s, y + STEP.y, home.z + STEP.z * c); l.intensity = (16 + 22 * G.night.value) * flick(i); } }
