@@ -23,9 +23,9 @@ import { isles, keepRoom } from './net/isles.ts';
 import { playAlone, playTogether, type Link } from './net/link.ts';
 import { FIELDS } from './sim/land.ts';
 
-const kept = JSON.parse(localStorage.getItem('mulmaru.set') ?? '{}') as Partial<Settings>, settings: Settings = { vol: kept.vol ?? 0.7, steady: kept.steady ?? true, level: kept.level || 'low' in kept ? readLevel(kept) : 'mid', auto: kept.auto ?? true, picked: kept.picked === true }, sound = new Sound(), stage = new Stage(document.getElementById('game') as HTMLCanvasElement), loading = document.querySelector<HTMLElement>('.loading')!, SUNSET = 18.35;
+const kept = JSON.parse(localStorage.getItem('mulmaru.set') ?? '{}') as Partial<Settings>, settings: Settings = { vol: kept.vol ?? 0.7, mix: { music: 1, fx: 1, nature: 1, ...kept.mix }, steady: kept.steady ?? true, level: kept.level || 'low' in kept ? readLevel(kept) : 'mid', auto: kept.auto ?? true, picked: kept.picked === true }, sound = new Sound(), stage = new Stage(document.getElementById('game') as HTMLCanvasElement), loading = document.querySelector<HTMLElement>('.loading')!, SUNSET = 18.35;
 stage.steady = !!settings.steady;
-const apply = () => { if (stage.steady !== !!settings.steady) { stage.steady = !!settings.steady; stage.lean = 0; } sound.vol = settings.vol; stage.setLevel(settings.level, settings.auto); localStorage.setItem('mulmaru.set', JSON.stringify(settings)); }; sound.vol = settings.vol; stage.setLevel(settings.level, settings.auto);
+const apply = () => { if (stage.steady !== !!settings.steady) { stage.steady = !!settings.steady; stage.lean = 0; } sound.vol = settings.vol; sound.mix = settings.mix; stage.setLevel(settings.level, settings.auto); localStorage.setItem('mulmaru.set', JSON.stringify(settings)); }; sound.vol = settings.vol; sound.mix = settings.mix; stage.setLevel(settings.level, settings.auto);
 const save = isles().find((i) => i.seed !== undefined), seed = seedFrom(save?.seed ?? Math.floor(Math.random() * 2 ** 31)); let scene: Scene, game: Game | null = null, menu: HTMLElement | null = null, frames = 0, then = performance.now();
 
 const sceneFor = (s: number, lay: number) => { if (scene.seed !== s || scene.land.lay !== lay) { stage.clear(); scene = new Scene(stage, s, lay); } return scene; };

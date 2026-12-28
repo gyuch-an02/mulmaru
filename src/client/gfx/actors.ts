@@ -8,7 +8,7 @@ import { creature, KINDS, loadBeasts, portrait } from './beasts.ts';
 import { clothing, redress, shed, survivor, type Outfit } from './hero.ts';
 import { base, BREWS } from '../../sim/mix.ts';
 import { REACH, tool } from './tools.ts';
-import { fittingsOn, frameOn, shapeOf } from './wares.ts';
+import { COVERS, fittingsOn, frameOn, shapeOf } from './wares.ts';
 import { rockGeo, Build, shade, THREE, vec, type V3 } from './shape.ts';
 
 const X = vec(1, 0, 0), ease = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -37,6 +37,14 @@ export function inHand(k: string): THREE.Object3D | null {
 /** Food and drink as it lies in the hand: the thing of the picture, at the size of a mouthful or a mug, upright. */
 const DISH = { cup: 0.21, bite: 0.15, vessel: 0.34 }, isCup = (k: string) => { const e = ITEMS[k]?.eat; return !!e && (e.back === 'bottle' || !e.food || !!(e.warm && e.water)); }, dishes = new Map<string, THREE.Mesh>();
 export function dish(k: string): THREE.Object3D { let m = dishes.get(k); if (!m) { const g = shapeOf(k).clone(); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position!.count * 2).fill(-1), 2)); g.computeBoundingBox(); const box = g.boundingBox!, size = box.getSize(vec(0, 0, 0)), mid = box.getCenter(vec(0, 0, 0)); g.translate(-mid.x, -mid.y, -mid.z); const s = (ITEMS[k]!.holds ? DISH.vessel : isCup(k) ? DISH.cup : DISH.bite) / Math.max(size.x, size.y, size.z); g.scale(s, s, s); m = new THREE.Mesh(g, propMat()); m.castShadow = true; dishes.set(k, m); } return m.clone(); }
+
+/** A book lying open: its spine along z, the pages up, and the top of them away from the reader. */
+const PAGE = { w: 0.15, h: 0.215, slope: 0.2 };
+function openBook(k: string): THREE.Object3D { const was = held.get(k); if (was) return was.clone(); const b = new Build(k.length + 5), col = COVERS[k.replace(/\d$/, '')] ?? '#6a5640', { w, h, slope } = PAGE;
+  for (const s of [-1, 1]) { const at = (x: number, y: number, z = 0): V3 => [s * (x * Math.cos(slope) - y * Math.sin(slope)), x * Math.sin(slope) + y * Math.cos(slope), z], r: V3 = [0, 0, s * slope];
+    b.box(w + 0.012, 0.005, h + 0.014, col, { p: at(w / 2 + 0.002, 0), r, round: 0.002, vary: 0.1 }).box(w, 0.013, h, '#d3c6a4', { p: at(w / 2, 0.009), r, round: 0.003, vary: 0.05 });
+    for (let i = 0; i < 9; i++) b.box(i % 5 === 4 ? w * 0.4 : w * 0.72, 0.0012, 0.0035, '#75664c', { p: at(w * (i % 5 === 4 ? 0.36 : 0.52), 0.0158, h * 0.36 - i * h * 0.088), r }); }
+  const m = lump(b.box(0.016, 0.006, h + 0.014, col, { p: [0, -0.002, 0], round: 0.002 })); held.set(k, m); return m.clone(); }
 
 /** Things with a body that move. */
 export interface Actor { root: THREE.Group; update(t: number, dt: number, s: Frame): void }
@@ -90,9 +98,13 @@ export class Person implements Actor {
   private bare = false;
   /** What is in the hand. */
   get held() { return this.item; }
-  hold(k: string) { if (k === this.item) return; this.item = k; this.plain = base(k); if (this.inHand) this.inHand.removeFromParent(); this.inHand = ITEMS[k]?.eat ? dish(k) : inHand(k); if (this.inHand) { this.inHand.traverse((o) => { o.renderOrder = 2; }); this.inHand.position.set(...GRIP); this.r.bones.handR!.add(this.inHand); } this.string = []; this.nock = null; if (ITEMS[k]?.tool?.kind === 'bow' && this.inHand) { this.string = [0, 1].map(() => new THREE.Mesh(CORD, CORDED)); const n = (this.nock = new THREE.Mesh(NOCK, NOCKED)); n.position.x = -0.022; this.inHand.add(...this.string, n); this.bend(0); } }
+  /** Takes `k` into the hand. A light among the belongings (`own`) that has to make room for a tool stands beside the feet and goes on burning. */
+  hold(k: string, own = k) { const by = own !== k && ITEMS[own]?.tool?.kind === 'light' ? own : ''; if (by !== this.by) { this.by = by; this.aside?.removeFromParent(); this.aside = by ? inHand(by) : null; if (this.aside) this.root.add(this.aside); } if (k === this.item) return; this.item = k; this.plain = base(k); if (this.inHand) this.inHand.removeFromParent(); this.inHand = ITEMS[k]?.eat ? dish(k) : ITEMS[k]?.book ? openBook(k) : inHand(k); if (this.inHand) { this.inHand.traverse((o) => { o.renderOrder = 2; }); this.inHand.position.set(...GRIP); this.r.bones.handR!.add(this.inHand); } this.string = []; this.nock = null; if (ITEMS[k]?.tool?.kind === 'bow' && this.inHand) { this.string = [0, 1].map(() => new THREE.Mesh(CORD, CORDED)); const n = (this.nock = new THREE.Mesh(NOCK, NOCKED)); n.position.x = -0.022; this.inHand.add(...this.string, n); this.bend(0); } }
+  private by = ''; private aside: THREE.Object3D | null = null;
+  /** The light that is carried, in the hand or set down. */
+  get glow() { return this.by || this.item; }
   /** Where the flame of a torch or lantern is, or null. */
-  lamp(out: THREE.Vector3): boolean { if (!this.inHand?.visible || (this.plain !== 'torch' && this.plain !== 'lantern')) return false; this.inHand.updateWorldMatrix(true, false); out.set(0, this.plain === 'torch' ? 0 : -0.22, this.plain === 'torch' ? REACH.flame : 0).applyMatrix4(this.inHand.matrixWorld); return true; }
+  lamp(out: THREE.Vector3): boolean { const m = this.aside ?? this.inHand, k = this.aside ? base(this.by) : this.plain; if (!m?.visible || (k !== 'torch' && k !== 'lantern')) return false; m.updateWorldMatrix(true, false); out.set(0, k === 'torch' ? 0 : -0.22, k === 'torch' ? REACH.flame : 0).applyMatrix4(m.matrixWorld); return true; }
   private yaw = 0; private spin = 0; private acc = 0; private was = 0; private doing = ''; private since = 0; private grip = 0; private seed = Math.random() * 9;
   /** Counts footfalls, for the sound of steps. */
   steps = 0;
@@ -135,7 +147,7 @@ export class Person implements Actor {
     else if (busy === 'sow') { const s = Math.sin(t * 4.4); plant(0.18, -0.2, 0.14); set('hips', 0.3); set('chest', 0.5); set('head', -0.05); hands(-0.9 + s * 0.22, -0.55 - s * 0.3, -0.55, -1.35, 0.12); quick = 16; }
     else if (busy === 'pour') { const s = Math.sin(t * 2.4) * 0.12; plant(0.16, -0.16, 0.06); set('hips', 0.16); set('chest', 0.34, s); set('head', 0.12); set('armR', -1.15 + s, 0, 0.1); set('foreR', -0.35); set('handR', 0.95); set('armL', -0.5); set('foreL', -0.9); }
     else if (busy === 'reload') { const [dip, l] = keys(clamp(e / 2.6), [[0, 0.1, 0.36], [0.16, 0.95, 0.3], [0.4, 0.95, 0.06], [0.58, 0.95, 0.1], [0.8, 0.5, 0.3], [1, 0.1, 0.36]]) as [number, number]; set('chest', 0.16, 0.12); set('head', 0.34, -0.06); set('armR', -0.25, 0, 0.14); set('foreR', -1.25); aim = dip * 0.75; grip = 1; at = l; quick = 16; }
-    else if (busy === 'read') { plant(0.05, -0.05, 0.01); set('chest', 0.12); set('head', 0.42, Math.sin(t * 1.5) * 0.09); hands(-0.72, -1.45, -0.72, -1.45, -0.16); }
+    else if (busy === 'read') { const line = Math.sin(t * 0.9); plant(0.05, -0.05, 0.01); set('chest', 0.12); set('head', 0.42, line * 0.07); hands(-0.72, -1.45, -0.72, -1.45, -0.16); if (pose === 'sit') { /* on the ground, the knees drawn up a little and the book over the lap */ feet = false; lift = -0.76; set('hips', -0.08); set('chest', 0.2 + br * 0.015); set('head', 0.34, line * 0.07); for (const [n, q] of SIDES) { set(`leg${n}`, -1.78 - q * 0.12, 0, q * 0.16); set(`shin${n}`, 1.35 + q * 0.2); set(`foot${n}`, 0.1); } quick = 6; } }
     else if (busy === 'shave') { const s = Math.sin(t * 3.4); plant(0.05, -0.05, 0.01); set('chest', 0.03); set('head', -0.16, 0.22 + s * 0.05); hands(-1.02 + s * 0.05, -2.02 - s * 0.09, -0.25, -0.5, 0.2); quick = 14; }
     else if (busy === 'fill') { kneel(); set('hips', 0.3); set('chest', 0.72); set('head', -0.1); hands(-1.05 + Math.sin(t * 2) * 0.03, -0.12, -0.6, -1.0, 0.05); }
     else if (busy === 'eat' || busy === 'drink') { sip = isCup(this.item); const [k] = keys(e, sip ? [[0, 0], [0.5, 1], [1.35, 1], [1.8, 0]] : [[0, 0], [0.4, 1], [0.6, 1], [0.95, 0.15], [1.3, 1], [1.5, 1], [1.8, 0.1]]) as [number]; bite = k; quick = 12; set('chest', sip ? -0.05 * k : 0.05 * k + 0.02); set('head', sip ? -0.3 * k : 0.13 * k + (1 - k) * (0.05 + Math.sin(t * 15) * 0.022)); if (pose === 'sit') { feet = false; lift = -0.76; set('hips', -0.1); set('chest', 0.34); for (const [n, q] of SIDES) { set(`leg${n}`, -2.3 + q * 0.05, 0, q * 0.14); set(`shin${n}`, 2.2); set(`foot${n}`, 0.2); } set('armL', -1.1, 0, -0.1); set('foreL', -0.5); quick = 9; } }
@@ -159,7 +171,7 @@ export class Person implements Actor {
       else if (this.bow) { const pull = keys(p, [[0, 0], [0.5, 1], [0.62, 1], [0.7, 0], [1, 0]])[0]!; plant(0.2, -0.2, 0.03); set('chest', 0, 0.5); set('head', 0, -0.45); set('armR', -1.52, 0, 0.35); set('foreR', -0.05); aim = 0; grip = 1; at = -0.06 - pull * 0.42; }
       else { const [cx, cy, a, az, g, l] = keys(p, [[0, 0, -0.2, -1.4, -0.1, -1, 0.1], [0.24, -0.12, -0.6, -2.65, -0.3, -1.25, 0.08], [0.45, 0.5, 0.1, -0.85, 0.05, -0.1, 0.38], [0.64, 0.46, 0.5, -0.5, 0.35, -0.2, 0.32], [1, 0.1, 0, -0.4, 0, -0.5, 0.1]]) as [number, number, number, number, number, number]; plant(l, -0.32, 0.04 + l * 0.2); set('hips', 0.08 + l * 0.2, cy * 0.35); set('chest', cx, cy); set('head', -cx * 0.5, -cy * 0.8); set('armR', a, 0, az); set('foreR', g); set('armL', 0.3, 0, 0.35); set('foreL', -0.9); } }
     // Out of depth: a breaststroke on the move, as one swims with a pack on; upright and sculling when still.
-    const afloat = wade > 1.25 && pose !== 'down', go = this.go = ease(this.go, afloat ? clamp(speed / 0.7) : 0, Math.min(1, dt * 4)); let surge = 0; if (this.inHand) this.inHand.visible = !afloat && !haul && busy !== 'pull';
+    const afloat = wade > 1.25 && pose !== 'down', go = this.go = ease(this.go, afloat ? clamp(speed / 0.7) : 0, Math.min(1, dt * 4)); let surge = 0; if (this.aside) { /* it is lifted along by whoever walks while at work */ const lift = speed > 0.15 ? 0.55 : 0; if (base(this.by) === 'torch') { this.aside.rotation.x = -Math.PI / 2; this.aside.position.set(-0.55, 0.3 + lift, 0.2); } else this.aside.position.set(-0.5, 0.29 + lift, 0.25); } if (this.inHand) this.inHand.visible = !afloat && !haul && busy !== 'pull' && (busy === 'read' || !ITEMS[this.item]?.book);
     if (afloat) {
       feet = false; grip = 0; aim = null; quick = 22; this.stroke += dt * lerp(0.4, SWIM.rate, clamp(speed / 1.5)); const u = this.stroke % 1, [ax, az, fx] = keys(u, SWIM.arm) as [number, number, number], [lx, lz, sx, tx] = keys(u, SWIM.leg) as [number, number, number, number], [tl, cx, hd, up, on] = keys(u, SWIM.body) as [number, number, number, number, number], s = t * 2.7;
       tilt = lerp(0.12, tl, go); lift = lerp(-1.2 + Math.sin(s) * 0.025, up, go); surge = on * go; set('hips', 0); set('chest', lerp(0.05, cx, go)); set('head', lerp(-0.08, hd, go), glance(t, this.seed) * 0.5 * (1 - go));
@@ -180,7 +192,7 @@ export class Person implements Actor {
     const k = Math.min(1, dt * quick), fast = Math.min(1, dt * (feet ? Math.max(quick, 12 + 18 * move) : quick)); for (const [n, bone] of Object.entries(b)) { const q = P[n] ?? ZERO, r = (this.cur[n] ??= new THREE.Euler()), j = /leg|shin|foot|hips/.test(n) ? fast : k; r.x = ease(r.x, q[0], j); r.y = ease(r.y, q[1], j); r.z = ease(r.z, q[2], j); bone.rotation.copy(r); }
     this.lift = ease(this.lift, lift, Math.min(1, dt * (warm ? 4 : 16 + run * 45))); this.blend = ease(this.blend, tilt, Math.min(1, dt * 6)); this.surge = ease(this.surge, surge, Math.min(1, dt * 12)); this.r.root.position.z = this.surge; this.r.root.position.y = this.lift + (Math.abs(this.blend) > 0.6 ? 0.1 : 0); b.hips!.rotation.x += this.blend + over;
     if (this.bow) this.bend(this.draw > 0 ? clamp(this.draw * 1.15) * 0.4 : 0);
-    this.shovel(dug, dt); this.claw(claw, dt); this.raise(bite, sip, dt); this.shave(busy === 'shave' ? Math.sin(t * 3.4) : null, dt); this.grip = ease(this.grip, this.inHand ? grip : 0, Math.min(1, dt * 14)); if (this.inHand && this.grip > 0.02) this.reach(at);
+    this.shovel(dug, dt); this.claw(claw, dt); this.raise(bite, sip, dt); this.leaf(busy === 'read', dt); this.shave(busy === 'shave' ? Math.sin(t * 3.4) : null, dt); this.grip = ease(this.grip, this.inHand ? grip : 0, Math.min(1, dt * 14)); if (this.inHand && this.grip > 0.02) this.reach(at);
   }
   private paws = 0; private scoop = 0;
   /** Digging with bare hands: `u` from 0 to 1 is one scoop, the palms on the ground before the knee. */
@@ -207,6 +219,14 @@ export class Person implements Actor {
     const lips = sip ? mouth.addScaledVector(up, -DISH.cup * 0.5) : mouth.addScaledVector(on, DISH.bite * 0.42), low = chest!.localToWorld(vec(0, 0, 0)).addScaledVector(on, 0.27).addScaledVector(side, 0.1); low.y -= 0.02; const to = low.lerp(lips, k), hold = to.clone(); this.bendTo('R', to, this.fed);
     handR!.updateWorldMatrix(true, false); new THREE.Matrix4().compose(hold, yaw.clone().multiply(new THREE.Quaternion().setFromAxisAngle(vec(1, 0, 0), -tip)), vec(1, 1, 1)).premultiply(handR!.matrixWorld.clone().invert()).decompose(this.inHand.position, this.inHand.quaternion, this.inHand.scale);
   }
+  private leafed = 0;
+  /** Holds the open book before the chest with a hand under either cover, tilted to the eyes. */
+  private leaf(on: boolean, dt: number) {
+    this.leafed = ease(this.leafed, on ? 1 : 0, Math.min(1, dt * 7)); if (!this.inHand || !ITEMS[this.item]?.book || this.leafed < 0.02) return;
+    this.root.updateWorldMatrix(true, true); const { chest, handR } = this.r.bones, yaw = new THREE.Quaternion().setFromAxisAngle(vec(0, 1, 0), this.root.rotation.y), turn = yaw.clone().multiply(new THREE.Quaternion().setFromAxisAngle(vec(1, 0, 0), -0.75)), mid = chest!.localToWorld(vec(0, 0, 0)).add(vec(0, 0.02, 0.34).applyQuaternion(yaw));
+    for (const [n, q] of [['L', 1], ['R', -1]] as const) { chest!.updateWorldMatrix(true, true); this.bendTo(n, mid.clone().add(vec(q * PAGE.w * 0.92, 0.012, -PAGE.h * 0.22).applyQuaternion(turn)), this.leafed); }
+    handR!.updateWorldMatrix(true, false); new THREE.Matrix4().compose(mid, turn, vec(1, 1, 1)).premultiply(handR!.matrixWorld.clone().invert()).decompose(this.inHand.position, this.inHand.quaternion, this.inHand.scale);
+  }
   private razor = 0;
   /** Draws the blade in the right hand up and down the cheek (`s` from -1 to 1), or lets it sink again. */
   private shave(s: number | null, dt: number) {
@@ -215,7 +235,12 @@ export class Person implements Actor {
     const turn = yaw.multiply(new THREE.Quaternion().setFromUnitVectors(vec(0, 0, 1), vec(0.3, 1, -0.12).normalize())), p = vec(0, 0, 0), q = new THREE.Quaternion(); handR!.updateWorldMatrix(true, false); new THREE.Matrix4().compose(hold, turn, vec(1, 1, 1)).premultiply(handR!.matrixWorld.clone().invert()).decompose(p, q, this.inHand.scale); this.inHand.position.set(...GRIP).lerp(p, this.razor); this.inHand.quaternion.identity().slerp(q, this.razor);
   }
   /** Bends the left arm so its hand closes on what the right one holds, `along` metres up the haft. */
-  private reach(along: number) { this.r.bones.chest!.updateWorldMatrix(true, true); this.bendTo('L', this.inHand!.localToWorld(vec(0, 0, along)), this.grip); }
+  private reach(along: number) {
+    // The left arm may be too short for where the right one swings: then the right one comes over by what is missing, turned at the shoulder.
+    const { chest, armL, foreL, handL, armR } = this.r.bones as Record<string, THREE.Object3D>, long = foreL!.position.length() + handL!.position.length() - GRIP[1] - 0.01; chest!.updateWorldMatrix(true, true);
+    for (let i = 0; i < 4; i++) { const to = chest!.worldToLocal(this.inHand!.localToWorld(vec(0, 0, along))).sub(armL!.position), over = to.length() - long; if (over < 0.002) break; const from = chest!.worldToLocal(this.inHand!.getWorldPosition(vec(0, 0, 0))).sub(armR!.position), near = from.clone().addScaledVector(to.normalize(), -over * this.grip); armR!.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(from.normalize(), near.normalize())); armR!.updateWorldMatrix(false, true); }
+    this.bendTo('L', this.inHand!.localToWorld(vec(0, 0, along)), this.grip);
+  }
   /** Bends an arm so its palm meets a spot in the world, elbow down and out. */
   private bendTo(side: 'L' | 'R', to: THREE.Vector3, much: number) {
     const { bones } = this.r, chest = bones.chest!, arm = bones[`arm${side}`]!, fore = bones[`fore${side}`]!, hand = bones[`hand${side}`]!; chest.worldToLocal(to).sub(arm.position); const a = fore.position.length(), c = hand.position.length() - GRIP[1], d = clamp(to.length(), 0.08, a + c - 0.004), dir = to.normalize(), pole = vec(side === 'L' ? 0.7 : -0.7, -1, -0.25); pole.addScaledVector(dir, -pole.dot(dir)).normalize();
