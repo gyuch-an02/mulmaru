@@ -1,5 +1,6 @@
 // Sky, tide and air temperature as pure functions of the seed and the hour.
-import { SEASON, TIDE } from './data.ts';
+import { DEEP, SEASON, TIDE } from './data.ts';
+import { deepAt } from './deep.ts';
 import type { Land } from './land.ts';
 import { clamp, hash, lerp, rng, step } from './rng.ts';
 
@@ -30,7 +31,7 @@ export const daylight = (hour: number) => { const h = ((hour % 24) + 24) % 24; r
 /** How deep in winter the island is, 0 to 1. */
 export const winter = (hour: number) => Math.max(0, -Math.cos((hour / 24 / SEASON.year) * Math.PI * 2));
 export function airTemp(land: Land, w: Weather, x: number, z: number, hour: number): number {
-  const c = land.climate(x, z), h = hour % 24, sun = Math.cos(((h - 14.5) / 24) * Math.PI * 2); return c.temp + sun * c.swing + w.chill - winter(hour) * SEASON.cold - clamp((land.at(x, z) - 30) / 100) * 6;
+  const deep = deepAt(x, z); if (deep) return DEEP.air[deep.id]!; const c = land.climate(x, z), h = hour % 24, sun = Math.cos(((h - 14.5) / 24) * Math.PI * 2); return c.temp + sun * c.swing + w.chill - winter(hour) * SEASON.cold - clamp((land.at(x, z) - 30) / 100) * 6;
 }
 /** The hours the sun comes up and goes down; the light in `stage.ts` follows the same arc. */
 export const SUN = { up: 5.6, down: 20 };

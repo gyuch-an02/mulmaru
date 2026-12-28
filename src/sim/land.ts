@@ -1,7 +1,8 @@
 // The island: height, regions, lakes, ruins and everything that grows. A pure function of the seed, so the
 // server and every player build the same land and only changes to it travel over the network.
-import { LANDING, LAY, LEDGES, MAX_WOODS, PROPS, PROP_TRIES, REGIONS, RELIEF, RIVERS, STANDS, type Stand } from './data.ts';
+import { DEEP, LANDING, LAY, LEDGES, MAX_WOODS, PROPS, PROP_TRIES, REGIONS, RELIEF, RIVERS, STANDS, type Stand } from './data.ts';
 import { clamp, hash, lerp, noise2, rng, step } from './rng.ts';
+import { deepAt, DEEPS, lodes } from './deep.ts';
 
 export const SIZE = 2048, CHUNK = 64, HALF = SIZE / 2;
 const CELL = 4, N = SIZE / CELL + 1;
@@ -167,7 +168,9 @@ export class Land {
   /** How near the closest levelled place is, in metres. */
   padAt(x: number, z: number) { return this.pads.reduce((m, p) => Math.min(m, Math.hypot(p.x - x, p.z - z)), Infinity); }
   /** Ground height in metres; the calm sea is at 0. */
-  at(x: number, z: number): number { let y = this.wild(x, z); for (const p of this.pads) { const d = Math.hypot(p.x - x, p.z - z); if (d < PAD.rim) y = lerp(p.y, y, step(PAD.flat, PAD.rim, d)); } return y; }
+  at(x: number, z: number): number { if (deepAt(x, z)) return DEEP.floor; let y = this.wild(x, z); for (const p of this.pads) { const d = Math.hypot(p.x - x, p.z - z); if (d < PAD.rim) y = lerp(p.y, y, step(PAD.flat, PAD.rim, d)); } return y; }
+  /** Where a spot is on the island: the mouth of the cave for whoever is deep inside it. */
+  outside<T extends { x: number; z: number }>(p: T): T { const d = deepAt(p.x, p.z), q = d && this.places.find((c) => c.id === d.id); return q ? { ...p, x: q.x, z: q.z } : p; }
   /** The ground as it was before anyone built. */
   private wild(x: number, z: number): number {
     const fx = clamp((x + HALF) / CELL, 1, N - 3), fz = clamp((z + HALF) / CELL, 1, N - 3), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, h = this.h;
@@ -179,7 +182,7 @@ export class Land {
   /** How thick the tall reed stands here, 0 to 1. */
   fieldAt(x: number, z: number) { let m = 0; for (const [a, b, r] of FIELDS) { const d = Math.hypot(a - x, b - z); if (d < r * 1.4) m = Math.max(m, 1 - step(r * 0.6, r * 1.1, d + this.nz.fbm(x * 0.03, z * 0.03, 3) * r * 0.7)); } return m ? m * step(2.2, 3.4, this.at(x, z)) : 0; }
   slope(x: number, z: number) { return Math.hypot(this.at(x + 1, z) - this.at(x - 1, z), this.at(x, z + 1) - this.at(x, z - 1)) / 2; }
-  regionAt(x: number, z: number) { return REGIONS[this.region[this.cell(x, z)]!]!; }
+  regionAt(x: number, z: number) { if (this.places && deepAt(x, z)) ({ x, z } = this.outside({ x, z })); return REGIONS[this.region[this.cell(x, z)]!]!; }
   /** Region temperature blended across borders. */
   mix(x: number, z: number) { return this.weights(x, z).w; }
   climate(x: number, z: number) { const { w } = this.weights(x, z); let temp = 0, swing = 0, damp = 0, wind = 0; REGIONS.forEach((g, i) => { temp += g.temp * w[i]!; swing += g.swing * w[i]!; damp += g.damp * w[i]!; wind += g.wind * w[i]!; }); return { temp, swing, damp, wind }; }
@@ -198,7 +201,7 @@ export class Land {
   props(cx: number, cz: number): PropAt[] { if (this.base) return this.base.props(cx, cz);
     const key = `${cx}_${cz}`, had = this.chunks.get(key); if (had) return had; const out: PropAt[] = [], r = rng(hash(this.seed, cx, cz, 77)), taken: [number, number, number][] = [];
     for (let i = 0; i < PROP_TRIES + MAX_WOODS; i++) {
-      const x = (cx + r()) * CHUNK, z = (cz + r()) * CHUNK, pick = r(), ry = r() * 6.283, s = 0.8 + r() * 0.45, y = this.at(x, z); if (y < 0.55) continue;
+      const x = (cx + r()) * CHUNK, z = (cz + r()) * CHUNK, pick = r(), ry = r() * 6.283, s = 0.8 + r() * 0.45, y = this.at(x, z); if (y < 0.55 || deepAt(x, z)) continue;
       const dark = this.grove(x, z), g = dark ? REGIONS.find((q) => q.id === 'forest')! : this.regionAt(x, z), stand = dark ? null : this.standAt(x, z, g.id), extra = i - PROP_TRIES; if (extra >= (stand ? stand.woods : g.woods ?? 0)) continue; const slope = this.slope(x, z), dens = this.nz.fbm(x * 0.017 + 90, z * 0.017, 3); let kind = '', acc = 0; for (const [k, p] of Object.entries(stand?.props ?? g.props)) { const tree = PROPS[k]!.r > 0 && PROPS[k]!.r < 0.6; acc += p * (tree ? clamp(1 + dens * 2.2, 0.1, 1.5) : 1); if (pick < acc) { kind = k; break; } }
       if (y < 1.7 && kind !== 'mangrove' && kind !== 'reed' && kind !== 'clay' && kind !== 'moss') { const q = pick * 7 % 1; kind = q < 0.12 ? 'shell' : q < 0.2 ? 'weed' : q < 0.25 ? 'stones' : q < 0.31 ? 'sticks' : q < 0.39 ? 'drift' : q < 0.44 && g.temp > 0 ? 'moss' : q < 0.48 ? 'nest' : ''; }
       if (!kind || !PROPS[kind]) continue; const def = PROPS[kind]!; if (extra >= 0 && (!def.r || def.r > 0.6)) continue; const rad = def.r > 0.6 ? 2 : def.r ? 1.7 : 0.8; if (def.r && def.r < 0.6 && (slope > 0.85 || y > 78)) continue; if (this.lakeAt(x, z, 1.5)) continue; if (def.r && this.fieldAt(x, z) > 0.35 && i % 9) continue;
@@ -209,6 +212,7 @@ export class Land {
     this.rivers.forEach((v, m) => v.forEach((p, i) => { if (Math.floor(p.x / CHUNK) !== cx || Math.floor(p.z / CHUNK) !== cz || p.y < 0.3) return; const drop = (v[i - 1]?.y ?? p.y) - p.y; for (let n = 0; n < (drop > 1.5 ? 4 : 2); n++) {
       const side = n % 2 ? 1 : -1, o = side * p.w * (drop > 1.5 ? 0.75 + r() * 0.5 : 0.95 + r() * 0.5), a = (r() - 0.5) * 7, x = p.x - p.dz * o + p.dx * a, z = p.z + p.dx * o + p.dz * a, kind = r() < (drop > 1.5 ? 0.8 : 0.34) ? 'boulder' : r() < 0.4 ? 'stones' : r() < 0.4 ? 'reed' : ''; if (!kind || taken.some(([c, d, e]) => Math.hypot(c - x, d - z) < e + 0.7)) continue; taken.push([x, z, 0.7]); out.push({ id: `${key}_s${m}.${i}.${n}`, kind, x, y: this.at(x, z), z, ry: r() * 6.283, s: 0.32 + r() * 0.5 });
     } }));
+    if (Math.abs(cx + 0.5) > 12 && Math.abs(cz + 0.5) > 12) for (const deep of DEEPS) lodes(this.seed, deep).forEach((p, i) => { if (Math.floor(p.x / CHUNK) === cx && Math.floor(p.z / CHUNK) === cz) out.push({ ...p, id: `${key}_${deep.id}${i}` }); });
     this.chunks.set(key, out); return out;
   }
   prop(id: string) { const [a, b] = id.split('_').map(Number); return Number.isInteger(a) && Number.isInteger(b) && Math.abs(a!) < 40 && Math.abs(b!) < 40 ? this.props(a!, b!).find((p) => p.id === id) ?? null : null; }

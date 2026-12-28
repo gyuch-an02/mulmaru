@@ -1,6 +1,7 @@
 // The land as seen: painted ground, water, and everything that grows, streamed around the player.
 import { LEVELS, type LevelId } from '../quality.ts';
 import { PROPS } from '../../sim/data.ts';
+import { deepAt } from '../../sim/deep.ts';
 import { CHUNK, PAD, POOL, SIZE, type Bend, type Lake, type Land, type PropAt } from '../../sim/land.ts';
 import { clamp, hash, lerp, rng, step } from '../../sim/rng.ts';
 import { MODELS } from './models.ts';
@@ -114,7 +115,7 @@ export class Ground {
   /** Loads what is near, drops what is far. Builds everything at once the first time, then a chunk a frame. */
   update(x: number, z: number, zoom: number, sea: number, far = 0) {
     this.settle();
-    const R = Math.max(far, clamp(zoom * 1.25 + 45, 85, 215)), first = !this.chunks.size, c0 = Math.floor(x / CHUNK), d0 = Math.floor(z / CHUNK), n = Math.ceil(R / CHUNK) + 1; let made = 0; const want: [number, number, number][] = [];
+    const R = Math.max(far, clamp(zoom * 1.25 + 45, 85, 215)), first = !this.chunks.has(`${Math.floor(x / CHUNK)}_${Math.floor(z / CHUNK)}`), c0 = Math.floor(x / CHUNK), d0 = Math.floor(z / CHUNK), n = Math.ceil(R / CHUNK) + 1; let made = 0; const want: [number, number, number][] = [];
     for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const cx = c0 + i, cz = d0 + j, d = Math.hypot(Math.max(0, Math.abs((cx + 0.5) * CHUNK - x) - 32), Math.max(0, Math.abs((cz + 0.5) * CHUNK - z) - 32)); if (d < R && !this.chunks.has(`${cx}_${cz}`)) want.push([d, cx, cz]); } want.sort((a, b) => a[0] - b[0]); for (const [, cx, cz] of want) { if (!first && made >= 2) break; this.chunks.set(`${cx}_${cz}`, this.chunk(cx, cz)); made++; } if (made) this.dirty = true;
     for (const [k, c] of this.chunks) if (Math.hypot(c.mesh.position.x + 32 - x, c.mesh.position.z + 32 - z) > R + 150) { this.stage.scene.remove(c.mesh); c.mesh.geometry.dispose(); this.chunks.delete(k); }
     this.sea.position.set(Math.round(x / 10) * 10, sea, Math.round(z / 10) * 10); G.sea.value = sea; if (this.shaking.size || this.falling.size) this.dirty = true;
@@ -133,7 +134,7 @@ export class Ground {
   /** The land and the water, and the grasses on it, for a drawing of the place. */
   parts() { return { soil: [...[...this.chunks.values()].map((c) => c.mesh), this.sea, ...this.lakes] as THREE.Object3D[], grass: [this.grass, this.reeds, this.flowers, this.ferns].flat().map((c) => c.mesh as THREE.Object3D) }; }
   private sow(x: number, z: number, zoom: number) {
-    const { land } = this, spread = (R: number, gap: number, salt: number, f: (x: number, z: number, r: () => number) => void) => { for (let j = Math.floor((z - R) / gap); j <= (z + R) / gap; j++) for (let i = Math.floor((x - R) / gap); i <= (x + R) / gap; i++) { const h = hash(salt, i, j), a = (h & 1023) / 1023, b = ((h >>> 10) & 1023) / 1023, px = (i + a) * gap, pz = (j + b) * gap; if (Math.hypot(px - x, pz - z) < R) f(px, pz, rng(h)); } }, two = () => [[], []] as Copy[][], g = two(), r = two(), fl = two(), fe = two(), ic: Copy[][] = [[], [], []];
+    const { land } = this, deep = deepAt(x, z), spread = (R: number, gap: number, salt: number, f: (x: number, z: number, r: () => number) => void) => { for (let j = Math.floor((z - R) / gap); j <= (z + R) / gap; j++) for (let i = Math.floor((x - R) / gap); i <= (x + R) / gap; i++) { const h = hash(salt, i, j), a = (h & 1023) / 1023, b = ((h >>> 10) & 1023) / 1023, px = (i + a) * gap, pz = (j + b) * gap; if (!deep && Math.hypot(px - x, pz - z) < R) f(px, pz, rng(h)); } }, two = () => [[], []] as Copy[][], g = two(), r = two(), fl = two(), fe = two(), ic: Copy[][] = [[], [], []];
     const R = clamp(zoom * 0.95, 24, 62), wide = LEVELS[this.level].grass, gap = clamp(zoom / 46, 0.62, 1.35) * wide, Rr = clamp(zoom * 1.15 + 8, 42, 120), rg = clamp(zoom / 48, 0.6, 2.2) * wide; this.near.value = R; this.reedFar.value = Rr; const clear = (a: number, b: number) => land.places.some((p) => p.kind !== 'wreck' && Math.hypot(p.x - a, p.z - b) < 4.2) || land.padAt(a, b) < 3.4;
     // What can be picked up lies in a trodden patch, or nobody would find it.
     const bare = new Set<string>(), cell = (v: number) => Math.round(v * 2), tread = (a: number, b: number, m: number) => { for (let i = -m; i <= m; i += 0.5) for (let j = -m; j <= m; j += 0.5) if (i * i + j * j <= m * m) bare.add(`${cell(a + i)}_${cell(b + j)}`); }, trod = (a: number, b: number) => bare.has(`${cell(a)}_${cell(b)}`);
