@@ -330,11 +330,11 @@ export const RECIPES: Recipe[] = [
 ];
 
 /** Things that stand in the world, made of what is usual; `sites.ts` tells what else they can be made of. `r` blocks walking; `roof` is the sheltered radius. */
-export interface Build { name: string; /** the tab it stands under on the page of buildings */ tab: 'home' | 'work' | 'food' | 'guard'; in: Record<string, number>; secs: number; r: number; roof?: number; box?: number; wet?: boolean; hp?: number }
+export interface Build { name: string; /** the tab it stands under on the page of buildings */ tab: 'home' | 'work' | 'food' | 'guard'; in: Record<string, number>; secs: number; r: number; roof?: number; box?: number; wet?: boolean; hp?: number; /** made of snow: stands only where it lies deep, and melts */ snow?: boolean }
 /** The steepest ground, in metres of rise a metre, a building stands on. Those with a roof level it; a bed lies as the ground does. */
-export const STEEPEST: Record<string, number> = { any: 0.8, leanto: 0.6, hut: 0.45, bedroll: 0.45 };
-/** Where people lie on each bed: right, up and forward of its middle, pillow to the left. As many can sleep there as there are places. */
-export const BEDS: Record<string, [number, number, number][]> = { bedroll: [[0, 0.16, 0]], cot: [[0, 0.46, 0]], leanto: [[0, 0.2, 0.42], [0, 0.2, -0.44]], hut: [[-1.02, 0.16, -1.2], [1.02, 0.16, -1.2]] };
+export const STEEPEST: Record<string, number> = { any: 0.8, leanto: 0.6, hut: 0.45, burrow: 0.6, bedroll: 0.45 };
+/** Where people lie on each bed: right, up and forward of its middle, pillow to the left unless a turn is given. As many can sleep there as there are places. */
+export const BEDS: Record<string, [x: number, y: number, z: number, turn?: number][]> = { bedroll: [[0, 0.16, 0]], cot: [[0, 0.46, 0]], leanto: [[0, 0.2, 0.42], [0, 0.2, -0.44]], hut: [[-1.02, 0.16, -1.2], [1.02, 0.16, -1.2]], burrow: [[0, 0.16, -0.05, -Math.PI / 2]] };
 export const BUILDS: Record<string, Build> = {
   fire: { name: '모닥불', tab: 'home', in: { stone: 5, stick: 4 }, secs: 4, r: 0.6 },
   leanto: { name: '기댄 움막', tab: 'home', in: { stick: 12, fibre: 14, rope: 2 }, secs: 8, r: 0, roof: 2.3 },
@@ -352,7 +352,10 @@ export const BUILDS: Record<string, Build> = {
   bench: { name: '작업대', tab: 'work', in: { log: 2, plank: 4, stone: 2 }, secs: 9, r: 0.9 },
   kiln: { name: '가마', tab: 'work', in: { clay: 8, stone: 14 }, secs: 12, r: 0.9 },
   hut: { name: '집', tab: 'home', in: { log: 14, plank: 10, fibre: 20, nails: 12, rope: 4 }, secs: 20, r: 0, roof: 2.5 },
+  burrow: { name: '눈 움막', tab: 'home', in: { stick: 8 }, secs: 6, r: 0, roof: 1.2, snow: true },
 };
+/** Snow lies deep where the climate is colder than `deep`. What is built of it loses these shares of itself an hour: to a fire within `near` metres, to each degree above freezing, to rain; each degree of frost gives `frost` back, `most` at best. People hear of it at `warn`. */
+export const SNOW = { deep: -2, near: 2.6, fire: 0.12, thaw: 0.03, rain: 0.1, frost: 0.01, most: 0.08, warn: [0.7, 0.35] };
 /** Cooking left on a fire: places on it, portions in one, seconds to put on and take off, and how much longer each further portion takes. */
 export const COOK = { spots: 3, most: 10, lay: 1.2, lift: 0.8, more: 0.3, reach: 3.6 };
 /** Boxes people keep things in: which kinds, and how long a name may be. */
