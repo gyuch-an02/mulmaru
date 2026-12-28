@@ -22,7 +22,7 @@ describe('know-how', () => {
   it('a_trick_comes_by_itself_once_the_skill_is_practised_far_enough', () => {
     const [k, n] = PERKS.tracker!.need as [Skill, number]; practise(w, p, k, SKILL.xp[n - 1]! - 1); expect(p.perks).not.toContain('tracker'); practise(w, p, k, 1); expect(p.perks).toContain('tracker'); expect(p.perks).toContain('soft'); expect(events()).toContain('learned'); const had = [...p.perks]; practise(w, p, k, 1); expect(p.perks).toEqual(had);
   });
-  it('a_book_can_bring_a_trick_too', () => { p.bag[0] = make('bk_hunt', 1, 0); w.act(p.id, { c: 'use', i: 0 }); run(20); expect(p.skill.hunt).toBeGreaterThan(0); practise(w, p, 'hunt', SKILL.xp[0]!); expect(p.perks).toContain('soft'); });
+  it('a_trick_comes_with_the_level', () => { practise(w, p, 'hunt', SKILL.xp[0]!); expect(p.perks).toContain('soft'); });
   it('nothing_can_be_learned_by_asking', () => { master(); w.act(p.id, { c: 'learn', k: 'soft' }); expect(p.perks).toEqual([]); });
   it('what_a_saved_person_has_practised_is_known_on_opening', () => { p.skill.hunt = SKILL.xp[4]!; const q = [...World.load(w.save()).players.values()][0]!; expect(q.perks).toContain('clean'); });
   it('every_piece_can_be_reached_by_someone_who_has_mastered_all', () => { master(); for (const k of Object.keys(PERKS)) expect(PERKS[k]!.need[0] === 'all' ? levels(p) : 5).toBeGreaterThanOrEqual(PERKS[k]!.need[1]); });

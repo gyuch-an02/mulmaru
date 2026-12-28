@@ -1,5 +1,6 @@
 // Getting better at things, luck, and what has been achieved. Rules in design/gdd/events-and-luck.md.
-import { BULKY, SPLIT, BOOK, CARRY, DEED, DEEDS, DIFFICULTY, FIGHT, HURTS, ITEMS, HUNT, KNOW, LUCK, PERKS, RAW, RECIPES, SKILL, SKILLS, type Buff, type Part, type Recipe, type Skill } from './data.ts';
+import { BULKY, SPLIT, CARRY, DEED, DEEDS, DIFFICULTY, FIGHT, HURTS, ITEMS, HUNT, KNOW, LUCK, PERKS, RAW, RECIPES, SKILL, SKILLS, type Buff, type Part, type Recipe, type Skill } from './data.ts';
+import { lore, teaches as opens } from './reading.ts';
 import { weight, type Bag, type Stack } from './bag.ts';
 import { BREWS } from './mix.ts';
 import type { Player, World } from './sim.ts';
@@ -23,8 +24,8 @@ export const scent = (b: Bag) => Math.min(1, b.reduce((s, i) => s + (i && RAW.in
 export function scraps(s: Stack, p: { perks?: string[] } = {}): [string, number] | null { const cut = SPLIT[s.k]; if (cut) return [cut.to, cut.n]; const it = ITEMS[s.k]!, fix = it.tool?.fix ?? it.wear?.fix; if (!fix || it.rare || it.tool?.kind === 'light') return null; const r = BREWS[s.k]?.r ?? RECIPES.find((q) => q.out === s.k), n = (r ? r.in[fix] ?? 1 : 3) * (0.3 + 0.3 * (s.d ?? 1)) * (knows(p, 'salvage') ? 1.4 : 1); return [fix, Math.max(1, Math.floor(n))]; }
 /** How much less time a practised hand needs. */
 export const quick = (p: Parameters<typeof level>[0], k: Skill) => 1 - SKILL.faster * level(p, k);
-/** Adds practice, from a try or a book, and tells the player when a level is reached. */
-export function practise(w: World, p: Player, k: Skill, n = 1) { const was = level(p, k); p.skill[k] = (p.skill[k] ?? 0) + n * share(p, 'learn'); const now = level(p, k); if (now > was) { w.emit(p.id, { e: 'skill', k, l: now }); for (const q of ripen(p)) w.emit(p.id, { e: 'learned', k: q }); } }
+/** Adds practice, more of it to one who has read about it, and tells the player when a level is reached. */
+export function practise(w: World, p: Player, k: Skill, n = 1) { const was = level(p, k); p.skill[k] = (p.skill[k] ?? 0) + n * share(p, 'learn') * lore(p, k, was); const now = level(p, k); if (now > was) { w.emit(p.id, { e: 'skill', k, l: now }); for (const q of ripen(p)) w.emit(p.id, { e: 'learned', k: q }); } }
 /** Chance added to anything that depends on luck. */
 export function luck(p: { bag: Bag; made?: Made }, diff: string) { let l = DIFFICULTY[diff]!.luck + extra(p, 'luck'); const had = new Set<string>(); for (const s of p.bag) if (s && !had.has(s.k)) { had.add(s.k); l += ITEMS[s.k]!.luck ?? 0; } return Math.min(LUCK.most, l); }
 /** Who tries: the page knows this much of its own player too. */
@@ -72,4 +73,4 @@ export function spread(p: { skill: Partial<Record<Skill, number>>; made?: Made; 
   return own * (kind === 'gun' ? G.sway * (0.25 + 0.75 * calm) * (1 - G.held * hold) * (moving ? G.moving : 1) : kind === 'bow' ? 0.16 * (1 - hold) + SKILL.sway * calm : SKILL.sway * calm);
 }
 /** Whether a book still has something to teach. */
-export const teaches = (p: { skill: Partial<Record<Skill, number>>; read?: string[] }, k: string) => { const b = ITEMS[k]?.book; return !!b && !p.read?.includes(k) && level(p, b) < BOOK.upTo; };
+export const teaches = (p: { skill: Partial<Record<Skill, number>>; pages: Record<string, number> }, k: string) => !!ITEMS[k]?.book && opens(p, k, level(p, ITEMS[k]!.book!));

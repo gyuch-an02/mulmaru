@@ -5,7 +5,7 @@ import { clamp } from '../sim/rng.ts';
 export const SWING = { from: 0.2, lands: 0.44 };
 /** `stop`: seconds both stand still; `shake`: of the view, 0 to 1; `push`: metres the body is thrown back in the picture, for a body of size 1. `most` is the longest stop. */
 export const FEEL = {
-  light: { stop: 0.055, shake: 0.12, push: 0.14 }, heavy: { stop: 0.09, shake: 0.32, push: 0.28 }, shot: { stop: 0.045, shake: 0.08, push: 0.16 },
+  light: { stop: 0.055, shake: 0.12, push: 0.14 }, heavy: { stop: 0.09, shake: 0.32, push: 0.28 }, shot: { stop: 0.075, shake: 0.16, push: 0.34 },
   crit: { stop: 0.035, shake: 0.22, push: 0.08 }, kill: { stop: 0.03, shake: 0.1, push: 0 }, most: 0.14, shiver: 0.022, back: 7,
 };
 export interface Feel { stop: number; shake: number; push: number }
