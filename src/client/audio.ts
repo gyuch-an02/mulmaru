@@ -1,20 +1,47 @@
 // Every sound is made here from noise and tones: the air of a place, footsteps, tools, animals, and a few sparse notes.
 import { audioContext } from '../hook.ts';
 import { clamp } from '../sim/rng.ts';
+import { EAR } from './ear.ts';
+import { moodOf, PLAYS, Score, type Cue, type Mood, type Note } from './music.ts';
 
-export interface Air { shore: number; brook?: number; wind: number; rain: number; day: number; fire: number; region: string; under: boolean; fog: number }
-const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
+export interface Air { shore: number; brook?: number; wind: number; rain: number; day: number; fire: number; region: string; under: boolean; fog: number; /** what the music should fit; told from the light and the rain when left out */ mood?: Mood; /** which side the sea, the brook and the fire are on, -1 left to 1 right */ sides?: { shore: number; brook: number; fire: number } }
+/** What has a volume of its own. */
+export type Part = 'music' | 'fx' | 'nature';
+export type Mix = Record<Part, number>;
+/** Sounds of the island itself; everything else counts as effects. */
+const NATURE = new Set(['gull', 'bird', 'cricket', 'frog', 'thunder']);
+/** Where sounds are let in: straight, and into the echo. */
+interface Way { dry: AudioNode; wet: AudioNode }
 
 export class Sound {
-  private ac: AudioContext | null = null; private out!: GainNode; private noise!: AudioBuffer; private bed: Record<string, { g: GainNode; f: BiquadFilterNode }> = {}; private wet!: GainNode; private next = 0; private song = 0; private songNext = 0; private _vol = 0.7; private crackle = 0;
+  private ac: AudioContext | null = null; private out!: GainNode; private noise!: AudioBuffer; private bed: Record<string, { g: GainNode; f: BiquadFilterNode; p: StereoPannerNode }> = {}; private parts!: Record<Part, { dry: GainNode; wet: GainNode }>; private to!: Way; private next = 0; private score: Score | null = null; private piece: { dry: GainNode; wet: GainNode } | null = null; private _mix: Mix = { music: 1, fx: 1, nature: 1 }; private _vol = 0.7; private crackle = 0;
   /** Browsers let sound start only after a key or a click. */
   wake() { if (this.ac && this.ac.state !== 'closed') { if (this.ac.state !== 'running') void this.ac.resume(); return; } const ac = (this.ac = audioContext()), lim = ac.createDynamicsCompressor(); if (ac.state !== 'running') void ac.resume(); this.out = ac.createGain(); this.out.gain.value = this._vol; this.out.connect(lim).connect(ac.destination); this.noise = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const len = ac.sampleRate * 2.6, ir = ac.createBuffer(2, len, ac.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); for (let i = 0; i < len; i++) q[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3; } const rev = ac.createConvolver(); rev.buffer = ir; this.wet = ac.createGain(); this.wet.gain.value = 0.5; this.wet.connect(rev).connect(this.out);
-    for (const [k, type, f, q] of [['sea', 'lowpass', 480, 0.4], ['wind', 'bandpass', 420, 0.7], ['rain', 'highpass', 1900, 0.3], ['leaf', 'bandpass', 2600, 0.5], ['brook', 'bandpass', 900, 0.45]] as const) { const s = ac.createBufferSource(), g = ac.createGain(), b = ac.createBiquadFilter(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = 0.8 + Math.random() * 0.2; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b).connect(g).connect(this.out); s.start(0, Math.random() * 2); this.bed[k] = { g, f: b }; } }
+    const len = ac.sampleRate * 2.6, ir = ac.createBuffer(2, len, ac.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); for (let i = 0; i < len; i++) q[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3; } const rev = ac.createConvolver(); rev.buffer = ir; const echo = ac.createGain(); echo.gain.value = 0.5; echo.connect(rev).connect(this.out);
+    const part = (k: Part) => { const dry = ac.createGain(), wet = ac.createGain(); dry.gain.value = wet.gain.value = this._mix[k]; dry.connect(this.out); wet.connect(echo); return { dry, wet }; }; this.parts = { music: part('music'), fx: part('fx'), nature: part('nature') }; this.to = this.parts.fx; this.score = new Score(Math.random, ac.currentTime);
+    for (const [k, type, f, q] of [['sea', 'lowpass', 480, 0.4], ['wind', 'bandpass', 420, 0.7], ['rain', 'highpass', 1900, 0.3], ['leaf', 'bandpass', 2600, 0.5], ['brook', 'bandpass', 900, 0.45]] as const) { const s = ac.createBufferSource(), g = ac.createGain(), b = ac.createBiquadFilter(), p = ac.createStereoPanner(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = 0.8 + Math.random() * 0.2; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b).connect(g).connect(p).connect(this.parts.nature.dry); s.start(0, Math.random() * 2); this.bed[k] = { g, f: b, p }; } }
   get vol() { return this._vol; } set vol(v: number) { this._vol = v; if (this.ac) this.out.gain.setTargetAtTime(v, this.ac.currentTime, 0.1); }
-  private hiss(at: number, secs: number, type: BiquadFilterType, f: number, vol: number, to = f, q = 1, attack = 0.006) { const ac = this.ac!, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = this.noise; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, at); b.frequency.exponentialRampToValueAtTime(Math.max(30, to), at + secs); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol, at + attack); g.gain.exponentialRampToValueAtTime(0.0001, at + secs); s.connect(b).connect(g).connect(this.out); s.start(at, Math.random() * Math.max(0, this.noise.duration - secs)); s.stop(at + secs + 0.05); }
-  private tone(at: number, secs: number, f: number, vol: number, to = f, type: OscillatorType = 'sine', room = 0, rise = 0.008) { const ac = this.ac!, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(to, at + secs); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol, at + rise); g.gain.exponentialRampToValueAtTime(0.0001, at + secs); o.connect(g).connect(this.out); if (room) { const w = ac.createGain(); w.gain.value = room; g.connect(w).connect(this.wet); } o.start(at); o.stop(at + secs + 0.05); }
+  /** How loud each part is, from 0 to 1. */
+  get mix() { return this._mix; } set mix(m: Mix) { this._mix = { ...m }; if (this.ac) for (const k of Object.keys(this.parts) as Part[]) for (const g of Object.values(this.parts[k])) g.gain.setTargetAtTime(m[k], this.ac.currentTime, 0.1); }
+  /** Lets sounds into a part, from one side. */
+  private way(k: Part, side = 0): Way { const { dry, wet } = this.parts[k]; if (Math.abs(side) < 0.03) return { dry, wet }; const p = this.ac!.createStereoPanner(), g = this.ac!.createGain(); p.pan.value = clamp(side, -1, 1); /* the middle of a panner is quieter than no panner */ g.gain.value = Math.SQRT2; p.connect(g).connect(dry); return { dry: p, wet }; }
+  private hiss(at: number, secs: number, type: BiquadFilterType, f: number, vol: number, to = f, q = 1, attack = 0.006) { const ac = this.ac!, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = this.noise; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, at); b.frequency.exponentialRampToValueAtTime(Math.max(30, to), at + secs); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol, at + attack); g.gain.exponentialRampToValueAtTime(0.0001, at + secs); s.connect(b).connect(g).connect(this.to.dry); s.start(at, Math.random() * Math.max(0, this.noise.duration - secs)); s.stop(at + secs + 0.05); }
+  private tone(at: number, secs: number, f: number, vol: number, to = f, type: OscillatorType = 'sine', room = 0, rise = 0.008) { const ac = this.ac!, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(to, at + secs); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol, at + rise); g.gain.exponentialRampToValueAtTime(0.0001, at + secs); o.connect(g).connect(this.to.dry); if (room) { const w = ac.createGain(); w.gain.value = room; g.connect(w).connect(this.to.wet); } o.start(at); o.stop(at + secs + 0.05); }
   private pluck(at: number, f: number, vol: number) { this.tone(at, 2.6, f, vol, f, 'sine', 0.9, 0.012); this.tone(at, 1.1, f * 2, vol * 0.25, f * 2, 'sine', 0.6, 0.01); this.tone(at, 0.25, f * 4.02, vol * 0.08, f * 4, 'triangle'); }
+  /** A held note: string bowed softly, or a wooden flute. */
+  private held(at: number, secs: number, f: number, vol: number, flute: boolean) {
+    const ac = this.ac!, g = ac.createGain(), b = ac.createBiquadFilter(), w = ac.createGain(), rise = Math.min(flute ? 0.12 : 0.7, secs * 0.4), end = at + secs, tail = flute ? 0.35 : 0.9; b.type = 'lowpass'; b.frequency.value = flute ? f * 5 : Math.min(1500, f * 6); w.gain.value = flute ? 0.9 : 0.6;
+    g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vol, at + rise); g.gain.setValueAtTime(vol, Math.max(at + rise, end - 0.1)); g.gain.exponentialRampToValueAtTime(0.0001, end + tail); b.connect(g); g.connect(this.to.dry); g.connect(w).connect(this.to.wet);
+    for (const [type, by, v] of flute ? [['sine', 1, 1], ['triangle', 2.003, 0.13]] as const : [['triangle', 0.9985, 1], ['sawtooth', 1.0025, 0.32]] as const) { const o = ac.createOscillator(), q = ac.createGain(); o.type = type; o.frequency.value = f * by; q.gain.value = v; if (flute) { const wave = ac.createOscillator(), deep = ac.createGain(); wave.frequency.value = 4.8; deep.gain.setValueAtTime(0, at); deep.gain.linearRampToValueAtTime(f * by * 0.006, at + Math.max(0.5, secs * 0.6)); wave.connect(deep).connect(o.frequency); wave.start(at); wave.stop(end + tail); } o.connect(q).connect(b); o.start(at); o.stop(end + tail + 0.05); }
+    if (flute) this.hiss(at, Math.min(secs, 0.9), 'bandpass', f * 2, vol * 0.25, f * 2, 3, 0.05);
+  }
+  private note(n: Note, from: number, beat: number) { const at = from + n.at * beat, secs = n.len * beat; if (n.voice === 'pluck') this.pluck(at, n.hz, n.vol); else if (n.voice === 'drum') { this.tone(at, 0.5, n.hz * 1.3, n.vol, n.hz * 0.6, 'sine', 0.35); /* the skin, which small speakers can still play */ this.tone(at, 0.2, n.hz * 3.4, n.vol * 0.4, n.hz * 2.2, 'triangle', 0.3); this.hiss(at, 0.12, 'lowpass', 900, n.vol * 0.7, 200); } else this.held(at, secs, n.hz, n.vol, n.voice === 'flute'); }
+  /** Plays what the score asks for. Each piece has a tap of its own, so it can be turned off while notes still ring. */
+  private perform(c: Cue) {
+    const ac = this.ac!; if (c.fade !== undefined && this.piece) { const old = this.piece; for (const g of [old.dry, old.wet]) g.gain.setTargetAtTime(0, ac.currentTime, c.fade / 3); setTimeout(() => { old.dry.disconnect(); old.wet.disconnect(); }, (c.fade + 8) * 1000); this.piece = null; }
+    if (!c.bar) return; if (!this.piece) { this.piece = { dry: ac.createGain(), wet: ac.createGain() }; this.piece.dry.connect(this.parts.music.dry); this.piece.wet.connect(this.parts.music.wet); }
+    this.to = this.piece; for (const n of c.bar) this.note(n, c.at!, c.beat!); this.to = this.parts.fx;
+  }
   /** A single sound, `far` 0 near to 1 barely heard. */
   private foley(k: string, t: number, v: number, r: number) {
     const air = (at: number, length: number, hz: number, end: number, level: number, q = 0.8) =>
@@ -103,8 +130,12 @@ export class Sound {
     }
     return true;
   }
-  play(k: string, far = 0) {
-    const ac = this.ac; if (!ac || far >= 1) return; const t = ac.currentTime + 0.005, v = (1 - far) ** 1.6, r = 0.9 + Math.random() * 0.2;
+  /** Plays one sound. `far`: 0 near to 1 out of hearing; `side`: -1 left to 1 right. */
+  play(k: string, far = 0, side = 0) {
+    const ac = this.ac; if (!ac || far >= 1) return; this.to = k === 'chime' && PLAYS ? this.parts.music : this.way(NATURE.has(k) ? 'nature' : 'fx', side); this.one(k, ac, far); this.to = this.parts.fx;
+  }
+  private one(k: string, ac: AudioContext, far: number) {
+    const t = ac.currentTime + 0.005, v = (1 - far) ** 1.6, r = 0.9 + Math.random() * 0.2;
     if (this.foley(k, t, v, r)) return;
     switch (k) {
       case 'sand': case 'grass': case 'reeds': case 'rock': case 'snow': case 'board': {
@@ -135,6 +166,7 @@ export class Sound {
       case 'jam': this.hiss(t, 0.04, 'bandpass', 2400, 0.25, 1600, 3); this.tone(t, 0.05, 420, 0.1, 260, 'triangle'); break;
       case 'struck': this.tone(t, 0.12, 130, 0.3 * v, 60, 'triangle'); this.hiss(t, 0.08, 'lowpass', 900, 0.2 * v); break;
       case 'crit': this.tone(t, 0.2, 95, 0.5 * v, 38, 'triangle'); this.hiss(t, 0.12, 'bandpass', 1600, 0.35 * v, 500, 1.2); break;
+      case 'chime': for (const [i, f] of [294, 440, 392].entries()) this.pluck(t + i * 0.3, f, 0.075); break;
       case 'bell': [659, 880].forEach((f, i) => this.pluck(t + i * 0.16, f, 0.07)); break;
       case 'horn': for (const d of [0, 1.1]) { this.tone(t + d, 0.95, 174, 0.13 * v, 170, 'sawtooth', 0.8, 0.12); this.tone(t + d, 0.95, 261, 0.06 * v, 258, 'triangle', 0.8, 0.12); } break;
       case 'bite': this.tone(t, 0.25, 105, 0.5, 45, 'triangle'); this.hiss(t, 0.16, 'lowpass', 1300, 0.35); break;
@@ -157,11 +189,11 @@ export class Sound {
   }
   /** Follows where the player stands. Called every frame. */
   air(a: Air, time: number) {
-    const ac = this.ac; if (!ac) return; const now = ac.currentTime, set = (k: string, v: number, f?: number) => { this.bed[k]!.g.gain.setTargetAtTime(v, now, 0.6); if (f) this.bed[k]!.f.frequency.setTargetAtTime(f, now, 0.6); }, gust = 0.7 + 0.3 * Math.sin(time * 0.31) * Math.sin(time * 0.17 + 1), hush = a.under ? 0.4 : 1;
+    const ac = this.ac; if (!ac) return; const now = ac.currentTime, set = (k: string, v: number, f?: number) => { this.bed[k]!.g.gain.setTargetAtTime(v, now, 0.6); if (f) this.bed[k]!.f.frequency.setTargetAtTime(f, now, 0.6); }, from = a.sides ?? { shore: 0, brook: 0, fire: 0 }, any = () => (Math.random() * 2 - 1) * EAR.most, gust = 0.7 + 0.3 * Math.sin(time * 0.31) * Math.sin(time * 0.17 + 1), hush = a.under ? 0.4 : 1;
     set('sea', a.shore * (0.13 + 0.09 * Math.sin(time * 0.7) * Math.sin(time * 0.23)) * hush, 420 + 160 * Math.sin(time * 0.7)); set('wind', a.wind * 0.17 * gust * hush, 300 + a.wind * 420 * gust); set('rain', a.rain * (a.under ? 0.05 : 0.13), a.under ? 700 : 1900); set('brook', (a.brook ?? 0) ** 1.5 * 0.1 * hush, 850 + 160 * Math.sin(time * 1.9) * Math.sin(time * 0.83)); set('leaf', a.wind * (a.region === 'forest' || a.region === 'coast' ? 0.022 : 0.006) * gust * hush);
-    if (a.fire > 0 && time > this.crackle) { this.crackle = time + 0.05 + Math.random() ** 2 * 0.5; this.hiss(now, 0.02 + Math.random() * 0.04, 'highpass', 1200 + Math.random() * 3000, 0.11 * a.fire * Math.random(), 1500); }
-    if (time > this.next) { this.next = time + 1.6 + Math.random() * 5; if (a.rain < 0.3) { if (a.day > 0.5) this.play(a.shore > 0.4 && Math.random() < 0.6 ? 'gull' : a.region === 'summit' || a.region === 'ice' || a.region === 'ridge' ? '' : 'bird', Math.random() * 0.6); else if (a.region === 'marsh') this.play('frog', Math.random() * 0.6); else if (a.region !== 'summit' && a.region !== 'ice') { this.next = time + 0.5 + Math.random(); this.play('cricket', Math.random() * 0.6); } } }
-    // A handful of notes now and then, more of them when the light is low.
-    if (time > this.songNext) { if (this.song <= 0) { this.song = 9 + Math.floor(Math.random() * 9); this.songNext = time + 45 + Math.random() * 80; } else { this.song--; const night = a.day < 0.5, root = night ? 146.8 : 196, n = SCALE[clamp(Math.floor(Math.random() * SCALE.length), 0, night ? 6 : 9)]!; this.pluck(now + 0.02, root * 2 ** (n / 12), 0.05 + Math.random() * 0.03); if (Math.random() < 0.35) this.pluck(now + 0.03, root / 2 * 2 ** (SCALE[Math.floor(Math.random() * 4)]! / 12), 0.05); this.songNext = time + [0.45, 0.9, 0.9, 1.8, 2.7][Math.floor(Math.random() * 5)]!; } }
+    this.bed.sea!.p.pan.setTargetAtTime(from.shore * 0.6 /* the sea is wide */, now, 0.4); this.bed.brook!.p.pan.setTargetAtTime(from.brook, now, 0.4);
+    if (a.fire > 0 && time > this.crackle) { this.crackle = time + 0.05 + Math.random() ** 2 * 0.5; this.to = this.way('nature', from.fire); this.hiss(now, 0.02 + Math.random() * 0.04, 'highpass', 1200 + Math.random() * 3000, 0.11 * a.fire * Math.random(), 1500); this.to = this.parts.fx; }
+    if (time > this.next) { this.next = time + 1.6 + Math.random() * 5; if (a.rain < 0.3) { if (a.day > 0.5) this.play(a.shore > 0.4 && Math.random() < 0.6 ? 'gull' : a.region === 'summit' || a.region === 'ice' || a.region === 'ridge' ? '' : 'bird', Math.random() * 0.6, any()); else if (a.region === 'marsh') this.play('frog', Math.random() * 0.6, any()); else if (a.region !== 'summit' && a.region !== 'ice') { this.next = time + 0.5 + Math.random(); this.play('cricket', Math.random() * 0.6, any()); } } }
+    if (!PLAYS) return; const cue = this.score!.step(a.mood ?? moodOf({ danger: false, storm: a.rain > 0.8, hour: a.day > 0.5 ? 12 : 0 }), now); if (cue) this.perform(cue);
   }
 }

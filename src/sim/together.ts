@@ -3,6 +3,7 @@
 import { weight } from './bag.ts';
 import { BONDS, HUNT, ITEMS, MOBS, REACH, TOGETHER } from './data.ts';
 import type { Land } from './land.ts';
+import { absorbed, prowls } from './reading.ts';
 import { clamp } from './rng.ts';
 import { burden, carry, heft, practise } from './skills.ts';
 import type { Command, MobAt, Obj, Player, World } from './sim.ts';
@@ -102,9 +103,10 @@ export const huddled = (w: World, p: Player) => !p.down && rests(p) && w.here().
 export const watches = (w: World, p: Player) => !p.asleep && !p.down && p.pose === 'sit' && p.fire && w.here().some((q) => q.asleep && dist(p, q) < T.watch.near);
 /** Whether a friend by the fire keeps watch over this sleeper. */
 export const guarded = (w: World, p: Player) => p.asleep && w.here().some((q) => q !== p && watches(w, q) && dist(p, q) < T.watch.near);
-/** How fast the hours go by: a night with a watch passes too, as long as nothing prowls about. */
+/** How fast the hours go by when nobody has anything to do but sleep, read, listen or keep watch, as long as nothing prowls about. */
 export function pass(w: World, all: number): number {
-  const up = w.here().filter((p) => !p.down), slept = up.filter((p) => p.asleep); if (!slept.length) return 1; if (slept.length === up.length) return all; const prowls = [...w.mobs.values()].some((m) => ['hunter', 'temper', 'ambush'].includes(MOBS[m.k]!.mind) && up.some((p) => dist(p, m) < T.watch.alarm)); return !prowls && up.every((p) => p.asleep || watches(w, p)) ? T.watch.rate : 1;
+  const up = w.here().filter((p) => !p.down); if (!up.some((p) => p.asleep || absorbed(w, p))) return 1; if (up.every((p) => p.asleep)) return all;
+  return up.every((p) => p.asleep || absorbed(w, p) || watches(w, p)) && !prowls(w, up, T.watch.alarm) ? T.watch.rate : 1;
 }
 /** Counts the hours of a watch for both. */
 export function keepWatch(w: World, h: number) { for (const p of w.here()) if (watches(w, p)) for (const q of w.here()) if (q.asleep && dist(p, q) < T.watch.near) bond(w, p, q, 'watch', h); }

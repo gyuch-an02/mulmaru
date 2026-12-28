@@ -27,6 +27,11 @@ describe('fight', () => {
     give('arrow', 3); add(p.bag, { k: 'arrow', n: 1, d: 0.2 }); expect(p.bag.find((s) => s?.k === 'arrow')).toMatchObject({ n: 4, d: 0.8 }); expect(ITEMS.round!.lasts).toBeUndefined();
   });
   it('a_hurt_animal_bleeds_a_trail', () => { const m = front('deer', 20); m.bleed = w.clock + FIGHT.bleedSecs; run(9); expect(w.drain().filter((o) => o.ev.e === 'blood').length).toBeGreaterThan(2); expect(m.hp).toBeLessThan(MOBS.deer!.hp); });
+  it('a_bear_that_sees_nothing_coming_still_stands_four_iron_arrows', () => {
+    give('iron_arrow', 12); wield('bow'); w.rand = () => 0.5; const m = front('bear', 9); let n = 0;
+    while (w.mobs.has(m.id) && m.hp > 0 && n < 12) { p.body.hp = p.breath = 100; w.act(p.id, { c: 'hit', ry: Math.PI, hold: 1 }); n++; for (let t = 0; t < 1.2; t += 0.05) { Object.assign(m, { x: p.x, z: p.z - 9, ry: 0, daze: 0 }); p.body.hp = 100; w.tick(0.05); } }
+    expect(n).toBeGreaterThan(4); expect(n).toBeLessThan(8);
+  });
   it('armour_softens_and_spikes_wound', () => { p.wear.body = make('scale_vest', 1, 0); w.rand = () => 0.99; const m = front('bear', 1.5); m.mad = p.id; run(2); const soft = 100 - p.body.hp; expect(soft).toBeGreaterThan(5); expect(soft).toBeLessThan(MOBS.bear!.hurt * 0.85); w.mobs.clear(); const q = front('boar', 8), hp = q.hp; q.mad = p.id; w.put({ k: 'spikes', x: p.x, z: p.z - 4, ry: 0, hp: 5 }); run(4); expect(q.hp).toBeLessThan(hp); });
   it('a_lord_waits_at_its_lair_and_stays_gone_once_slain', () => { const l = w.land.places.find((q) => q.id === 'den')!; p.x = l.x + 40; p.z = l.z; run(4); const m = [...w.mobs.values()].find((q) => q.k === 'old_bear')!; expect(m).toBeTruthy(); wield('star_spear'); m.hp = 1; p.x = m.x; p.z = m.z + 1.5; w.act(p.id, { c: 'hit', ry: Math.PI, hold: 0 }); expect(w.mobs.has(m.id)).toBe(false); w.mobs.clear(); p.x = l.x + 40; p.z = l.z; run(6); expect([...w.mobs.values()].some((q) => q.k === 'old_bear')).toBe(false); });
 });

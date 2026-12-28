@@ -32,7 +32,7 @@ describe('who one was', () => {
     p.body.water = q.body.water = 80; run(20); expect(80 - q.body.water).toBeCloseTo((80 - p.body.water) * 1.3, 1);
   });
   it('loads a save from before there were people', () => {
-    const d = JSON.parse(w.save()) as { players: Record<string, unknown>[] }; for (const q of d.players) for (const k of ['made', 'hurts', 'bound', 'read', 'tally']) delete q[k];
+    const d = JSON.parse(w.save()) as { players: Record<string, unknown>[] }; for (const q of d.players) for (const k of ['made', 'hurts', 'bound', 'pages', 'tally']) delete q[k];
     const v = World.load(JSON.stringify(d)), q = v.join('a', '하나'); expect(q.made).toEqual(PLAIN); expect(() => v.tick(0.1)).not.toThrow(); expect(v.view(q.id).me.hurts).toEqual({});
   });
 });
@@ -75,6 +75,6 @@ describe('sore parts', () => {
 
 describe('books', () => {
   it('teach once and stay for a friend', () => {
-    p.bag[3] = make('bk_fish', 1, 0); w.act(p.id, { c: 'use', i: 3 }); run(BOOK.secs + 0.5); expect(p.skill.fish).toBe(BOOK.xp); expect(p.bag[3]?.k).toBe('bk_fish'); w.drain(); w.act(p.id, { c: 'use', i: 3 }); expect(heard().some((e) => e.e === 'no' && e.why === 'read')).toBe(true); expect(ITEMS.bk_fish!.book).toBe('fish');
+    p.bag[3] = make('bk_fish', 1, 0); w.hour = 34; w.act(p.id, { c: 'use', i: 3 }); run(BOOK.hours[0]! * 60 + 1); expect(p.pages.bk_fish).toBe(1); expect(p.bag[3]?.k).toBe('bk_fish'); w.drain(); w.act(p.id, { c: 'use', i: 3 }); expect(heard().some((e) => e.e === 'no' && e.why === 'read')).toBe(true); expect(ITEMS.bk_fish!.book).toBe('fish');
   });
 });

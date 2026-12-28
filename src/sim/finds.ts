@@ -25,7 +25,7 @@ export function work(w: World, p: Player, o: Obj) {
   const F = FINDS[o.k]!; if (!(o.n ?? 0)) return; const t = w.tool(p, F.tool); if (!t) return w.no(p, 'tool', F.tool); const { power, cut = 1 } = ITEMS[t.k]!.tool!;
   w.start(p, F.busy, F.secs / [1, 1, 1.8, 2.8][power]! / cut * quick(p, F.skill) * (knows(p, 'chopper') && F.tool !== 'knife' ? KNOW.chopper : 1), () => {
     if (w.objs.get(o.id) !== o || !(o.n ?? 0)) return; o.n!--; w.wearDown(p, t, 4); practise(w, p, F.skill, 3); if (!o.n && !F.again) w.remove(o.id); else { if (F.again) o.due = w.hour + F.again; w.changed(o); } w.give(p, w.yields(F.gives));
-  }, true, `o${o.id}`);
+  }, true, `o${o.id}`, t.k);
 }
 /** What passes with the hours: a cleft gathers new crust, the rest is gone. */
 export function wane(w: World, o: Obj) { const F = FINDS[o.k]; if (!F || w.hour < (o.due ?? 1e9)) return; if (F.stays) w.remove(o.id); else if (!o.n) { o.n = F.times; w.changed(o); } }
