@@ -1,6 +1,6 @@
 // Stacks and slots.
 import { base } from './mix.ts';
-import { FRESH, gunOf, ITEMS, JOIN, WATER, type Item } from './data.ts';
+import { FRESH, gunOf, ITEMS, JOIN, WATER, WORTH, type Item } from './data.ts';
 /** `n` how many, `d` condition 0..1 for tools and clothes, `t` the hour it spoils, `q` how finely it is made, `w` the water in a vessel and `v` how many bottles of it. */
 export interface Stack { k: string; n: number; d?: number; t?: number; q?: number; w?: string; v?: number }
 export type Bag = (Stack | null)[];
@@ -8,8 +8,10 @@ export type Bag = (Stack | null)[];
 export const inside = (s: Stack): Item => ITEMS[s.v ? s.w! : s.k]!;
 /** Bottles of the water `k` in a pack, in bottles and in vessels. */
 export const water = (b: Bag, k: string) => b.reduce((s, i) => s + (i?.k === k ? i.n : i?.v && i.w === k ? i.v : 0), 0);
+/** Whether a stack is `k` or counts as it. */
+export const is = (s: Stack, k: string) => s.k === k || ITEMS[s.k]!.as === k;
 /** How many of `k` a pack has. Clean water counts wherever it is; other water only in bottles, for a pot takes it by the bottle. */
-export const count = (b: Bag, k: string) => (k === 'water' ? water(b, k) : b.reduce((s, i) => s + (i?.k === k ? i.n : 0), 0));
+export const count = (b: Bag, k: string) => (k === 'water' ? water(b, k) : b.reduce((s, i) => s + (i && is(i, k) ? i.n : 0), 0));
 const free = (i: Stack | null, k: string) => (i && ITEMS[i.k]!.holds && (!i.v || i.w === k) ? ITEMS[i.k]!.holds! - (i.v ?? 0) : 0);
 /** How much of the water `k` still goes into the bottles and vessels of a pack: two kinds never mix. */
 export const room = (b: Bag, k: string) => b.reduce((s, i) => s + (i?.k === 'bottle' ? i.n : free(i, k)), 0);
@@ -38,7 +40,7 @@ export function add(b: Bag, s: Stack, hour = 0): number {
   for (let j = 0; j < b.length && n > 0; j++) if (!b[j]) { const q = Math.min(n, max); b[j] = { ...s, n: q }; n -= q; }
   return n;
 }
-export function take(b: Bag, k: string, n: number): boolean { if (count(b, k) < n) return false; if (k === 'water') { pour(b, k, n); return true; } for (let j = b.length - 1; j >= 0 && n > 0; j--) { const i = b[j]; if (i?.k === k) { const q = Math.min(n, i.n); i.n -= q; n -= q; if (!i.n) b[j] = null; } } return true; }
+export function take(b: Bag, k: string, n: number): boolean { if (count(b, k) < n) return false; if (k === 'water') { pour(b, k, n); return true; } /* the thing itself goes before what only counts as it */ for (const own of [true, false]) for (let j = b.length - 1; j >= 0 && n > 0; j--) { const i = b[j]; if (i && (i.k === k) === own && is(i, k)) { const q = Math.min(n, i.n); i.n -= q; n -= q; if (!i.n) b[j] = null; } } return true; }
 export const has = (b: Bag, need: Record<string, number>) => Object.entries(need).every(([k, n]) => count(b, k) >= n);
 /** A worn tool made whole with another of its kind: where that one lies and how sound the first becomes. The plainest and most worn one goes. */
 export function joins(b: Bag, i: number): { j: number; d: number } | null {
@@ -56,8 +58,20 @@ export function topUp(from: Bag, to: Bag, at: number, hour = 0): number {
   let went = 0; for (let i = at; i < from.length; i++) for (let j = 0; j < to.length; j++) { const a = from[i], b = to[j]; if (!a || !b || !alike(b, a, hour)) continue; const q = Math.min(a.n, ITEMS[a.k]!.stack - b.n); if (q > 0) { move(from, i, to, j, q, hour); went += q; } }
   return went;
 }
-/** Puts a pack in order from slot `from` on: like with like, stacks filled up. */
-export function sort(b: Bag, from: number, hour = 0) { const order = Object.keys(ITEMS), place = (s: Stack) => order.indexOf(base(s.k)), l = b.slice(from).filter((s): s is Stack => !!s).sort((a, c) => place(a) - place(c) || (a.k < c.k ? -1 : +(a.k > c.k))); b.fill(null, from); const rest = b.slice(from); for (const s of l) if (s.d !== undefined && !ITEMS[s.k]!.lasts) rest[rest.indexOf(null)] = s; else { const left = add(rest, s, hour); /* an old stack over the limit stays over it when there is no room to split it */ if (left) rest.find((q) => q?.k === s.k)!.n += left; } rest.sort((a, c) => (a ? place(a) : 1e9) - (c ? place(c) : 1e9) || (a && c ? (a.k < c.k ? -1 : +(a.k > c.k)) : 0)); rest.forEach((s, i) => { b[from + i] = s; }); }
+/** Which part of the pack a thing belongs to. */
+export function partOf(k: string): string { const it: Item = ITEMS[k]!, t = it.tool?.kind; return it.book ? 'stuff' : it.eat || it.holds ? 'food' : it.cures ? 'care' : it.wear ? 'wear' : t === 'fire' || it.fuel ? 'fire' : it.tool || it.tip !== undefined || k === 'round' || k === 'bullet' ? 'tool' : 'stuff'; }
+/** The ways a pack is put in order: like with like, the heaviest first, the rarest first. */
+export const ORDERS = ['kind', 'heavy', 'rare'] as const;
+export type Order = typeof ORDERS[number];
+const PARTS = ['fire', 'food', 'care', 'wear', 'tool', 'stuff'];
+/** Puts a pack in order from slot `from` on, stacks filled up. */
+export function sort(b: Bag, from: number, hour = 0, by: Order = 'kind') {
+  const order = Object.keys(ITEMS), at = (s: Stack) => { const k = base(s.k); return PARTS.indexOf(partOf(s.k)) * 1e4 + order.indexOf(ITEMS[k]!.as ?? k) + (ITEMS[k]!.as ? order.indexOf(k) / 1e4 : 0); };
+  const rank = (s: Stack) => (by === 'heavy' ? weight([s]) : by === 'rare' ? (ITEMS[s.k]!.rare || ITEMS[base(s.k)]!.rare ? 1e4 : 0) + (s.q ?? 0) * 1e3 + (WORTH[base(s.k)] ?? 0) : 0), cmp = (a: Stack, c: Stack) => rank(c) - rank(a) || at(a) - at(c) || (a.k < c.k ? -1 : +(a.k > c.k));
+  const l = b.slice(from).filter((s): s is Stack => !!s).sort(cmp); b.fill(null, from); const rest = b.slice(from);
+  for (const s of l) if (s.d !== undefined && !ITEMS[s.k]!.lasts) rest[rest.indexOf(null)] = s; else { const left = add(rest, s, hour); /* an old stack over the limit stays over it when there is no room to split it */ if (left) rest.find((q) => q?.k === s.k)!.n += left; }
+  rest.sort((a, c) => (a && c ? cmp(a, c) : +!a - +!c)); rest.forEach((s, i) => { b[from + i] = s; });
+}
 /** Whether every stack goes in. It fills the bag it is given, so pass a copy. */
 export const fits = (b: Bag, l: Stack[], hour = 0) => l.every((s) => add(b, s, hour) === 0);
 /** Shots left in a pack for the bow or gun `k`. */

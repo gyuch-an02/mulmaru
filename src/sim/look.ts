@@ -71,13 +71,16 @@ const NEXT: Record<string, string> = {
   none: 'short04', short04: 'short01', short01: 'short03', short03: 'bob01',
   crop: 'bob01', bob01: 'bob02', bob02: 'long01',
 };
-/** `shaven`: hours since the beard was last cut, if ever; it grows anew from there. */
-export function islandLook(look: Look, hours: number, shaven?: number): Look {
-  const base = shaven === undefined || look.beard === 'none' ? look : { ...look, beard: 'none' };
+/** How much hair each style takes, from none to long: one can only be cut or tied into what the hair is long enough for. */
+const LONG: Record<string, number> = { none: 0, short04: 1, short01: 2, short03: 3, crop: 3, afro01: 3, bob01: 4, bob02: 5, lob: 5 };
+export const trims = (hair: string): string[] => HAIRS.filter((h) => h !== hair && (LONG[h] ?? 6) <= (LONG[hair] ?? 6));
+/** `cut`: the style the hair was last cut into and the hours since; it grows on from there. `shaven`: hours since the beard was last cut, if ever; it grows anew from there. */
+export function islandLook(look: Look, hours: number, shaven?: number, cut?: { hair: string; hours: number }): Look {
+  const base = shaven === undefined && !cut ? look : { ...look, ...(shaven === undefined ? {} : { beard: 'none' }), ...(cut ? { hair: cut.hair } : {}) };
   if (!base.natural || !Number.isFinite(hours) || hours < 24) return base;
   const days = Math.floor(hours / 24);
   let { hair, beard } = base;
-  for (let i = 0; i < Math.min(6, Math.floor(days / GROWTH.hairDays)); i++) hair = NEXT[hair] ?? hair;
+  for (let i = 0; i < Math.min(6, Math.floor((cut ? cut.hours / 24 : days) / GROWTH.hairDays)); i++) hair = NEXT[hair] ?? hair;
   if (base.sex === 'm') {
     const [stubble, short, full] = GROWTH.beardDays, days = Math.floor((shaven ?? hours) / 24);
     if (days >= stubble && beard === 'none') beard = 'stubble';

@@ -8,7 +8,9 @@ import { apart, deepAt, keepOff, rock, through } from './deep.ts';
 
 /** How close to its wall a thing may stand and still be reached. */
 const LEAN = 0.4;
-const WALL = 0.16, STEEP = 1.15, EDGE = SIZE / 2 - 40;
+/** The steepest rise a metre that bare feet take, and the share of the pace left on what only spiked soles climb. */
+export const STEEP = 1.15, SCRAMBLE = 0.5;
+const WALL = 0.16, EDGE = SIZE / 2 - 40;
 /** Half the size of a house people build. */
 export const HUT = { w: 2.2, d: 1.8 };
 /** Half the inside of a shelter dug out of snow. */
@@ -90,12 +92,12 @@ function clear(p: Spot, list: Solid[], body: number): boolean {
 }
 /** The nearest place where a body fits, for someone caught between things. */
 function loose(p: Spot, list: Solid[], body: number): Spot { for (let r = 0.2; r < 5; r += 0.2) for (let a = 0; a < 6.28; a += 0.3) { const q = { x: p.x + Math.sin(a) * r, z: p.z + Math.cos(a) * r }, x = q.x, z = q.z; clear(q, list, body); if (q.x === x && q.z === z) return q; } return p; }
-/** Moves a walker by (dx, dz) and returns where it ends up. `climbs` lets it up any slope, as swimmers and beasts go. */
-export function walk(land: Land, objs: Iterable<Obj>, gone: { has(id: string): boolean }, from: Spot, dx: number, dz: number, climbs: boolean, body = BODY, more: Solid[] = []): Spot {
+/** Moves a walker by (dx, dz) and returns where it ends up. `climbs` lets it up any slope, as swimmers and beasts go; a number is what spiked soles add to the steepest it takes. */
+export function walk(land: Land, objs: Iterable<Obj>, gone: { has(id: string): boolean }, from: Spot, dx: number, dz: number, climbs: boolean | number, body = BODY, more: Solid[] = []): Spot {
   const deep = deepAt(from.x, from.z), far = Math.hypot(dx, dz), n = Math.max(1, Math.ceil(far / STRIDE)), sx = dx / n, sz = dz / n, list = [...solids(land, objs, gone, from.x, from.z, far + body + 0.5), ...more]; let at: Spot = { x: from.x, z: from.z }; if (!clear(at, list, body)) at = loose(from, solids(land, objs, gone, from.x, from.z, 6), body);
   if (deep) keepOff(deep, at, body);
   for (let i = 0; i < n && far; i++) {
-    const y = land.at(at.x, at.z), can = (x: number, z: number) => { const l = Math.hypot(x, z); return climbs || l < 1e-5 || (land.at(at.x + x * (1 + 0.4 / l), at.z + z * (1 + 0.4 / l)) - y) / (l + 0.4) < STEEP; };
+    const y = land.at(at.x, at.z), can = (x: number, z: number) => { const l = Math.hypot(x, z); return climbs === true || l < 1e-5 || (land.at(at.x + x * (1 + 0.4 / l), at.z + z * (1 + 0.4 / l)) - y) / (l + 0.4) < STEEP + Number(climbs); };
     const p = can(sx, sz) ? { x: at.x + sx, z: at.z + sz } : can(sx, 0) ? { x: at.x + sx, z: at.z } : can(0, sz) ? { x: at.x, z: at.z + sz } : { ...at };
     if (!clear(p, list, body) || (deep ? !keepOff(deep, p, body) : deepAt(p.x, p.z))) break; at = p; // between two things there is no way on
   }
