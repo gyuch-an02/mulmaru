@@ -27,6 +27,11 @@ describe('a shelter dug out of snow', () => {
     const o = stand(1.1), q = w.join('b', '둘'), m = outOf(o, 0, 0.6); for (const f of [p, q]) { f.x = m.x; f.z = m.z; f.body.rest = 30; } w.act(p.id, { c: 'obj', id: o.id, how: 'sleep', h: 3 }); expect(p.asleep).toBe(true); expect(p.ry).toBeCloseTo(o.ry); expect(w.roofAt(p.x, p.z)?.warm).toBe(6);
     w.act(q.id, { c: 'obj', id: o.id, how: 'sleep', h: 3 }); expect(q.asleep).toBe(false); const by = outOf(o, 1.4, 0); expect(dug(o, by)).toBe(false); expect(w.roofAt(by.x, by.z)).toBeNull();
   });
+  it('keeps the frost out, however hard, and tells beforehand how cold a night will be', () => {
+    const o = stand(), m = outOf(o, 0, 0), lows = () => { let low: number[] = []; const was = w.emit; w.emit = (to, e) => { if (e.e === 'chill') low = e.low as number[]; was(to, e); }; w.act(p.id, { c: 'obj', id: o.id, how: 'chill' }); w.emit = was; return low; };
+    const feels = (chill: number) => { air(chill); Object.assign(p, { x: m.x, z: m.z, wet: 0 }); w.tick(0.05); return p.feels; }; const mild = feels(-20), hard = feels(-45); expect(hard).toBeGreaterThan(mild - 1); expect(hard).toBeGreaterThan(-2);
+    const dry = lows(); expect(dry).toHaveLength(13); expect(Math.abs(dry[0]! - p.feels)).toBeLessThan(1); expect(dry[12]!).toBeLessThanOrEqual(dry[0]!); p.wet = 1; expect(lows()[0]!).toBeLessThan(dry[0]! - 5);
+  });
   it('lasts in the frost', () => { const o = stand(); air(-20); melt(o, 200); expect(w.objs.has(o.id)).toBe(true); expect(o.hp ?? 1).toBe(1); });
   it('melts in the warmth, tells so, wakes who sleeps in it and leaves its sticks', () => {
     const o = stand(), m = outOf(o, 0, 0.6); p.x = m.x; p.z = m.z; p.body.rest = 30; w.act(p.id, { c: 'obj', id: o.id, how: 'sleep', h: 9 }); air(30); melt(o, 40); expect(w.objs.has(o.id)).toBe(false); expect(p.asleep).toBe(false); expect(heard).toEqual([...SNOW.warn.map(() => 'warm'), 'gone']); expect([...w.objs.values()].some((q) => q.k === 'pack' && q.bag!.some((s) => s?.k === 'stick' && s.n === 8))).toBe(true);

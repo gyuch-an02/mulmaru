@@ -208,6 +208,7 @@ export class Game {
       case 'swap': ui.swapping(e as unknown as Parameters<Ui['swapping']>[0]); return;
       case 'asked': ui.say('swap', `${this.nameOf(e.id)}님이 물건을 교환하자고 합니다. 다가가서 G를 누르십시오`); sound.play('bell'); return;
       case 'skill': ui.skill(String(e.k) as never, Number(e.l)); sound.play('done'); return;
+      case 'chill': ui.chill(Number(e.id), e.low as number[]); return;
       case 'jam': ui.say('rifle', '탄이 걸렸습니다. 수리하면 덜 걸립니다', true); sound.play('jam'); return;
       case 'diary': ui.diary(e.days as Day[]); return;
       case 'learnt': { const b = ITEMS[String(e.k)]!; ui.say('book', `책을 다 읽었습니다. ${SKILLS[b.book!]} ${span(String(e.k))}를 ${BOOK.times[(b.vol ?? 1) - 1]}배 빨리 배웁니다`); sound.play('done'); return; }
