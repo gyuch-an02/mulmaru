@@ -371,7 +371,7 @@ export const BUILDS: Record<string, Build> = {
   burrow: { name: '눈 움막', tab: 'home', in: { stick: 8 }, secs: 6, r: 0, roof: 1.2, snow: true },
 };
 /** Snow lies deep where the climate is colder than `deep`. What is built of it loses these shares of itself an hour: to a fire within `near` metres, to each degree above freezing, to rain; each degree of frost gives `frost` back, `most` at best. People hear of it at `warn`. */
-export const SNOW = { deep: -2, near: 2.6, fire: 0.12, thaw: 0.03, rain: 0.1, frost: 0.01, most: 0.08, warn: [0.7, 0.35] };
+export const SNOW = { /** the coldest it gets under packed snow, however hard the frost outside */ inside: 0, deep: -2, near: 2.6, fire: 0.12, thaw: 0.03, rain: 0.1, frost: 0.01, most: 0.08, warn: [0.7, 0.35] };
 /** Water led to the fields. A barrel holds bottles; its tap, its rim and the spout of a catcher are at these heights above their ground, and a catcher within `near` metres runs into it. A trough is `short` to `long` metres, falls `fall` a metre, ends `high` above the ground where it can and `low` at least, clears a rise by `clears` and stands on legs up to `legs`. It wets plots within `wets` metres, drips this many bottles a day while it runs, lasts days of running, and is mended with these once less than `worn` is left. Below `freezes` degrees nothing runs. */
 export const WAY = { holds: 40, outlet: 1, top: 1.3, spout: 1.42, rim: 0.5, near: 2.6, short: 0.8, long: 5, fall: 0.03, high: 0.9, low: 0.2, clears: 0.08, legs: 2.6, snaps: 0.5, wets: 1.3, drips: 0.5, lasts: 60, worn: 0.75, freezes: 0, mends: { trough: 'plank', tilt: 'rope' } as Record<string, string> };
 /** Ropes between things: how far one reaches in metres, metres to a rope and seconds to tie one. `when` tells what can pull at each thing, `does` what can be done to each. `sense`: how near the soil is, how much rain and daylight, how full a barrel (and when it lets go), and hours a tripped line stays taut. Cans wake sleepers this near, a shaken scarecrow reaches this much farther, and a beam wears out after so many pulls. */
@@ -558,7 +558,7 @@ export const NEW_KIT: [string, number][] = [['bottle', 1], ['bandage', 1], ['can
 /** Fighting. `ready` is the wind-up before a bite and `free` the untouchable part of a roll, in seconds. */
 export const FIGHT = {
   breath: 100, light: 9, heavy: 26, roll: 24, refill: 24, refillAfter: 0.7, heavyHurt: 1.8, sneakHurt: 2, critHurt: 1.7, crit: 0.08,
-  ready: 0.6, rest: 1.5, free: 0.5, rollGap: 0.75, stagger: { light: 0.25, heavy: 1, club: 1.4 }, guardMax: 0.6,
+  ready: 0.6, rest: 1.5, free: 0.5, rollGap: 1.5, /* a roll may reach the host this much early, or the page shows one that protects nobody */ rollEarly: 0.15, stagger: { light: 0.25, heavy: 1, club: 1.4 }, guardMax: 0.6,
   threatPerDay: 0.02, threatMax: 0.5, circle: 5.5, bleedPerSec: 0.9, bleedSecs: 14, bloodEvery: 2.6,
   /** A fierce beast that notices someone growls for `warn` seconds before it comes, and lets go of whoever walks `yields` metres back meanwhile without running, for `calm` seconds. `brace` is the crouch before each charge.
    *  `dares`: the share of its sight at which it picks a fight; smaller on the `first` day, growing by `grows` a day; the `wind` can hide no more of a person from their eyes than this. A shot or arrow aimed by eye starts at `eye` metres; `tall` is how high a body stands for its size. */

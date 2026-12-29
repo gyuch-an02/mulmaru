@@ -9,7 +9,7 @@ import { mirror, type Model } from './mirror.ts';
 import { count, inside, weight, type Bag, type Stack, topUp } from '../sim/bag.ts';
 import { BREWS } from '../sim/mix.ts';
 import { lasts, readOf } from '../sim/reading.ts';
-import { BONDS, BOOK, BUILDS, COOK, DEEDS, DIFFICULTY, EVENTS, HOTBAR, ITEMS, MOBS, PARTS, PERKS, RECIPES, SKILLS, STORE, type Recipe, type Skill, type Slot, KNOW, SIP } from '../sim/data.ts';
+import { BODY, BONDS, BOOK, BUILDS, COOK, DEEDS, DIFFICULTY, EVENTS, HOTBAR, ITEMS, MOBS, PARTS, PERKS, RECIPES, SKILLS, STORE, type Recipe, type Skill, type Slot, KNOW, SIP } from '../sim/data.ts';
 import type { Command, World } from '../sim/sim.ts';
 import { rests } from '../sim/hearth.ts';
 import { burden, carry, knows, scent, teaches } from '../sim/skills.ts';
@@ -179,8 +179,10 @@ export class Ui {
   study(i: number) { const m = this.v!.me, k = m.bag[i]!.k; if (!teaches(m, k)) { this.h.send({ c: 'use', i }); return; } this.toggle(true); this.nap = { id: 0, i, h: this.unread(k) }; this.panelDraw(true); }
   private unread(k: string) { return Math.max(BOOK.step, lasts(k) * (1 - readOf(this.v!.me, k))); }
   /** Asks how long to sleep in the bed `id`. */
-  bed(id: number) { this.toggle(true); this.nap = { id, h: 8 }; this.panelDraw(true); }
-  private nap: { id: number; h: number; /** the slot of the book, when the hours are for reading */ i?: number } | null = null; /** The friend whose body is being looked at. */ private mate = '';
+  bed(id: number) { this.toggle(true); this.nap = { id, h: 8 }; this.h.send({ c: 'obj', id, how: 'chill' }); this.panelDraw(true); }
+  /** How cold it will get on that bed within each number of hours. */
+  chill(id: number, low: number[]) { if (this.nap?.id !== id || this.nap.i !== undefined) return; this.nap.low = low; this.panelDraw(true); }
+  private nap: { id: number; h: number; /** the slot of the book, when the hours are for reading */ i?: number; /** the coldest it will feel within so many hours */ low?: number[] } | null = null; /** The friend whose body is being looked at. */ private mate = '';
   private laid: { id: number; tool: number; pitch: boolean; add: Record<string, number> } | null = null; /** The part of a body that is picked, and the day of the journal. */ private part = ''; private dayAt = 0; private days: Day[] = [];
   /** Opens the sheet for feeding the dog and sending her after a smell. */
   dog() { this.toggle(true); this.pup = true; this.panelDraw(true); } private pup = false;
@@ -211,7 +213,7 @@ export class Ui {
   bond(k: string, name: string) { this.proud(BONDS[k]!.icon, `${name}님과 처음`, BONDS[k]!.name); }
   private studyDraw() { const m = this.v!.me, { i, h } = this.nap!, k = m.bag[i!]?.k ?? ''; if (!ITEMS[k]?.book) { this.toggle(false); return; } const now = readOf(m, k), then = Math.min(1, now + h / lasts(k)), at = (this.h.hour() + h) % 24;
     this.panel.innerHTML = `<div class="ask"><h3>${ITEMS[k]!.name}</h3><div class="big">${thing(k)}</div><div class="times"><button data-h="-${BOOK.step}">−</button><b>${hours(h, true)}</b><button data-h="${BOOK.step}">+</button></div><div class="facts"><span data-name="읽은 만큼">${icon('book')}${Math.floor(now * 100)}%에서 ${Math.round(then * 100)}%</span><span data-name="덮을 때">${icon(at < 6 || at > 19 ? 'moon' : 'sun')}${Math.floor(at)}시</span></div><div class="facts"><span data-name="포만감">${icon('food')}${Math.round(m.body.food)}%</span><span data-name="수분">${icon('water')}${Math.round(m.body.water)}%</span><span data-name="기운">${icon('rest')}${Math.round(m.body.rest)}%</span></div><p class="why">${this.v!.pl.length ? '곁에 앉은 친구도 함께 배움' : ''}</p><button data-sleep>읽기</button></div>`; }
-  private napDraw() { if (this.nap!.i !== undefined) return this.studyDraw(); const m = this.v!.me, h = this.nap!.h, air = this.h.air(), at = (this.h.hour() + h) % 24; this.panel.innerHTML = `<div class="ask"><h3>수면 시간</h3><div class="times"><button data-h="-1">−</button><b>${h}시간</b><button data-h="1">+</button></div><div class="facts"><span data-name="깨어날 때">${icon(at < 6 || at > 19 ? 'moon' : 'sun')}${Math.floor(at)}시</span><span data-name="기운">${icon('rest')}${Math.round(m.body.rest)}%</span><span data-name="기온">${icon('warm')}${Math.round(air.temp)}도</span></div><p class="why">${m.feels < 5 ? '여기서 자면 체온 하락. 불이나 두꺼운 옷 필요' : ''}</p><button data-sleep>잠자기</button></div>`; }
+  private napDraw() { if (this.nap!.i !== undefined) return this.studyDraw(); const m = this.v!.me, h = this.nap!.h, low = this.nap!.low?.[h], at = (this.h.hour() + h) % 24; this.panel.innerHTML = `<div class="ask"><h3>수면 시간</h3><div class="times"><button data-h="-1">−</button><b>${h}시간</b><button data-h="1">+</button></div><div class="facts"><span data-name="깨어날 때">${icon(at < 6 || at > 19 ? 'moon' : 'sun')}${Math.floor(at)}시</span><span data-name="기운">${icon('rest')}${Math.round(m.body.rest)}%</span><span data-name="자는 동안 가장 추울 때">${icon('warm')}체감 ${low ?? '…'}도</span></div><p class="why">${low !== undefined && low < BODY.comfort ? `여기서 자면 체온 하락. ${m.wet > 0.25 ? '젖은 몸부터 말리기' : '불이나 두꺼운 옷 필요'}` : ''}</p><button data-sleep>잠자기</button></div>`; }
   showBox(o: { id: number; k: string; name?: string }, bag: Bag) { this.box = { id: o.id, k: o.k, name: o.name, bag }; this.toggle(true); this.panelDraw(true); }
   /** Materials picked for what is made of one's own choice, the seat being filled, and the mixtures made here so far. */
   private mixed: Record<string, string[]> = {}; private seat = 0; /** the pack on the back when its page was last drawn */ private worn = ''; tried = new Set<string>();
