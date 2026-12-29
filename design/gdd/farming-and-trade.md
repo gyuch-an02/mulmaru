@@ -21,6 +21,7 @@
 - 뱃사공은 공격받지 않고 공격하지도 않는다. 가방이 차면 거래가 되지 않고 아무것도 잃지 않는다.
 
 ## 의존
+- 저절로 물을 대는 일은 [물길과 밧줄](waterways-and-ropes.md).
 items-and-crafting, co-op, regions
 
 ## 조절값

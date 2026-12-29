@@ -131,6 +131,7 @@ The user asked for these on 2026-12-27.
 - The host settles a blow at the click, the weapon arrives 0.1 s later: show what a blow does (sound, stop, fall) at `SWING.lands`, and look at the still picture of that moment from the side.
 - Time the graphics card alone (`trackTimestamp: true`, `resolveTimestampsAsync`), both ways in turn: whole-frame times hid what was slow. Leaves many deep are found first and painted once (`foliage` in `shape.ts`).
 - A blade is never a cone or a triangle: give it a back, a belly, a ground edge or struck scars (`flake` in `tools.ts`), and keep hafts short. `roughen` bends thin things, so what a hand holds goes without it.
+- A sheet seen from its back (`DoubleSide`) is lit from below and comes out black: turn its winding, not its normals.
 - Music is made alone: beside tests or screenshots the memory ran out and both failed. Fast is not tense (the user called it frivolous), and a piece 90% in key by `tune.py` still had wrong harmony to the ear: no measurement here says that music is good.
 - "It cannot be pressed" was a rule refusing without saying why (slopes): test at the player's own spot on a copy of their save, not on flat ground. A refusal names its reason (`World.barred`), and all work under way can be left with Esc.
 
