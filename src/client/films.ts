@@ -3,7 +3,7 @@ import type { Look } from '../sim/look.ts';
 import { FILM } from '../sim/data.ts';
 import { SIZE } from '../sim/land.ts';
 import { clamp, lerp, step } from '../sim/rng.ts';
-import { landing } from '../sim/story.ts';
+import { anchorage, landing } from '../sim/story.ts';
 import type { Weather } from '../sim/weather.ts';
 import type { Sound } from './audio.ts';
 import type { Scene } from './game.ts';
@@ -42,9 +42,9 @@ export abstract class Film {
   protected look(zoom: number, pitch: number, turn: number, x: number, y: number, z: number) { this.scene.stage.aim(zoom, pitch, turn, vec(x, y, z)); }
 }
 
-/** The ship that brought the player here, in the two halves it breaks into. */
+/** A ship on the swell. The one that brought the player here comes in the two halves it breaks into. */
 class Vessel {
-  private halves: Crowd[]; constructor(private scene: Scene) { this.halves = ['ship_f', 'ship_a'].map((k) => new Crowd(MODELS[k]!.make(5).geo(), painted(MODELS[k]!.mat), 1, scene.stage.scene)); this.halves.forEach((h) => { h.set([{ x: 0, y: 0, z: 0, ry: 0, s: 1, tint: 1.9 }]); h.mesh.rotation.order = 'YZX'; }); }
+  private halves: Crowd[]; constructor(private scene: Scene, parts = ['ship_f', 'ship_a'], tint = 1.9) { this.halves = parts.map((k) => new Crowd(MODELS[k]!.make(5).geo(), painted(MODELS[k]!.mat), 1, scene.stage.scene)); this.halves.forEach((h) => { h.set([{ x: 0, y: 0, z: 0, ry: 0, s: 1, tint }]); h.mesh.rotation.order = 'YZX'; }); }
   /** Rides the swell at a spot; `apart` 0 whole to 1 broken and sinking. */
   ride(now: number, x: number, z: number, ry: number, swell: number, apart = 0) {
     const c = Math.cos(ry), s = Math.sin(ry), h = (d: number, w = 0) => swellAt(x + d * c + w * s, z - d * s + w * c, now) * swell, sea = G.sea.value;
@@ -87,8 +87,8 @@ export class LampFilm extends Film {
 
 /** The ship sails home with the keeper, the player and the dog. */
 export class HomeFilm extends Film {
-  private ship = new Vessel(this.scene); private a: ReturnType<typeof landing>; private out: number;
-  constructor(scene: Scene, sound: Sound, days: number, bye: () => void) { super(scene, sound, false); this.a = landing(scene.land); this.out = Math.atan2(this.a.x, this.a.z); scene.things.hero.root.visible = scene.things.dog.root.visible = false; scene.stage.reveal(Array(65536).keys(), true); scene.stage.quick = true; const e = $(`<div class="fate"><div><h1>${days}일 만의 귀향</h1><p>보리와 함께 집으로 돌아갑니다</p></div><div class="go"><p>이어 하기를 누르면 섬에서 계속 지낼 수 있습니다</p><button>처음으로</button></div></div>`); e.querySelector('button')!.addEventListener('click', bye); this.el.append(e); setTimeout(() => e.classList.add('on'), 6500); }
-  protected play(now: number, dt: number) { const { t, a, out, scene, sound } = this, d = FILM.anchor + 14 + Math.min(t, 60) * 0.9, x = a.x + Math.sin(out) * d, z = a.z + Math.cos(out) * d; if (this.cue(1)) sound.play('horn', 0.2); scene.sky = CLEAR; scene.ground.swell.value = 0.16; this.ship.ride(now, x, z, out - Math.PI / 2 + 0.25, 0.16); this.black(1 - t / 2); this.look(lerp(46, 58, soft(0, 30, t)), 7, out + 0.42 + t * 0.004, x, 5, z); sound.air({ shore: 1, wind: 0.3, rain: 0, day: 1, fire: 0, region: 'sea', under: false, fog: 0 }, now); scene.draw(now, dt, FILM.home, vec(x, 2, z), WELL, 0, 230); }
+  private ship = new Vessel(this.scene, ['packet'], 1); private a: ReturnType<typeof anchorage>;
+  constructor(scene: Scene, sound: Sound, days: number, bye: () => void) { super(scene, sound, false); this.a = anchorage(scene.land); scene.things.hero.root.visible = scene.things.dog.root.visible = false; scene.stage.reveal(Array(65536).keys(), true); scene.stage.quick = true; const e = $(`<div class="fate"><div><h1>${days}일 만의 귀향</h1><p>보리와 함께 집으로 돌아갑니다</p></div><div class="go"><p>이어 하기를 누르면 섬에서 계속 지낼 수 있습니다</p><button>처음으로</button></div></div>`); e.querySelector('button')!.addEventListener('click', bye); this.el.append(e); setTimeout(() => e.classList.add('on'), 6500); }
+  protected play(now: number, dt: number) { const { t, a, scene, sound } = this, out = a.out, d = 14 + Math.min(t, 60) * 0.9, x = a.x + Math.sin(out) * d, z = a.z + Math.cos(out) * d; if (this.cue(1)) sound.play('horn', 0.2); scene.sky = CLEAR; scene.ground.swell.value = 0.16; this.ship.ride(now, x, z, out - Math.PI / 2 + 0.25, 0.16); this.black(1 - t / 2); this.look(lerp(62, 76, soft(0, 30, t)), 7, out + 0.62 + t * 0.004, x, 9.5, z); sound.air({ shore: 1, wind: 0.3, rain: 0, day: 1, fire: 0, region: 'sea', under: false, fog: 0 }, now); scene.draw(now, dt, FILM.home, vec(x, 2, z), WELL, 0, 230); }
   override close() { super.close(); this.ship.gone(); this.scene.sky = null; }
 }

@@ -2,6 +2,7 @@
 import { LEVELS, type LevelId } from '../quality.ts';
 import { BUILDS, DEEP, PROPS } from '../../sim/data.ts';
 import { deepAt, LEVELS as MINE_LEVELS } from '../../sim/deep.ts';
+import { anchorage } from '../../sim/story.ts';
 import { CHUNK, PAD, POOL, SIZE, type Bend, type Lake, type Land, type PropAt } from '../../sim/land.ts';
 import { clamp, hash, lerp, rng, step } from '../../sim/rng.ts';
 import { MODELS } from './models.ts';
@@ -154,7 +155,8 @@ export class Ground {
     for (const p of land.propsNear(x, z, Math.min(Rr, FIELD.seen))) if (!PROPS[p.kind]!.r && !this.gone.has(p.id)) tread(p.x, p.z, p.kind === 'reed' ? FIELD.reed : FIELD.clear); for (const o of this.litter()) if (Math.hypot(o.x - x, o.z - z) < Rr) tread(o.x, o.z, o.k === 'leanto' ? 1.7 : o.k === 'burrow' ? 1.6 : FIELD.clear); const under = [...this.litter()].filter((o) => o.k === 'leanto' && Math.hypot(o.x - x, o.z - z) < R);
     yield; yield* spread(R, gap, 3, (a, b, q) => { const y = land.at(a, b); if (y < 1.75) return; const L = LOOK[land.region[Math.round(b / 4 + 256) * 513 + Math.round(a / 4 + 256)]!]!, k = q(), tuft = 0.5 + 0.5 * Math.sin(a * 0.31 + Math.sin(b * 0.23) * 2) * Math.sin(b * 0.37 + Math.sin(a * 0.19) * 2); if (k > L.thick * 1.25 * lerp(0.35, 1, step(0.25, 0.6, tuft)) * (0.05 * step(1.75, 1.95, y) + 0.95 * step(2.05, 3.2, y)) || land.slope(a, b) > 0.7 || clear(a, b) || under.some((o) => Math.hypot(o.x - a, o.z - b) < 1.5)) return; if (land.lakeAt(a, b, 0.4)) return; g[k > 0.35 ? 1 : 0]!.push({ x: a, y: y - 0.03, z: b, ry: q() * 6.28, s: (0.75 + q() * 0.6) * (gap / 0.62) ** 0.4, tint: 0.72 + q() * 0.42 }); if (q() < 0.022 && L.snow < 0.3 && L.mist < 0.5) fl[q() < 0.5 ? 0 : 1]!.push({ x: a, y, z: b, ry: q() * 6, s: 0.9 + q() * 0.6 }); if (L === LOOK[3] && q() < 0.045) fe[q() < 0.5 ? 0 : 1]!.push({ x: a, y, z: b, ry: q() * 6, s: 0.8 + q() * 0.6 }); });
     yield* spread(Rr, rg, 5, (a, b, q) => { const k = land.fieldAt(a, b); if (q() > k * Math.min(1.35, FIELD.thick * (rg / 0.6) ** 0.7) || k < 0.12 || trod(a, b) || land.lakeAt(a, b, 0.6) || clear(a, b)) return; r[q() < 0.5 ? 0 : 1]!.push({ x: a, y: land.at(a, b) - 0.05, z: b, ry: q() * 6.28, s: (0.5 + q() * 0.3) * FIELD.tall * lerp(0.6, 1, k) * (rg / 0.6) ** 0.25, tint: 0.88 + q() * 0.24 }); });
-    if (z < -300) yield* spread(110, 9, 8, (a, b, q) => { const y = land.at(a, b); if (y > -0.7 || y < -9 || land.regionAt(a, b).id !== 'ice' || q() > 0.55) return; ic[Math.floor(q() * 3)]!.push({ x: a, y: 0.05, z: b, ry: q() * 6.28, s: 1 + q() * 2.4 }); });
+    /* no ice where the ship lies and sails */ const port = anchorage(land), px = Math.sin(port.out), pz = Math.cos(port.out);
+    if (z < -300) yield* spread(110, 9, 8, (a, b, q) => { const y = land.at(a, b); if (Math.abs((a - port.x) * pz - (b - port.z) * px) < 17 && (a - port.x) * px + (b - port.z) * pz > -17) return; if (y > -0.7 || y < -9 || land.regionAt(a, b).id !== 'ice' || q() > 0.55) return; ic[Math.floor(q() * 3)]!.push({ x: a, y: 0.05, z: b, ry: q() * 6.28, s: 1 + q() * 2.4 }); });
     this.near.value = R; this.reedFar.value = Rr; this.grass.forEach((c, i) => c.set(g[i]!)); yield; this.reeds.forEach((c, i) => c.set(r[i]!)); yield; this.flowers.forEach((c, i) => c.set(fl[i]!)); this.ferns.forEach((c, i) => c.set(fe[i]!)); this.floes.forEach((c, i) => c.set(ic[i]!));
   }
 }
