@@ -24,7 +24,7 @@ export interface Item {
   holds?: number;
   /** Hours until it spoils. */
   keeps?: number;
-  tool?: { kind: ToolKind; power: number; hurt: number; uses: number; fix: string; /** of a mixture (`mix.ts`), beside the plain thing: pace of work, how far a shot strays, time to draw, how long a beast reels, wait for a bite, hours of burning, how often rare things bite */ cut?: number; sway?: number; draw?: number; stun?: number; wait?: number; burn?: number; lure?: number; /** metres of reach, seconds a wound bleeds, chance of one more, seconds more to strike, degrees */ reach?: number; bleed?: number; more?: number; hold?: number; glow?: number; /** metres farther off that every beast but a lord keeps from its smoke */ fume?: number; /** times the breath a blow takes, times the wear while its owner is soaked */ puff?: number; damp?: number };
+  tool?: { kind: ToolKind; power: number; hurt: number; uses: number; fix: string; /** gives light without a flame, wound up by hand */ cold?: boolean; /** lights a fire only by the sun */ sun?: boolean; /** of a mixture (`mix.ts`), beside the plain thing: pace of work, how far a shot strays, time to draw, how long a beast reels, wait for a bite, hours of burning, how often rare things bite */ cut?: number; sway?: number; draw?: number; stun?: number; wait?: number; burn?: number; lure?: number; /** metres of reach, seconds a wound bleeds, chance of one more, seconds more to strike, degrees */ reach?: number; bleed?: number; more?: number; hold?: number; glow?: number; /** metres farther off that every beast but a lord keeps from its smoke */ fume?: number; /** times the breath a blow takes, times the wear while its owner is soaked */ puff?: number; damp?: number };
   /** What is told of a mixture; the plain things are in `about.ts`. */
   about?: string;
   /** Hours it burns in a fire. */
@@ -73,6 +73,10 @@ export const ITEMS: Record<string, Item> = {
   star: { name: '별쇠', kg: 1, stack: 10, rare: true },
   boltwood: { name: '벼락나무', kg: 0.6, stack: 10, rare: true },
   sulfur: { name: '유황', kg: 0.1, stack: 20, fuel: 0.5, rare: true },
+  crystal: { name: '수정', kg: 0.3, stack: 20, rare: true },
+  gear: { name: '톱니', kg: 0.6, stack: 10, rare: true },
+  pulley: { name: '도르래', kg: 0.7, stack: 10, rare: true },
+  valve: { name: '밸브', kg: 0.8, stack: 10, rare: true },
   baleen: { name: '고래수염', kg: 0.2, stack: 10, rare: true },
   white_pelt: { name: '흰 늑대 가죽', kg: 1.8, stack: 1, rare: true },
   claw: { name: '늙은 곰의 발톱', kg: 0.2, stack: 1, rare: true },
@@ -199,6 +203,9 @@ export const ITEMS: Record<string, Item> = {
   lighter: { name: '라이터', kg: 0.05, stack: 1, tool: t('fire', 1, 1, 12, 'fat') },
   torch: { name: '횃불', kg: 0.5, stack: 10, tool: t('light', 1, 10, 1, 'resin') },
   lantern: { name: '등불', kg: 0.9, stack: 1, tool: t('light', 2, 4, 1, 'fat') },
+  crystal_lamp: { name: '수정 등', kg: 0.8, stack: 1, tool: { ...t('light', 3, 4, 1, ''), cold: true, burn: 2 } },
+  sunglass: { name: '수정 돋보기', kg: 0.2, stack: 1, tool: { ...t('fire', 1, 1, 400, 'crystal'), sun: true } },
+  pulley_bow: { name: '도르래 활', kg: 1.4, stack: 1, tool: { ...t('bow', 3, 58, 260, 'gut') } },
   iron_knife: { name: '쇠칼', kg: 0.3, stack: 1, tool: t('knife', 2, 15, 200, 'iron') },
   iron_axe: { name: '쇠도끼', kg: 1.6, stack: 1, tool: t('axe', 2, 24, 260, 'iron') },
   iron_pick: { name: '쇠곡괭이', kg: 2, stack: 1, tool: t('pick', 2, 20, 220, 'iron') },
@@ -284,6 +291,10 @@ export const RECIPES: Recipe[] = [
   { out: 'iron_pick', mix: 'pick', in: { iron: 3, stick: 2, leather: 1 }, secs: 10, at: 'bench', group: 'tool' },
   { out: 'waterskin', in: { leather: 1, rope: 1, resin: 1 }, secs: 7, group: 'tool' },
   { out: 'lantern', in: { scrap: 2, bottle: 1, fat: 1 }, secs: 8, at: 'bench', group: 'tool' },
+  { out: 'crystal_lamp', in: { crystal: 2, gear: 2, scrap: 2 }, secs: 12, at: 'bench', group: 'tool' },
+  { out: 'sunglass', in: { crystal: 3, leather: 1 }, secs: 10, at: 'bench', group: 'tool' },
+  { out: 'pulley_bow', in: { pulley: 2, iron: 2, plank: 1, gut: 3 }, secs: 14, at: 'bench', group: 'tool' },
+  { out: 'jerrycan', in: { valve: 1, iron: 2 }, secs: 12, at: 'bench', group: 'tool' },
   { out: 'water', in: { water_d: 1 }, secs: 15, at: 'fire', group: 'food' },
   { out: 'water', in: { water_s: 2 }, back: { salt: 1, bottle: 1 }, secs: 24, at: 'fire', group: 'food' },
   { out: 'jerky', mix: 'jerky', in: { meat: 1, salt: 1 }, secs: 4, tool: 'knife', group: 'food' },
@@ -382,6 +393,7 @@ export const PROPS: Record<string, Prop> = {
   coal: { name: '석탄층', r: 0.8, regrow: 400, tool: { kind: 'pick', secs: 8, gives: [['coal', 3, 5]] } },
   ore: { name: '철광맥', r: 0.8, regrow: 500, tool: { kind: 'pick', secs: 9, gives: [['ore', 2, 4], ['stone', 1, 2]] } },
   glass: { name: '흑요석', r: 0.7, regrow: 500, tool: { kind: 'pick', secs: 8, gives: [['obsidian', 2, 3]] } },
+  quartz: { name: '수정 광맥', r: 0.8, regrow: 600, tool: { kind: 'pick', secs: 11, gives: [['crystal', 2, 3], ['stone', 1, 2]] } },
   stones: { name: '돌무더기', r: 0, regrow: 72, hand: { secs: 1.2, gives: [['stone', 2, 3], ['flint', 1, 1, 0.55]] } },
   sticks: { name: '떨어진 가지', r: 0, regrow: 48, hand: { secs: 1, gives: [['stick', 2, 4]] } },
   drift: { name: '떠밀려온 나무', r: 0, regrow: 60, hand: { secs: 1.8, gives: [['stick', 3, 5], ['log', 1, 1, 0.3]] } },
@@ -491,6 +503,7 @@ export const LOOT: Record<string, { rolls: [number, number]; of: [string, number
   cabin: { rolls: [4, 7], of: [['jerrycan', 1, 1, 1], ['can', 5, 1, 3], ['cloth', 4, 1, 3], ['bandage', 3, 1, 2], ['coat', 1, 1, 1], ['nails', 3, 4, 10], ['lighter', 1, 1, 1], ['matches', 2, 1, 1], ['bottle', 3, 1, 2], ['iron_knife', 0.4, 1, 1], ['wool_hat', 1.5, 1, 1], ['coal', 2, 1, 3], ['potato', 3, 2, 5], ['seed_b', 2, 4, 8], ['salt', 2, 1, 3], ['iron_arrow', 1, 2, 5], ['round', 0.9, 1, 2], ['coffee', 2, 1, 3], ['leaves', 2, 1, 3], ['noodles', 2, 1, 3], ['peach', 2, 1, 2], ['hunting_knife', 0.6, 1, 1], ['gloves', 1, 1, 1], ['bullet', 0.8, 2, 6]] },
   /** What a kitchen kept, a box of tools held, and somebody who did not get far was carrying. */
   cupboard: { rolls: [3, 5], of: [['can', 4, 1, 3], ['peach', 3, 1, 2], ['noodles', 3, 1, 3], ['biscuit', 3, 1, 4], ['coffee', 3, 2, 4], ['leaves', 3, 2, 4], ['choco', 2, 1, 2], ['salt', 2, 1, 3], ['bottle', 2, 1, 2]] },
+  engine: { rolls: [3, 5], of: [['gear', 4, 1, 2], ['pulley', 3, 1, 2], ['valve', 2.5, 1, 1], ['iron', 3, 1, 3], ['scrap', 3, 2, 4], ['nails', 3, 6, 14], ['rope', 2, 1, 2], ['fat', 2, 1, 2]] },
   toolbox: { rolls: [3, 4], of: [['jerrycan', 0.6, 1, 1], ['nails', 5, 8, 18], ['scrap', 4, 1, 3], ['rope', 3, 1, 2], ['hunting_knife', 1, 1, 1], ['iron_axe', 0.5, 1, 1], ['iron_pick', 0.4, 1, 1], ['machete', 0.7, 1, 1], ['gloves', 2, 1, 1], ['lighter', 0.8, 1, 1], ['fat', 2, 1, 2], ['bullet', 1, 3, 6]] },
   hiker: { rolls: [4, 6], of: [['choco', 3, 1, 3], ['biscuit', 3, 1, 3], ['noodles', 2, 1, 2], ['coffee', 2, 1, 3], ['bandage', 3, 1, 2], ['antiseptic', 2, 1, 2], ['water', 2, 1, 1], ['knapsack', 0.9, 1, 1], ['bullet', 1.6, 3, 8], ['round', 1, 1, 3], ['machete', 0.8, 1, 1], ['hunting_knife', 1, 1, 1], ['lighter', 1, 1, 1], ['letter', 1, 1, 1], ['wool_hat', 1, 1, 1], ['bk_fire2', 0.2, 1, 1], ['bk_forage2', 0.2, 1, 1], ['bk_hunt2', 0.2, 1, 1], ['bk_fish2', 0.2, 1, 1], ['bk_cook2', 0.2, 1, 1], ['bk_craft2', 0.2, 1, 1], ['bk_farm2', 0.2, 1, 1], ['bk_gun2', 0.2, 1, 1]] },
   shelf: { rolls: [1, 1], of: [['bk_fire', 1, 1, 1], ['bk_forage', 1, 1, 1], ['bk_hunt', 1, 1, 1], ['bk_fish', 1, 1, 1], ['bk_cook', 1, 1, 1], ['bk_craft', 1, 1, 1], ['bk_farm', 1, 1, 1], ['bk_gun', 0.7, 1, 1]] },
@@ -574,6 +587,35 @@ export const DEEP: { at: number; half: number; floor: number; warm: number; craw
   /** What stands in the rooms, from the middle on to the deepest: the table it is filled from and its shape. */
   holds: [['cave', 'bundle'], ['mine', 'crate'], ['hiker', 'hiker'], ['cave', 'crate'], ['treasure', 'crate']],
   /** The beasts that keep to the rooms, and hours until others move in. */ life: { cove: ['crab', 6], windcave: ['wolf', 2], icecave: ['wolf', 1] }, rest: 72,
+};
+/** The three levels of the old mine (`mine.ts`). Spots by a wall are a room and the way to it from the middle, spots in a passage are its number and how far along it. */
+export const MINE = {
+  /** Where on the map each level lies, out at sea like the caves. */
+  at: { mine1: [720, -930], mine2: [-720, -930], mine3: [720, 930] } as Record<string, [number, number]>,
+  names: { mine1: '무너진 갱도', mine2: '물에 잠긴 갱도', mine3: '가장 깊은 갱도' } as Record<string, string>,
+  air: { mine1: 10, mine2: 7, mine3: 13 } as Record<string, number>,
+  plans: {
+    mine1: { rooms: [[0, 38, 5.5], [0, 16, 5.5], [-25, 12, 6], [22, 6, 6.5], [0, -14, 6], [-25, -24, 7], [24, -28, 8]], halls: [[0, 1, 1.7], [1, 2, 1.6], [1, 3, 1.7], [2, 4, 1.6], [4, 5, 1.6], [3, 6, 1.8]] },
+    mine2: { rooms: [[-34, 34, 5], [-12, 32, 6], [18, 32, 7], [36, 6, 5.5], [6, 4, 8.5], [-28, 4, 6], [-16, -28, 7.5], [20, -26, 8]], halls: [[0, 1, 1.7], [1, 2, 1.8], [2, 3, 1.7], [1, 5, 1.7], [2, 4, 1.8], [5, 4, 1.7], [4, 6, 1.8], [4, 7, 1.9]] },
+    mine3: { rooms: [[0, 40, 5], [0, 22, 6], [-28, 10, 6.5], [28, 10, 6.5], [0, -4, 8], [0, -34, 7]], halls: [[0, 1, 1.7], [1, 2, 1.7], [1, 3, 1.7], [2, 4, 1.7], [3, 4, 1.7], [2, 5, 1.7], [3, 5, 1.7]] },
+  } as Record<string, { rooms: [number, number, number][]; halls: [number, number, number][] }>,
+  /** Rooms that lie lower than the rest, where the water stands. */ low: { mine2: [4, 6, 7] } as Record<string, number[]>, dip: 1.9,
+  spots: {
+    mine1: { hatch: [[1, 1.57]], lift: [[6, 2.5]], board: [[1, -2.4]] },
+    mine2: { lift: [[1, 0.3]], wheel: [[2, 0.5]], sluice: [[0, 4.2], [3, 1.9], [5, 4.4]], steps: [[7, 2.6]], board: [[1, -1.2]] },
+    mine3: { board: [[1, 0.9]] },
+  } as Record<string, Record<string, [number, number][]>>,
+  /** Passages that have fallen in, and passages with a door. */ falls: [[5, 0.45], [4, 0.45]] as [number, number][], doors: [[1, 0.5], [2, 0.5], [5, 0.42], [6, 0.42]] as [number, number][],
+  fall: { logs: 2, loads: 3, secs: 5, bare: 12, prop: 5, hurt: 12, risk: 0.5, gives: [['stone', 2, 4], ['coal', 1, 2, 0.5], ['ore', 1, 1, 0.3]] as Yield[] },
+  lift: { stones: 12, load: 3, ride: 4, wind: 20 }, climb: 2.6,
+  /** Seconds the water takes to go down altogether, how high heavy rain fills it again and how much of it an hour of rain brings. */
+  water: { secs: 36, turn: 4, brim: 0.12, seep: 0.3, rain: 0.05, heavy: 0.5, wades: 0.75 },
+  /** Bad air: seconds one can hold out, the health a second costs after that, and how near the dog smells it. */
+  bad: { hold: 9, hurt: 5, back: 3, smells: 5, door: 1.6, enter: 0, leave: 5, flame: 0.3 },
+  grows: { mine1: [['coal', 5], ['ore', 2.5], ['boulder', 2], ['stones', 1.5]], mine2: [['ore', 6], ['coal', 2], ['boulder', 1], ['clay', 1.5]], mine3: [['ore', 3], ['coal', 2], ['glass', 2], ['boulder', 1.5]] } as Record<string, [string, number][]>,
+  /** The deepest room holds nothing but crystal. */ crystal: { id: 'mine3', room: 4 },
+  /** Level, room, table, shape and what is surely inside. */
+  holds: [['mine1', 3, 'mine', 'cart'], ['mine1', 5, 'treasure', 'crate', ['gear', 2]], ['mine1', 5, 'engine', 'toolbox', ['pulley', 1]], ['mine2', 3, 'engine', 'toolbox', ['pulley', 1]], ['mine2', 6, 'engine', 'crate', ['gear', 2]], ['mine2', 7, 'mine', 'barrel'], ['mine3', 4, 'engine', 'crate', ['valve', 2]], ['mine3', 5, 'treasure', 'crate', ['pulley', 2]]] as [string, number, string, string, [string, number]?][],
 };
 export const LAIR = { again: 192, near: 85, out: 16 };
 
@@ -679,7 +721,7 @@ export const TRADER = { first: 50, every: [60, 84] as [number, number], stays: 2
 /** What a thing is worth in a trade. */
 export const WORTH: Record<string, number> = {
   stick: 0.3, log: 2, stone: 0.4, flint: 1, fibre: 0.2, resin: 1.5, clay: 1, shell: 0.5, feather: 0.8, coal: 2, ore: 3, obsidian: 5, charcoal: 0.8, salt: 2, compost: 1.5,
-  pearl: 18, clover: 40, letter: 14, star: 50, boltwood: 14, sulfur: 6, baleen: 16, white_pelt: 90, claw: 90, scale: 90, charm: 120, seed_b: 0.8, seed_p: 2,
+  pearl: 18, crystal: 16, gear: 12, pulley: 12, valve: 14, crystal_lamp: 52, sunglass: 30, pulley_bow: 48, clover: 40, letter: 14, star: 50, boltwood: 14, sulfur: 6, baleen: 16, white_pelt: 90, claw: 90, scale: 90, charm: 120, seed_b: 0.8, seed_p: 2,
   peach: 6, biscuit: 3, choco: 5, noodles: 4, ramen: 9, coffee: 4, coffee_c: 9, leaves: 3, black_tea: 8, antiseptic: 9, pistol: 60, bullet: 4, hunting_knife: 22, matches: 7, machete: 28, knapsack: 45, gloves: 7,
   cloth: 3, sail: 9, nails: 0.6, scrap: 3, rope: 1.5, plank: 1.5, iron: 12, hide: 4, leather: 8, fur: 12, gut: 2, bone: 1, fat: 3,
   berry: 0.4, mushroom: 0.6, mushroom_c: 1, coconut: 2, seaweed: 0.3, egg: 1.2, egg_c: 2, crab: 1.5, crab_c: 3, fish: 2.5, fish_c: 4, meat: 3, meat_c: 5, jerky: 4, fish_d: 3.5, can: 6, soup: 8, skewer: 6, snapper: 8, snapper_c: 11,

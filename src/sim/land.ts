@@ -1,8 +1,8 @@
 // The island: height, regions, lakes, ruins and everything that grows. A pure function of the seed, so the
 // server and every player build the same land and only changes to it travel over the network.
-import { DEEP, LANDING, LAY, LEDGES, MAX_WOODS, PROPS, PROP_TRIES, REGIONS, RELIEF, RIVERS, STANDS, type Stand } from './data.ts';
+import { DEEP, LANDING, LAY, LEDGES, MAX_WOODS, MINE, PROPS, PROP_TRIES, REGIONS, RELIEF, RIVERS, STANDS, type Stand } from './data.ts';
 import { clamp, hash, lerp, noise2, rng, step } from './rng.ts';
-import { deepAt, DEEPS, lodes } from './deep.ts';
+import { deepAt, DEEPS, floorAt, LEVELS, lodes } from './deep.ts';
 
 export const SIZE = 2048, CHUNK = 64, HALF = SIZE / 2;
 const CELL = 4, N = SIZE / CELL + 1;
@@ -160,6 +160,7 @@ export class Land {
   streamAt(x: number, z: number, pad = 0): Bend | null { const c = this.wet.get(this.cell(x, z)); if (!c) return null; const r = this.rivers[c[0]]!; let out: Bend | null = null, near = 1e9; for (let i = Math.max(0, c[1] - 1); i < Math.min(r.length - 1, c[1] + 2); i++) { const p = r[i]!, q = r[i + 1]!, l = (q.x - p.x) ** 2 + (q.z - p.z) ** 2 || 1, t = clamp(((x - p.x) * (q.x - p.x) + (z - p.z) * (q.z - p.z)) / l), d = Math.hypot(p.x + (q.x - p.x) * t - x, p.z + (q.z - p.z) * t - z), w = lerp(p.w, q.w, t); if (d < near && d < w * 1.35 + pad) { near = d; out = { x: p.x, z: p.z, y: lerp(p.y, q.y, t), w, dx: p.dx, dz: p.dz }; } } return out; }
   private findShore() { for (let k = 0; k < 420; k++) { const a = k / 420 * Math.PI * 2, p = this.toShore(a, 0.95); this.shore.push({ ...p, ry: -a }); } }
 
+  /** How far below the dry floor the water in the mine stands. */ flood = MINE.water.brim;
   private base?: Land; private pads: { x: number; z: number; y: number; flat: number; rim: number }[] = [];
   /** The same island to build on: only the ground levelled on it is its own. */
   own(): Land { const l = Object.create(this) as Land; l.base = this; l.pads = []; return l; }
@@ -168,9 +169,9 @@ export class Land {
   /** How near the closest levelled place is, in metres. */
   padAt(x: number, z: number) { return this.pads.reduce((m, p) => Math.min(m, Math.hypot(p.x - x, p.z - z)), Infinity); }
   /** Ground height in metres; the calm sea is at 0. */
-  at(x: number, z: number): number { if (deepAt(x, z)) return DEEP.floor; let y = this.wild(x, z); for (const p of this.pads) { const d = Math.hypot(p.x - x, p.z - z); if (d < p.rim) y = lerp(p.y, y, step(p.flat, p.rim, d)); } return y; }
+  at(x: number, z: number): number { const deep = deepAt(x, z); if (deep) return floorAt(deep, x, z); let y = this.wild(x, z); for (const p of this.pads) { const d = Math.hypot(p.x - x, p.z - z); if (d < p.rim) y = lerp(p.y, y, step(p.flat, p.rim, d)); } return y; }
   /** Where a spot is on the island: the mouth of the cave for whoever is deep inside it. */
-  outside<T extends { x: number; z: number }>(p: T): T { const d = deepAt(p.x, p.z), q = d && this.places.find((c) => c.id === d.id); return q ? { ...p, x: q.x, z: q.z } : p; }
+  outside<T extends { x: number; z: number }>(p: T): T { const d = deepAt(p.x, p.z), q = d && this.places.find((c) => c.id === (d.of ?? d.id)); return q ? { ...p, x: q.x, z: q.z } : p; }
   /** The ground as it was before anyone built. */
   private wild(x: number, z: number): number {
     const fx = clamp((x + HALF) / CELL, 1, N - 3), fz = clamp((z + HALF) / CELL, 1, N - 3), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, h = this.h;
@@ -189,7 +190,7 @@ export class Land {
   mix(x: number, z: number) { return this.weights(x, z).w; }
   climate(x: number, z: number) { const { w } = this.weights(x, z); let temp = 0, swing = 0, damp = 0, wind = 0; REGIONS.forEach((g, i) => { temp += g.temp * w[i]!; swing += g.swing * w[i]!; damp += g.damp * w[i]!; wind += g.wind * w[i]!; }); return { temp, swing, damp, wind }; }
   /** Fresh water here: a lake, or a stream standing in for one. */
-  lakeAt(x: number, z: number, pad = 0): Lake | null { const l = this.lakes.find((q) => this.holds(q, x, z, pad) && this.at(x, z) < q.y + pad * 0.12); if (l) return l; const s = this.streamAt(x, z, pad); return s && s.y > 0.25 && this.at(x, z) < s.y + pad * 0.12 ? { x: s.x, z: s.z, r: s.w, y: s.y, ice: false, flow: s } : null; }
+  lakeAt(x: number, z: number, pad = 0): Lake | null { const deep = deepAt(x, z); if (deep) { const y = DEEP.floor - this.flood; if (!deep.low) return null; /* where one stands, else the nearest edge within reach */ for (let i = 0; i <= (pad ? 16 : 0); i++) { const r = i && (i > 8 ? pad : pad / 2), px = x + Math.sin(i * 0.785) * r, pz = z + Math.cos(i * 0.785) * r; if (this.at(px, pz) < y) return { x: px, z: pz, r: 9, y, ice: false }; } return null; } const l = this.lakes.find((q) => this.holds(q, x, z, pad) && this.at(x, z) < q.y + pad * 0.12); if (l) return l; const s = this.streamAt(x, z, pad); return s && s.y > 0.25 && this.at(x, z) < s.y + pad * 0.12 ? { x: s.x, z: s.z, r: s.w, y: s.y, ice: false, flow: s } : null; }
   /** Depth of water here at this sea level: lakes and the sea. */
   depth(x: number, z: number, sea: number) { const y = this.at(x, z), l = this.lakeAt(x, z); return l?.ice ? 0 : Math.max(0, (l ? l.y : sea) - y); }
   /** Where feet stand: the ground, or the ice over a frozen lake. */
@@ -214,7 +215,7 @@ export class Land {
     this.rivers.forEach((v, m) => v.forEach((p, i) => { if (Math.floor(p.x / CHUNK) !== cx || Math.floor(p.z / CHUNK) !== cz || p.y < 0.3) return; const drop = (v[i - 1]?.y ?? p.y) - p.y; for (let n = 0; n < (drop > 1.5 ? 4 : 2); n++) {
       const side = n % 2 ? 1 : -1, o = side * p.w * (drop > 1.5 ? 0.75 + r() * 0.5 : 0.95 + r() * 0.5), a = (r() - 0.5) * 7, x = p.x - p.dz * o + p.dx * a, z = p.z + p.dx * o + p.dz * a, kind = r() < (drop > 1.5 ? 0.8 : 0.34) ? 'boulder' : r() < 0.4 ? 'stones' : r() < 0.4 ? 'reed' : ''; if (!kind || taken.some(([c, d, e]) => Math.hypot(c - x, d - z) < e + 0.7)) continue; taken.push([x, z, 0.7]); out.push({ id: `${key}_s${m}.${i}.${n}`, kind, x, y: this.at(x, z), z, ry: r() * 6.283, s: 0.32 + r() * 0.5 });
     } }));
-    if (Math.abs(cx + 0.5) > 12 && Math.abs(cz + 0.5) > 12) for (const deep of DEEPS) lodes(this.seed, deep).forEach((p, i) => { if (Math.floor(p.x / CHUNK) === cx && Math.floor(p.z / CHUNK) === cz) out.push({ ...p, id: `${key}_${deep.id}${i}` }); });
+    if (Math.abs(cz + 0.5) > 12) for (const deep of [...DEEPS, ...LEVELS]) lodes(this.seed, deep).forEach((p, i) => { if (Math.floor(p.x / CHUNK) === cx && Math.floor(p.z / CHUNK) === cz) out.push({ ...p, id: `${key}_${deep.id}${i}` }); });
     this.chunks.set(key, out); return out;
   }
   prop(id: string) { const [a, b] = id.split('_').map(Number); return Number.isInteger(a) && Number.isInteger(b) && Math.abs(a!) < 40 && Math.abs(b!) < 40 ? this.props(a!, b!).find((p) => p.id === id) ?? null : null; }

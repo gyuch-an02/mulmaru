@@ -1,13 +1,13 @@
 // The deep part of each cave: rooms and passages under the rock, reached through a crack in the back of the cave.
 // They lie on spots of their own in the far corners of the map, out at sea where nobody comes, so islands
 // begun long ago have them too and no ground anyone walks on is changed.
-import { DEEP } from './data.ts';
-import { hash, rng } from './rng.ts';
+import { DEEP, MINE } from './data.ts';
+import { hash, rng, step } from './rng.ts';
 import type { PropAt } from './land.ts';
 
 interface Spot { x: number; z: number }
 /** Rooms as x, z and radius, passages as two rooms and half a width; metres from the middle at `x`, `z`. The first room has the way out, the last is the deepest. */
-export interface Deep { id: string; x: number; z: number; rooms: [number, number, number][]; halls: [number, number, number][]; /** Pillars of rock standing in the largest rooms: x, z and radius. */ pillars: [number, number, number][] }
+export interface Deep { id: string; x: number; z: number; rooms: [number, number, number][]; halls: [number, number, number][]; /** Pillars of rock standing in the largest rooms: x, z and radius. */ pillars: [number, number, number][]; /** The place its way out leads to, when that has another name. */ of?: string; /** Rooms that lie lower. */ low?: number[] }
 
 /** Which corner each cave lies in. */
 const CORNER: Record<string, [number, number]> = { cove: [1, 1], den: [-1, 1], windcave: [1, -1], icecave: [-1, -1] };
@@ -17,10 +17,17 @@ function pillars({ rooms, halls }: Pick<Deep, 'rooms' | 'halls'>): Deep['pillars
     for (let a = 0; a < 6.28 && out.length < 3; a += 0.2) if (clear(a) > 0.75 && out.every((q) => Math.hypot(q[0] - x - Math.sin(a) * r * 0.5, q[1] - z - Math.cos(a) * r * 0.5) > 4.4)) out.push([x + Math.sin(a) * r * 0.5, z + Math.cos(a) * r * 0.5, DEEP.pillar.wide + (out.length % 2) * 0.25]); return out; });
 }
 export const DEEPS: Deep[] = Object.entries(CORNER).map(([id, [a, b]]) => ({ id, x: a * DEEP.at, z: b * DEEP.at, ...DEEP.plans[id]!, pillars: pillars(DEEP.plans[id]!) }));
+/** The levels of the mine, from the top. */
+export const LEVELS: Deep[] = Object.entries(MINE.at).map(([id, [x, z]]) => ({ id, x, z, ...MINE.plans[id]!, pillars: [], of: 'mine', low: MINE.low[id] })); const ALL = [...DEEPS, ...LEVELS];
+/** Height of the floor in a deep. */
+export function floorAt(d: Deep, x: number, z: number): number {
+  if (!d.low) return DEEP.floor; const u = x - d.x, v = z - d.z; let k = 0; for (const i of d.low) { const [a, b, r] = d.rooms[i]!; k = Math.max(k, 1 - step(r, r + 3.4, Math.hypot(u - a, v - b))); }
+  for (const h of d.halls) if (d.low.includes(h[0]) && d.low.includes(h[1])) k = Math.max(k, 1 - step(h[2] + 0.6, h[2] + 2, off(d, h, u, v))); return DEEP.floor - k * MINE.dip;
+}
 
 /** The deep whose own piece of the map this is, rock and all. */
 export function deepAt(x: number, z: number): Deep | null {
-  if (Math.abs(x) < DEEP.at - DEEP.half || Math.abs(z) < DEEP.at - DEEP.half) return null; return DEEPS.find((d) => Math.abs(d.x - x) <= DEEP.half && Math.abs(d.z - z) <= DEEP.half) ?? null;
+  if (Math.abs(z) < DEEP.at - DEEP.half) return null; return ALL.find((d) => Math.abs(d.x - x) <= DEEP.half && Math.abs(d.z - z) <= DEEP.half) ?? null;
 }
 /** Metres from the middle line of a passage, which runs on to the middle of the rooms it joins. */
 function off(d: Deep, [i, j]: readonly number[], u: number, v: number): number { const [ax, az] = d.rooms[i!]!, [bx, bz] = d.rooms[j!]!, lx = bx - ax, lz = bz - az, t = Math.max(0, Math.min(1, ((u - ax) * lx + (v - az) * lz) / (lx * lx + lz * lz))); return Math.hypot(u - ax - lx * t, v - az - lz * t); }
@@ -49,14 +56,19 @@ export function byWall(d: Deep, room: number, a: number, off: number): Spot & { 
 export function wayOut(d: Deep): Spot & { ry: number } { const [a, b] = d.rooms[0]!, [x, z] = d.rooms[1]!; return byWall(d, 0, Math.atan2(a - x, b - z), 0.25); }
 /** A spot by a room's wall that stands in no mouth, where it would stop the way on; null when none was found. */
 export function nook(d: Deep, room: number, r: () => number, short: number): (Spot & { ry: number }) | null {
-  const door = wayOut(d); for (let i = 0; i < 24; i++) { const a = r() * 6.283, q = byWall(d, room, a, short), out = short + 0.8; if (Math.hypot(q.x - door.x, q.z - door.z) > 3 && rock(d, q.x, q.z) < 0 && rock(d, q.x + Math.sin(a) * out, q.z + Math.cos(a) * out) > 0 && d.halls.every((h) => off(d, h, q.x - d.x, q.z - d.z) > 1.8)) return q; } return null;
+  const door = wayOut(d), own = fixtures(d); for (let i = 0; i < 24; i++) { const a = r() * 6.283, q = byWall(d, room, a, short), out = short + 0.8; if (Math.hypot(q.x - door.x, q.z - door.z) > 3 && own.every((o) => Math.hypot(q.x - o.x, q.z - o.z) > 2.9) && rock(d, q.x, q.z) < 0 && rock(d, q.x + Math.sin(a) * out, q.z + Math.cos(a) * out) > 0 && d.halls.every((h) => off(d, h, q.x - d.x, q.z - d.z) > 1.8)) return q; } return null;
 }
+/** The places of what is built into a level of the mine. */
+export const spots = (d: Deep, k: string, short = 0.75) => (MINE.spots[d.id]?.[k] ?? []).map(([room, a]) => byWall(d, room, a, short));
+const fixtures = (d: Deep) => Object.keys(MINE.spots[d.id] ?? {}).flatMap((k) => spots(d, k));
+/** A spot in the passage `h`, `t` of the way along, facing down it. */
+export function inHall(d: Deep, h: number, t: number): Spot & { ry: number } { const [i, j] = d.halls[h]!, [ax, az] = d.rooms[i]!, [bx, bz] = d.rooms[j]!; return { x: d.x + ax + (bx - ax) * t, z: d.z + az + (bz - az) * t, ry: Math.atan2(bx - ax, bz - az) }; }
 const ores = new Map<string, PropAt[]>();
 /** What can be broken or picked in a deep; the same for everyone on an island. */
 export function lodes(seed: number, d: Deep): PropAt[] {
-  const key = `${seed}_${d.id}`; let l = ores.get(key); if (l) return l; const r = rng(hash(seed, d.x, d.z, 901)); l = [];
+  const key = `${seed}_${d.id}`; let l = ores.get(key); if (l) return l; const r = rng(hash(seed, d.x, d.z, 901)), grows = DEEP.grows[d.id] ?? MINE.grows[d.id]!; l = [];
   d.rooms.forEach(([, , size], i) => { for (let n = 0; n < Math.round(size * DEEP.lodes); n++) {
-    let q = r() * DEEP.grows[d.id]!.reduce((s, g) => s + g[1], 0), kind = ''; for (const [k, w] of DEEP.grows[d.id]!) { q -= w; if (q <= 0) { kind = k; break; } } const at = nook(d, i, r, 0.9); if (!at || l!.some((p) => Math.hypot(p.x - at.x, p.z - at.z) < 2.3)) continue;
-    l!.push({ id: `${d.id}.${i}.${n}`, kind, x: at.x, y: DEEP.floor, z: at.z, ry: r() * 6.283, s: 0.7 + r() * 0.3 });
+    let q = r() * grows.reduce((s, g) => s + g[1], 0), kind = ''; for (const [k, w] of grows) { q -= w; if (q <= 0) { kind = k; break; } } if (d.id === MINE.crystal.id && i === MINE.crystal.room) kind = 'quartz'; const at = nook(d, i, r, 0.9); if (!at || l!.some((p) => Math.hypot(p.x - at.x, p.z - at.z) < 2.3)) continue;
+    l!.push({ id: `${d.id}.${i}.${n}`, kind, x: at.x, y: floorAt(d, at.x, at.z), z: at.z, ry: r() * 6.283, s: 0.7 + r() * 0.3 });
   } }); ores.set(key, l); return l;
 }
