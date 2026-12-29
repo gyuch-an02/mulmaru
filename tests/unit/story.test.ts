@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { STORY, TALE } from '../../src/sim/data.ts';
+import { FILM, STORY, TALE } from '../../src/sim/data.ts';
 import { rng } from '../../src/sim/rng.ts';
 import { World, type Player } from '../../src/sim/sim.ts';
-import { landing, next, placeOf } from '../../src/sim/story.ts';
+import { anchorage, landing, next, placeOf } from '../../src/sim/story.ts';
 
 let w: World, p: Player;
 const run = (secs: number) => { for (let t = 0; t < secs; t += 0.1) { p.body = { warm: 90, food: 90, water: 90, rest: 90, hp: 100 }; w.mobs.clear(); w.tick(0.1); } };
@@ -26,5 +26,6 @@ describe('story', () => {
     const old = JSON.parse(w.save()); delete old.tale; old.objs = old.objs.filter((o: { k: string }) => o.k !== 'tale'); old.dog.friend = p.id; const w2 = World.load(JSON.stringify(old)); expect(w2.tale.done).toEqual(['dog']); expect([...w2.objs.values()].filter((o) => o.k === 'tale').length).toBe(STORY.length - 2);
   });
   it('every_place_can_be_reached_on_other_islands', () => { for (const seed of [7, 11, 99, 1234]) { const { land } = new World(seed, 'normal', rng(1)); for (const b of STORY) if (b.id !== 'dog') { const q = placeOf(land, b); expect(land.at(q.x, q.z), `${seed} ${b.id}`).toBeGreaterThan(b.id === 'ship' ? -0.5 : 0.3); } expect(landing(land)).toBeTruthy(); } });
+  it('ship_lies_and_sails_in_deep_water', () => { for (const seed of [7, 11, 99, 1234]) { const { land } = new World(seed, 'normal', rng(1)), q = anchorage(land), out = [...Array(19)].map((_, i) => land.at(q.x + Math.sin(q.out) * i * 4, q.z + Math.cos(q.out) * i * 4)); expect(Math.max(...out), `${seed}`).toBeLessThan(-FILM.draught); } });
   it('dog_lies_down_beside_her_fallen_friend', () => { w.dog.friend = p.id; w.dog.x = p.x + 12; w.dog.z = p.z; w.harm(p, 999, 'cold'); for (let i = 0; i < 50; i++) w.tick(0.1); expect(w.dog.mode).toBe('lie'); expect(Math.hypot(w.dog.x - p.x, w.dog.z - p.z)).toBeLessThan(1.4); });
 });

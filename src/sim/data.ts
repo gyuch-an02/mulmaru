@@ -726,15 +726,15 @@ export const STORY: Beat[] = [
   { id: 'hut', at: 'hut', off: [-1.7, 0.75], map: ['심지는 눈마루 산장에 있습니다.', '따뜻한 옷이 필요합니다.'], part: 'wick', page: ['겨울이면 보리와 여기서 눈이 그치기를 기다렸습니다. 보리는 늘 문 쪽에 누웠습니다. 바람을 막아 주려고 그랬던 것 같습니다.', '새 심지를 말려서 여기 두었습니다. 가져가세요.', '기름은 고래 무덤에 있습니다. 마지막 배가 싣고 오던 통이 그쪽 바닷가로 떠밀려 갔습니다.'] },
   { id: 'bones', at: 'bones', off: [1.5, 4.6], map: ['기름통은 고래 무덤에 있습니다.', '북쪽 바닷가는 몹시 춥습니다.'], part: 'oil' },
   { id: 'north', at: 'north', off: [0, 3.2], map: ['북쪽 등대를 켜야 합니다.', '렌즈, 심지, 기름이 필요합니다.'], page: ['일지의 마지막 장.', '이 등대는 27년 동안 하루도 거르지 않고 켜졌습니다. 누가 보았는지는 모릅니다. 누군가는 보았기를 바랍니다.', '이 글을 읽는 분이 불을 켰다면, 이번에는 제가 바다 건너에서 그 빛을 보고 있을 겁니다.', '바로 배를 보내겠습니다. 보리에게 조금만 더 기다리라고 전해 주세요.'] },
-  { id: 'ship', at: '', off: [0, 0], map: ['배가 왔습니다.', '등대 아래 바닷가에서 기다립니다.'], page: ['등대지기가 배 위에서 손을 흔듭니다. 보리가 먼저 알아보고 꼬리를 칩니다.', '함께 집으로 돌아갈 수도, 섬에 남아 등대를 지킬 수도 있습니다. 남아도 배는 10일마다 다시 옵니다.'] },
+  { id: 'ship', at: '', off: [0, 0], map: ['배가 왔습니다.', '등대 아래 바닷가의 작은 배에 오르십시오.'], page: ['등대지기가 배 위에서 손을 흔듭니다. 보리가 먼저 알아보고 꼬리를 칩니다.', '함께 집으로 돌아갈 수도, 섬에 남아 등대를 지킬 수도 있습니다. 남아도 배는 10일마다 다시 옵니다.'] },
 ];
 /** Times of the story: seconds to read and to light the lamp; hours until a ship can come, the hour it comes in, how long until it returns; metres at which the mine's bear notices, and hours until another. */
-export const TALE = { read: 1.6, light: 6, sail: 6, dawn: 6.3, again: 240, bear: 90, guards: 30 };
+export const TALE = { read: 1.6, light: 6, sail: 6, dawn: 6.3, again: 240, bear: 90, guards: 30, /** metres from which the boat is pointed out */ shown: 160 };
 /** The pieces of the lamp by name. */
 export const PARTS: Record<string, string> = { lens: '렌즈', wick: '심지', oil: '기름' };
 /** Making a person on the beach: the hour, the side looked from, metres to the eye for the whole body and the head, the height of the middle, how far left of the choices one stands (share of half the picture). */
 export const POSE = { hour: 9.2, turn: 0.35, pitch: 3, whole: 5.4, head: 1.5, middle: 0.98, aside: 0.36 };
 /** The scripted scenes. Seconds from the start: when the ship breaks, when she is gone and the morning begins, the lightning as [second, how far], and seconds after waking until one stands up. Hours for the light of each. Metres: wave height, how deep a hull lies, how far out a ship anchors. */
-export const FILM = { line: '9일째 되던 밤, 배가 부서졌습니다', storm: 21.4, breaks: 7.2, sinks: 13, bolts: [[2.3, 0.35], [5.1, 0.5], [7.1, 0], [10.2, 0.3]] as [number, number][], up: 9, dawn: 6.6, home: 6.9, swell: 1.7, draught: 1.5, anchor: 46 };
+export const FILM = { line: '9일째 되던 밤, 배가 부서졌습니다', storm: 21.4, breaks: 7.2, sinks: 13, bolts: [[2.3, 0.35], [5.1, 0.5], [7.1, 0], [10.2, 0.3]] as [number, number][], up: 9, dawn: 6.6, home: 6.9, swell: 1.7, draught: 1.5, sails: 72, anchor: 46 };
 /** One of these is read while the game gets ready. Each holds for the rules above. */
 export const TIPS = ['끓이지 않은 물은 배탈을 일으킵니다', '몸이 젖으면 추위를 더 탑니다', '마른 갈대는 좋은 불쏘시개입니다', '비와 바람 속에서는 불이 잘 붙지 않습니다', '날고기 냄새는 먼 맹수를 부릅니다', '바람을 안고 다가가면 짐승이 잘 알아채지 못합니다', '솜씨는 해 볼수록, 책을 읽을수록 늘어납니다', '함께 들면 통나무도 빨리 나릅니다'];
