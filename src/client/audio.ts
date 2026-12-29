@@ -159,6 +159,7 @@ export class Sound {
       case 'done': this.pluck(t, 392, 0.09); this.pluck(t + 0.11, 523, 0.09); break;
       case 'no': this.tone(t, 0.1, 190, 0.09, 150, 'triangle'); break;
       case 'click': this.hiss(t, 0.03, 'bandpass', 2300, 0.06, 1500, 2); break;
+      case 'cans': for (let i = 0; i < 9; i++) { const d = i * 0.085 + Math.random() * 0.05, f = [620, 840, 1130, 760][i % 4]! * r, l = v * (1 - i * 0.08); this.tone(t + d, 0.16, f, 0.09 * l, f * 0.94, 'triangle', 0.25); this.tone(t + d, 0.07, f * 2.76, 0.045 * l, f * 2.7, 'square', 0.2); this.hiss(t + d, 0.03, 'bandpass', 3100, 0.13 * l, 2300, 2); } break;
       case 'swing': this.hiss(t, 0.19, 'bandpass', 700, 0.13 * v, 2100, 1.4); break;
       case 'bow': this.tone(t, 0.16, 240, 0.15 * v, 130, 'triangle'); this.hiss(t, 0.22, 'highpass', 2600, 0.07 * v); break;
       case 'shot': this.hiss(t, 0.09, 'highpass', 1200, 0.6 * v); this.hiss(t, 0.5, 'lowpass', 2600, 0.75 * v, 160); this.tone(t, 0.3, 120, 0.6 * v, 34, 'triangle', 0.6); for (const d of [0.32, 0.7]) this.hiss(t + d, 0.9, 'lowpass', 700, 0.16 * v, 90); break;
