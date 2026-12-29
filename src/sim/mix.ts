@@ -19,7 +19,7 @@ export interface Bit {
   // Food: added, but `keeps` multiplies the hours until it spoils and `long` adds hours to its lasting good.
   food?: number; water?: number; warm?: number; rest?: number; keeps?: number; long?: number; buff?: NonNullable<NonNullable<Item['eat']>['buff']>; cures?: NonNullable<Item['cures']>;
   // Clothes: added (and `warm`), but `tough` multiplies how long they last.
-  dry?: number; guard?: number; quiet?: number; speed?: number; carry?: number; grip?: number; ease?: number; tough?: number; /** times the weight bulky goods keep */ bulk?: number;
+  dry?: number; guard?: number; quiet?: number; speed?: number; /** added to the steepest rise a metre that feet still take */ climb?: number; carry?: number; grip?: number; ease?: number; tough?: number; /** times the weight bulky goods keep */ bulk?: number;
   kg?: number;
   /** The thing it makes instead, when the material asks for another make. */ out?: string; at?: Recipe['at'];
 }
@@ -58,7 +58,7 @@ export const MIXES: Record<string, Mix> = {
   axe: { name: '도끼', fix: 0, law: '날카로울수록 나무가 빨리 넘어가고, 질길수록 오래감', plain: { axe: 'stone-stick-rope', iron_axe: 'iron-stick-leather', star_axe: 'star-stick-leather' },
     bonds: { 'obsidian+bone': SHOCK, 'flint+gut': { tell: SPRING, cut: 1.12 }, 'iron+bone': { tell: '묵직하게 맞물린 쇠와 뼈', hurt: 1.15 }, 'star+gut': { tell: '가볍게 튕기는 별쇠', cut: 1.15 }, 'star+boltwood': SKYFALL },
     seats: [
-      { name: '날', spot: [0.3, 0.1, 0.62, 0.3], of: { stone: { n: 2, tell: '무거움' }, flint: { n: 2, tell: '날카로움', hurt: 1.29, uses: 0.78, cut: 1.12, kg: -0.2 }, obsidian: { n: 2, tell: '아주 날카로움, 잘 깨짐', hurt: 2, uses: 0.57, cut: 1.4, kg: -0.3 }, iron: { n: 2, tell: '날카로움, 질김', out: 'iron_axe' }, star: { n: 2, tell: '아주 날카로움, 닳지 않음', out: 'star_axe' } } },
+      { name: '날', spot: [0.3, 0.1, 0.62, 0.3], of: { stone: { n: 2, tell: '무거움' }, flint: { n: 2, tell: '날카로움', hurt: 1.29, uses: 0.78, cut: 1.12, kg: -0.2 }, obsidian: { n: 2, tell: '아주 날카로움, 잘 깨짐', hurt: 2, uses: 0.57, cut: 1.4, kg: -0.3 }, iron: { n: 2, tell: '날카로움, 질김', out: 'iron_axe' }, star: { n: 2, tell: '아주 날카로움, 거의 안 닳음', out: 'star_axe' } } },
       { name: '자루', spot: [0.84, 0.78, 0.38, 0.58], of: { stick: { n: 1, tell: '가벼움' }, bone: { n: 1, tell: '단단함', uses: 1.3, kg: 0.1 }, boltwood: BOLT(1) } },
       { name: '묶는 것', spot: [0.93, 0.44, 0.6, 0.33], of: TIES },
     ],
@@ -76,7 +76,7 @@ export const MIXES: Record<string, Mix> = {
   pick: { name: '곡괭이', fix: 0, law: '뾰족하면 빨리 캐고, 묵직하면 하나 더 떨어짐', plain: { pick: 'stone-stick-rope', iron_pick: 'iron-stick-leather' },
     bonds: { 'bone+bone': FUSED, 'flint+gut': { tell: SPRING, cut: 1.12 }, 'flint+plank': { tell: FRAIL, uses: 0.7, bad: true }, 'iron+plank': { tell: LADEN, more: 0.12 }, 'star+bone': { tell: '손까지 울리지 않는 뼈 자루', cut: 1.1 }, 'star+boltwood': SKYFALL },
     seats: [
-      { name: '촉', spot: AT.head, of: { stone: { n: 3, tell: '무거움' }, bone: { n: 3, tell: '가벼움', hurt: 0.9, uses: 0.8, cut: 1.15, kg: -0.4 }, flint: { n: 3, tell: '뾰족함, 잘 깨짐', cut: 1.35, uses: 0.6, kg: -0.2 }, iron: { n: 3, tell: '단단함, 오래감', out: 'iron_pick' }, star: { n: 2, tell: '바위를 가름, 닳지 않음', hurt: 1.7, uses: 4, cut: 1.4, more: 0.3, kg: -0.3, out: 'iron_pick' } } },
+      { name: '촉', spot: AT.head, of: { stone: { n: 3, tell: '무거움' }, bone: { n: 3, tell: '가벼움', hurt: 0.9, uses: 0.8, cut: 1.15, kg: -0.4 }, flint: { n: 3, tell: '뾰족함, 잘 깨짐', cut: 1.35, uses: 0.6, kg: -0.2 }, iron: { n: 3, tell: '단단함, 오래감', out: 'iron_pick' }, star: { n: 2, tell: '바위를 가름, 거의 안 닳음', hurt: 1.7, uses: 4, cut: 1.4, more: 0.3, kg: -0.3, out: 'iron_pick' } } },
       { name: '자루', spot: AT.haft, of: { stick: { n: 2, tell: '가벼움' }, bone: { n: 2, tell: '단단함', uses: 1.3, kg: 0.2 }, plank: { n: 1, tell: '묵직함', more: 0.25, cut: 0.92, kg: 0.6 }, boltwood: BOLT(1) } },
       { name: '묶는 것', spot: AT.tie, of: TIES },
     ],
@@ -84,7 +84,7 @@ export const MIXES: Record<string, Mix> = {
   spear: { name: '창', fix: 0, law: '긴 자루는 멀리 닿고, 미늘은 피를 흘리게 함', plain: { spear: 'flint-stick-rope-0', glass_spear: 'obsidian-stick-gut-0', iron_spear: 'iron-stick-leather-0', star_spear: 'star-stick-gut-0' },
     bonds: { 'obsidian+bone': SHOCK, 'bone+bone': FUSED, 'flint+gut': { tell: SPRING, hurt: 1.12 }, 'iron+plank': { tell: LADEN, hurt: 1.12 }, 'bone+shell': SPLINTER, 'star+boltwood': SKYFALL },
     seats: [
-      { name: '촉', spot: [0.72, 0.08, 0.73, 0.21], of: { flint: { n: 1, tell: '날카로움' }, bone: { n: 1, tell: '무딤, 잘 안 부러짐', hurt: 0.85, uses: 1.35 }, obsidian: { n: 2, tell: '아주 날카로움, 잘 깨짐', out: 'glass_spear' }, iron: { n: 2, tell: '깊이 박힘, 질김', out: 'iron_spear' }, star: { n: 2, tell: '아주 날카로움, 닳지 않음', out: 'star_spear' } } },
+      { name: '촉', spot: [0.72, 0.08, 0.73, 0.21], of: { flint: { n: 1, tell: '날카로움' }, bone: { n: 1, tell: '무딤, 잘 안 부러짐', hurt: 0.85, uses: 1.35 }, obsidian: { n: 2, tell: '아주 날카로움, 잘 깨짐', out: 'glass_spear' }, iron: { n: 2, tell: '깊이 박힘, 질김', out: 'iron_spear' }, star: { n: 2, tell: '아주 날카로움, 거의 안 닳음', out: 'star_spear' } } },
       { name: '자루', spot: [0.72, 0.82, 0.36, 0.68], of: { stick: { n: 2, tell: '가벼움' }, plank: { n: 2, tell: '길고 무거움', reach: 0.7, uses: 1.1, kg: 0.7 }, bone: { n: 3, tell: '짧고 단단함', reach: -0.5, hurt: 1.12, uses: 1.4, kg: 0.2 }, boltwood: BOLT(2) } },
       { name: '묶는 것', spot: [0.9, 0.46, 0.66, 0.31], of: TIES },
       { name: '미늘', free: true, spot: [0.24, 0.2, 0.69, 0.27], of: { shell: { n: 3, tell: '살을 찢음', bleed: 10 }, nails: { n: 4, tell: '깊이 걸림', bleed: 22, uses: 0.9 }, claw: { n: 1, tell: '움켜 찢음', hurt: 1.12, bleed: 45 } } },
@@ -93,7 +93,7 @@ export const MIXES: Record<string, Mix> = {
   knife: { name: '칼', fix: 0, law: '잘 드는 칼은 손질이 빠르고 한 점 더 얻음', plain: { knife: 'flint-stick-fibre', iron_knife: 'iron-bone-leather' },
     bonds: { 'obsidian+bone': SHOCK, 'obsidian+leather': { tell: '칼끝까지 닿는 손맛', more: 0.15 }, 'shell+cloth': { tell: '젖은 손에도 붙는 칼', cut: 1.15 }, 'claw+leather': { tell: '손과 한 몸이 된 발톱', hurt: 1.15 } },
     seats: [
-      { name: '날', spot: [0.4, 0.08, 0.66, 0.28], of: { flint: { n: 1, tell: '날카로움' }, shell: { n: 3, tell: '얇음, 금방 닳음', hurt: 0.7, uses: 0.6, cut: 1.12, kg: -0.1 }, obsidian: { n: 1, tell: '아주 날카로움, 잘 깨짐', hurt: 1.5, uses: 0.62, cut: 1.5, more: 0.3 }, iron: { n: 1, tell: '날카로움, 질김', out: 'iron_knife' }, claw: { n: 1, tell: '휘어서 깊이 찢음', hurt: 1.6, uses: 0.8, bleed: 18, out: 'iron_knife' }, star: { n: 1, tell: '아주 날카로움, 닳지 않음', hurt: 1.9, uses: 3.5, cut: 1.35, more: 0.35, out: 'iron_knife' } } },
+      { name: '날', spot: [0.4, 0.08, 0.66, 0.28], of: { flint: { n: 1, tell: '날카로움' }, shell: { n: 3, tell: '얇음, 금방 닳음', hurt: 0.7, uses: 0.6, cut: 1.12, kg: -0.1 }, obsidian: { n: 1, tell: '아주 날카로움, 잘 깨짐', hurt: 1.5, uses: 0.62, cut: 1.5, more: 0.3 }, iron: { n: 1, tell: '날카로움, 질김', out: 'iron_knife' }, claw: { n: 1, tell: '휘어서 깊이 찢음', hurt: 1.6, uses: 0.8, bleed: 18, out: 'iron_knife' }, star: { n: 1, tell: '아주 날카로움, 거의 안 닳음', hurt: 1.9, uses: 3.5, cut: 1.35, more: 0.35, out: 'iron_knife' } } },
       { name: '자루', spot: [0.76, 0.82, 0.31, 0.7], of: { stick: { n: 1, tell: '가벼움' }, bone: { n: 1, tell: '단단함', uses: 1.25 } } },
       { name: '감는 것', spot: [0.12, 0.42, 0.36, 0.62], of: { fibre: { n: 2, tell: '거침' }, cloth: { n: 1, tell: '손에 붙음, 빠름', cut: 1.15 }, leather: { n: 1, tell: '질김, 오래감', cut: 1.05, uses: 1.3 } } },
     ],
@@ -127,7 +127,7 @@ export const MIXES: Record<string, Mix> = {
     bonds: { 'plank+feather': { tell: '바람을 가르는 곧은 대', stray: 0.8 }, 'bone+shell': SPLINTER, 'obsidian+gut': { tell: '깨져도 붙어 있는 촉', lasts: 1.4 } },
     seats: [
       { name: '대', spot: [0.5, 0.86, 0.48, 0.5], of: { stick: { n: 2, tell: '가벼움' }, plank: { n: 1, tell: '곧음', stray: 0.7, lasts: 1.2 } } },
-      { name: '촉', spot: [0.86, 0.2, 0.73, 0.53], of: { flint: { n: 1, tell: '날카로움' }, bone: { n: 1, tell: '무딤, 오래감', tip: -4, lasts: 1.6 }, nails: { n: 4, tell: '가늘고 깊이 박힘', tip: 6, lasts: 1.2 }, obsidian: { n: 1, tell: '아주 날카로움, 잘 깨짐', tip: 14, lasts: 0.4 }, iron: { n: 1, tell: '깊이 박힘, 질김', out: 'iron_arrow' }, star: { n: 1, tell: '뼈까지 뚫음, 닳지 않음', tip: 12, lasts: 4, out: 'iron_arrow' } } },
+      { name: '촉', spot: [0.86, 0.2, 0.73, 0.53], of: { flint: { n: 1, tell: '날카로움' }, bone: { n: 1, tell: '무딤, 오래감', tip: -4, lasts: 1.6 }, nails: { n: 4, tell: '가늘고 깊이 박힘', tip: 6, lasts: 1.2 }, obsidian: { n: 1, tell: '아주 날카로움, 잘 깨짐', tip: 14, lasts: 0.4 }, iron: { n: 1, tell: '깊이 박힘, 질김', out: 'iron_arrow' }, star: { n: 1, tell: '뼈까지 뚫음, 닳지 않음', tip: 12, lasts: Infinity, out: 'iron_arrow' } } },
       { name: '깃', spot: [0.14, 0.2, 0.25, 0.41], of: { feather: { n: 2, tell: '곧게 낢' }, cloth: { n: 1, tell: '조금 흔들림', stray: 1.35 }, fibre: { n: 4, tell: '많이 흔들림', stray: 1.7 } } },
       { name: '덧대기', free: true, spot: [0.86, 0.78, 0.68, 0.56], of: { shell: { n: 2, tell: '살을 찢음', bleed: 16 }, gut: { n: 1, tell: '촉이 안 빠짐', lasts: 1.5 }, sulfur: { n: 1, tell: '날아가 불을 붙임', flame: 7, lasts: 0.4 } } },
     ],
@@ -232,14 +232,14 @@ export const MIXES: Record<string, Mix> = {
       { name: '실', spot: AT.se, of: THREAD(2) },
     ],
     call: ([a, b]) => `${b === '0' ? '' : `${CUT[b!]} 무릎 `}${CUT[a!]} 바지`, about: ([a, b]) => `${eul(CUT[a!]!)} 다리에 맞춰 꿰맨 바지. ${b === 'bone' ? '무릎에 댄 뼈가 발톱을 튕겨 낸다.' : b === 'cloth' ? '풀숲을 지나도 스치는 소리가 작다.' : a === 'cloth' ? '가벼워서 뛰기에 좋다.' : a === 'sail' ? '젖은 풀밭도 겁나지 않는다.' : a === 'scale' ? '늪에서 무엇이 물어도 이빨이 미끄러진다.' : '덤불에 긁혀도 끄떡없다.'}` },
-  fur_boots: { name: '신발', fix: 0, law: '밧줄 밑창은 조용하고, 못 밑창은 빠름', with: { gut: 2 }, plain: { fur_boots: 'leather-fur-0' }, like: { boots: 'leather-0-0' },
+  fur_boots: { name: '신발', fix: 0, law: '밧줄 밑창은 조용하고, 못과 쇠 밑창은 가파른 곳을 오름', with: { gut: 2 }, plain: { fur_boots: 'leather-fur-0' }, like: { boots: 'leather-0-0' },
     bonds: { 'cloth+feather': { tell: DOWNY, warm: 0.8 }, 'sail+fur': { tell: TIGHT, warm: 1 }, 'cloth+rope': { tell: '소리 없이 닿는 발', quiet: 0.05 }, 'cloth+nails': { tell: '못에 찢기는 천', tough: 0.7, bad: true } },
     seats: [
       { name: '감', spot: AT.nw, of: { leather: { n: 2, tell: '질김', warm: 2, dry: 0.15, kg: 0.9, out: 'boots' }, cloth: { n: 4, tell: '가벼움, 비에 젖음', warm: 1.5, quiet: 0.05, kg: 0.4, out: 'boots' }, sail: { n: 1, tell: '물이 안 스밈', warm: 1, dry: 0.4, kg: 0.7, out: 'boots' } } },
       { name: '안감', free: true, spot: AT.ne, of: { fur: { n: 1, tell: '아주 따뜻함', warm: 3, dry: 0.1, kg: 0.3, out: 'fur_boots' }, white_pelt: { n: 1, tell: '눈밭에서도 조용함', warm: 5, dry: 0.15, quiet: 0.12, kg: 0.3, out: 'fur_boots' }, feather: { n: 8, tell: '가볍고 따뜻함', warm: 1.8, kg: 0.03 }, fibre: { n: 8, tell: '푹신함', warm: 0.8, kg: 0.1 } } },
-      { name: '밑창', free: true, spot: AT.se, of: { rope: { n: 2, tell: '소리가 안 남', quiet: 0.12, kg: 0.2 }, nails: { n: 10, tell: '땅에 박힘, 소리가 남', speed: 0.04, quiet: -0.05, kg: 0.2 }, plank: { n: 1, tell: '단단함', guard: 0.04, tough: 1.5, kg: 0.4 } } },
+      { name: '밑창', free: true, spot: AT.se, of: { rope: { n: 2, tell: '소리가 안 남', quiet: 0.12, kg: 0.2 }, nails: { n: 10, tell: '땅에 박힘, 가파른 곳도 오름', speed: 0.04, quiet: -0.05, climb: 0.5, kg: 0.2 }, iron: { n: 1, tell: '바위에 박히는 징, 무거움', speed: -0.02, quiet: -0.1, climb: 1.3, tough: 1.5, kg: 0.5 }, plank: { n: 1, tell: '단단함', guard: 0.04, tough: 1.5, kg: 0.4 } } },
     ],
-    call: ([a, b, c]) => `${c === 'nails' ? '못 박은 ' : c === 'rope' ? '밧줄 밑창 ' : c === 'plank' ? '나무 밑창 ' : ''}${CUT[a!]} ${b === 'white_pelt' ? '흰 늑대 털신' : b === 'fur' ? '털신' : '신발'}`, about: ([a, b, c]) => `${eul(CUT[a!]!)} 발에 맞춰 꿰맨 신발. ${c === 'rope' ? '밧줄 밑창이 발소리를 삼킨다.' : c === 'nails' ? '못이 땅에 박혀 미끄러지지 않는다.' : c === 'plank' ? '돌밭을 걸어도 발바닥이 멀쩡하다.' : b !== '0' ? '안을 채워 발가락이 시리지 않다.' : '맨발로 다닐 때와는 다르다.'}` },
+    call: ([a, b, c]) => `${c === 'iron' ? '쇠징 박은 ' : c === 'nails' ? '못 박은 ' : c === 'rope' ? '밧줄 밑창 ' : c === 'plank' ? '나무 밑창 ' : ''}${CUT[a!]} ${b === 'white_pelt' ? '흰 늑대 털신' : b === 'fur' ? '털신' : '신발'}`, about: ([a, b, c]) => `${eul(CUT[a!]!)} 발에 맞춰 꿰맨 신발. ${c === 'rope' ? '밧줄 밑창이 발소리를 삼킨다.' : c === 'iron' ? '쇠징이 바위를 물어 절벽 같은 비탈도 오른다.' : c === 'nails' ? '못이 땅에 박혀 웬만한 비탈은 오른다.' : c === 'plank' ? '돌밭을 걸어도 발바닥이 멀쩡하다.' : b !== '0' ? '안을 채워 발가락이 시리지 않다.' : '맨발로 다닐 때와는 다르다.'}` },
   pack: { name: '배낭', open: true, law: '멘 배낭에 하나씩 바꿔 달며 키워 감', plain: { pack: 'cloth-0-rope-0-0', knapsack: 'knapsack-0-rope-0-0' },
     seats: [
       { name: '몸통', spot: [0.14, 0.5, 0.42, 0.56], of: { fibre: { n: 10, tell: '흔함, 작음', carry: -2, tough: 0.6, kg: -0.1 }, cloth: { n: 4, tell: '가벼움' }, leather: { n: 4, tell: '질김', carry: 2, tough: 1.6, dry: 0.03, kg: 0.7 }, sail: { n: 3, tell: '크고 물이 덜 뱀', carry: 3, tough: 1.3, dry: 0.05, kg: 0.5 }, knapsack: { n: 1, tell: '아주 큼', out: 'knapsack' } } },
@@ -286,7 +286,7 @@ export function fitted(r: Recipe, on?: string): Recipe {
   return { ...r, in: need, back, at, secs: REFIT, onto: true };
 }
 
-const two = (n: number) => Math.round(n * 100) / 100, TOOL_TIMES = ['cut', 'sway', 'draw', 'stun', 'wait', 'burn', 'lure', 'puff'] as const, TOOL_MORE = ['reach', 'bleed', 'more', 'hold', 'glow', 'fume'] as const, WEAR = ['warm', 'dry', 'guard', 'quiet', 'speed', 'carry', 'grip', 'ease'] as const, EAT = ['food', 'water', 'warm', 'rest'] as const;
+const two = (n: number) => Math.round(n * 100) / 100, TOOL_TIMES = ['cut', 'sway', 'draw', 'stun', 'wait', 'burn', 'lure', 'puff'] as const, TOOL_MORE = ['reach', 'bleed', 'more', 'hold', 'glow', 'fume'] as const, WEAR = ['warm', 'dry', 'guard', 'quiet', 'speed', 'carry', 'grip', 'ease', 'climb'] as const, EAT = ['food', 'water', 'warm', 'rest'] as const;
 for (const [mix, M] of Object.entries(MIXES)) {
   const all = M.seats.reduce<string[][]>((l, s) => l.flatMap((p) => [...(s.free ? ['0'] : []), ...Object.keys(s.of)].map((k) => [...p, k])), [[]]), of = (p: string[]) => p.map((q, i) => M.seats[i]!.of[q]).filter((b): b is Bit => !!b);
   for (const parts of all) {
@@ -297,7 +297,7 @@ for (const [mix, M] of Object.entries(MIXES)) {
     const from = ITEMS[made]!, was = of((M.plain[made] ?? M.like?.[made] ?? '').split('-')), by = (f: keyof Bit) => bits.reduce((s, b) => s * ((b[f] as number) ?? 1), 1) / was.reduce((s, b) => s * ((b[f] as number) ?? 1), 1), sum = (f: keyof Bit) => two(bits.reduce((s, b) => s + ((b[f] as number) ?? 0), 0) - was.reduce((s, b) => s + ((b[f] as number) ?? 0), 0));
     const it: Item = { ...from, name: M.call(parts), about: M.about(parts), kg: Math.max(0.03, two(from.kg + sum('kg'))) }, mend = parts[M.fix ?? 0]!; if (parts.some((q) => ITEMS[q]?.rare)) it.rare = true;
     if (from.tool) { const t = it.tool = { ...from.tool, hurt: Math.round(from.tool.hurt * by('hurt')), uses: Math.round(from.tool.uses * by('uses')), fix: /* nobody hunts another bear to mend a knife */ mend === 'claw' ? 'bone' : mend }; if (damp !== 1) t.damp = damp; else delete t.damp; for (const f of TOOL_TIMES) if (Math.abs(by(f) - 1) > 1e-6) t[f] = by(f); for (const f of TOOL_MORE) if (sum(f)) t[f] = sum(f); }
-    if (from.lasts) { it.tip = from.tip! + sum('tip'); it.lasts = Math.max(1, Math.round(from.lasts * by('lasts'))); it.stray = by('stray'); it.bleed = sum('bleed'); if (sum('flame')) it.flame = sum('flame'); }
+    if (from.lasts) { it.tip = from.tip! + sum('tip'); const l = from.lasts * by('lasts'); /* what never wears still burns its sulphur away (`World.landed`) */ it.lasts = l === Infinity && sum('flame') ? from.lasts * 2 : Math.max(1, Math.round(l)); it.stray = by('stray'); it.bleed = sum('bleed'); if (sum('flame')) it.flame = sum('flame'); }
     if (from.eat) {
       const e = it.eat = { ...from.eat }, buff = bits.find((b) => b.buff)?.buff ?? from.eat.buff; for (const f of EAT) { const v = (from.eat[f] ?? 0) + sum(f); if (v) e[f] = v; else delete e[f]; } if (buff) e.buff = [buff[0], buff[1] + sum('long')]; if (from.keeps) it.keeps = Math.round(from.keeps * by('keeps'));
       const cures = new Set([...(from.cures ?? []), ...bits.flatMap((b) => b.cures ?? [])]); if (cures.size) it.cures = [...cures]; if (parts.includes('can')) r.back = { scrap: 1 };

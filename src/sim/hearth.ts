@@ -1,5 +1,5 @@
 // Food and water left on a fire: put on, left to itself, taken off. Rules in design/gdd/items-and-crafting.md.
-import { count, has, make, pour, type Stack } from './bag.ts';
+import { count, has, is, make, pour, type Stack } from './bag.ts';
 import { COOK, ITEMS, KNOW, RECIPES, SECONDS_PER_HOUR, type Recipe } from './data.ts';
 import { BREWS } from './mix.ts';
 import { clamp } from './rng.ts';
@@ -7,7 +7,7 @@ import type { Obj, Player, World } from './sim.ts';
 import { knows, level, practise, quick, skillFor, spoils, wasted } from './skills.ts';
 
 /** One thing on a fire. Hours: `need` until it is done, `done` so far, `at` when it was. */
-export interface Pan { /** what it becomes */ k: string; n: number; need: number; done: number; by: string; at?: number; /** what went on: kind, how many, the hour it spoils */ raw: [string, number, number?][]; /** made of something gone bad */ bad?: boolean; /** a vessel of water, boiled whole */ s?: Stack }
+export interface Pan { /** what it becomes */ k: string; n: number; need: number; done: number; by: string; at?: number; /** what went on: kind, how many, the hour it spoils, and what it really is when it only counts as that kind */ raw: [string, number, number?, string?][]; /** made of something gone bad */ bad?: boolean; /** a vessel of water, boiled whole */ s?: Stack }
 
 /** Whether this is left on the fire rather than made in the hands. */
 export const rests = (r: Recipe) => r.at === 'fire' && !!(ITEMS[r.out]!.eat || ITEMS[r.out]!.cures);
@@ -18,8 +18,8 @@ export const boils = (v: number) => RECIPES.find((r) => r.out === 'water' && r.i
 
 /** Takes `n` of `k` out of the pack to cook: what spoils soonest first, what has gone bad last. */
 function pick(p: Player, k: string, n: number, hour: number): Pan['raw'] {
-  const l = p.bag.filter((s): s is Stack => s?.k === k), rank = (s: Stack) => (s.t === undefined ? 0 : s.t <= hour ? 1e9 : s.t), out: Pan['raw'] = [];
-  for (const s of l.sort((a, b) => rank(a) - rank(b))) { const q = Math.min(n, s.n); if (!q) break; s.n -= q; n -= q; if (!s.n) p.bag[p.bag.indexOf(s)] = null; out.push([k, q, s.t]); }
+  const l = p.bag.filter((s): s is Stack => !!s && is(s, k)), rank = (s: Stack) => (s.t === undefined ? 0 : s.t <= hour ? 1e9 : s.t), out: Pan['raw'] = [];
+  for (const s of l.sort((a, b) => rank(a) - rank(b))) { const q = Math.min(n, s.n); if (!q) break; s.n -= q; n -= q; if (!s.n) p.bag[p.bag.indexOf(s)] = null; out.push([k, q, s.t, s.k === k ? undefined : s.k]); }
   return out;
 }
 const full = (o: Obj) => (o.pans?.length ?? 0) >= COOK.spots;
@@ -48,7 +48,7 @@ export function lift(w: World, p: Player, o: Obj) {
   const mine = () => (o.pans ?? []).filter((q) => q.at !== undefined || !o.lit); if (!mine().length) return;
   w.start(p, 'cook', COOK.lift, () => {
     const l = mine(); if (!w.objs.has(o.id) || !l.length) return; o.pans = o.pans!.filter((q) => !l.includes(q)); if (!o.pans.length) delete o.pans; let wet = 0; const got: Stack[] = [];
-    const back = (raw: Pan['raw']) => { for (const [k, n, t] of raw) if (k === 'water') wet += n; else if (n > 0) got.push({ ...make(k, n, w.hour), ...(t === undefined ? {} : { t }) }); };
+    const back = (raw: Pan['raw']) => { for (const [k, n, t, own] of raw) if (k === 'water') wet += n; else if (n > 0) got.push({ ...make(own ?? k, n, w.hour), ...(t == null ? {} : { t }) }); };
     for (const q of l) {
       if (q.s) { got.push(q.s); if (q.at !== undefined) { practise(w, p, 'cook'); if (!p.seen.includes('water')) p.seen.push('water'); } continue; }
       const kinds = new Set(q.raw.map((x) => x[0])), r = [...(BREWS[q.k] ? [BREWS[q.k]!.r] : []), ...RECIPES].find((x) => x.out === q.k && rests(x) && Object.keys(x.in).length === kinds.size && Object.keys(x.in).every((k) => kinds.has(k))); if (q.at === undefined || !r) { back(q.raw); continue; }
@@ -56,7 +56,7 @@ export function lift(w: World, p: Player, o: Obj) {
         if (w.fumble(p, 'cook', 'cook', spoils(p, r, w.diff))) { const lost = wasted(r.in, knows(p, 'salvage') ? KNOW.salvage : undefined); back(Object.entries(r.in).map(([k, m]) => [k, m - (lost[k] ?? 0), q.raw.find((x) => x[0] === k)![2]])); practise(w, p, 'cook', 1); continue; }
         n += r.n ?? 1; if (r.out !== 'water' /* it would come with a bottle of its own */ && w.rand() < 0.05 * level(p, 'cook')) n++; practise(w, p, 'cook', 1.5); w.tally(p, 'cook'); for (const [k, m] of Object.entries(r.back ?? {})) got.push(make(k, m, w.hour));
       }
-      if (n) { const s = make(r.out, n, q.at); if (q.bad && s.t !== undefined) s.t = w.hour; got.push(s); w.jot(p, 'made', n); w.tryOut(p, r.out); }
+      if (n) { const s = make(r.out, n, q.at); if (q.bad && s.t !== undefined) s.t = w.hour; got.push(s); w.jot(p, 'made', n); w.tryOut(p, r.out); w.emit(p.id, { e: 'made', k: r.out, q: 0 }); }
     }
     w.give(p, got); if (wet) w.draw(p, 'water', wet); w.changed(o);
   });

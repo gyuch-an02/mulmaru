@@ -89,6 +89,8 @@ export class Build {
     let turn = 1; if (of) { geo.computeBoundingBox(); const v = geo.boundingBox!.getSize(vec(0, 0, 0)); g.computeBoundingBox(); if (!m && !r.some(Boolean)) g.boundingBox!.getSize(v); turn = v.x > v.y && v.x > v.z ? 0 : v.z > v.y ? 2 : 1; }
     const out = new THREE.BufferGeometry(); out.setAttribute('position', P); out.setAttribute('normal', g.attributes.normal!); out.setAttribute('tone', new THREE.BufferAttribute(a, 4)); out.setAttribute('uv', new THREE.BufferAttribute(uv ? new Float32Array(uv) : Float32Array.from({ length: n * 2 }, (_, i) => -1 - (i & 1 ? turn : of)), 2)); this.g.push(out); return this;
   }
+  /** Takes in a finished shape with the colours it has. */
+  whole(g: THREE.BufferGeometry) { this.g.push(g); return this; }
   box(w: number, h: number, d: number, col: string, o: Part & { round?: number } = {}) { return this.add(softBox(w, h, d, o.round ?? Math.min(w, h, d) * 0.14), col, o); }
   ball(r: number, col: string, o: Part = {}) { return this.add(new THREE.SphereGeometry(r, 14, 10), col, o); }
   /** A tapering limb along points. */

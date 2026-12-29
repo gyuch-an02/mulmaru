@@ -6,7 +6,8 @@ import { icon } from './icons.ts';
 /** The person in the scene behind the choices. */
 export interface Model { /** Shows this look, from this side, near the head or whole. */ show(look: Look, turn: number, head: boolean): void; hide(): void; /** A small picture of the head. */ shot(look: Look, close: boolean): Promise<string> }
 const KEPT = 'mulmaru.look', TABS: [id: string, name: string, icon: string, head: boolean][] = [['body', '몸', 'person', false], ['face', '얼굴', 'face', true], ['hair', '머리', 'comb', true], ['beard', '수염', 'beard', true], ['wear', '옷', 'shirt', false]];
-const HAIR: Record<string, string> = { crop: '덥수룩한 머리', short01: '넘긴 머리', short03: '내린 앞머리', short04: '짧은 머리', bob01: '단발', bob02: '가르마 단발', long01: '긴 머리', ponytail01: '묶은 머리', braid01: '땋은 머리', afro01: '곱슬머리', twins: '양갈래', halfup: '반묶음', sidepony: '옆으로 묶기', lob: '어깨 단발', none: '민머리' }, BEARD: Record<string, string> = { none: '없음', stubble: '까칠한 수염', short: '짧은 수염', lip: '콧수염', chin: '턱수염', full: '긴 수염' };
+/** What each style is called. */
+export const HAIR: Record<string, string> = { crop: '덥수룩한 머리', short01: '넘긴 머리', short03: '내린 앞머리', short04: '짧은 머리', bob01: '단발', bob02: '가르마 단발', long01: '긴 머리', ponytail01: '묶은 머리', braid01: '땋은 머리', afro01: '곱슬머리', twins: '양갈래', halfup: '반묶음', sidepony: '옆으로 묶기', lob: '어깨 단발', none: '민머리' }, BEARD: Record<string, string> = { none: '없음', stubble: '까칠한 수염', short: '짧은 수염', lip: '콧수염', chin: '턱수염', full: '긴 수염' };
 const shots = new Map<string, string>();
 /** The look chosen last on this computer, or none. */
 const kept = (): unknown => { try { return JSON.parse(localStorage.getItem(KEPT) ?? 'null'); } catch { return null; } };

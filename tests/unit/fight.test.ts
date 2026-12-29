@@ -51,6 +51,11 @@ describe('fight', () => {
 
 describe('fishing', () => {
   const atSea = () => { const s = w.land.shore.find((q) => { const r = Math.hypot(q.x, q.z); return w.land.depth(q.x * (1 + 5 / r), q.z * (1 + 5 / r), 0) > 0.8; })!; p.x = s.x; p.z = s.z; p.ry = Math.atan2(s.x, s.z); wield('rod'); };
-  it('answering_the_bite_lands_something', () => { atSea(); w.rand = () => 0.3; w.act(p.id, { c: 'fish' }); let bit = false; for (let i = 0; i < 400 && !bit; i++) { w.tick(0.05); bit = w.drain().some((o) => o.ev.e === 'nibble'); } expect(bit).toBe(true); w.act(p.id, { c: 'reel' }); expect(count(p.bag, 'fish')).toBeGreaterThan(0); });
+  const bite = () => { w.act(p.id, { c: 'fish' }); for (let i = 0; i < 400; i++) { w.tick(0.05); if (w.drain().some((o) => o.ev.e === 'nibble')) return; } throw new Error('no bite'); };
+  it('a_bite_begins_a_struggle_that_skill_wins_and_brute_force_loses', () => {
+    atSea(); w.rand = () => 0.3; bite(); w.act(p.id, { c: 'reel' }); expect(p.busy?.what).toBe('reeling'); expect(count(p.bag, 'fish')).toBe(0); w.act(p.id, { c: 'line', on: true, lean: 0 }); run(12); expect(p.busy).toBeNull(); expect(count(p.bag, 'fish')).toBe(0);
+    bite(); w.act(p.id, { c: 'reel' }); for (let i = 0; i < 900 && p.line; i++) { const l = p.line; w.act(p.id, { c: 'line', on: l.on ? l.pull < 0.6 : l.pull < 0.3, lean: -l.side }); w.tick(0.05); } expect(count(p.bag, 'fish')).toBe(1); expect(Object.keys(w.dex).some((k) => w.dex[k]!.n === 1 && w.dex[k]!.cm)).toBe(true);
+  });
+  it('rubbish_hangs_on_the_hook_too_and_walking_off_ends_the_struggle', () => { atSea(); w.rand = () => 0.3; bite(); w.rand = () => 0.7; w.act(p.id, { c: 'reel' }); expect(p.line!.k).toBe('seaweed'); expect(p.line!.cm).toBeUndefined(); w.act(p.id, { c: 'stop' }); w.tick(0.05); expect(p.line).toBeUndefined(); });
   it('too_early_or_too_late_loses_it', () => { atSea(); w.rand = () => 0.3; w.act(p.id, { c: 'fish' }); run(0.5); w.act(p.id, { c: 'reel' }); expect(p.busy).toBeNull(); w.act(p.id, { c: 'fish' }); run(FISHING.wait[1] + 3); expect(count(p.bag, 'fish')).toBe(0); expect(p.busy).toBeNull(); });
 });

@@ -150,7 +150,9 @@ export class Sound {
         break;
       }
       case 'chop': this.hiss(t, 0.09, 'bandpass', 950 * r, 0.42 * v, 380, 0.9); this.tone(t, 0.12, 170 * r, 0.3 * v, 85, 'triangle'); break;
-      case 'mine': this.tone(t, 0.32, 1850 * r, 0.07 * v, 1700, 'triangle', 0.3); this.hiss(t, 0.07, 'highpass', 1500, 0.22 * v); this.tone(t, 0.06, 240, 0.18 * v, 120); break;
+      case 'mine': { /* the weight of the head going in, the crack of the stone, the grit it grinds, a short bite of steel, and crumbs falling after */
+        this.tone(t, 0.12, 150 * r, 0.2 * v, 62, 'sine', 0, 0.003); this.tone(t, 0.05, 360 * r, 0.2 * v, 150, 'triangle', 0, 0.002); this.hiss(t, 0.06, 'bandpass', 1900 * r, 1.3 * v, 750, 0.7, 0.002); this.hiss(t + 0.006, 0.2, 'bandpass', 620 * r, 1.5 * v, 260, 0.6, 0.004); this.tone(t, 0.07, 2350 * r, 0.02 * v, 2200, 'triangle');
+        for (let i = 0; i < 6; i++) { const at = t + 0.11 + Math.random() * 0.3; this.hiss(at, 0.03, 'bandpass', 900 + Math.random() * 1500, (0.5 - i * 0.05) * v, 600, 1.6, 0.002); } break; }
       case 'pick': this.hiss(t, 0.14, 'bandpass', 2100 * r, 0.08 * v, 1200, 0.7); break;
       case 'fall': this.hiss(t, 1.1, 'lowpass', 1500, 0.2 * v, 200); this.tone(t + 0.75, 0.4, 90, 0.42 * v, 42, 'triangle'); break;
       case 'got': this.tone(t, 0.1, 520, 0.05, 780, 'sine', 0.2); break;
@@ -173,6 +175,7 @@ export class Sound {
       case 'horn': for (const d of [0, 1.1]) { this.tone(t + d, 0.95, 174, 0.13 * v, 170, 'sawtooth', 0.8, 0.12); this.tone(t + d, 0.95, 261, 0.06 * v, 258, 'triangle', 0.8, 0.12); } break;
       case 'bite': this.tone(t, 0.25, 105, 0.5, 45, 'triangle'); this.hiss(t, 0.16, 'lowpass', 1300, 0.35); break;
       case 'bark': for (const d of [0, 0.23]) { this.tone(t + d, 0.13, 430 * r, 0.2 * v, 215, 'sawtooth', 0.3); this.hiss(t + d, 0.11, 'bandpass', 950, 0.24 * v, 520, 1.5); } break;
+      case 'pant': for (let i = 0; i < 8; i++) { const a = t + i * 0.17; this.hiss(a, 0.09, 'bandpass', i % 2 ? 1500 : 2300, (i % 2 ? 0.05 : 0.035) * v, i % 2 ? 1000 : 2700, 1.4); } break;
       case 'yip': this.tone(t, 0.12, 620 * r, 0.12 * v, 930, 'triangle', 0.3); this.tone(t + 0.15, 0.1, 700, 0.1 * v, 520, 'triangle', 0.3); break;
       case 'shout': this.tone(t, 0.42, 300 * r, 0.09 * v, 400 * r, 'sawtooth', 0.7, 0.05); this.hiss(t, 0.4, 'bandpass', 850, 0.1 * v, 1200, 5); this.hiss(t + 0.02, 0.38, 'bandpass', 2300, 0.05 * v, 1900, 6); break;
       case 'whistle': this.tone(t, 0.22, 1500, 0.08, 2100, 'sine', 0.6); this.tone(t + 0.27, 0.3, 2100, 0.08, 1600, 'sine', 0.6); break;
