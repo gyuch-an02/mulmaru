@@ -184,7 +184,7 @@ export const ITEMS: Record<string, Item> = {
   axe: { name: '돌도끼', kg: 1.2, stack: 1, tool: t('axe', 1, 14, 70, 'stone') },
   pick: { name: '돌곡괭이', kg: 1.5, stack: 1, tool: t('pick', 1, 12, 60, 'stone') },
   spear: { name: '창', kg: 1, stack: 1, tool: t('spear', 1, 22, 50, 'flint') },
-  bow: { name: '활', kg: 0.8, stack: 1, tool: t('bow', 1, 34, 80, 'gut') },
+  bow: { name: '활', kg: 0.8, stack: 1, tool: t('bow', 1, 26, 80, 'gut') },
   rifle: { name: '낡은 사냥총', kg: 3.6, stack: 1, tool: t('gun', 1, 95, 45, 'scrap'), rare: true },
   round: { name: '사냥총탄', kg: 0.03, stack: 50 },
   pistol: { name: '낡은 권총', kg: 1, stack: 1, tool: t('gun', 1, 46, 70, 'scrap'), rare: true },
@@ -192,7 +192,7 @@ export const ITEMS: Record<string, Item> = {
   hunting_knife: { name: '사냥칼', kg: 0.35, stack: 1, tool: t('knife', 2, 18, 160, 'iron') },
   machete: { name: '정글도', kg: 0.8, stack: 1, tool: t('knife', 2, 28, 180, 'iron') },
   arrow: { name: '화살', kg: 0.05, stack: 50, tip: 0, lasts: 5 },
-  iron_arrow: { name: '쇠촉 화살', kg: 0.07, stack: 50, tip: 16, lasts: 12 },
+  iron_arrow: { name: '쇠촉 화살', kg: 0.07, stack: 50, tip: 10, lasts: 12 },
   club: { name: '몽둥이', kg: 1.6, stack: 1, tool: t('club', 1, 18, 70, 'stick') },
   shovel: { name: '삽', kg: 1.4, stack: 1, tool: t('dig', 1, 12, 80, 'stick') },
   bait: { name: '미끼', kg: 0.02, stack: 50 },
@@ -205,7 +205,7 @@ export const ITEMS: Record<string, Item> = {
   lantern: { name: '등불', kg: 0.9, stack: 1, tool: t('light', 2, 4, 1, 'fat') },
   crystal_lamp: { name: '수정 등', kg: 0.8, stack: 1, tool: { ...t('light', 3, 4, 1, ''), cold: true, burn: 2 } },
   sunglass: { name: '수정 돋보기', kg: 0.2, stack: 1, tool: { ...t('fire', 1, 1, 400, 'crystal'), sun: true } },
-  pulley_bow: { name: '도르래 활', kg: 1.4, stack: 1, tool: { ...t('bow', 3, 58, 260, 'gut') } },
+  pulley_bow: { name: '도르래 활', kg: 1.4, stack: 1, tool: { ...t('bow', 3, 44, 260, 'gut') } },
   iron_knife: { name: '쇠칼', kg: 0.3, stack: 1, tool: t('knife', 2, 15, 200, 'iron') },
   iron_axe: { name: '쇠도끼', kg: 1.6, stack: 1, tool: t('axe', 2, 24, 260, 'iron') },
   iron_pick: { name: '쇠곡괭이', kg: 2, stack: 1, tool: t('pick', 2, 20, 220, 'iron') },
@@ -363,10 +363,21 @@ export const BUILDS: Record<string, Build> = {
   bench: { name: '작업대', tab: 'work', in: { log: 2, plank: 4, stone: 2 }, secs: 9, r: 0.9 },
   kiln: { name: '가마', tab: 'work', in: { clay: 8, stone: 14 }, secs: 12, r: 0.9 },
   hut: { name: '집', tab: 'home', in: { log: 14, plank: 10, fibre: 20, nails: 12, rope: 4 }, secs: 20, r: 0, roof: 2.5 },
+  tank: { name: '물통', tab: 'food', in: { plank: 8, log: 2, rope: 2 }, secs: 8, r: 0.6 },
+  trough: { name: '홈통', tab: 'food', in: { plank: 2, stick: 4 }, secs: 4, r: 0 },
+  gate: { name: '수문', tab: 'food', in: { gear: 1, pulley: 1, plank: 2, rope: 1 }, secs: 7, r: 0 },
+  tilt: { name: '기울대', tab: 'food', in: { stick: 4, clay: 2, rope: 1 }, secs: 5, r: 0.2 },
+  cans: { name: '깡통 종', tab: 'guard', in: { stick: 3, scrap: 2, rope: 1 }, secs: 4, r: 0.2 },
   burrow: { name: '눈 움막', tab: 'home', in: { stick: 8 }, secs: 6, r: 0, roof: 1.2, snow: true },
 };
 /** Snow lies deep where the climate is colder than `deep`. What is built of it loses these shares of itself an hour: to a fire within `near` metres, to each degree above freezing, to rain; each degree of frost gives `frost` back, `most` at best. People hear of it at `warn`. */
 export const SNOW = { deep: -2, near: 2.6, fire: 0.12, thaw: 0.03, rain: 0.1, frost: 0.01, most: 0.08, warn: [0.7, 0.35] };
+/** Water led to the fields. A barrel holds bottles; its tap, its rim and the spout of a catcher are at these heights above their ground, and a catcher within `near` metres runs into it. A trough is `short` to `long` metres, falls `fall` a metre, ends `high` above the ground where it can and `low` at least, clears a rise by `clears` and stands on legs up to `legs`. It wets plots within `wets` metres, drips this many bottles a day while it runs, lasts days of running, and is mended with these once less than `worn` is left. Below `freezes` degrees nothing runs. */
+export const WAY = { holds: 40, outlet: 1, top: 1.3, spout: 1.42, rim: 0.5, near: 2.6, short: 0.8, long: 5, fall: 0.03, high: 0.9, low: 0.2, clears: 0.08, legs: 2.6, snaps: 0.5, wets: 1.3, drips: 0.5, lasts: 60, worn: 0.75, freezes: 0, mends: { trough: 'plank', tilt: 'rope' } as Record<string, string> };
+/** Ropes between things: how far one reaches in metres, metres to a rope and seconds to tie one. `when` tells what can pull at each thing, `does` what can be done to each. `sense`: how near the soil is, how much rain and daylight, how full a barrel (and when it lets go), and hours a tripped line stays taut. Cans wake sleepers this near, a shaken scarecrow reaches this much farther, and a beam wears out after so many pulls. */
+export const ROPES = { each: 5, secs: 2.4, when: { tilt: ['dry', 'rain', 'sun'], tank: ['full'], spikes: ['trip'], snare: ['caught'], trap: ['caught'], rack: ['done'] } as Record<string, string[]>, does: { gate: ['open', 'shut'], cans: ['ring'], scarecrow: ['shake'], rack: ['cover'], signal: ['light'] } as Record<string, string[]>,
+  /** What a line is made of: metres it reaches, pieces for each length, how fast it wears a beam, and whether it goes slack in the rain. */ cords: { rope: { reach: 14, n: 1, wears: 1, slack: false }, gut: { reach: 20, n: 2, wears: 0.5, slack: true } } as Record<string, { reach: number; n: number; wears: number; slack: boolean }>, reach: 20,
+  /** A second condition a line can wait for, at the price of one more length; and those that would never or always hold beside the first. */ only: ['clear', 'rain', 'day', 'night'], clash: { rain: ['clear', 'rain'], sun: ['day', 'night'] } as Record<string, string[]>, sense: { soil: 4, rain: 0.1, sun: 0.5, full: 0.95, slack: 0.8, trip: 0.25 }, wakes: 45, shakes: 1.5, pulls: 120 };
 /** Cooking left on a fire: places on it, portions in one, seconds to put on and take off, and how much longer each further portion takes. */
 export const COOK = { spots: 3, most: 10, lay: 1.2, lift: 0.8, more: 0.3, reach: 3.6 };
 /** Boxes people keep things in: which kinds, and how long a name may be. */
@@ -378,6 +389,10 @@ export const FRESH = { apart: 0.25 };
 export const FIRE = { start: 1.5, max: 14, warmth: 34, reach: 7.5, rain: 3, charcoalPerHour: 0.5, tinder: 2, /** what lowers the chance of a spark */ spark: { wind: 0.25, rain: 0.45, wet: 0.25, resin: 0.25, least: 0.08 } };
 /** Drinking water made per hour of full sun, and how much a still or a cave pool holds. */
 export const STILL = { perHour: 0.17, holds: 3 }, DRIP = { perHour: 0.3, holds: 4 };
+/** Rain from this strength on stops what dries on an open rack; under its cover it dries at this share of the speed. */
+export const RACK = { wet: 0.1, covered: 0.5 };
+/** A beacon: hours it burns and until it can burn again, metres beasts keep from it, and what makes it ready for a rope. */
+export const BEACON = { burns: 5, again: 40, keeps: 16, load: { resin: 1, flint: 1 } as Record<string, number> };
 export const DRYING: Record<string, { to: string; hours: number }> = { hide: { to: 'leather', hours: 20 }, meat: { to: 'jerky', hours: 14 }, fish: { to: 'fish_d', hours: 12 } };
 
 /** Growing or lying things. `hand` needs nothing; `tool` needs a tool and takes the whole thing away. */
