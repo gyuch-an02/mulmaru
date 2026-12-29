@@ -83,7 +83,7 @@ export class Person implements Actor {
   /** How high the base of the skull is above the ground, standing. */
   headAt() { this.root.updateWorldMatrix(true, true); return this.r.bones.head!.getWorldPosition(new THREE.Vector3()).y - this.root.position.y; }
   /** Where the head is in the world. */
-  eyes(out: THREE.Vector3) { return this.r.bones.head!.getWorldPosition(out); }
+  eyes(out: THREE.Vector3) { return this.r ? this.r.bones.head!.getWorldPosition(out) : /* not dressed yet, in the first frame */ null; }
   /** Looks straight ahead. */
   still() { this.r.bones.head!.rotation.set(0, 0, 0); }
   /** Frees the body. */
