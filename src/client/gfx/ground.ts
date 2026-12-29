@@ -1,10 +1,11 @@
 // The land as seen: painted ground, water, and everything that grows, streamed around the player.
 import { LEVELS, type LevelId } from '../quality.ts';
-import { BUILDS, PROPS } from '../../sim/data.ts';
-import { deepAt } from '../../sim/deep.ts';
+import { BUILDS, DEEP, PROPS } from '../../sim/data.ts';
+import { deepAt, LEVELS as MINE_LEVELS } from '../../sim/deep.ts';
 import { CHUNK, PAD, POOL, SIZE, type Bend, type Lake, type Land, type PropAt } from '../../sim/land.ts';
 import { clamp, hash, lerp, rng, step } from '../../sim/rng.ts';
 import { MODELS } from './models.ts';
+import { basin } from './works.ts';
 import { Prints, TRACK } from './prints.ts';
 import { Crowd, foliage, G, paint, painted, setSnow, T, THREE, vec, type Copy, cells, fractal, noise } from './shape.ts';
 import { spline, type Stage } from './stage.ts';
@@ -57,7 +58,7 @@ const goOn = <R>(work: Generator<void, R>, ms = Infinity): IteratorResult<void, 
 export class Ground {
   /** The footprints pressed into it. */ prints = new Prints();
   titleTrees = false;
-  private chunks = new Map<string, { mesh: THREE.Mesh; props: PropAt[] }>(); private crowds = new Map<string, Crowd[]>(); private grass: Crowd[]; private reeds: Crowd[]; private flowers: Crowd[]; private ferns: Crowd[]; private floes: Crowd[]; private mat: THREE.Material; private sea: THREE.Mesh; private at = vec(1e9, 0, 0); private zoomAt = 0; private level: LevelId = 'high'; dirty = true; gone = new Set<string>(); shaking = new Map<string, number>(); private falling = new Map<string, number>(); private near = T.uniform(60); private reedFar = T.uniform(60); dog = T.uniform(new THREE.Vector3(0, -99, 0)); private lakes: THREE.Mesh[] = [];
+  private chunks = new Map<string, { mesh: THREE.Mesh; props: PropAt[] }>(); private crowds = new Map<string, Crowd[]>(); private grass: Crowd[]; private reeds: Crowd[]; private flowers: Crowd[]; private ferns: Crowd[]; private floes: Crowd[]; private mat: THREE.Material; private sea: THREE.Mesh; private at = vec(1e9, 0, 0); private zoomAt = 0; private level: LevelId = 'high'; dirty = true; gone = new Set<string>(); shaking = new Map<string, number>(); private falling = new Map<string, number>(); private near = T.uniform(60); private reedFar = T.uniform(60); dog = T.uniform(new THREE.Vector3(0, -99, 0)); private lakes: THREE.Mesh[] = []; /** The water in the mine, which sinks as it is let out. */ private pool!: THREE.Mesh;
   constructor(readonly land: Land, private stage: Stage) {
     const n = Math.round(Math.sqrt(land.h.length)), tex = (d: Uint8Array | Uint16Array, w: number, f: THREE.PixelFormat, t: THREE.TextureDataType) => { const x = new THREE.DataTexture(d as never, w, w, f, t); x.magFilter = x.minFilter = THREE.LinearFilter; x.needsUpdate = true; return x; }, height = tex(Uint16Array.from(land.h, (v) => THREE.DataUtils.toHalfFloat(v)), n, THREE.RedFormat, THREE.HalfFloatType);
     const maps = ['sand', 'grass', 'soil', 'rock', 'water'].map(() => new Uint8Array(TN * TN * 4)), cols = LOOK.map((l) => [l.sand, l.grass, l.soil, l.rock, l.water].map((c) => new THREE.Color(c))), extra = [(l: Look) => l.mist, (l: Look) => l.thick, (l: Look) => l.snow, () => 0, (l: Look) => l.murk];
@@ -73,6 +74,7 @@ export class Ground {
     const water = this.waterMat(bed, read, false); this.sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900, 90, 90).rotateX(-Math.PI / 2), water); this.sea.frustumCulled = false; this.sea.receiveShadow = true; this.sea.renderOrder = 1; stage.scene.add(this.sea);
     const lakeMat = this.waterMat(bed, read, true), ice = new THREE.MeshStandardNodeMaterial({ roughness: 0.22 }), p = T.positionWorld, crack = T.smoothstep(0.07, 0.0, cells(T.vec3(p.x.mul(0.25), p.z.mul(0.25), 0)).sub(0.62).abs()); ice.colorNode = T.mix(T.color('#a9d3e6'), T.color('#f2f9fd'), noise(p.mul(0.3)).mul(0.5).add(0.5).mul(0.6).add(crack.mul(0.5)));
     for (const l of land.lakes) { const m = new THREE.Mesh(sheet(l), l.ice ? ice : lakeMat); m.position.set(l.x, l.y, l.z); m.receiveShadow = true; m.renderOrder = 1; stage.scene.add(m); this.lakes.push(m); }
+    { const d = MINE_LEVELS.find((q) => q.low)!; this.pool = new THREE.Mesh(basin(d), this.waterMat(() => T.attribute('bed', 'float'), () => T.vec4(0.03, 0.055, 0.06, 0.55), true)); this.pool.position.set(d.x, DEEP.floor, d.z); this.pool.visible = false; this.pool.receiveShadow = true; this.pool.renderOrder = 1; stage.scene.add(this.pool); }
     if (land.rivers.length) { const flow = this.waterMat(bed, read, true, true); for (const r of land.rivers) { const m = new THREE.Mesh(ribbon(r, land), flow); m.receiveShadow = true; m.renderOrder = 1; stage.scene.add(m); } }
   }
 
@@ -119,7 +121,7 @@ export class Ground {
   private raising: { key: string; work: ReturnType<Ground['raise']> } | null = null; private sowing: Generator<void, void> | null = null;
   private chunk(cx: number, cz: number) { return goOn(this.raise(cx, cz)).value as Exclude<ReturnType<ReturnType<Ground['raise']>['next']>['value'], void>; }
   private *raise(cx: number, cz: number) {
-    const S = 32, V = S + 1, P = new Float32Array(V * V * 3), N = new Float32Array(V * V * 3), I: number[] = [], d = CHUNK / S, H = new Float32Array((V + 2) * (V + 2)); for (let j = -1; j <= V; j++) { for (let i = -1; i <= V; i++) H[(j + 1) * (V + 2) + i + 1] = this.land.at(cx * CHUNK + i * d, cz * CHUNK + j * d); yield; } const props = this.land.props(cx, cz).map((p) => (this.land.padAt(p.x, p.z) < PAD.rim ? { ...p, y: this.land.at(p.x, p.z) } : p)); yield;
+    const S = 32, V = S + 1, P = new Float32Array(V * V * 3), N = new Float32Array(V * V * 3), I: number[] = [], d = CHUNK / S, H = new Float32Array((V + 2) * (V + 2)); for (let j = -1; j <= V; j++) { for (let i = -1; i <= V; i++) H[(j + 1) * (V + 2) + i + 1] = this.land.at(cx * CHUNK + i * d, cz * CHUNK + j * d) - /* a sloping floor is drawn finer than this, so the coarse one keeps under it */ (deepAt(cx * CHUNK + i * d, cz * CHUNK + j * d)?.low ? 1.2 : 0); yield; } const props = this.land.props(cx, cz).map((p) => (this.land.padAt(p.x, p.z) < PAD.rim ? { ...p, y: this.land.at(p.x, p.z) } : p)); yield;
     for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) { const k = (j * V + i) * 3, q = (j + 1) * (V + 2) + i + 1, dx = H[q - 1]! - H[q + 1]!, dz = H[q - V - 2]! - H[q + V + 2]!, l = Math.hypot(dx, 2 * d, dz); P[k] = i * d; P[k + 1] = H[q]!; P[k + 2] = j * d; N[k] = dx / l; N[k + 1] = 2 * d / l; N[k + 2] = dz / l; if (i < S && j < S) { const a = j * V + i; I.push(a, a + V, a + 1, a + 1, a + V, a + V + 1); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setIndex(I); g.computeBoundingSphere(); const mesh = new THREE.Mesh(g, this.mat); mesh.position.set(cx * CHUNK, 0, cz * CHUNK); mesh.receiveShadow = true; mesh.castShadow = true; this.stage.scene.add(mesh); return { mesh, props };
   }
@@ -129,7 +131,7 @@ export class Ground {
     const R = Math.max(far, clamp(zoom * 1.25 + 45, 85, 215)), first = !this.chunks.has(`${Math.floor(x / CHUNK)}_${Math.floor(z / CHUNK)}`), c0 = Math.floor(x / CHUNK), d0 = Math.floor(z / CHUNK), n = Math.ceil(R / CHUNK) + 1; let made = 0; const want: [number, number, number][] = [];
     for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const cx = c0 + i, cz = d0 + j, d = Math.hypot(Math.max(0, Math.abs((cx + 0.5) * CHUNK - x) - 32), Math.max(0, Math.abs((cz + 0.5) * CHUNK - z) - 32)); if (d < R && !this.chunks.has(`${cx}_${cz}`)) want.push([d, cx, cz]); } want.sort((a, b) => a[0] - b[0]); for (const [d, cx, cz] of want) { const key = `${cx}_${cz}`; if (first || d < CHORE.leap) { if (this.raising?.key === key) this.raising = null; this.chunks.set(key, this.chunk(cx, cz)); made++; continue; } this.raising ??= { key, work: this.raise(cx, cz) }; const s = goOn(this.raising.work, CHORE.ms); if (s.done) { this.chunks.set(this.raising.key, s.value); this.raising = null; made++; } break; } if (made) this.dirty = true;
     for (const [k, c] of this.chunks) if (Math.hypot(c.mesh.position.x + 32 - x, c.mesh.position.z + 32 - z) > R + 150) { this.stage.scene.remove(c.mesh); c.mesh.geometry.dispose(); this.chunks.delete(k); }
-    this.sea.position.set(Math.round(x / 10) * 10, sea, Math.round(z / 10) * 10); G.sea.value = sea; if (this.shaking.size || this.falling.size) this.dirty = true;
+    this.pool.visible = !!deepAt(x, z)?.low; this.pool.position.y = DEEP.floor - this.land.flood; this.sea.position.set(Math.round(x / 10) * 10, sea, Math.round(z / 10) * 10); G.sea.value = sea; if (this.shaking.size || this.falling.size) this.dirty = true;
     const moved = Math.hypot(this.at.x - x, this.at.z - z) > 5 || Math.abs(Math.log(zoom / (this.zoomAt || 1))) > 0.12 || this.level !== this.stage.level; this.level = this.stage.level; if (moved || this.dirty) this.plant(x, z, zoom); const leap = Math.hypot(this.at.x - x, this.at.z - z) > CHORE.leap; if (leap || ((moved || this.stale) && !this.sowing)) { this.at.set(x, 0, z); this.zoomAt = zoom; this.stale = false; this.sowing = this.sow(x, z, zoom); } if (this.sowing && goOn(this.sowing, leap ? Infinity : CHORE.ms).done) this.sowing = null; this.dirty = false;
   }
   /** Lays the ground anew where a house came or went. */
