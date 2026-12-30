@@ -14,6 +14,7 @@ beforeEach(() => {
   heard = []; const emit = w.emit.bind(w); w.emit = (to, e) => { if (e.e === 'melt') heard.push(String(e.k)); emit(to, e); }; air(0);
 });
 
+it('warm clothes beside a fire never feel like an oven', () => { air(30); for (const [k, s] of [['fur_coat', 'body'], ['fur_hat', 'head'], ['hide_trousers', 'legs'], ['fur_boots', 'feet'], ['mitts', 'hands']] as const) p.wear[s] = make(k, 1, 0); p.wet = 0; w.put({ k: 'fire', x: p.x + 1, z: p.z, ry: 0, lit: true, fuel: 9 }); w.tick(0.05); expect(p.feels).toBeGreaterThan(24); expect(p.feels).toBeLessThan(36); });
 describe('a shelter dug out of snow', () => {
   it('stands only where snow lies deep, and takes nothing but sticks', () => {
     const s = w.land.start, far = [...Array(4000)].map((_, i) => ({ x: s.x + Math.cos(i) * (5 + i / 12), z: s.z + Math.sin(i) * (5 + i / 12) })).find((q) => w.canBuild('leanto', q.x, q.z))!; expect(w.barred('burrow', far.x, far.z)).toBe('snow');

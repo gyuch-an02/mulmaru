@@ -8,7 +8,7 @@ import { outOf } from '../../src/sim/walk.ts';
 
 let w: World, p: Player, flat: { x: number; z: number };
 const run = (s: number) => { for (let i = 0; i < s * 10; i++) w.tick(0.1); }, give = (o: Record<string, number>) => { for (const [k, n] of Object.entries(o)) { let left = n; while (left > 0) { const i = p.bag.findIndex((s) => !s), q = Math.min(left, ITEMS[k]!.stack); p.bag[i] = make(k, q, w.hour); left -= q; } } };
-const calm = (k: Partial<{ rain: number; wind: number }>) => { Object.defineProperty(w, 'sky', { configurable: true, get: () => ({ rain: 0, wind: 0, cloud: 0, fog: 0, chill: 0, kind: 'clear', ...k }), set: () => {} }); };
+const calm = (k: Partial<{ rain: number; wind: number; chill: number }>) => { Object.defineProperty(w, 'sky', { configurable: true, get: () => ({ rain: 0, wind: 0, cloud: 0, fog: 0, chill: 0, kind: 'clear', ...k }), set: () => {} }); };
 beforeEach(() => {
   w = new World(7, 'normal'); p = w.join('a', '하나'); p.bag.fill(null); const at = [...Array(4000)].map((_, i) => ({ x: p.x + Math.cos(i) * (5 + i / 12), z: p.z + Math.sin(i) * (5 + i / 12) })).find((q) => w.canBuild('hut', q.x, q.z)); flat = at!; p.x = flat.x; p.z = flat.z + 0.3;
 });
@@ -40,7 +40,7 @@ describe('what the materials do', () => {
   const hour = () => run(SECONDS_PER_HOUR);
   it('walls keep the wind out', () => { calm({ wind: 1 }); const o = stand('hut', ['fibre', 'plank', 'plank', '0', '0']); run(1); const was = p.feels; o.of = ['fibre', 'stone', 'plank', 'plank', '0']; run(1); expect(p.feels).toBeGreaterThan(was); });
   it('a tight roof keeps the rain out and a leaking one does not', () => { calm({ rain: 1 }); const o = stand('leanto', ['fibre', '0', '0']); p.wet = 0; hour(); expect(p.wet).toBeGreaterThan(0.03); o.of = ['sail', '0', '0']; p.wet = 0; hour(); expect(p.wet).toBe(0); });
-  it('a clay hearth warms the house while it burns', () => { calm({}); const o = stand('hut', ['fibre', 'log', 'plank', '0', 'clay']), h = w.put({ k: 'stove', ...outOf(o, HEARTH.x, HEARTH.z), ry: 0, fuel: 9, lit: true, home: o.id }); run(1); const with4 = p.feels; h.home = undefined; run(1); expect(with4 - p.feels).toBeCloseTo(4, 0); });
+  it('a clay hearth warms the house while it burns', () => { calm({ chill: -60 }); const o = stand('hut', ['fibre', 'log', 'plank', '0', 'clay']), h = w.put({ k: 'stove', ...outOf(o, HEARTH.x, HEARTH.z), ry: 0, fuel: 9, lit: true, home: o.id }); run(1); const with4 = p.feels; h.home = undefined; run(1); expect(with4 - p.feels).toBeCloseTo(4, 0); });
   it('a leather catcher holds more, and saves from before keep the plain one', () => { calm({ rain: 1 }); const o = stand('catcher', ['stick', 'leather']), q = w.put({ k: 'catcher', x: flat.x + 3, z: flat.z, ry: 0, n: 0 }); o.n = 27.5; q.n = 19.5; run(SECONDS_PER_HOUR * 3); expect(o.n).toBe(worth('catcher', o.of).holds); expect(q.n).toBe(worth('catcher').holds); });
   it('is built of what was picked', () => { const of = ['log', 'nails']; give(needs('box', of)); w.act(p.id, { c: 'build', k: 'box', x: flat.x, z: flat.z + 2, ry: 0, of }); run(20); const o = [...w.objs.values()].find((q) => q.k === 'box' && q.by === p.id)!; expect(o.of).toEqual(of); expect(o.bag!.length).toBe(24); });
 });

@@ -138,7 +138,7 @@ The user asked for these on 2026-12-27.
 - What is drawn on the sky (stars, moon) is added after the focus blur in `finish()`, or it is smeared away.
 - An animal that walks at somebody's side needs `renderOrder` 2 (`animal` in `actors.ts`), or the shape of the person behind it shows through.
 - The land is `SIZE` wide and stored in `CELLS`: never write 1024, 256 or 65536. A canoe goes anywhere on the sea, so what lies hidden there (caves off the corners) must refuse it.
-- Photographed surfaces (`surface.ts`, packed by `tools/ui/surfaces.py`) give only light, hue and tilt over the colours of the game. One stone or mound that stands out is seen again every few metres: press it down, and look from 60 m too.
+- Photographed surfaces (`surface.ts`, packed by `tools/ui/surfaces.py`) give only light, hue and tilt over the colours of the game. One stone or mound that stands out is seen again every few metres: press it down or heal it (`HEAL`), lay the ground with `strewn`, never plain `skin`, or its grid shows, and look from 60 m too.
 
 ## Look After Every Change
 

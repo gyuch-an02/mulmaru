@@ -513,7 +513,8 @@ export class World {
   private feel(p: Player, s: { x: number; z: number }, q: { hour: number; w: Weather; wet: number; roof: ReturnType<World['roofAt']>; fire: Obj | null; asleep: boolean; bed: site.Worth | null }): number {
     const { hour, w, wet, roof, fire, asleep, bed } = q, { warm, dry } = this.clad(p), air = site.airIn(airTemp(this.land, w, s.x, s.z, hour), roof?.by?.k), hot = this.land.lakeAt(s.x, s.z)?.hot && this.land.depth(s.x, s.z, this.sea) > 0.2;
     const light = this.held(p), torch = light && base(light.s.k) === 'torch' ? 3 + (light.it.tool!.glow ?? 0) : 0, glow = fire ? FIRE.warmth * (1 - dist(fire, s) / FIRE.reach) : 0;
-    return air + warm * (1 - wet * 0.55) + (roof?.warm ?? 0) + (roof?.heat && fire && fire.home === roof.by?.id ? roof.heat : 0) + (bed?.warm ?? 0) + (asleep && this.dog.friend && dist(this.dog, s) < 4 ? DOG.warmth : 0) + (huddled(this, p) ? TOGETHER.huddle.warmth : 0) + glow + torch + (feels(p, 'hot') ? 6 : 0) + (hot ? 26 : 0) + (p.pose === 'run' ? 3 : 0) - wet * BODY.wetCold - (roof ? roof.draught : 1) * (w.wind * BODY.windCold * this.land.climate(s.x, s.z).wind * (1 - Math.min(0.7, dry)));
+    const all = air + warm * (1 - wet * 0.55) + (roof?.warm ?? 0) + (roof?.heat && fire && fire.home === roof.by?.id ? roof.heat : 0) + (bed?.warm ?? 0) + (asleep && this.dog.friend && dist(this.dog, s) < 4 ? DOG.warmth : 0) + (huddled(this, p) ? TOGETHER.huddle.warmth : 0) + glow + torch + (feels(p, 'hot') ? 6 : 0) + (hot ? 26 : 0) + (p.pose === 'run' ? 3 : 0) - wet * BODY.wetCold - (roof ? roof.draught : 1) * (w.wind * BODY.windCold * this.land.climate(s.x, s.z).wind * (1 - Math.min(0.7, dry))), top = Math.max(BODY.cozy, air);
+    return all > top ? top + (all - top) * BODY.vent : all;
   }
   /** The lowest it will feel to `p` on the bed `o` within each number of hours from now: the fire burns down, wet clothes dry. */
   private chill(p: Player, o: Obj): number[] {
