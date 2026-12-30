@@ -9,7 +9,7 @@ export interface Stuff {
   // Added: degrees, share of the wind let in, share of the rain let in, degrees while the hearth burns, bottles held, slots, one more at a time, metres.
   warm?: number; draught?: number; leak?: number; heat?: number; holds?: number; slots?: number; more?: number; range?: number;
   // Multiplied: sleep, how long a fire inside lasts, rain caught, hours of waiting, blow, uses, seconds of building.
-  rest?: number; fuel?: number; fills?: number; hours?: number; hurt?: number; uses?: number; secs?: number;
+  rest?: number; fuel?: number; fills?: number; hours?: number; hurt?: number; uses?: number; secs?: number; /** how fast a canoe goes */ pace?: number;
   /** nothing small slips in, and no beast opens it */ shut?: boolean;
 }
 export interface Place { name: string; /** may be left out */ free?: boolean; of: Record<string, Stuff>; /** where its square lies beside the picture, and the point of the picture it belongs to, in shares */ spot: [number, number, number, number]; /** the same on the building as it stands: right, up, forward, in metres */ at?: [number, number, number] }
@@ -48,6 +48,8 @@ export const SITES: Record<string, Site> = {
     seats: [{ name: '말뚝', spot: spot(SW), of: { stick: { n: 2, tell: '흔함' }, bone: { n: 1, tell: '안 뽑힘', hours: 0.85 } } }, { name: '고리', spot: spot(E), of: { rope: { n: 1, tell: '굵음' }, gut: { n: 2, tell: '눈에 안 띔', hours: 0.7 }, baleen: { n: 1, tell: '튕겨 올라 단번에 조임', hours: 0.45 } } }] },
   trap: { law: '살이 단단할수록 많이 잡히고, 매듭이 가늘수록 빨리 듦', plain: ['stick', 'rope'],
     seats: [{ name: '살', spot: spot(NW), of: { stick: { n: 8, tell: '흔함' }, bone: { n: 7, tell: '물에 안 불음', more: 1 } } }, { name: '매듭', spot: spot(SE), of: { rope: { n: 3, tell: '굵음' }, gut: { n: 5, tell: '눈에 안 띔', hours: 0.75 } } }] },
+  canoe: { law: '뼈대가 가볍고 겉이 매끄러울수록 빠름', plain: ['stick', 'leather'], with: { resin: 3, rope: 3 }, base: { slots: 8 },
+    seats: [{ name: '뼈대', spot: spot(NW), of: { stick: { n: 16, tell: '흔함' }, bone: { n: 12, tell: '단단함', slots: 1, pace: 1.04 }, plank: { n: 8, tell: '넉넉하지만 무거움', slots: 4, pace: 0.92 }, baleen: { n: 5, tell: '가볍고 물결 따라 휨', pace: 1.12 } } }, { name: '겉', spot: spot(SE), of: { leather: { n: 5, tell: '질김' }, sail: { n: 4, tell: '가벼움, 짐을 덜 실음', slots: -2, pace: 1.08 }, scale: { n: 3, tell: '물이 미끄러짐', slots: 2, pace: 1.15 } } }] },
   spikes: { law: '날카로울수록 깊이 찌르고, 질길수록 오래 버팀', plain: ['stick', 'rope'], base: { hurt: FIGHT.spikes.hurt, uses: FIGHT.spikes.uses },
     seats: [{ name: '가시', spot: spot(N), of: { stick: { n: 8, tell: '흔함' }, bone: { n: 8, tell: '단단함', hurt: 1.3, uses: 1.3 }, scrap: { n: 6, tell: '날카롭고 질김', hurt: 1.6, uses: 1.6 }, obsidian: { n: 6, tell: '아주 날카로움, 잘 깨짐', hurt: 2.4, uses: 0.6 }, claw: { n: 1, tell: '맹수도 물러섬', hurt: 2.2, uses: 2.5 } } }, { name: '묶는 것', spot: spot(SW), of: { rope: { n: 1, tell: '흔함' }, leather: { n: 1, tell: '질김', uses: 1.4 } } }] },
   scarecrow: { law: '사람처럼 보일수록 멀리서 피함', plain: ['fibre', 'cloth', '0'], with: { stick: 4 }, base: { range: FARM.scare },
@@ -62,7 +64,7 @@ export const fits = (k: string, of: unknown): of is string[] => { const S = Obje
 export function needs(k: string, of?: readonly string[]): Record<string, number> { const S = SITES[k]; if (!S) return BUILDS[k]!.in; const all: Record<string, number> = { ...S.with }; S.seats.forEach((s, i) => { const q = (of ?? S.plain)[i]!, m = s.of[q]; if (m) all[q] = (all[q] ?? 0) + m.n; }); return all; }
 
 export type Worth = Required<Omit<Stuff, 'n' | 'tell'>>;
-const MORE = ['warm', 'draught', 'leak', 'heat', 'holds', 'slots', 'more', 'range'] as const, TIMES = ['rest', 'fuel', 'fills', 'hours', 'hurt', 'uses', 'secs'] as const, known = new Map<string, Worth>();
+const MORE = ['warm', 'draught', 'leak', 'heat', 'holds', 'slots', 'more', 'range'] as const, TIMES = ['rest', 'fuel', 'fills', 'hours', 'hurt', 'uses', 'secs', 'pace'] as const, known = new Map<string, Worth>();
 /** What a building of these parts comes to. */
 export function worth(k: string, of?: readonly string[]): Worth {
   const S = SITES[k], p = of ?? S?.plain ?? [], key = `${k}~${p.join('-')}`, had = known.get(key); if (had) return had;

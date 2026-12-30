@@ -11,5 +11,6 @@
 | 사건과 운 | events-and-luck.md | src/sim/events.ts, skills.ts | 구현됨 |
 | 밭과 거래 | farming-and-trade.md | src/sim/farm.ts, trade.ts | 구현됨 |
 | 물길과 밧줄 | waterways-and-ropes.md | src/sim/water.ts, src/client/gfx/ways.ts | 구현됨 |
+| 카누 | canoe.md | src/sim/canoe.ts, src/client/gfx/canoes.ts | 구현됨 |
 | 화면과 지도 | interface.md | src/client | 구현됨 |
 | 이야기와 장면 | story.md | src/sim/story.ts, src/client/films.ts | 구현됨 |
