@@ -16,6 +16,9 @@ S = 512
 LAYERS = [('coast_sand_01', 1, 1), ('forest_ground_04', 1, 0.6), ('forest_leaves_02', 0.8), ('brown_mud_leaves_01', 0.8), ('snow_02', 1, 0.7), ('rock_face_03', 0.6),
           ('mossy_rock', 0.6), ('pine_bark', 0.6), ('bark_brown_02', 0.8), ('palm_tree_bark', 0.8), ('jolcham_oak_bark_01', 0.8), ('cliff_side', 0.5)]
 
+# Spots one knows again on every repeat (a stone, a stick, a hollow): x, y and size, and the plain spot that is laid over them.
+HEAL = {'coast_sand_01': [(468, 72, 62, 230, 170), (42, 425, 55, 190, 250), (22, 70, 55, 340, 170), (290, 340, 26, 370, 260), (485, 498, 26, 330, 250)]}
+
 
 def blur(a, wide):
     """Soft average that wraps round at the edges, like the surface itself."""
@@ -38,7 +41,13 @@ def planes(folder, name, flat, even=0.0):
     here = np.sqrt(blur(sum((t - 0.5) ** 2 for t in tilt), S / 40).clip(1e-6))
     press = 1 - even + even * np.minimum(1, np.median(here) / here)
     tilt = [(t - 0.5) * press + 0.5 for t in tilt]
-    return np.hstack([np.clip(light / 2.5, 0, 1), np.clip(red * 0.5 + 0.5, 0, 1), *(np.clip(t, 0, 1) for t in tilt)])
+    out = [np.clip(q, 0, 1) for q in (light / 2.5, red * 0.5 + 0.5, *tilt)]
+    y, x = np.mgrid[:S, :S]
+    for a, b, r, u, v in HEAL.get(name, []):
+        far = np.hypot((x - a + S / 2) % S - S / 2, (y - b + S / 2) % S - S / 2) / r
+        k = np.clip((1 - far) * 3, 0, 1)
+        out = [q * (1 - k) + np.roll(q, (b - v, a - u), (0, 1)) * k for q in out]
+    return np.hstack(out)
 
 
 if __name__ == '__main__':

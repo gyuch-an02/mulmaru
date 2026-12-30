@@ -24,6 +24,11 @@ export async function loadSurfaces(): Promise<void> {
 }
 /** One look at a surface: lightness (1 is the mean), hue (above 0 redder), tilt to the right and tilt up the picture. */
 export const skin = (layer: any, uv: any): any => T.texture(sheet(), uv).depth(T.int(layer)).mul(T.vec4(2.5, 1, 1, 1)).sub(T.vec4(0, 0.502, 0.502, 0.502));
+/** The same surface without its grid: `k` drifts slowly over the land, and each whole number of it takes the picture from another spot, melting into the next. */
+export function strewn(layer: any, uv: any, k: any): any {
+  const i = k.floor().toVar(), dx = uv.dFdx().toVar(), dy = uv.dFdy().toVar(), at = (n: any) => T.texture(sheet(), uv.add(T.vec2(n.mul(12.9898).sin(), n.mul(78.233).sin()).mul(43.7))).depth(T.int(layer)).grad(dx, dy), a = at(i).toVar(), b = at(i.add(1)).toVar();
+  /* the lighter grain of the two wins the seam, so it does not look like a blend */ return T.mix(a, b, T.smoothstep(0.25, 0.75, k.fract().add(b.x.sub(a.x).mul(0.6)))).mul(T.vec4(2.5, 1, 1, 1)).sub(T.vec4(0, 0.502, 0.502, 0.502));
+}
 /** The colour to multiply with: moss and rust alike take the blue out. */
 export const hueOf = (s: any, much: any = 1): any => T.vec3(s.y, s.y.negate(), s.y.abs().mul(-0.7)).mul(much).add(1).mul(T.mix(T.float(1), s.x, much));
 /** Lays a surface on a body from its sides (and from above, with `top`): the look and which way it tilts the normal. `p` in tiles. */

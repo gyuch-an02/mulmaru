@@ -262,7 +262,7 @@ export class Game {
       case 'came': if (!this.link.solo && e.id !== this.id) ui.line(String(e.name), '님이 왔습니다'); return;
       case 'left': ui.line(String(e.name), '님이 떠났습니다'); return;
       case 'room': ui.lineLost(false); if (!this.told) { this.told = true; ui.say('person', `방 코드 ${e.code}`); } return;
-      case 'line': ui.lineLost(true); return;
+      case 'line': this.lower(); document.exitPointerLock?.(); ui.lineLost(true); return;
       case 'refused': this.quit(); return;
     }
   };

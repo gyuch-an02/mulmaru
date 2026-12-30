@@ -9,7 +9,7 @@ import { MODELS } from './models.ts';
 import { basin } from './works.ts';
 import { Prints, TRACK } from './prints.ts';
 import { Crowd, foliage, G, paint, painted, setSnow, T, THREE, vec, type Copy, cells, fractal, noise } from './shape.ts';
-import { hueOf, skin, SKIN, wrap } from './surface.ts';
+import { hueOf, strewn, SKIN, wrap } from './surface.ts';
 import { spline, type Stage } from './stage.ts';
 
 interface Look { sand: string; grass: string; soil: string; rock: string; water: string; murk: number; thick: number; snow: number; light: string; mist: number }
@@ -93,7 +93,7 @@ export class Ground {
     const beach = T.smoothstep(2.75, 1.75, y.add(mid.mul(0.45)).add(big.mul(0.5))).toVar(); c = T.mix(c, T.mix(sand.rgb.mul(mid.mul(0.12).add(1.02)), soil.rgb.mul(0.85), T.smoothstep(0.02, 0.42, fractal(p.mul(T.vec3(0.13, 0.13, 0.21)), 3)).mul(0.72)).mul(noise(p.mul(T.vec3(7, 1, 7))).mul(0.09).add(noise(p.mul(T.vec3(1.1, 1, 1.7))).mul(0.1)).add(0.98)), beach); const steep = T.smoothstep(0.86, 0.74, up.add(mid.mul(0.05))).toVar(), strata = noise(T.vec3(p.x.mul(0.12), y.mul(0.85).add(mid.mul(0.5)), p.z.mul(0.12))); c = T.mix(c, rock.rgb.mul(strata.mul(0.24).add(1)), steep);
     const snow = this.lying(soil.a), white = T.smoothstep(0.12, 0.42, snow.add(y.sub(45).div(140).max(0).mul(snow)).add(big.mul(0.12)).sub(0.22)).mul(T.smoothstep(0.62, 0.8, up.add(mid.mul(0.07)))).mul(T.smoothstep(0.5, 1.6, y)).toVar(); c = T.mix(c, T.mix(T.color('#dfe9f4'), T.color('#f8fbfe'), mid.mul(0.5).add(0.5)), white);
     // Photographed surfaces over those colours, laid in the same order as the colours are.
-    const at = p.xz.div(GRAIN.ground), green = T.mix(skin(SKIN.moss, at).mul(T.vec4(1, 0.55, 1, 1)), skin(SKIN.litter, at.mul(0.9)), T.smoothstep(-0.2, 0.25, big.add(mid.mul(0.5)))); let look = T.mix(skin(SKIN.soil, at), green, lush); look = T.mix(look, skin(SKIN.sand, at), beach); look = T.mix(look, skin(SKIN.snow, at.mul(0.7)), white);
+    const at = p.xz.div(GRAIN.ground), drift = big.mul(5).add(mid.mul(3)).add(40).toVar(), lay = (k: number, size = 1) => strewn(k, at.mul(size), drift), green = T.mix(lay(SKIN.moss).mul(T.vec4(1, 0.55, 1, 1)), lay(SKIN.litter, 0.9), T.smoothstep(-0.2, 0.25, big.add(mid.mul(0.5)))); let look = T.mix(lay(SKIN.soil), green, lush); look = T.mix(look, lay(SKIN.sand), beach); look = T.mix(look, lay(SKIN.snow, 0.7), white);
     /* The layers of a cliff rise and fall, and from afar larger ones take over, or the same rows would be seen again and again. */ const bent = p.add(T.vec3(mid, big.mul(3), mid)).div(GRAIN.cliff), near = wrap(SKIN.cliff, bent, T.normalWorldGeometry, false), wide = wrap(SKIN.cliff, bent.mul(0.23), T.normalWorldGeometry, false), away = T.smoothstep(0.01, 0.06, p.fwidth().length()).mul(0.65).add(0.2), wall = { s: T.mix(near.s, wide.s, away), tilt: T.mix(near.tilt, wide.tilt, away) }, bare = steep.mul(white.oneMinus()).toVar(), seen = T.mix(look, wall.s.mul(T.vec4(1, 0.3, 1, 1)), bare).toVar(), tilt = T.mix(T.vec3(look.z, 0, look.w.negate()), wall.tilt, bare).mul(T.mix(T.float(GRAIN.deep), T.float(GRAIN.snow), white)); c = c.mul(hueOf(seen, T.mix(T.float(1), T.float(0.35), white)));
     c = c.mul(fine.mul(0.075).add(1)); const wet = T.smoothstep(G.sea.add(0.55), G.sea.add(0.08), y.add(mid.mul(0.12))).toVar(); c = c.mul(T.mix(T.float(1), T.float(0.66), wet.max(G.wet.mul(0.6).mul(white.oneMinus()))));
     // Feet press it down: earth and wet sand darken in the print, snow turns blue in the shade of its walls and stands up around it.
