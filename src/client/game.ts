@@ -156,7 +156,7 @@ export class Game {
     this.scene.draw(this.t, dt, this.hour, h.root.position, { hp: 100, warm: 100 }, 0, 120); sound.air({ shore: 0.2, wind: 0.5, rain: this.scene.weather.rain, day: daylight(this.hour), fire: 0, region: this.region, under: false, fog: 0 }, this.t);
   }
   /** What the map points to now. */
-  private quest(): Quest | null { const v = this.view!, land = this.scene.land, here = [...this.scene.things.objs.values()].some((o) => o.k === 'tale' && o.v === 'ship'), b = next(v.tale, here); if (!b) return null; const p = b.id === 'dog' ? v.dog : placeOf(land, b); return { x: p.x, z: p.z, map: b.map }; }
+  private quest(): Quest | null { const v = this.view!, land = this.scene.land, /* whoever has sailed home once and come back knows the way to the ship */ here = !v.me.deeds.home && [...this.scene.things.objs.values()].some((o) => o.k === 'tale' && o.v === 'ship'), b = next(v.tale, here); if (!b) return null; const p = b.id === 'dog' ? v.dog : placeOf(land, b); return { x: p.x, z: p.z, map: b.map }; }
   private page(id: string) { const b = STORY.find((q) => q.id === id)!; this.sound.play('page'); this.ui.page(b.page!, id === 'ship' ? [['집으로 돌아가기', () => this.sail('leave')], ['섬에 남기', () => this.sail('stay')]] : []); }
   private sail(how: string) { const o = [...this.scene.things.objs.values()].find((q) => q.k === 'tale' && q.v === 'ship'); if (o) this.send({ c: 'obj', id: o.id, how }); }
 
