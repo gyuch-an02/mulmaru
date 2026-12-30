@@ -48,3 +48,17 @@
   licence: {id: CC0-1.0}
   date: 2026-12-30
   ships: true
+- path: assets/voices.webm    # cries of hens, goats, dog, boar, deer, gulls, frogs; recorded by Joseph Sardin
+  origin: cc0
+  tool: "tools/ui/voices.mjs cuts, levels and packs them; the wolf's growl is a dog's, slowed down"
+  source: {vendor: "BigSoundBank", product: "0453 0279 0280 1380 1381 2954 1544 1060 1658 1659 3617 2573 0819", url: "https://bigsoundbank.com/licenses.html"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-31
+  ships: true
+- path: assets/voices.webm    # howls of wolves, a bear with cubs, an alligator; public domain, credit asked for and given in the settings
+  origin: licensed
+  tool: "tools/ui/voices.mjs, in the same file; the bear is slowed down"
+  source: {vendor: "U.S. National Park Service", product: "WolfDENA, YELLWolvesDec252013, BearwithCubsDENA, AlligatorEVER1", url: "https://www.nps.gov/subjects/sound/gallery.htm"}
+  licence: {id: LicenseRef-US-public-domain}
+  date: 2026-12-31
+  ships: true

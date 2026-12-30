@@ -1,22 +1,25 @@
-// Every sound is made here from noise and tones: the air of a place, footsteps, tools, animals, and a few sparse notes.
+// Sounds are made here from noise and tones: the air of a place, footsteps, tools, and a few sparse notes. Animals are recordings (`voices.ts`).
 import { audioContext } from '../hook.ts';
 import { clamp } from '../sim/rng.ts';
 import { EAR } from './ear.ts';
+import { VOICES } from './voices.ts';
 import { moodOf, PLAYS, Score, type Cue, type Mood, type Note } from './music.ts';
 
 export interface Air { shore: number; brook?: number; wind: number; rain: number; day: number; fire: number; region: string; under: boolean; fog: number; /** what the music should fit; told from the light and the rain when left out */ mood?: Mood; /** which side the sea, the brook and the fire are on, -1 left to 1 right */ sides?: { shore: number; brook: number; fire: number }; /** under the rock, where only water drips */ deep?: boolean }
 /** What has a volume of its own. */
 export type Part = 'music' | 'fx' | 'nature';
 export type Mix = Record<Part, number>;
+/** How loud a cry is, which all lie equally loud in the file. */
+const CRY: Record<string, number> = { cluck: 0.45, bleat: 0.6, bark: 1, yip: 0.4, growl: 1.1, bear: 1.5, boar: 1, croc: 1.4, howl: 0.8, deer: 0.6, gull: 0.3, frog: 0.35 };
 /** Sounds of the island itself; everything else counts as effects. */
-const NATURE = new Set(['gull', 'bird', 'cricket', 'frog', 'thunder']);
+const NATURE = new Set(['gull', 'deer', 'bird', 'cricket', 'frog', 'thunder']);
 /** Where sounds are let in: straight, and into the echo. */
 interface Way { dry: AudioNode; wet: AudioNode }
 
 export class Sound {
   private ac: AudioContext | null = null; private out!: GainNode; private noise!: AudioBuffer; private bed: Record<string, { g: GainNode; f: BiquadFilterNode; p: StereoPannerNode }> = {}; private parts!: Record<Part, { dry: GainNode; wet: GainNode }>; private to!: Way; private next = 0; private score: Score | null = null; private piece: { dry: GainNode; wet: GainNode } | null = null; private _mix: Mix = { music: 1, fx: 1, nature: 1 }; private _vol = 0.7; private crackle = 0;
   /** Browsers let sound start only after a key or a click. */
-  wake() { if (this.ac && this.ac.state !== 'closed') { if (this.ac.state !== 'running') void this.ac.resume(); return; } const ac = (this.ac = audioContext()), lim = ac.createDynamicsCompressor(); if (ac.state !== 'running') void ac.resume(); this.out = ac.createGain(); this.out.gain.value = this._vol; this.out.connect(lim).connect(ac.destination); this.noise = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  wake() { if (this.ac && this.ac.state !== 'closed') { if (this.ac.state !== 'running') void this.ac.resume(); return; } const ac = (this.ac = audioContext()), lim = ac.createDynamicsCompressor(); if (ac.state !== 'running') void ac.resume(); this.out = ac.createGain(); this.out.gain.value = this._vol; this.out.connect(lim).connect(ac.destination); void fetch(new URL('../../assets/voices.webm', import.meta.url)).then((q) => q.arrayBuffer()).then((q) => ac.decodeAudioData(q)).then((q) => { this.voices = q; }).catch(() => {}); this.noise = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const len = ac.sampleRate * 2.6, ir = ac.createBuffer(2, len, ac.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); for (let i = 0; i < len; i++) q[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3; } const rev = ac.createConvolver(); rev.buffer = ir; const echo = ac.createGain(); echo.gain.value = 0.5; echo.connect(rev).connect(this.out);
     const part = (k: Part) => { const dry = ac.createGain(), wet = ac.createGain(); dry.gain.value = wet.gain.value = this._mix[k]; dry.connect(this.out); wet.connect(echo); return { dry, wet }; }; this.parts = { music: part('music'), fx: part('fx'), nature: part('nature') }; this.to = this.parts.fx; this.score = new Score(Math.random, ac.currentTime);
     for (const [k, type, f, q] of [['sea', 'lowpass', 480, 0.4], ['wind', 'bandpass', 420, 0.7], ['rain', 'highpass', 1900, 0.3], ['leaf', 'bandpass', 2600, 0.5], ['brook', 'bandpass', 900, 0.45]] as const) { const s = ac.createBufferSource(), g = ac.createGain(), b = ac.createBiquadFilter(), p = ac.createStereoPanner(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = 0.8 + Math.random() * 0.2; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b).connect(g).connect(p).connect(this.parts.nature.dry); s.start(0, Math.random() * 2); this.bed[k] = { g, f: b, p }; } }
@@ -42,8 +45,15 @@ export class Sound {
     if (!c.bar) return; if (!this.piece) { this.piece = { dry: ac.createGain(), wet: ac.createGain() }; this.piece.dry.connect(this.parts.music.dry); this.piece.wet.connect(this.parts.music.wet); }
     this.to = this.piece; for (const n of c.bar) this.note(n, c.at!, c.beat!); this.to = this.parts.fx;
   }
+  private voices: AudioBuffer | null = null; private said: Record<string, number> = {};
+  /** An animal is heard, never twice running with the same cry. From afar it is duller and rings longer. */
+  private cry(k: string, t: number, v: number, r: number) {
+    const l = VOICES[k]!, last = this.said[k], i = last === undefined ? Math.floor(Math.random() * l.length) : (last + 1 + Math.floor(Math.random() * (l.length - 1))) % l.length, [at, secs] = l[i]!; this.said[k] = i; if (!this.voices) return true;
+    const ac = this.ac!, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), w = ac.createGain(); s.buffer = this.voices; s.playbackRate.value = 0.96 + (r - 0.9) * 0.4; f.type = 'lowpass'; f.frequency.value = 1200 + 12000 * v; g.gain.value = CRY[k]! * v; w.gain.value = 0.15 + (1 - v) * 0.6; s.connect(f).connect(g); g.connect(this.to.dry); g.connect(w).connect(this.to.wet); s.start(t, at, secs); return true;
+  }
   /** A single sound, `far` 0 near to 1 barely heard. */
   private foley(k: string, t: number, v: number, r: number) {
+    if (k in VOICES) return this.cry(k, t, v, r);
     const air = (at: number, length: number, hz: number, end: number, level: number, q = 0.8) =>
       this.hiss(t + at, length, 'bandpass', hz * r, level * v, end * r, q);
     const hit = (at: number, length: number, hz: number, end: number, level: number) =>
@@ -174,24 +184,16 @@ export class Sound {
       case 'bell': [659, 880].forEach((f, i) => this.pluck(t + i * 0.16, f, 0.07)); break;
       case 'horn': for (const d of [0, 1.1]) { this.tone(t + d, 0.95, 174, 0.13 * v, 170, 'sawtooth', 0.8, 0.12); this.tone(t + d, 0.95, 261, 0.06 * v, 258, 'triangle', 0.8, 0.12); } break;
       case 'bite': this.tone(t, 0.25, 105, 0.5, 45, 'triangle'); this.hiss(t, 0.16, 'lowpass', 1300, 0.35); break;
-      case 'bark': for (const d of [0, 0.23]) { this.tone(t + d, 0.13, 430 * r, 0.2 * v, 215, 'sawtooth', 0.3); this.hiss(t + d, 0.11, 'bandpass', 950, 0.24 * v, 520, 1.5); } break;
       case 'pant': for (let i = 0; i < 8; i++) { const a = t + i * 0.17; this.hiss(a, 0.09, 'bandpass', i % 2 ? 1500 : 2300, (i % 2 ? 0.05 : 0.035) * v, i % 2 ? 1000 : 2700, 1.4); } break;
-      case 'yip': this.tone(t, 0.12, 620 * r, 0.12 * v, 930, 'triangle', 0.3); this.tone(t + 0.15, 0.1, 700, 0.1 * v, 520, 'triangle', 0.3); break;
       case 'shout': this.tone(t, 0.42, 300 * r, 0.09 * v, 400 * r, 'sawtooth', 0.7, 0.05); this.hiss(t, 0.4, 'bandpass', 850, 0.1 * v, 1200, 5); this.hiss(t + 0.02, 0.38, 'bandpass', 2300, 0.05 * v, 1900, 6); break;
       case 'whistle': this.tone(t, 0.22, 1500, 0.08, 2100, 'sine', 0.6); this.tone(t + 0.27, 0.3, 2100, 0.08, 1600, 'sine', 0.6); break;
-      case 'howl': this.tone(t, 1.0, 300, 0.09 * v, 520, 'triangle', 1, 0.3); this.tone(t + 0.9, 1.9, 520, 0.09 * v, 330, 'triangle', 1, 0.1); break;
-      case 'bleat': { const f = (310 + Math.random() * 60) * r; for (let i = 0; i < 9; i++) this.tone(t + i * 0.055, 0.06, f * (i % 2 ? 1.07 : 0.96) * (1 - i * 0.012), 0.075 * v * (1 - i * 0.07), f * 0.93, 'sawtooth', 0.5); this.hiss(t, 0.45, 'bandpass', 1500, 0.05 * v, 1100, 4); break; }
-      case 'cluck': { const n = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { const a = t + i * 0.21, up = i === n - 1 ? 1.5 : 1; this.tone(a, 0.07 * up, 520 * r, 0.06 * v, 380 * up, 'sawtooth', 0.4); this.hiss(a, 0.05, 'bandpass', 1300, 0.07 * v, 900, 3); } break; }
-      case 'growl': for (let i = 0; i < 7; i++) this.tone(t + i * 0.055, 0.07, 78 + Math.random() * 25, 0.17 * v, 62, 'sawtooth'); break;
       case 'thunder': this.hiss(t, 0.25, 'lowpass', 2400, 0.4 * v, 400); this.hiss(t + 0.1, 3.4, 'lowpass', 260, 0.75 * v, 45); break;
       case 'friend': [392, 494, 587, 784, 988].forEach((f, i) => this.pluck(t + i * 0.17, f, 0.12)); break;
       case 'place': [294, 440, 587].forEach((f, i) => this.pluck(t + i * 0.26, f, 0.08)); break;
       case 'down': this.tone(t, 2.4, 147, 0.22, 73, 'triangle', 1); break;
       case 'beat': this.tone(t, 0.13, 62, 0.4, 42); this.tone(t + 0.2, 0.13, 56, 0.3, 40); break;
-      case 'gull': for (let i = 0; i < 3; i++) this.tone(t + i * 0.27, 0.22, 1250 * r, 0.03 * v, 820, 'triangle', 0.8, 0.04); break;
       case 'bird': { const f = 2300 + Math.random() * 1500, n = 2 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) this.tone(t + i * 0.12, 0.08, f * (1 + (i % 2) * 0.15), 0.02 * v, f * 1.2, 'sine', 0.7); break; }
       case 'cricket': for (let i = 0; i < 4; i++) this.tone(t + i * 0.055, 0.035, 4300 + Math.random() * 60, 0.013 * v, 4300, 'sine'); break;
-      case 'frog': this.tone(t, 0.17, 210 * r, 0.05 * v, 165, 'sawtooth', 0.5); break;
     }
   }
   /** Follows where the player stands. Called every frame. */
@@ -201,7 +203,7 @@ export class Sound {
     set('sea', a.shore * (0.13 + 0.09 * Math.sin(time * 0.7) * Math.sin(time * 0.23)) * hush, 420 + 160 * Math.sin(time * 0.7)); set('wind', a.wind * 0.17 * gust * hush, 300 + a.wind * 420 * gust); set('rain', a.rain * (a.under ? 0.05 : 0.13), a.under ? 700 : 1900); set('brook', (a.brook ?? 0) ** 1.5 * 0.1 * hush, 850 + 160 * Math.sin(time * 1.9) * Math.sin(time * 0.83)); set('leaf', a.wind * (a.region === 'forest' || a.region === 'coast' ? 0.022 : 0.006) * gust * hush);
     this.bed.sea!.p.pan.setTargetAtTime(from.shore * 0.6 /* the sea is wide */, now, 0.4); this.bed.brook!.p.pan.setTargetAtTime(from.brook, now, 0.4);
     if (a.fire > 0 && time > this.crackle) { this.crackle = time + 0.05 + Math.random() ** 2 * 0.5; this.to = this.way('nature', from.fire); this.hiss(now, 0.02 + Math.random() * 0.04, 'highpass', 1200 + Math.random() * 3000, 0.11 * a.fire * Math.random(), 1500); this.to = this.parts.fx; }
-    if (a.deep) this.drip(time); else if (time > this.next) { this.next = time + 1.6 + Math.random() * 5; if (a.rain < 0.3) { if (a.day > 0.5) this.play(a.shore > 0.4 && Math.random() < 0.6 ? 'gull' : a.region === 'summit' || a.region === 'ice' || a.region === 'ridge' ? '' : 'bird', Math.random() * 0.6, any()); else if (a.region === 'marsh') this.play('frog', Math.random() * 0.6, any()); else if (a.region !== 'summit' && a.region !== 'ice') { this.next = time + 0.5 + Math.random(); this.play('cricket', Math.random() * 0.6, any()); } } }
+    if (a.deep) this.drip(time); else if (time > this.next) { this.next = time + 1.6 + Math.random() * 5; if (a.rain < 0.3) { if (a.day > 0.5) this.play(a.shore > 0.4 && Math.random() < 0.6 ? 'gull' : a.region === 'summit' || a.region === 'ice' || a.region === 'ridge' ? '' : 'bird', Math.random() * 0.6, any()); else if ((a.region === 'forest' || a.region === 'coast') && Math.random() < 0.12) this.play('deer', 0.45 + Math.random() * 0.4, any()); else if (a.region === 'marsh') this.play('frog', Math.random() * 0.6, any()); else if (a.region !== 'summit' && a.region !== 'ice') { this.next = time + 0.5 + Math.random(); this.play('cricket', Math.random() * 0.6, any()); } } }
     if (!PLAYS) return; const cue = this.score!.step(a.mood ?? moodOf({ danger: false, storm: a.rain > 0.8, hour: a.day > 0.5 ? 12 : 0 }), now); if (cue) this.perform(cue);
   }
 }
