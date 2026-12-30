@@ -33,9 +33,9 @@ type Hand = { bag: Bag; skill: Partial<Record<Skill, number>> };
 /** Chance that a try fails. `hard` is 1 for a thing of common difficulty. */
 export const slip = (p: Hand, k: Skill, diff: string, hard = 1) => { const c = SKILL.fail[k] * hard * (1 - SKILL.ease * level(p, k)) * DIFFICULTY[diff]!.fail; return c > 0 ? clamp(c - luck(p, diff) * SKILL.lucky, 0, 0.9) : 0; };
 /** The skill a recipe needs. */
-export const skillFor = (r: Recipe): Skill => (r.at === 'fire' && r.group !== 'basic' ? 'cook' : 'craft');
+export const skillFor = (r: Recipe): Skill => ((r.at === 'fire' && r.group !== 'basic') || r.shared ? 'cook' : 'craft');
 /** Chance that a recipe goes wrong. Water always boils and nobody fails at dressing a wound. */
-export const spoils = (p: Hand, r: Recipe, diff: string) => { const k = skillFor(r) as 'cook' | 'craft', H = SKILL.hard; return r.out === 'water' || r.group === 'care' || !Object.keys(r.in).length ? 0 : slip(p, k, diff, clamp(r.secs / H[k], H.least, H.most)); };
+export const spoils = (p: Hand, r: Recipe, diff: string) => { const k = skillFor(r) as 'cook' | 'craft', H = SKILL.hard; return r.out === 'water' || r.group === 'care' || r.shared || !Object.keys(r.in).length ? 0 : slip(p, k, diff, clamp(r.secs / H[k], H.least, H.most)); };
 /** What a failure costs: about half, always something, never the rare things. */
 export function wasted(need: Record<string, number>, share = SKILL.waste) { const out: Record<string, number> = {}; let first = true; for (const [k, n] of Object.entries(need)) { if (ITEMS[k]!.rare && !ITEMS[k]!.eat) continue; const q = Math.max(first ? 1 : 0, Math.floor(n * share)); first = false; if (q) out[k] = q; } return out; }
 /** Quality of something just made: 0 plain, 1 fine, 2 superb. */
