@@ -626,7 +626,7 @@ export const BODY = {
   food: 2.6, water: 3.9, rest: 3.4, runFood: 2, runWater: 3, runRest: 5, heatWater: 0.18,
   sleepRest: 13, sleepSlow: 0.55, /** thirst does not slow in sleep as hunger does */ sleepThirst: 1, comfort: 9, /** above this one opens the coat and throws off the cover: only the share `vent` of what clothes, walls and fire add beyond it is still felt */ cozy: 24, vent: 0.15, chill: 1.25, warmUp: 2.6, maxChill: 45, maxWarm: 60,
   wetCold: 9, windCold: 5, dry: 0.45, dryFire: 2.6, soak: 1.3,
-  healOk: 2.2, healSleep: 2, hurtCold: 14, hurtWater: 7, hurtFood: 3.5, hurtRest: 2.5,
+  /** nobody sleeps with less than this left */ wakes: { water: 3, food: 1, warm: 8 }, healOk: 2.2, healSleep: 2, hurtCold: 14, hurtWater: 7, hurtFood: 3.5, hurtRest: 2.5,
   bleed: 9, infect: 3, poison: 4.5, infectAfter: 7, sprainHours: 30, poisonHours: 12, sleepRate: 30,
 };
 export const MOVE = { walk: 3.4, run: 5.7, swim: 1.5, wade: 0.7, sprain: 0.6, exhausted: 0.72, turn: 12 };
