@@ -28,6 +28,8 @@ export const windTo = (seed: number, hour: number) => (hash(seed, 31) % 628) / 1
 export function greatTide(hour: number): number { const G = TIDE.great, n = Math.max(0, Math.round((hour - G.first) / G.every)), noon = G.first + n * G.every; return hour - (Math.round(noon / TIDE.period - 0.75) + 0.75) * TIDE.period; }
 /** Height of the sea in metres. */
 export function seaAt(hour: number): number { const G = TIDE.great, s = Math.sin((hour / TIDE.period) * Math.PI * 2), big = 1 - step(G.full, G.fades, Math.abs(greatTide(hour))); return s * lerp(TIDE.height, s < 0 ? G.low : G.high, big); }
+/** Whether the sea is coming in, and the hours until it turns. */
+export function tideTurn(hour: number): { rising: boolean; left: number } { const at = (((hour / TIDE.period) % 1) + 1) % 1, rising = at < 0.25 || at >= 0.75; return { rising, left: (((rising ? 1.25 : 0.75) - at) % 1) * TIDE.period }; }
 export const tideIndex = (hour: number) => Math.floor(hour / TIDE.period - 0.25);
 /** 0 at night, 1 in full day, with about an hour of dusk. */
 export const daylight = (hour: number) => { const h = ((hour % 24) + 24) % 24; return step(5.2, 7, h) * (1 - step(18.6, 20.4, h)); };
