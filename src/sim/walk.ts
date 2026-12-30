@@ -44,7 +44,7 @@ const SHAPES: Record<string, Solid[]> = {
   bones: [[-7, 0, 6, -0.2, 0.3], [-9.4, 0, -7.8, 0, 1.2], ...Array.from({ length: 9 }, (_, i) => i).flatMap((i): Solid[] => { const x = -4.5 + i * 1.05, z = (2.6 * Math.sin((i + 1.5) / 11 * Math.PI) + 0.5) * 0.86; return [[x, z, x, z, 0.12], [x, -z, x, -z, 0.12]]; })],
   leanto: [[-1.5, -1.05, 1.5, -1.05, 0.2], [-1.5, -1, -1.5, 0, 0.1], [1.5, -1, 1.5, 0, 0.1], [-1.5, 0.9, -1.5, 0.9, 0.07], [1.5, 0.9, 1.5, 0.9, 0.07]],
   bench: [[-0.55, 0, 0.55, 0, 0.36]], rack: [[-0.8, 0, 0.8, 0, 0.3]], box: [[-0.25, 0, 0.25, 0, 0.32]], stove: [[-0.35, -0.08, 0.35, -0.08, 0.38]], cot: [[-0.6, 0, 0.6, 0, 0.42]],
-  boat: [[-1.1, 0, 1.1, 0, 0.6]], cache: [[0, 0, 0, 0, 0.42]], struck: [[0, 0, 0, 0, 0.42]], fall: [[-2.4, 0, 2.4, 0, 0.8]], fall_open: [[-1.5, 0, -1.5, 0, 0.14], [1.5, 0, 1.5, 0, 0.14]], airdoor: [[-2.6, 0, 2.6, 0, 0.16]], airdoor_open: [[-2.6, 0, -1, 0, 0.16], [1, 0, 2.6, 0, 0.16]], lift: [[-0.35, 0, 0.35, 0, 0.62]], wheel: [[-0.9, 0, 0.9, 0, 0.5], [-1.8, 0, -0.9, 0, 0.25]], sluice: [[0, -0.1, 0, -0.1, 0.4]], board: [[0, 0, 0, 0, 0.2]],
+  boat: [[-1.1, 0, 1.1, 0, 0.6]], canoe: [[0, -1.5, 0, 1.5, 0.36]], cache: [[0, 0, 0, 0, 0.42]], struck: [[0, 0, 0, 0, 0.42]], fall: [[-2.4, 0, 2.4, 0, 0.8]], fall_open: [[-1.5, 0, -1.5, 0, 0.14], [1.5, 0, 1.5, 0, 0.14]], airdoor: [[-2.6, 0, 2.6, 0, 0.16]], airdoor_open: [[-2.6, 0, -1, 0, 0.16], [1, 0, 2.6, 0, 0.16]], lift: [[-0.35, 0, 0.35, 0, 0.62]], wheel: [[-0.9, 0, 0.9, 0, 0.5], [-1.8, 0, -0.9, 0, 0.25]], sluice: [[0, -0.1, 0, -0.1, 0.4]], board: [[0, 0, 0, 0, 0.2]],
   whale: [[-3, 0, 1.6, 0, 1.05], [1.6, 0, 3.6, 0, 0.5]],
 };
 /** How far from its middle anything can reach. */
@@ -66,6 +66,8 @@ export function solids(land: Land, objs: Iterable<Obj>, gone: { has(id: string):
   return out;
 }
 const within = (p: Spot) => ([ax, az, bx, bz, r]: Solid) => { const lx = bx - ax, lz = bz - az, l = lx * lx + lz * lz, t = l ? clamp(((p.x - ax) * lx + (p.z - az) * lz) / l) : 0; return Math.hypot(p.x - ax - lx * t, p.z - az - lz * t) < r; };
+/** Whether a round thing at `p` meets any of these. */
+export const touches = (list: Solid[], p: Spot, r: number) => list.some(([a, b, c, d, s]) => within(p)([a, b, c, d, s + r]));
 /** Whether the wall of a house or a cave stands between two people or things, so that no hand reaches across. What leans on a wall is still in reach. */
 export function barred(land: Land, objs: Iterable<Obj>, from: Spot, to: Spot): boolean {
   const deep = deepAt(from.x, from.z); if (deep) { /* what leans on the rock is within reach */ return apart(deep, from, to, -LEAN); }

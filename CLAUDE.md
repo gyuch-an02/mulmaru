@@ -134,6 +134,7 @@ The user asked for these on 2026-12-27.
 - A sheet seen from its back (`DoubleSide`) is lit from below and comes out black: turn its winding, not its normals.
 - Music is made alone: beside tests or screenshots the memory ran out and both failed. Fast is not tense (the user called it frivolous), and a piece 90% in key by `tune.py` still had wrong harmony to the ear: no measurement here says that music is good.
 - "It cannot be pressed" was a rule refusing without saying why (slopes): test at the player's own spot on a copy of their save, not on flat ground. A refusal names its reason (`World.barred`), and all work under way can be left with Esc.
+- A shell with an inside and an outside (canoe): colour the two faces apart once. Wound the wrong way round it still looks right, but its far wall is what one sees (the canoe looked full of water).
 - What is drawn on the sky (stars, moon) is added after the focus blur in `finish()`, or it is smeared away.
 
 ## Look After Every Change
