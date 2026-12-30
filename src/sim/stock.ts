@@ -17,12 +17,14 @@ const dist = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 export const heads = (w: World, o: Obj) => [...w.mobs.values()].filter((m) => m.tame?.pen === o.id);
 /** The beasts someone leads. */
 export const led = (w: World, id: string) => [...w.mobs.values()].filter((m) => m.tame?.by === id);
+/** The beasts that whoever sits in a canoe brings along. */
+export const aboard = (w: World, id: number) => [...w.players.values()].filter((p) => p.ride?.id === id).flatMap((p) => led(w, p.id));
 /** Whether a young one has still to grow. */
 const young = (w: World, m: MobAt) => (m.tame?.grown ?? 0) > w.hour;
 /** How large it is by now, next to a grown one. */
 export const sizeOf = (w: World, m: MobAt) => (young(w, m) ? lerp(1, PEN.small, (m.tame!.grown! - w.hour) / PEN.grows) : 1);
 /** What the page has to know of a beast that knows people: how large it is, whether it has milk and hair to give, who leads it, and its pen. */
-export const shown = (w: World, m: MobAt) => { const S = STOCK[m.k], t = m.tame; return t && S ? { s: Math.round(sizeOf(w, m) * 100) / 100, milk: !!S.milk && t.milk >= S.milk.hours, hair: !!S.hair && t.hair >= S.hair.hours, by: t.by ?? '', pen: t.pen ?? 0, ride: t.ride ?? 0, /** its place in the canoe: alone in the middle, or on the left or the right */ side: t.ride && t.by && led(w, t.by).length > 1 ? led(w, t.by).indexOf(m) * 2 - 1 : 0 } : 0; };
+export const shown = (w: World, m: MobAt) => { const S = STOCK[m.k], t = m.tame; return t && S ? { s: Math.round(sizeOf(w, m) * 100) / 100, milk: !!S.milk && t.milk >= S.milk.hours, hair: !!S.hair && t.hair >= S.hair.hours, by: t.by ?? '', pen: t.pen ?? 0, ride: t.ride ?? 0, /** its place in the canoe: alone in the middle, or on the left or the right */ side: t.ride && aboard(w, t.ride).length > 1 ? aboard(w, t.ride).indexOf(m) * 2 - 1 : 0 } : 0; };
 /** The same, as the page gets it. */
 export type Shown = ReturnType<typeof shown>;
 const fresh = (at: Spot): Tame => ({ x: at.x, z: at.z, milk: 0, hair: 0, egg: 0, dung: 0 });
@@ -36,7 +38,7 @@ export function ward(w: World, m: MobAt): number | null {
   if (t.by && p) {
     const all = led(w, p.id), i = all.indexOf(m), o = p.ride && w.objs.get(p.ride.id);
     if (o && t.ride === undefined && dist(o, m) > CANOE.calls) { w.emit(p.id, { e: 'strayed', k: m.k }); leave(m); return 0; }
-    if (o) { const s = outOf(o, all.length > 1 ? (i - 0.5) * CANOE.apart : 0, CANOE.stock); t.ride = o.id; m.x = m.tx = s.x; m.z = m.tz = s.z; m.ry = o.ry; m.mode = 'idle'; return 0; }
+    if (o) { const on = aboard(w, o.id), s = outOf(o, on.length > 1 ? (on.indexOf(m) - 0.5) * CANOE.apart : 0, CANOE.stock); t.ride = o.id; m.x = m.tx = s.x; m.z = m.tz = s.z; m.ry = o.ry; m.mode = 'idle'; return 0; }
     if (t.ride !== undefined) { t.ride = undefined; const s = outOf(p, 0.9 - i * 1.8, -0.5); if (w.land.depth(s.x, s.z, w.sea) < 0.7) { m.x = s.x; m.z = s.z; } else { m.x = p.x; m.z = p.z; } }
     const to = outOf(p, all.length > 1 ? (i - 0.5) * 1.1 : 0.35, -PEN.behind - d.size * 0.5), far = dist(to, m); m.tx = to.x; m.tz = to.z; m.mode = far < (m.mode === 'idle' ? 1.1 : 0.5) ? 'idle' : far > 3.4 ? 'run' : 'walk'; return m.mode === 'idle' ? 0 : Math.min(d.run, 0.8 + far * 1.6);
   }
