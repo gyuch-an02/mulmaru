@@ -13,6 +13,7 @@
 | 물길과 밧줄 | waterways-and-ropes.md | src/sim/water.ts, src/client/gfx/ways.ts | 구현됨 |
 | 카누 | canoe.md | src/sim/canoe.ts, src/client/gfx/canoes.ts | 구현됨 |
 | 바깥 섬과 큰 물때 | outer-isles.md | src/sim/weather.ts, land.ts, sim.ts | 구현됨 |
+| 갯벌 | tidal-flats.md | src/sim/flats.ts, src/client/gfx/flats.ts | 구현됨 |
 | 가축과 새 작물 | livestock.md | src/sim/stock.ts, farm.ts | 구현됨 |
 | 화면과 지도 | interface.md | src/client | 구현됨 |
 | 이야기와 장면 | story.md | src/sim/story.ts, src/client/films.ts | 구현됨 |
