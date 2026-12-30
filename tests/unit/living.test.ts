@@ -59,9 +59,9 @@ describe('trade', () => {
 
 describe('winter', () => {
   it('comes_and_goes_with_the_year_and_slows_growth', async () => {
-    const { winter, airTemp, weatherAt } = await import('../../src/sim/weather.ts'), { SEASON } = await import('../../src/sim/data.ts'), D = 24, calm = weatherAt(7, 0);
+    const { winter, winterFrom, airTemp, weatherAt } = await import('../../src/sim/weather.ts'), { SEASON } = await import('../../src/sim/data.ts'), D = 24, calm = weatherAt(7, 0);
     expect(winter(0)).toBe(0); expect(winter((SEASON.year / 2) * D)).toBeCloseTo(1); expect(winter(SEASON.year * D)).toBe(0); expect(winter((SEASON.year * 1.5) * D)).toBeCloseTo(1);
     const s = w.land.start, at = (day: number) => airTemp(w.land, calm, s.x, s.z, day * D + 14); expect(at(0) - at(SEASON.year / 2)).toBeCloseTo(SEASON.cold, 0);
-    w.hour = 7 * D + 1; w.drain(); let told = ''; for (let i = 0; i < 6 * D * 4 && !told; i++) { w.hour = 7 * D + i * 0.25 - 0.0005; w.tick(0.1); told = String(w.drain().find((o) => o.ev.e === 'season')?.ev.k ?? ''); } expect(told).toBe('winter');
+    const from = Math.floor(winterFrom()); expect(winter(from * D)).toBe(0); expect(winter((from + 1) * D)).toBeGreaterThan(0); w.hour = from * D + 1; w.drain(); let told = ''; for (let i = 0; i < 6 * D * 4 && !told; i++) { w.hour = from * D + i * 0.25 - 0.0005; w.tick(0.1); told = String(w.drain().find((o) => o.ev.e === 'season')?.ev.k ?? ''); } expect(told).toBe('winter');
   });
 });

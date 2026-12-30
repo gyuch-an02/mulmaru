@@ -10,14 +10,14 @@ import { boilable } from '../sim/hearth.ts';
 import type { Day, Hearth } from './book.ts';
 import { base, bondsOf, BREWS, learned, likes, MIXES } from '../sim/mix.ts';
 import { lasts, readOf, span } from '../sim/reading.ts';
-import { BEACON, BEDS, BODY, BOOK, BUILDS, CANOE, CROPS, DEEP, DIFFICULTY, DOG, EVENT, EVENTS, FARM, FIGHT, FINDS, HOTBAR, HUNT, ITEMS, KNOW, gunOf, MINE, MOBS, PEN, PROPS, RACK, STOCK, REACH, PARTS, REGIONS, ROPES, SECONDS_PER_HOUR, SKILLS, SNOW, STORY, TALE, TOGETHER, WEARS, type Recipe, WATER, WAY, FISH } from '../sim/data.ts';
+import { BEACON, BEDS, BODY, BOOK, BUILDS, CANOE, CROPS, DEEP, DIFFICULTY, DOG, EVENT, EVENTS, SEASON, FARM, FIGHT, FINDS, HOTBAR, HUNT, ITEMS, KNOW, gunOf, MINE, MOBS, PEN, PROPS, RACK, STOCK, REACH, PARTS, REGIONS, ROPES, SECONDS_PER_HOUR, SKILLS, SNOW, STORY, TALE, TOGETHER, WEARS, type Recipe, WATER, WAY, FISH } from '../sim/data.ts';
 import type { Known } from '../sim/dex.ts';
 import { CELLS, CHUNK, landOf, SIZE, type Land } from '../sim/land.ts';
 import { addUp, FEATS } from '../sim/person.ts';
 import { clamp, lerp } from '../sim/rng.ts';
 import { spread } from '../sim/skills.ts';
 import { pace, unpack, World, type Command, type Event, type Mark, type Obj, type Player } from '../sim/sim.ts';
-import { airTemp, daylight, seaAt, weatherAt, windTo, type Weather } from '../sim/weather.ts';
+import { airTemp, daylight, seaAt, weatherAt, windTo, winterFrom, type Weather } from '../sim/weather.ts';
 import type { Link } from '../net/link.ts';
 import { missing, next, placeOf } from '../sim/story.ts';
 import { floats, helmOf, paddle, seatAt, stride } from '../sim/canoe.ts';
@@ -305,7 +305,7 @@ export class Game {
   /** One quiet suggestion at a time; each goes away once it has been done. */
   private lead() {
     const v = this.view!, b = v.me.bag, has = (k: string) => count(b, k) > 0, steps: [string, string, string, boolean][] = [['sticks', 'stick', '<kbd>W A S D</kbd>로 걷고 <kbd>E</kbd>로 나뭇가지와 돌, 갈대를 주우십시오', count(b, 'stick') >= 3 && count(b, 'stone') >= 2], ['axe', 'axe', '<kbd>C</kbd>를 눌러 갈대로 밧줄을 꼬고 돌도끼를 만드십시오', b.some((s) => s && ITEMS[s.k]!.tool?.kind === 'axe')], ['eat', 'food', '배고프면 <kbd>Tab</kbd>을 눌러 가방에서 먹을 것을 고르십시오', b.every((s) => !s || !ITEMS[s.k]!.eat?.food)], ['map', 'flag', '<kbd>M</kbd>을 눌러 지도에서 붉은 동그라미를 확인하십시오', false], ['dog', 'dog', '갈대밭에 누군가 앉아 있습니다. 먹을 것을 나눠 주십시오', !!v.dog.friend], ['drill', 'drill', '불피우개를 만들고 <kbd>B</kbd>를 눌러 모닥불을 놓으십시오', v.me.fire || b.some((s) => s && ITEMS[s.k]!.tool?.kind === 'fire') && [...this.scene.things.objs.values()].some((o) => o.k === 'fire' && o.by)], ['fire', 'fire', '해가 지기 전에 불을 붙이십시오. 마른 갈대가 불쏘시개가 됩니다', v.me.fire], ['water', 'water', '물가에서 물병을 채우고 불 옆에서 끓이십시오', has('water')], ['sleep', 'leanto', '움막을 짓고 밤을 넘기십시오', false]];
-    for (const [k, , , ok] of steps) if (ok) this.done(k); const m = this.me, foe = !this.guide.has('roll') && v.mobs.some((q) => MOBS[q[1]]!.hurt && q[5] !== 'idle' && Math.hypot(q[2] - m.x, q[3] - m.z) < 12), cold = v.day >= 5 && v.day <= 7 && (ITEMS[v.me.wear.body?.k ?? '']?.wear?.warm ?? 0) < 9;
+    for (const [k, , , ok] of steps) if (ok) this.done(k); const m = this.me, foe = !this.guide.has('roll') && v.mobs.some((q) => MOBS[q[1]]!.hurt && q[5] !== 'idle' && Math.hypot(q[2] - m.x, q[3] - m.z) < 12), cold = v.day > winterFrom() - SEASON.warn && v.day <= winterFrom() + 1 && (ITEMS[v.me.wear.body?.k ?? '']?.wear?.warm ?? 0) < 9;
     const s: [string, string, string, boolean] | undefined = v.me.down ? undefined : foe ? ['roll', 'danger', '<kbd>Space</kbd>로 구르고, 왼쪽 클릭을 길게 눌러 세게 치십시오', false] : v.day <= 3 ? steps.find(([k]) => !this.guide.has(k)) : cold ? ['cold', 'snow', '곧 겨울입니다. 모피 옷과 말린 음식을 준비하십시오', false] : undefined; this.ui.hint(s ? s[1] : null, s?.[2]);
   }
 
@@ -457,7 +457,7 @@ export class Game {
   /** Brings the weapon down without a shot. */
   private lower() { this.charge = null; this.grip = null; }
   /** A quick roll the way one is going, or facing. */
-  private dodge() { const m = this.me, v = this.view!; if (v.me.ride || this.t < this.roll.next || v.me.busy === 'help') return; this.done('roll'); if (v.me.breath < FIGHT.roll / FIGHT.breath || v.me.wounds.sprain > 0) { this.ui.no('breath'); this.sound.play('no'); return; } this.lower(); const s = Math.hypot(m.vx, m.vz), a = s > 0.6 ? Math.atan2(m.vx, m.vz) : m.ry; this.roll = { x: Math.sin(a), z: Math.cos(a), until: this.t + ROLL.secs, next: this.t + FIGHT.rollGap }; m.ry = a; this.busy = null; this.scene.things.hero.rolling = 1; this.send({ c: 'roll' }); this.sound.play(this.wading ? 'splash' : 'roll'); }
+  private dodge() { const m = this.me, v = this.view!; if (v.me.ride || this.t < this.roll.next || v.me.busy === 'help') return; if (this.scene.land.depth(m.x, m.z, G.sea.value) > FIGHT.rollDepth) { this.ui.no('afloat'); this.sound.play('no'); return; } this.done('roll'); if (v.me.breath < FIGHT.roll / FIGHT.breath || v.me.wounds.sprain > 0) { this.ui.no('breath'); this.sound.play('no'); return; } this.lower(); const s = Math.hypot(m.vx, m.vz), a = s > 0.6 ? Math.atan2(m.vx, m.vz) : m.ry; this.roll = { x: Math.sin(a), z: Math.cos(a), until: this.t + ROLL.secs, next: this.t + FIGHT.rollGap }; m.ry = a; this.busy = null; this.scene.things.hero.rolling = 1; this.send({ c: 'roll' }); this.sound.play(this.wading ? 'splash' : 'roll'); }
 
   // ---- keys and mouse ---------------------------------------------------------------------------
   private listen() {
