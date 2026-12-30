@@ -5,6 +5,7 @@ import { count, make } from '../../src/sim/bag.ts';
 import { World, type Obj, type Player } from '../../src/sim/sim.ts';
 import { called, fits, grown, HEARTH, looks, needs, partsOf, read, SITES, swap, worth } from '../../src/sim/sites.ts';
 import { outOf } from '../../src/sim/walk.ts';
+import { usualSite } from '../../src/client/sitepage.ts';
 
 let w: World, p: Player, flat: { x: number; z: number };
 const run = (s: number) => { for (let i = 0; i < s * 10; i++) w.tick(0.1); }, give = (o: Record<string, number>) => { for (const [k, n] of Object.entries(o)) { let left = n; while (left > 0) { const i = p.bag.findIndex((s) => !s), q = Math.min(left, ITEMS[k]!.stack); p.bag[i] = make(k, q, w.hour); left -= q; } } };
@@ -43,4 +44,9 @@ describe('what the materials do', () => {
   it('a clay hearth warms the house while it burns', () => { calm({ chill: -60 }); const o = stand('hut', ['fibre', 'log', 'plank', '0', 'clay']), h = w.put({ k: 'stove', ...outOf(o, HEARTH.x, HEARTH.z), ry: 0, fuel: 9, lit: true, home: o.id }); run(1); const with4 = p.feels; h.home = undefined; run(1); expect(with4 - p.feels).toBeCloseTo(4, 0); });
   it('a leather catcher holds more, and saves from before keep the plain one', () => { calm({ rain: 1 }); const o = stand('catcher', ['stick', 'leather']), q = w.put({ k: 'catcher', x: flat.x + 3, z: flat.z, ry: 0, n: 0 }); o.n = 27.5; q.n = 19.5; run(SECONDS_PER_HOUR * 3); expect(o.n).toBe(worth('catcher', o.of).holds); expect(q.n).toBe(worth('catcher').holds); });
   it('is built of what was picked', () => { const of = ['log', 'nails']; give(needs('box', of)); w.act(p.id, { c: 'build', k: 'box', x: flat.x, z: flat.z + 2, ry: 0, of }); run(20); const o = [...w.objs.values()].find((q) => q.k === 'box' && q.by === p.id)!; expect(o.of).toEqual(of); expect(o.bag!.length).toBe(24); });
+});
+
+describe('the plan of a building', () => {
+  it('leaves_out_what_may_be_left_out_and_is_not_at_hand', () => { const S = SITES.hut!.seats, empty = usualSite('hut', []); S.forEach((s, i) => expect(empty[i] === '0', s.name).toBe(!!s.free)); });
+  it('takes_the_usual_floor_when_there_is_enough_of_it', () => { const i = SITES.hut!.seats.findIndex((s) => s.name === '바닥'); expect(usualSite('hut', [make('plank', 10, 0)])[i]).toBe('plank'); });
 });
