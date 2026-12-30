@@ -4,6 +4,7 @@ import { BUILDS, PEN, PROPS } from './data.ts';
 import { CABIN, CAVE, SIZE, type Land } from './land.ts';
 import type { Obj } from './sim.ts';
 import { clamp } from './rng.ts';
+import { FLUE, heated } from './sites.ts';
 import { apart, deepAt, keepOff, rock, through } from './deep.ts';
 
 /** How close to its wall a thing may stand and still be reached. */
@@ -63,7 +64,7 @@ export function crack(land: Land, id: string): Placed | null { const c = land.pl
 export function solids(land: Land, objs: Iterable<Obj>, gone: { has(id: string): boolean }, x: number, z: number, r: number): Solid[] {
   const out: Solid[] = [], near = (o: Spot, far: number) => Math.abs(o.x - x) < far + r && Math.abs(o.z - z) < far + r;
   for (const q of land.propsNear(x, z, r + 1.4)) { const s = PROPS[q.kind]!.r * q.s; if (s && !gone.has(q.id)) out.push([q.x, q.z, q.x, q.z, s]); }
-  for (const o of objs) { if (!near(o, 5)) continue; const parts = SHAPES[o.k === 'cache' && o.v === 'boat' ? 'boat' : (o.k === 'fall' && o.v === 'open') || (o.k === 'airdoor' && o.on) ? `${o.k}_open` : o.k], s = /* one steps over the mouth of a buried jar */ o.v === 'buried' ? 0 : BUILDS[o.k]?.r; if (o.k === 'trough') out.push(...turned(o, [[0, -(o.len ?? 1) / 2, 0, (o.len ?? 1) / 2, 0.2]])); else if (parts) out.push(...turned(o, parts)); else if (s) out.push([o.x, o.z, o.x, o.z, s * 0.9]); }
+  for (const o of objs) { if (!near(o, 5)) continue; const parts = SHAPES[o.k === 'cache' && o.v === 'boat' ? 'boat' : (o.k === 'fall' && o.v === 'open') || (o.k === 'airdoor' && o.on) ? `${o.k}_open` : o.k], s = /* one steps over the mouth of a buried jar */ o.v === 'buried' ? 0 : BUILDS[o.k]?.r; if (o.k === 'trough') out.push(...turned(o, [[0, -(o.len ?? 1) / 2, 0, (o.len ?? 1) / 2, 0.2]])); else if (parts) out.push(...turned(o, parts), ...(heated(o) ? turned(o, [[FLUE.x, FLUE.z, FLUE.x, FLUE.z, 0.34]]) : [])); else if (s) out.push([o.x, o.z, o.x, o.z, s * 0.9]); }
   for (const [p, parts] of built(land)) if (parts.length && near(p, WIDE)) out.push(...parts);
   return out;
 }

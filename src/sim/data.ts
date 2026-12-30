@@ -130,6 +130,7 @@ export const ITEMS: Record<string, Item> = {
   // Made or worked
   rope: { name: '밧줄', kg: 0.2, stack: 20 },
   plank: { name: '널빤지', kg: 1.2, stack: 20, fuel: 0.9 },
+  slab: { name: '구들장', kg: 2, stack: 10 },
   iron: { name: '쇳덩이', kg: 0.8, stack: 20 },
   hide: { name: '생가죽', kg: 1.2, stack: 20 },
   leather: { name: '말린 가죽', kg: 0.8, stack: 20 },
@@ -328,6 +329,7 @@ export const RECIPES: Recipe[] = [
   { out: 'rope', in: { flax: 2 }, secs: 2, group: 'basic' },
   { out: 'cloth', in: { flax: 4 }, secs: 5, group: 'basic' },
   { out: 'cloth', in: { hair: 3 }, secs: 5, group: 'basic' },
+  { out: 'slab', in: { stone: 3, clay: 1 }, secs: 5, group: 'basic' },
   { out: 'plank', n: 3, in: { log: 1 }, tool: 'axe', secs: 4, group: 'basic' },
   { out: 'nails', n: 8, in: { scrap: 1 }, secs: 5, at: 'fire', group: 'basic' },
   { out: 'iron', in: { ore: 2, coal: 1 }, secs: 8, at: 'kiln', group: 'basic' },
@@ -495,6 +497,8 @@ export const JAR = { sun: 2.2, wet: 0.1, rain: 4, dais: 1.25, shelf: [1.15, 0.62
 export const JOIN = { secs: 3, more: 0.05 };
 /** Food of one kind shares a slot while its freshness differs by no more than this part of its life. */
 export const FRESH = { apart: 0.25 };
+/** A floor heated from below. Hours of fire that fill it, hours it stays warm in a house of logs (walls change that, `sites.ts`), degrees when full by the hearth and far from it and how many metres off those are, from what share on one sleeps better and by how much, and how close to its chimney nothing may stand. */
+export const ONDOL = { fills: 4, stays: 10, near: [15, 2.2], far: [9, 3.4], cosy: 0.3, rest: 1.25, clear: 0.9 } as const;
 export const FIRE = { start: 1.5, max: 14, warmth: 34, reach: 7.5, rain: 3, charcoalPerHour: 0.5, tinder: 2, /** what lowers the chance of a spark */ spark: { wind: 0.25, rain: 0.45, wet: 0.25, resin: 0.25, least: 0.08 } };
 /** The canoe. Metres a second with one and with two at the paddles; radians a second it turns; how quickly it gathers way and runs out, a second; the share of its speed backwards; metres of water it needs; half its length where it touches, and half its width there. */
 export const CANOE = { solo: 4.8, two: 7.2, turn: 1.5, gains: 0.9, slows: 0.4, back: 0.4, draft: 0.2, hull: 1.45, beam: 0.35, /** metres from its middle to each seat, the stern first */ seats: [-1.02, 0.7], /** where a led goat or two hens stand, and the dog then */ stock: -0.12, apart: 0.36, bow: 1.12, /** a strong wind holds it back */ gale: { from: 0.45, slows: 0.4 }, /** metres one steps out to, and the deepest water one stands in */ step: 4, wades: 1, /** from how far the dog jumps in */ calls: 9, /** how much further off the hands are than with a trunk: dragged alone, and between two */ longer: { one: 1.05, two: 1.7 } };
@@ -891,7 +895,7 @@ export const TRADER = { /** hours after the lamp is lit until he can first come 
   asks: ['pearl', 'fur', 'leather', 'jerky', 'fish_d', 'mackerel', 'flounder', 'cod', 'salmon', 'eel', 'obsidian', 'feather', 'herb', 'iron', 'snapper', 'bread', 'pumpkin', 'coconut', 'resin', 'bone'] };
 /** What a thing is worth in a trade. */
 export const WORTH: Record<string, number> = {
-  stick: 0.3, log: 2, stone: 0.4, flint: 1, fibre: 0.2, resin: 1.5, clay: 1, shell: 0.5, feather: 0.8, coal: 2, ore: 3, lead_ore: 2, lead: 4, nitre: 2, powder: 2, obsidian: 5, charcoal: 0.8, salt: 2, compost: 1.5,
+  stick: 0.3, log: 2, slab: 2.4, stone: 0.4, flint: 1, fibre: 0.2, resin: 1.5, clay: 1, shell: 0.5, feather: 0.8, coal: 2, ore: 3, lead_ore: 2, lead: 4, nitre: 2, powder: 2, obsidian: 5, charcoal: 0.8, salt: 2, compost: 1.5,
   pearl: 18, crystal: 16, gear: 12, pulley: 12, valve: 14, crystal_lamp: 52, sunglass: 30, pulley_bow: 48, clover: 40, letter: 14, star: 50, boltwood: 14, sulfur: 6, baleen: 16, white_pelt: 90, claw: 90, scale: 90, charm: 120, seed_b: 0.8, seed_p: 2,
   peach: 6, biscuit: 3, choco: 5, noodles: 4, ramen: 9, coffee: 4, coffee_c: 9, leaves: 3, black_tea: 8, antiseptic: 9, pistol: 60, bullet: 4, hunting_knife: 22, matches: 7, machete: 28, knapsack: 45, gloves: 7,
   cloth: 3, sail: 9, nails: 0.6, scrap: 3, rope: 1.5, plank: 1.5, iron: 12, hide: 4, leather: 8, fur: 12, gut: 2, bone: 1, fat: 3,

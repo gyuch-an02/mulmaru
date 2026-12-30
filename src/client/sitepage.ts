@@ -11,7 +11,7 @@ import { thing } from './icons.ts';
 
 type Gauge = [icon: string, word: string, of: (w: Worth) => number, say: (n: number) => string];
 const pct = (n: number) => `${Math.round(n * 100)}%`, deg = (n: number) => `${n > 0 ? '+' : ''}${Math.round(n * 10) / 10}도`, SHUT: Gauge = ['fox', '작은 짐승', (w) => (w.shut ? 1 : 0), (n) => (n ? '못 들어옴' : '들어옴')];
-const HOME: Gauge[] = [['warm', '따뜻함', (w) => w.warm, deg], ['breath', '바람 막이', (w) => 1 - w.draught, pct], ['rain', '비 막이', (w) => 1 - w.leak, pct], ['rest', '잠 회복', (w) => w.rest, pct], ['log', '장작 수명', (w) => w.fuel, pct], ['fire', '화덕 온기', (w) => w.heat, deg]];
+const HOME: Gauge[] = [['warm', '따뜻함', (w) => w.warm, deg], ['breath', '바람 막이', (w) => 1 - w.draught, pct], ['rain', '비 막이', (w) => 1 - w.leak, pct], ['rest', '잠 회복', (w) => w.rest, pct], ['log', '장작 수명', (w) => w.fuel, pct], ['fire', '화덕 온기', (w) => w.heat, deg], ['warm', '바닥 온기', (w) => w.stays, (n) => (n ? `${n}시간` : '없음')]];
 const SOON = (word: string, ic: string): Gauge => [ic, word, (w) => 1 / w.hours, pct];
 const GAUGES: Record<string, Gauge[]> = {
   leanto: HOME, burrow: HOME, hut: [...HOME, SHUT], bedroll: [['warm', '따뜻함', (w) => w.warm, deg], ['rest', '잠 회복', (w) => w.rest, pct], ['rain', '비 막이', (w) => -w.leak, pct]],
@@ -27,7 +27,7 @@ const stock = (v: View, q: string) => count(v.me.bag, q) + (q === 'log' ? v.me.l
 /** The first of these that is missing. */
 export const short = (v: View, need: Record<string, number>) => Object.keys(need).find((q) => stock(v, q) < need[q]!);
 /** What a building is planned of until one picks: what is usual, or what there is enough of instead. */
-export const usualSite = (k: string, bag?: Bag, logs = 0): string[] => SITES[k]!.plain.map((q, i) => { const of = SITES[k]!.seats[i]!.of, enough = (m: string) => count(bag!, m) + (m === 'log' ? logs : 0) >= of[m]!.n; return q === '0' || !bag || enough(q) ? q : Object.keys(of).find(enough) ?? /* what may be left out is never asked for */ (SITES[k]!.seats[i]!.free ? '0' : q); });
+export const usualSite = (k: string, bag?: Bag, logs = 0): string[] => SITES[k]!.plain.map((q, i) => { const of = SITES[k]!.seats[i]!.of, enough = (m: string) => count(bag!, m) + (m === 'log' ? logs : 0) >= of[m]!.n; return q === '0' || !bag || enough(q) ? q : Object.keys(of).find((m) => m !== 'slab' && enough(m)) ?? /* what may be left out is never asked for */ (SITES[k]!.seats[i]!.free ? '0' : q); });
 /** Whether a place has to be filled, beside its name. */
 export const must = (S: { free?: boolean }) => `<span>${S.free ? '선택' : '필수'}</span>`;
 /** The materials for one place in a row; `on` is what is there now and costs nothing. */
