@@ -504,6 +504,8 @@ export const FIRE = { start: 1.5, max: 14, warmth: 34, reach: 7.5, rain: 3, char
 export const CANOE = { solo: 4.8, two: 7.2, turn: 1.5, gains: 0.9, slows: 0.4, back: 0.4, draft: 0.2, hull: 1.45, beam: 0.35, /** metres from its middle to each seat, the stern first */ seats: [-1.02, 0.7], /** where a led goat or two hens stand, and the dog then */ stock: -0.12, apart: 0.36, bow: 1.12, /** a strong wind holds it back */ gale: { from: 0.45, slows: 0.4 }, /** metres one steps out to, and the deepest water one stands in */ step: 4, wades: 1, /** from how far the dog jumps in */ calls: 9, /** how much further off the hands are than with a trunk: dragged alone, and between two */ longer: { one: 1.05, two: 1.7 } };
 /** Drinking water made per hour of full sun, and how much a still or a cave pool holds. */
 export const STILL = { perHour: 0.17, holds: 3 }, DRIP = { perHour: 0.3, holds: 4 };
+/** Hours of rain that what lies open bears before it is wet, so that somebody can still come and cover it. */
+export const SOAKS = 1.5;
 /** Rain from this strength on stops what dries on an open rack; under its cover it dries at this share of the speed. */
 export const RACK = { wet: 0.1, covered: 0.5 };
 /** A beacon: hours it burns and until it can burn again, metres beasts keep from it, and what makes it ready for a rope. */

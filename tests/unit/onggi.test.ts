@@ -1,8 +1,9 @@
 // The Korean kitchen: jars of fired clay, what ripens in them, kimjang and stews of chili.
 import { beforeEach, expect, it } from 'vitest';
 import { add, count, make } from '../../src/sim/bag.ts';
-import { BUILDS, CROPS, FERMENT, ITEMS, JAR, RECIPES, STORE, WORTH } from '../../src/sim/data.ts';
-import { ferment, pace } from '../../src/sim/ferment.ts';
+import { BUILDS, CROPS, FERMENT, ITEMS, JAR, RECIPES, SOAKS, STORE, WORTH } from '../../src/sim/data.ts';
+import { ferment, pace, soaked } from '../../src/sim/ferment.ts';
+import { weatherAt } from '../../src/sim/weather.ts';
 import { BREWS } from '../../src/sim/mix.ts';
 import { World, type Obj, type Player } from '../../src/sim/sim.ts';
 
@@ -52,6 +53,10 @@ it('test_every_new_thing_can_be_had_and_has_a_worth', () => {
 const sky = (rain = 0) => ({ ...w.sky, rain });
 it('test_boiled_soy_hangs_on_a_rack_until_it_is_meju', () => {
   const rack = w.put({ k: 'rack', x: p.x + 1, z: p.z, ry: 0 }); give(p, { meat: 1, meju_r: 2 }); w.act(p.id, { c: 'sel', i: p.bag.findIndex((s) => s?.k === 'meju_r') }); w.act(p.id, { c: 'obj', id: rack.id, how: 'hang' }); expect(rack.hold).toBe('meju_r'); rack.due = w.hour; w.act(p.id, { c: 'obj', id: rack.id, how: 'take' }); expect(count(p.bag, 'meju')).toBeGreaterThan(0);
+});
+it('test_rain_leaves_time_to_cover_what_dries', () => {
+  const rack = w.put({ k: 'rack', x: p.x + 1, z: p.z, ry: 0 }), rains = (rain: number, h: number) => Object.defineProperty(w, 'sky', { get: () => ({ ...weatherAt(w.seed, 12), rain }), configurable: true }) && Array.from({ length: h * 4 }, () => soaked(w, rack, !rack.down && w.sky.rain > 0.1, 0.25, 'cover')).at(-1); w.drain();
+  expect(rains(0.6, SOAKS - 0.25)).toBe(false); expect(w.drain().filter((q) => q.ev.why === 'cover')).toHaveLength(1); rack.down = true; expect(rains(0.6, 1)).toBe(false); expect(rack.damp).toBeUndefined(); rack.down = false; expect(rains(0.6, SOAKS)).toBe(true); expect(rains(0, 0.25)).toBe(false); expect(rack.damp).toBeUndefined();
 });
 it('test_what_was_picked_is_hung_up_and_nothing_else', () => {
   const rack = w.put({ k: 'rack', x: p.x + 1, z: p.z, ry: 0 }); give(p, { hide: 1, meat: 1 }); w.act(p.id, { c: 'obj', id: rack.id, how: 'hang', k: 'meat' }); expect(rack.hold).toBe('meat'); expect(count(p.bag, 'hide')).toBe(1);
