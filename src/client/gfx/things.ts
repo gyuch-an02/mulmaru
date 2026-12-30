@@ -15,7 +15,7 @@ import { anchorage } from '../../sim/story.ts';
 import { clamp, lerp } from '../../sim/rng.ts';
 import { TICK_MS } from '../../net/room.ts';
 import { lies, type Obj } from '../../sim/sim.ts';
-import { animal, type Beastie, dish, gull, Person, trunk, type Actor } from './actors.ts';
+import { animal, type Beastie, cooking, dish, gull, Person, trunk, type Actor } from './actors.ts';
 import { pooled } from './models.ts';
 import { modelOf, roofOf } from './raised.ts';
 import { HEARTH, looks, partsOf, read, worth } from '../../sim/sites.ts';
@@ -167,8 +167,8 @@ export class Things {
   /** What cooks on the fires: raw until it is done, against the stones of a campfire or along the shelf of a stove. */
   private cooking() {
     const live = new Set<string>(); for (const o of this.objs.values()) o.pans?.forEach((q, i) => {
-      const from = q.raw[0]?.[0], k = q.s?.k ?? (q.at === undefined && from && ITEMS[from]!.eat && q.raw.length === 1 ? from : q.k), id = `${o.id}.${i}.${k}`; live.add(id); if (this.pots.has(id)) return; const m = dish(k) as THREE.Mesh, a = i * 2.1 + 0.5, stove = o.k === 'stove', dx = stove ? (i - 1) * 0.42 : Math.sin(a) * 0.52, dz = stove ? 0.3 : Math.cos(a) * 0.52, c = Math.cos(o.ry), s = Math.sin(o.ry);
-      m.geometry.computeBoundingBox(); m.position.set(o.x + dx * c + dz * s, this.floor(o.x, o.z) + (stove ? 1.15 : 0.2) + m.geometry.boundingBox!.max.y, o.z - dx * s + dz * c); m.rotation.y = a; this.stage.scene.add(m); this.pots.set(id, m);
+      const from = q.raw[0]?.[0], k = q.s?.k ?? (q.at === undefined && from && ITEMS[from]!.eat && q.raw.length === 1 ? from : q.k), id = `${o.id}.${i}.${k}`; live.add(id); if (this.pots.has(id)) return; const m = (q.ware ? cooking(q.ware, q.k) : dish(k)) as THREE.Mesh, a = i * 2.1 + 0.5, stove = o.k === 'stove', dx = stove ? (i - 1) * 0.42 : Math.sin(a) * 0.52, dz = stove ? 0.3 : Math.cos(a) * 0.52, c = Math.cos(o.ry), s = Math.sin(o.ry);
+      m.geometry.computeBoundingBox(); m.position.set(o.x + dx * c + dz * s, this.floor(o.x, o.z) + (stove ? 1.15 : q.ware ? 0.24 : 0.2) + (q.ware ? 0 : m.geometry.boundingBox!.max.y), o.z - dx * s + dz * c); m.rotation.y = a; this.stage.scene.add(m); this.pots.set(id, m);
     }); for (const [id, m] of this.pots) if (!live.has(id)) { this.stage.scene.remove(m); this.pots.delete(id); }
   }
   /** A light falls out of the sky onto a spot. */

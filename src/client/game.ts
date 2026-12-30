@@ -511,7 +511,7 @@ export class Game {
   private work(b: NonNullable<Game['busy']>, t: number) { const n = b.secs <= 0.7 ? 1 : Math.floor((t - b.at) / 0.97 + 0.35); if (n <= b.beat) return; b.beat = n; const s: Record<string, string> = {
       wind: 'metal', turn: 'metal', ride: 'wood', feed: 'eat', chop: 'chop', mine: 'mine', dig: n % 2 || !this.has('dig') ? 'dig' : 'toss', sow: 'sow', pour: 'pour', read: n % (b.k ? 9 : 3) ? '' : 'page',
       pick: 'pick', eat: 'eat', drink: 'drink', fill: 'pour', skin: 'skin', pet: 'pet', fish: '', reeling: '', reload: '',
-      build: 'build', break: 'chop', cook: ['water', 'soup', 'tea', 'stew', 'porridge', 'pine_tea'].includes(base(this.ui.product)) ? 'boil' : this.ui.product === 'nails' ? 'metal' : 'cook',
+      build: 'build', break: 'chop', cook: ['water', 'soup', 'tea', 'stew', 'porridge', 'pine_tea', 'hotpot', 'braise'].includes(base(this.ui.product)) ? 'boil' : this.ui.product === 'nails' ? 'metal' : 'cook',
       swing: '', tend: 'treat', light: 'light', help: 'treat', treat: 'treat', shave: 'skin',
     };
     const k = s[b.what] ?? 'work'; if (k) this.sound.play(k); if (b.what === 'chop' || b.what === 'mine' || b.what === 'pick') { const { land, ground } = this.scene, at = land.propsNear(b.x, b.z, 0.3)[0]; if (at) ground.shaking.set(at.id, performance.now() + 260); if (b.what !== 'pick') this.stage.shake = Math.max(this.stage.shake, 0.1); } }

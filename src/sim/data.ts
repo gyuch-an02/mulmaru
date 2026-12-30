@@ -170,6 +170,14 @@ export const ITEMS: Record<string, Item> = {
   porridge: { name: '호박죽', kg: 0.6, stack: 10, keeps: 40, eat: { food: 44, water: 20, warm: 26, buff: ['hot', 6] } },
   stew: { name: '든든한 스튜', kg: 0.7, stack: 10, keeps: 40, eat: { food: 68, water: 18, warm: 30, buff: ['fed', 10] } },
   pine_tea: { name: '솔잎차', kg: 0.6, stack: 10, eat: { water: 30, warm: 18, rest: 8, buff: ['brisk', 5] } },
+  // Out of the iron pan and the iron pot
+  sancho: { name: '산초', kg: 0.02, stack: 50 },
+  fries: { name: '감자튀김', kg: 0.4, stack: 10, keeps: 40, eat: { food: 62, water: -6, warm: 8, buff: ['fed', 5] } },
+  saute: { name: '고기 감자 볶음', kg: 0.6, stack: 10, keeps: 48, eat: { food: 68, warm: 10, buff: ['fed', 5] } },
+  hotpot: { name: '매운탕', kg: 0.7, stack: 10, keeps: 30, eat: { food: 44, water: 24, warm: 36, buff: ['hot', 10] } },
+  braise: { name: '생선 감자 조림', kg: 0.5, stack: 10, keeps: 240, eat: { food: 48, warm: 8, buff: ['fed', 7] } },
+  pan: { name: '무쇠 팬', kg: 1.6, stack: 1 },
+  pot: { name: '무쇠솥', kg: 3, stack: 1 },
   // Water
   water_s: { name: '바닷물', kg: 0.6, stack: 10, eat: { water: -14, sick: 0.3, back: 'bottle' } },
   bottle: { name: '빈 물병', kg: 0.1, stack: 10 },
@@ -256,6 +264,8 @@ export interface Recipe {
   out: string; n?: number; in: Record<string, number>; secs: number;
   /** Its materials are picked: the list of `MIXES` it stands under. Only the first of a list is shown. */
   mix?: string;
+  /** What it is cooked in: one goes on the fire with the food and comes off with it. */
+  ware?: 'pan' | 'pot';
   /** Parts changed on the pack one wears, not a thing of its own. */
   onto?: boolean;
   /** Things left over. */
@@ -299,6 +309,8 @@ export const RECIPES: Recipe[] = [
   { out: 'star_spear', mix: 'spear', in: { star: 2, stick: 2, gut: 2 }, secs: 14, at: 'bench', group: 'tool' },
   { out: 'glass_spear', mix: 'spear', in: { obsidian: 2, stick: 2, gut: 2 }, secs: 7, at: 'bench', group: 'tool' },
   { out: 'iron_knife', mix: 'knife', in: { iron: 1, bone: 1, leather: 1 }, secs: 9, at: 'bench', group: 'tool' },
+  { out: 'pan', in: { iron: 2 }, secs: 10, at: 'bench', group: 'tool' },
+  { out: 'pot', in: { iron: 4 }, secs: 14, at: 'bench', group: 'tool' },
   { out: 'iron_axe', mix: 'axe', in: { iron: 2, stick: 1, leather: 1 }, secs: 10, at: 'bench', group: 'tool' },
   { out: 'iron_pick', mix: 'pick', in: { iron: 3, stick: 2, leather: 1 }, secs: 10, at: 'bench', group: 'tool' },
   { out: 'waterskin', in: { leather: 1, rope: 1, resin: 1 }, secs: 7, group: 'tool' },
@@ -328,6 +340,10 @@ export const RECIPES: Recipe[] = [
   { out: 'crab_c', in: { crab: 1 }, secs: 12, at: 'fire', group: 'food' },
   { out: 'egg_c', in: { egg: 1 }, secs: 9, at: 'fire', group: 'food' },
   { out: 'mushroom_c', in: { mushroom: 1 }, secs: 9, at: 'fire', group: 'food' },
+  { out: 'fries', mix: 'fries', in: { fat: 1, potato: 3, salt: 1 }, secs: 15, at: 'fire', group: 'food', ware: 'pan' },
+  { out: 'saute', mix: 'saute', in: { meat: 1, potato: 2, salt: 1 }, secs: 15, at: 'fire', group: 'food', ware: 'pan' },
+  { out: 'hotpot', mix: 'hotpot', n: 3, in: { water: 3, fish: 2, potato: 3, sancho: 2 }, secs: 36, at: 'fire', group: 'food', ware: 'pot' },
+  { out: 'braise', mix: 'braise', n: 2, in: { water: 1, fish: 2, potato: 3, salt: 2 }, secs: 42, at: 'fire', group: 'food', ware: 'pot' },
   { out: 'soup', mix: 'soup', in: { meat: 1, mushroom: 2, water: 1 }, secs: 24, at: 'fire', group: 'food' },
   { out: 'skewer', mix: 'skewer', in: { stick: 1, meat: 1, mushroom: 2 }, secs: 21, at: 'fire', group: 'food' },
   { out: 'bandage', n: 2, in: { cloth: 1 }, secs: 2, group: 'care' },
@@ -393,7 +409,7 @@ export const ROPES = { each: 5, secs: 2.4, when: { tilt: ['dry', 'rain', 'sun'],
   /** What a line is made of: metres it reaches, pieces for each length, how fast it wears a beam, and whether it goes slack in the rain. */ cords: { rope: { reach: 14, n: 1, wears: 1, slack: false }, gut: { reach: 20, n: 2, wears: 0.5, slack: true } } as Record<string, { reach: number; n: number; wears: number; slack: boolean }>, reach: 20,
   /** A second condition a line can wait for, at the price of one more length; and those that would never or always hold beside the first. */ only: ['clear', 'rain', 'day', 'night'], clash: { rain: ['clear', 'rain'], sun: ['day', 'night'] } as Record<string, string[]>, sense: { soil: 4, rain: 0.1, sun: 0.5, full: 0.95, slack: 0.8, trip: 0.25 }, wakes: 45, shakes: 1.5, pulls: 120 };
 /** Cooking left on a fire: places on it, portions in one, seconds to put on and take off, and how much longer each further portion takes. */
-export const COOK = { spots: 3, most: 10, lay: 1.2, lift: 0.8, more: 0.3, reach: 3.6 };
+export const COOK = { spots: 3, most: 10, lay: 1.2, lift: 0.8, more: 0.3, reach: 3.6, /** portions that one of these holds */ holds: { pan: 4, pot: 2 } };
 /** Boxes people keep things in: which kinds, and how long a name may be. */
 export const STORE = { kinds: ['box', 'cache'], name: 12 };
 /** Two worn tools of a kind made into one: seconds, and the soundness gained on top. */
@@ -428,7 +444,7 @@ export const PROPS: Record<string, Prop> = {
   drift: { name: '떠밀려온 나무', r: 0, regrow: 60, hand: { secs: 1.8, gives: [['stick', 3, 5], ['log', 1, 1, 0.3]] } },
   reed: { name: '갈대', r: 0, regrow: 60, hand: { secs: 1.5, gives: [['fibre', 3, 5], ['seed_b', 1, 2, 0.12]] } },
   berry: { name: '산딸기 덤불', r: 0, regrow: 90, hand: { secs: 1.8, gives: [['berry', 4, 7], ['fibre', 0, 2]] } },
-  herb: { name: '톱풀', r: 0, regrow: 90, hand: { secs: 1.2, gives: [['herb', 1, 3], ['clover', 1, 1, 0.012]] } },
+  herb: { name: '톱풀', r: 0, regrow: 90, hand: { secs: 1.2, gives: [['herb', 1, 3], ['sancho', 1, 3, 0.4], ['clover', 1, 1, 0.012]] } },
   moss: { name: '이끼 낀 돌', r: 0, regrow: 90, hand: { secs: 1.4, gives: [['moss', 2, 3]] } },
   mushroom: { name: '버섯', r: 0, regrow: 70, hand: { secs: 1.2, gives: [['mushroom', 2, 4]] } },
   clay: { name: '찰흙', r: 0, regrow: 120, hand: { secs: 2.6, gives: [['clay', 2, 4]] } },
@@ -505,7 +521,7 @@ export const MOBS: Record<string, Mob> = {
 };
 /** The golden retriever that waits in the reeds. It befriends whoever shares food, and nothing can hurt it.
  *  Hours for `full`, `find` and `pet`; metres for the rest. */
-export const DOG = { likes: { meat_c: 20, meat: 16, fish_c: 18, fish: 14, jerky: 14, fish_d: 12, can: 16, crab_c: 12, egg_c: 8, soup: 20, skewer: 18 } as Record<string, number>, full: 30, /** half its width */ body: 0.22, notices: 24, shy: 2.4, near: 2.6, run: 7.6, walk: 2.6, /** a romp ahead through the reeds: how long, and how long until the next, in seconds */ romp: { secs: 7, every: 75 }, warns: 28, warmth: 5, calms: 0.6, findEvery: 7, pet: 3, petEvery: 1.5, /** beside someone's hand: how far before them she sits, and stands when she lies down across them, in metres; seconds of each; pats within `again` seconds count as one go, and at the `rolls`th she turns over; seconds she is merry afterwards */ hand: { front: 0.98, across: 0.78, secs: { pet: 3.4, belly: 4.8, feed: 2.1 }, again: 14, rolls: 3, merry: 2.9 }, finds: [['bone', 2, 1, 2], ['flint', 2, 1, 3], ['cloth', 2, 1, 2], ['nails', 2, 3, 6], ['can', 1, 1, 1], ['obsidian', 0.8, 1, 1], ['letter', 0.6, 1, 1], ['pearl', 0.4, 1, 1]] as [string, number, number, number][],
+export const DOG = { likes: { meat_c: 20, meat: 16, fish_c: 18, fish: 14, jerky: 14, fish_d: 12, can: 16, crab_c: 12, egg_c: 8, soup: 20, skewer: 18, saute: 20, hotpot: 22, braise: 20 } as Record<string, number>, full: 30, /** half its width */ body: 0.22, notices: 24, shy: 2.4, near: 2.6, run: 7.6, walk: 2.6, /** a romp ahead through the reeds: how long, and how long until the next, in seconds */ romp: { secs: 7, every: 75 }, warns: 28, warmth: 5, calms: 0.6, findEvery: 7, pet: 3, petEvery: 1.5, /** beside someone's hand: how far before them she sits, and stands when she lies down across them, in metres; seconds of each; pats within `again` seconds count as one go, and at the `rolls`th she turns over; seconds she is merry afterwards */ hand: { front: 0.98, across: 0.78, secs: { pet: 3.4, belly: 4.8, feed: 2.1 }, again: 14, rolls: 3, merry: 2.9 }, finds: [['bone', 2, 1, 2], ['flint', 2, 1, 3], ['cloth', 2, 1, 2], ['nails', 2, 3, 6], ['can', 1, 1, 1], ['obsidian', 0.8, 1, 1], ['letter', 0.6, 1, 1], ['pearl', 0.4, 1, 1]] as [string, number, number, number][],
   /** what she can be sent after, and what smells of it */ scents: { game: ['meat', 'hide', 'fur', 'gut', 'fat', 'bone', 'jerky', 'meat_c'], herb: ['herb'], berry: ['berry'], mushroom: ['mushroom'], moss: ['moss'], nest: ['egg', 'feather'], goods: ['letter', 'cloth', 'rope', 'scrap', 'can'] } as Record<string, string[]>,
   /** metres she smells each from */ nose: { game: 160, plant: 140, goods: 220 }, /** hours of food a search takes */ seeks: 3, /** metres behind at which she waits for you, and at which she gives up */ waits: 11, gives: 70, /** how near a beast she stops, and how long she points, in seconds */ stops: 15, points: 25, /** seconds without getting nearer before the trail is lost */ tries: 12,
   /** metres she guards when told to stay; how near a beast is when she wakes people, how far off they hear her, and hours until she does so again */ guards: 26, wakes: 24, hears: 40, again: 2, /** the largest beast she can carry, and how far off she goes for it or takes up its blood */ mouth: 0.5, fetches: 60 };
@@ -758,7 +774,7 @@ export const WORTH: Record<string, number> = {
   pearl: 18, crystal: 16, gear: 12, pulley: 12, valve: 14, crystal_lamp: 52, sunglass: 30, pulley_bow: 48, clover: 40, letter: 14, star: 50, boltwood: 14, sulfur: 6, baleen: 16, white_pelt: 90, claw: 90, scale: 90, charm: 120, seed_b: 0.8, seed_p: 2,
   peach: 6, biscuit: 3, choco: 5, noodles: 4, ramen: 9, coffee: 4, coffee_c: 9, leaves: 3, black_tea: 8, antiseptic: 9, pistol: 60, bullet: 4, hunting_knife: 22, matches: 7, machete: 28, knapsack: 45, gloves: 7,
   cloth: 3, sail: 9, nails: 0.6, scrap: 3, rope: 1.5, plank: 1.5, iron: 12, hide: 4, leather: 8, fur: 12, gut: 2, bone: 1, fat: 3,
-  berry: 0.4, mushroom: 0.6, mushroom_c: 1, coconut: 2, seaweed: 0.3, egg: 1.2, egg_c: 2, crab: 1.5, crab_c: 3, fish: 2.5, fish_c: 4, meat: 3, meat_c: 5, jerky: 4, fish_d: 3.5, can: 6, soup: 8, skewer: 6, snapper: 8, snapper_c: 11,
+  berry: 0.4, mushroom: 0.6, mushroom_c: 1, coconut: 2, seaweed: 0.3, egg: 1.2, egg_c: 2, crab: 1.5, crab_c: 3, fish: 2.5, fish_c: 4, meat: 3, meat_c: 5, jerky: 4, fish_d: 3.5, can: 6, soup: 8, skewer: 6, sancho: 1, fries: 9, saute: 9, hotpot: 9, braise: 9, pan: 28, pot: 52, snapper: 8, snapper_c: 11,
   potato: 1, potato_c: 2, barley: 0.6, bread: 4, pumpkin: 5, porridge: 8, stew: 12, pine_tea: 5, bottle: 3, waterskin: 14, jerrycan: 20, water_s: 3, water_d: 3, water: 4,
   herb: 1.5, moss: 0.8, bandage: 2, dressing: 4, splint: 4, tea: 7, knife: 3, axe: 4, pick: 4, spear: 4, bow: 10, arrow: 1, iron_arrow: 3, rifle: 95, round: 9, bk_fire: 14, bk_forage: 14, bk_hunt: 14, bk_fish: 14, bk_cook: 14, bk_craft: 14, bk_farm: 14, bk_gun: 18, bk_fire2: 30, bk_fire3: 60, bk_forage2: 30, bk_forage3: 60, bk_hunt2: 30, bk_hunt3: 60, bk_fish2: 30, bk_fish3: 60, bk_cook2: 30, bk_cook3: 60, bk_craft2: 30, bk_craft3: 60, bk_farm2: 30, bk_farm3: 60, bk_gun2: 36, bk_gun3: 70, club: 3, shovel: 4, bait: 0.4, rod: 5, drill: 2, striker: 9, lighter: 16, torch: 2.5, lantern: 20,
   iron_knife: 24, iron_axe: 34, iron_pick: 42, iron_spear: 36, glass_spear: 16, star_axe: 130, star_spear: 130, pack: 8, frame: 14, palm_hat: 3, wool_hat: 9, fur_hat: 24, shirt: 2, sweater: 12, hide_vest: 26, wraps: 4, mitts: 18, raincoat: 24, coat: 40, fur_coat: 75, scale_vest: 130, white_cloak: 140, trousers: 2, hide_trousers: 32, boots: 10, fur_boots: 36,
