@@ -1,12 +1,14 @@
 // Buildings whose materials one picks. A shelter goes on growing where it stands: its roof, walls, floor, door and hearth are
 // changed one at a time, and a lean-to with walls becomes a house. Rules in design/gdd/items-and-crafting.md.
-import { BUILDS, FARM, FIGHT, SNOW, WATER } from './data.ts';
+import { BUILDS, FARM, FIGHT, ONDOL, SNOW, WATER } from './data.ts';
+import { clamp, lerp } from './rng.ts';
 import type { Obj } from './sim.ts';
 
 /** What a material does in a building. */
 export interface Stuff {
   /** How many go in. */ n: number; /** its character in a word or two */ tell: string;
   // Added: degrees, share of the wind let in, share of the rain let in, degrees while the hearth burns, bottles held, slots, one more at a time, metres.
+  /** hours a heated floor stays warm */ stays?: number;
   warm?: number; draught?: number; leak?: number; heat?: number; holds?: number; slots?: number; more?: number; range?: number;
   // Multiplied: sleep, how long a fire inside lasts, rain caught, hours of waiting, blow, uses, seconds of building.
   rest?: number; fuel?: number; fills?: number; hours?: number; hurt?: number; uses?: number; secs?: number; /** how fast a canoe goes */ pace?: number;
@@ -29,8 +31,8 @@ export const SITES: Record<string, Site> = {
   hut: { law: '벽은 바람을, 지붕은 비를, 문은 여우를 막음', plain: ['fibre', 'log', 'plank', '0', '0'], with: { nails: 12, rope: 4 }, base: { warm: 2, draught: 0.5 },
     seats: [
       { name: '지붕', spot: spot(N), at: [0, 2.8, 0.6], of: { fibre: { n: 20, tell: '흔하고 포근함, 조금 샘', warm: 3, leak: 0.06 }, sail: { n: 6, tell: '비가 안 샘, 얇음', warm: 1 }, leather: { n: 12, tell: '비가 안 샘, 따뜻함', warm: 4, draught: -0.05 }, plank: { n: 16, tell: '바람에 안 들림', warm: 2.5, leak: 0.02, draught: -0.05 } } },
-      { name: '벽', spot: spot(W), at: [-1.4, 1.1, 1.8], of: { plank: { n: 18, tell: '금방 세움, 외풍이 듦', warm: 2.5, draught: -0.2, secs: 0.7 }, log: { n: 14, tell: '두꺼움', warm: 4, draught: -0.3 }, stone: { n: 26, tell: '바람이 못 뚫고 불기를 품음, 차가움', warm: 2.5, draught: -0.4, fuel: 1.3, secs: 1.3 }, clay: { n: 22, tell: '틈이 없고 아주 포근함', warm: 5.5, draught: -0.35, secs: 1.2 } } },
-      { name: '바닥', free: true, spot: spot(SW), at: [0, 0.1, 2.1], of: { plank: { n: 10, tell: '마른 자리', warm: 1, rest: 1.08 }, moss: { n: 20, tell: '푹신함', warm: 1.5, rest: 1.12 }, fur: { n: 6, tell: '아주 푹신함', warm: 3, rest: 1.2 }, white_pelt: { n: 2, tell: '가장 포근함', warm: 5, rest: 1.35 } } },
+      { name: '벽', spot: spot(W), at: [-1.4, 1.1, 1.8], of: { plank: { n: 18, tell: '금방 세움, 외풍이 듦', warm: 2.5, draught: -0.2, secs: 0.7, stays: -2 }, log: { n: 14, tell: '두꺼움', warm: 4, draught: -0.3 }, stone: { n: 26, tell: '바람이 못 뚫고 불기를 품음, 차가움', warm: 2.5, draught: -0.4, fuel: 1.3, secs: 1.3, stays: 3 }, clay: { n: 22, tell: '틈이 없고 아주 포근함', warm: 5.5, draught: -0.35, secs: 1.2, stays: 2 } } },
+      { name: '바닥', free: true, spot: spot(SW), at: [0, 0.1, 2.1], of: { plank: { n: 10, tell: '마른 자리', warm: 1, rest: 1.08 }, moss: { n: 20, tell: '푹신함', warm: 1.5, rest: 1.12 }, fur: { n: 6, tell: '아주 푹신함', warm: 3, rest: 1.2 }, white_pelt: { n: 2, tell: '가장 포근함', warm: 5, rest: 1.35 }, slab: { n: 8, tell: '불이 꺼져도 따뜻함, 데워지면 잠 회복 25% 증가', warm: 0.5, stays: ONDOL.stays } } },
       { name: '문', free: true, spot: spot(SE), at: [0.75, 1.1, 1.9], of: { plank: { n: 5, tell: '여우가 못 들어옴', warm: 0.5, draught: -0.15, shut: true }, leather: { n: 3, tell: '드리운 가죽', warm: 1, draught: -0.1 }, fur: { n: 2, tell: '드리운 털가죽', warm: 1.5, draught: -0.12 }, scale: { n: 1, tell: '비늘을 덧댄 문, 바람도 못 듦', warm: 1.5, draught: -0.25, shut: true } } },
       { name: '화덕', free: true, spot: spot(E), at: [1.7, 2.7, 0.9], of: { stone: { n: 16, tell: '장작이 오래감', fuel: 1.3 }, clay: { n: 12, tell: '불을 피우면 집이 훈훈함', heat: 4 } } },
     ], call: ([, w]) => WALLS[w!]! },
@@ -57,20 +59,20 @@ export const SITES: Record<string, Site> = {
 };
 
 /** What a building is made of; one from before materials were picked is a plain one. */
-export const partsOf = (o: Pick<Obj, 'k' | 'of'>): readonly string[] => o.of ?? SITES[o.k]?.plain ?? [];
+export const partsOf = (o: { k: string; of?: readonly string[] }): readonly string[] => o.of ?? SITES[o.k]?.plain ?? [];
 /** Whether these can be the parts of a `k`: they come from a player's page. */
 export const fits = (k: string, of: unknown): of is string[] => { const S = Object.hasOwn(SITES, k) ? SITES[k]! : null; return !!S && Array.isArray(of) && of.length === S.seats.length && S.seats.every((s, i) => (of[i] === '0' ? !!s.free : typeof of[i] === 'string' && Object.hasOwn(s.of, of[i]))); };
 /** All that goes into a building of these parts. */
 export function needs(k: string, of?: readonly string[]): Record<string, number> { const S = SITES[k]; if (!S) return BUILDS[k]!.in; const all: Record<string, number> = { ...S.with }; S.seats.forEach((s, i) => { const q = (of ?? S.plain)[i]!, m = s.of[q]; if (m) all[q] = (all[q] ?? 0) + m.n; }); return all; }
 
 export type Worth = Required<Omit<Stuff, 'n' | 'tell'>>;
-const MORE = ['warm', 'draught', 'leak', 'heat', 'holds', 'slots', 'more', 'range'] as const, TIMES = ['rest', 'fuel', 'fills', 'hours', 'hurt', 'uses', 'secs', 'pace'] as const, known = new Map<string, Worth>();
+const MORE = ['warm', 'draught', 'leak', 'heat', 'holds', 'slots', 'more', 'range', 'stays'] as const, TIMES = ['rest', 'fuel', 'fills', 'hours', 'hurt', 'uses', 'secs', 'pace'] as const, known = new Map<string, Worth>();
 /** What a building of these parts comes to. */
 export function worth(k: string, of?: readonly string[]): Worth {
   const S = SITES[k], p = of ?? S?.plain ?? [], key = `${k}~${p.join('-')}`, had = known.get(key); if (had) return had;
   const bits = [S?.base ?? {}, ...p.map((q, i) => S!.seats[i]?.of[q] ?? {})] as Partial<Stuff>[], w = { shut: bits.some((b) => b.shut) } as Worth;
   for (const f of MORE) w[f] = Math.round(bits.reduce((s, b) => s + (b[f] ?? 0), 0) * 100) / 100; for (const f of TIMES) w[f] = bits.reduce((s, b) => s * (b[f] ?? 1), 1);
-  w.draught = Math.max(0, w.draught); w.hurt = Math.round(w.hurt); w.uses = Math.round(w.uses); known.set(key, w); return w;
+  if (!heated({ k, of: p })) w.stays = 0; w.draught = Math.max(0, w.draught); w.hurt = Math.round(w.hurt); w.uses = Math.round(w.uses); known.set(key, w); return w;
 }
 /** The air that counts under the roof of a `k`: packed snow keeps the frost out, and what it is worth itself comes on top. */
 export const airIn = (air: number, k?: string) => (k && BUILDS[k]?.snow ? Math.max(air, SNOW.inside - (SITES[k]?.base?.warm ?? 0)) : air);
@@ -90,5 +92,16 @@ export function swap(k: string, was: readonly string[], to: readonly string[], n
 export const grown = (of: readonly string[]): string[] | null => (of[1] === '0' ? null : [of[0]!, of[1]!, of[2]!, '0', '0']);
 /** Where the hearth of a house stands: right and forward of its middle, and how it is turned. */
 export const HEARTH = { x: 1.62, z: 0.95, ry: -Math.PI / 2, seat: 4 };
+/** Where the chimney of a heated floor stands, outside the wall across from the hearth, and how high it is. */
+export const FLUE = { x: -3.02, z: -0.95, y: 2.3 };
+const FLOOR = 2;
+/** Whether this is a house with a floor heated from below. */
+export const heated = (o: { k: string; of?: readonly string[] }) => o.k === 'hut' && partsOf(o)[FLOOR] === 'slab';
+/** Whether such a floor would have no fire to heat it. */
+export const unfired = (o: { k: string; of?: readonly string[] }) => heated(o) && partsOf(o)[HEARTH.seat] === '0';
+/** Degrees that a floor filled to `full` gives this many metres from the hearth. */
+export const under = (full: number, d: number) => full * lerp(ONDOL.near[0], ONDOL.far[0], clamp((d - ONDOL.near[1]) / (ONDOL.far[1] - ONDOL.near[1])));
+/** How full a floor is after `h` more hours, when the fire goes on for `fire` of them. */
+export const warmed = (full: number, h: number, fire: number, stays: number) => { const on = Math.min(h, fire); return clamp(Math.min(1, full + on / ONDOL.fills) - (h - on) / stays); };
 /** Seconds of work to change one part, and to make a lean-to into a house. */
 export const REBUILD = { part: 7, grow: 16 };
