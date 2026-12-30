@@ -11,7 +11,7 @@
 | 사건과 운 | events-and-luck.md | src/sim/events.ts, skills.ts | 구현됨 |
 | 밭과 거래 | farming-and-trade.md | src/sim/farm.ts, trade.ts | 구현됨 |
 | 물길과 밧줄 | waterways-and-ropes.md | src/sim/water.ts, src/client/gfx/ways.ts | 구현됨 |
-| 카누 | canoe.md | src/sim/canoe.ts, src/client/gfx/canoes.ts | 구현됨 |
+| 쪽배 | canoe.md | src/sim/canoe.ts, src/client/gfx/canoes.ts | 구현됨 |
 | 바깥 섬과 큰 물때 | outer-isles.md | src/sim/weather.ts, land.ts, sim.ts | 구현됨 |
 | 갯벌 | tidal-flats.md | src/sim/flats.ts, src/client/gfx/flats.ts | 구현됨 |
 | 가축과 새 작물 | livestock.md | src/sim/stock.ts, farm.ts | 구현됨 |

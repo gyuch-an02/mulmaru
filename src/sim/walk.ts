@@ -48,6 +48,7 @@ const SHAPES: Record<string, Solid[]> = {
   /* eight lengths of fence, the front one open */ pen: Array.from({ length: 8 }, (_, i) => i).flatMap((i): Solid[] => { const at = (n: number) => [Math.sin((n + 0.5) * Math.PI / 4) * (PEN.r - 0.12), Math.cos((n + 0.5) * Math.PI / 4) * (PEN.r - 0.12)] as const, [a, b] = at(i - 1), [c, d] = at(i); return i ? [[a, b, c, d, 0.09]] : []; }),
   bench: [[-0.55, 0, 0.55, 0, 0.36]], rack: [[-0.8, 0, 0.8, 0, 0.3]], box: [[-0.25, 0, 0.25, 0, 0.32]], stove: [[-0.35, -0.08, 0.35, -0.08, 0.38]], cot: [[-0.6, 0, 0.6, 0, 0.42]],
   boat: [[-1.1, 0, 1.1, 0, 0.6]], canoe: [[0, -1.5, 0, 1.5, 0.36]], cache: [[0, 0, 0, 0, 0.42]], struck: [[0, 0, 0, 0, 0.42]], fall: [[-2.4, 0, 2.4, 0, 0.8]], fall_open: [[-1.5, 0, -1.5, 0, 0.14], [1.5, 0, 1.5, 0, 0.14]], airdoor: [[-2.6, 0, 2.6, 0, 0.16]], airdoor_open: [[-2.6, 0, -1, 0, 0.16], [1, 0, 2.6, 0, 0.16]], lift: [[-0.35, 0, 0.35, 0, 0.62]], wheel: [[-0.9, 0, 0.9, 0, 0.5], [-1.8, 0, -0.9, 0, 0.25]], sluice: [[0, -0.1, 0, -0.1, 0.4]], board: [[0, 0, 0, 0, 0.2]],
+  tale_sign: [[-1.2, 0, 1.2, 0, 0.12]],
   whale: [[-3, 0, 1.6, 0, 1.05], [1.6, 0, 3.6, 0, 0.5]],
 };
 /** How far from its middle anything can reach. */
@@ -64,7 +65,7 @@ export function crack(land: Land, id: string): Placed | null { const c = land.pl
 export function solids(land: Land, objs: Iterable<Obj>, gone: { has(id: string): boolean }, x: number, z: number, r: number): Solid[] {
   const out: Solid[] = [], near = (o: Spot, far: number) => Math.abs(o.x - x) < far + r && Math.abs(o.z - z) < far + r;
   for (const q of land.propsNear(x, z, r + 1.4)) { const s = PROPS[q.kind]!.r * q.s; if (s && !gone.has(q.id)) out.push([q.x, q.z, q.x, q.z, s]); }
-  for (const o of objs) { if (!near(o, 5)) continue; const parts = SHAPES[o.k === 'cache' && o.v === 'boat' ? 'boat' : (o.k === 'fall' && o.v === 'open') || (o.k === 'airdoor' && o.on) ? `${o.k}_open` : o.k], s = /* one steps over the mouth of a buried jar */ o.v === 'buried' ? 0 : BUILDS[o.k]?.r; if (o.k === 'trough') out.push(...turned(o, [[0, -(o.len ?? 1) / 2, 0, (o.len ?? 1) / 2, 0.2]])); else if (parts) out.push(...turned(o, parts), ...(heated(o) ? turned(o, [[FLUE.x, FLUE.z, FLUE.x, FLUE.z, 0.34]]) : [])); else if (s) out.push([o.x, o.z, o.x, o.z, s * 0.9]); }
+  for (const o of objs) { if (!near(o, 5)) continue; const parts = SHAPES[o.k === 'cache' && o.v === 'boat' ? 'boat' : (o.k === 'fall' && o.v === 'open') || (o.k === 'airdoor' && o.on) ? `${o.k}_open` : o.k === 'tale' ? `tale_${o.v}` : o.k], s = /* one steps over the mouth of a buried jar */ o.v === 'buried' ? 0 : BUILDS[o.k]?.r; if (o.k === 'trough') out.push(...turned(o, [[0, -(o.len ?? 1) / 2, 0, (o.len ?? 1) / 2, 0.2]])); else if (parts) out.push(...turned(o, parts), ...(heated(o) ? turned(o, [[FLUE.x, FLUE.z, FLUE.x, FLUE.z, 0.34]]) : [])); else if (s) out.push([o.x, o.z, o.x, o.z, s * 0.9]); }
   for (const [p, parts] of built(land)) if (parts.length && near(p, WIDE)) out.push(...parts);
   return out;
 }

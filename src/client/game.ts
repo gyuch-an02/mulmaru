@@ -20,7 +20,7 @@ import { spread } from '../sim/skills.ts';
 import { pace, unpack, World, type Command, type Event, type Mark, type Obj, type Player } from '../sim/sim.ts';
 import { airTemp, daylight, seaAt, weatherAt, windTo, winterFrom, type Weather } from '../sim/weather.ts';
 import type { Link } from '../net/link.ts';
-import { missing, next, placeOf } from '../sim/story.ts';
+import { leaf, missing, next, placeOf } from '../sim/story.ts';
 import { floats, helmOf, paddle, seatAt, stride } from '../sim/canoe.ts';
 import { ROW } from './gfx/actors.ts';
 import type { Mix, Sound } from './audio.ts';
@@ -158,7 +158,7 @@ export class Game {
   }
   /** What the map points to now. */
   private quest(): Quest | null { const v = this.view!, land = this.scene.land, /* whoever has sailed home once and come back knows the way to the ship */ here = !v.me.deeds.home && [...this.scene.things.objs.values()].some((o) => o.k === 'tale' && o.v === 'ship'), b = next(v.tale, here); if (!b) return null; const p = b.id === 'dog' ? v.dog : placeOf(land, b); return { x: p.x, z: p.z, map: b.map }; }
-  private page(id: string) { const b = STORY.find((q) => q.id === id)!; this.sound.play('page'); this.ui.page(b.page!, id === 'ship' ? [['집으로 돌아가기', () => this.sail('leave')], ['섬에 남기', () => this.sail('stay')]] : []); }
+  private page(id: string) { const b = leaf(id)!; this.sound.play('page'); this.ui.page(b.page!, id === 'ship' ? [['집으로 돌아가기', () => this.sail('leave')], ['섬에 남기', () => this.sail('stay')]] : []); }
   private sail(how: string) { const o = [...this.scene.things.objs.values()].find((q) => q.k === 'tale' && q.v === 'ship'); if (o) this.send({ c: 'obj', id: o.id, how }); }
 
   // ---- hearing the world ------------------------------------------------------------------------
@@ -218,7 +218,7 @@ export class Game {
       case 'asked': ui.say('swap', `${this.nameOf(e.id)}님이 물건을 교환하자고 합니다. 다가가서 G를 누르십시오`); sound.play('bell'); return;
       case 'skill': ui.skill(String(e.k) as never, Number(e.l)); sound.play('done'); return;
       case 'chill': ui.chill(Number(e.id), e.low as number[]); return;
-      case 'jam': ui.say('rifle', '탄이 걸렸습니다. 수리하면 덜 걸립니다', true); sound.play('jam'); return;
+      case 'jam': ui.say('rifle', '탄이 걸렸습니다. 고치면 덜 걸립니다', true); sound.play('jam'); return;
       case 'diary': ui.diary(e.days as Day[]); return;
       case 'learnt': { const b = ITEMS[String(e.k)]!; ui.say('book', `책을 다 읽었습니다. ${SKILLS[b.book!]} ${span(String(e.k))}를 ${BOOK.times[(b.vol ?? 1) - 1]}배 빨리 배웁니다`); sound.play('done'); return; }
       case 'shut': if (['dark', 'prowl', 'weak'].includes(String(e.why))) { ui.no(String(e.why)); sound.play('no'); } else if (Number(e.n) < 1) ui.say('book', `${Math.floor(Number(e.n) * 100)}%까지 읽고 책을 덮었습니다`); sound.play('page'); return;
@@ -256,7 +256,7 @@ export class Game {
       case 'happy': this.happy = 6; sound.play(e.k === 'pet' ? 'pant' : 'yip'); return;
       case 'found': sound.play('yip', far(e.x, e.z), side(e.x, e.z)); ui.say('dog', '보리가 무언가를 파냈습니다'); return;
       case 'dogstay': ui.say('dog', !e.on ? '보리가 따라옵니다' : e.fed ? '보리가 이곳을 지킵니다' : '보리가 여기서 기다립니다. 배가 고파 지키지는 못합니다'); return;
-      case 'scent': { const it = SCENTS[String(e.k)]?.[1] ?? (e.k === 'blood' ? '맞은 동물' : MOBS[String(e.k)]?.name ?? ''), blood = e.k === 'blood'; ui.say('dog', { brought: `보리가 ${josa(it, '을를')} 물어 왔습니다`, go: blood ? '보리가 핏자국을 쫓습니다. 따라가십시오' : `보리가 ${it} 냄새를 쫓습니다. 따라가십시오`, here: `보리가 ${josa(it, '을를')} 찾았습니다`, lost: blood ? '보리가 핏자국을 놓쳤습니다' : '보리가 냄새를 놓쳤습니다', wake: '보리가 짖어 잠을 깨웠습니다. 위험한 동물이 가까이 있습니다' }[String(e.how)]!, e.how === 'wake'); sound.play(e.how === 'lost' ? 'no' : e.how === 'wake' ? 'bark' : 'yip'); return; }
+      case 'scent': { const it = SCENTS[String(e.k)]?.[1] ?? (e.k === 'blood' ? '맞은 짐승' : MOBS[String(e.k)]?.name ?? ''), blood = e.k === 'blood'; ui.say('dog', { brought: `보리가 ${josa(it, '을를')} 물어 왔습니다`, go: blood ? '보리가 핏자국을 쫓습니다. 따라가십시오' : `보리가 ${it} 냄새를 쫓습니다. 따라가십시오`, here: `보리가 ${josa(it, '을를')} 찾았습니다`, lost: blood ? '보리가 핏자국을 놓쳤습니다' : '보리가 냄새를 놓쳤습니다', wake: '보리가 짖어 잠을 깨웠습니다. 맹수가 가까이 있습니다' }[String(e.how)]!, e.how === 'wake'); sound.play(e.how === 'lost' ? 'no' : e.how === 'wake' ? 'bark' : 'yip'); return; }
       case 'dozed': ui.say('sleep', `${this.nameOf(e.id)}님이 잠들었습니다. 잠자리에 누우면 함께 일어납니다`); return;
       case 'whistle': sound.play('whistle'); return;
       case 'ping': this.pings.push({ x: Number(e.x), z: Number(e.z), until: this.t + 8, who: e.id === this.id ? '' : this.nameOf(e.id), icon: PINGED[String(e.k)] ?? (MOBS[String(e.k)] ? (MOBS[String(e.k)]!.hurt ? 'danger' : 'meat') : String(e.k ?? '')) }); sound.play('click'); return;
@@ -307,7 +307,7 @@ export class Game {
   private lead() {
     const v = this.view!, b = v.me.bag, has = (k: string) => count(b, k) > 0, steps: [string, string, string, boolean][] = [['sticks', 'stick', '<kbd>W A S D</kbd>로 걷고 <kbd>E</kbd>로 나뭇가지와 돌, 갈대를 주우십시오', count(b, 'stick') >= 3 && count(b, 'stone') >= 2], ['axe', 'axe', '<kbd>C</kbd>를 눌러 갈대로 밧줄을 꼬고 돌도끼를 만드십시오', b.some((s) => s && ITEMS[s.k]!.tool?.kind === 'axe')], ['eat', 'food', '배고프면 <kbd>Tab</kbd>을 눌러 가방에서 먹을 것을 고르십시오', b.every((s) => !s || !ITEMS[s.k]!.eat?.food)], ['map', 'flag', '<kbd>M</kbd>을 눌러 지도에서 붉은 동그라미를 확인하십시오', false], ['dog', 'dog', '갈대밭에 누군가 앉아 있습니다. 먹을 것을 나눠 주십시오', !!v.dog.friend], ['drill', 'drill', '불피우개를 만들고 <kbd>B</kbd>를 눌러 모닥불을 놓으십시오', v.me.fire || b.some((s) => s && ITEMS[s.k]!.tool?.kind === 'fire') && [...this.scene.things.objs.values()].some((o) => o.k === 'fire' && o.by)], ['fire', 'fire', '해가 지기 전에 불을 붙이십시오. 마른 갈대가 불쏘시개가 됩니다', v.me.fire], ['water', 'water', '물가에서 물병을 채우고 불 옆에서 끓이십시오', has('water')], ['sleep', 'leanto', '움막을 짓고 밤을 넘기십시오', false]];
     for (const [k, , , ok] of steps) if (ok) this.done(k); const m = this.me, foe = !this.guide.has('roll') && v.mobs.some((q) => MOBS[q[1]]!.hurt && q[5] !== 'idle' && Math.hypot(q[2] - m.x, q[3] - m.z) < 12), cold = v.day > winterFrom() - SEASON.warn && v.day <= winterFrom() + 1 && (ITEMS[v.me.wear.body?.k ?? '']?.wear?.warm ?? 0) < 9;
-    const s: [string, string, string, boolean] | undefined = v.me.down ? undefined : foe ? ['roll', 'danger', '<kbd>Space</kbd>로 구르고, 왼쪽 클릭을 길게 눌러 세게 치십시오', false] : v.day <= 3 ? steps.find(([k]) => !this.guide.has(k)) : cold ? ['cold', 'snow', '곧 겨울입니다. 모피 옷과 말린 음식을 준비하십시오', false] : undefined; this.ui.hint(s ? s[1] : null, s?.[2]);
+    const s: [string, string, string, boolean] | undefined = v.me.down ? undefined : foe ? ['roll', 'danger', '<kbd>Space</kbd>로 구르고, 마우스 왼쪽 단추를 길게 눌러 세게 치십시오', false] : v.day <= 3 ? steps.find(([k]) => !this.guide.has(k)) : cold ? ['cold', 'snow', '곧 겨울입니다. 모피 옷과 말린 음식을 준비하십시오', false] : undefined; this.ui.hint(s ? s[1] : null, s?.[2]);
   }
 
   // ---- hands ------------------------------------------------------------------------------------
@@ -360,7 +360,7 @@ export class Game {
       else if (o.k === 'gate') { y = (o.y ? o.y[0] - land.at(o.x, o.z) : 1) + 1.3; const by = tiedTo(things.objs.values(), o).length; A.push(by ? act('E', 'rope', o.on === false ? '줄이 닫아 둔 수문' : '줄이 열어 둔 수문', () => {}, true) : act('E', 'hand', o.on === false ? '수문 열기' : '수문 닫기', how('turn'))); }
       else if (o.k === 'tilt') { y = 1.6; A.push(act('E', 'rope', o.tie ? '줄 살펴보기' : '줄 묶기', () => this.ui.ropes(o.id))); if ((o.hp ?? 1) <= WAY.worn) A.push(act('F', o.tie ? cordOf(o.tie) : 'rope', '닳은 줄 갈기', how('mend'), !count(bag, o.tie ? cordOf(o.tie) : 'rope'))); }
       else if (o.k === 'spikes') { if (o.tie || targets(things.objs.values(), o).length) A.push(act('E', 'rope', o.tie ? '줄 살펴보기' : '줄 묶기', () => this.ui.ropes(o.id))); }
-      else if (o.k === 'tale') { const b = STORY.find((q) => q.id === o.v)!, need = missing(v.tale); if (b.id === 'ship') A.push(act('E', 'ferry', '작은 배에 오르기', () => this.page('ship'))); else if (b.id === 'north') A.push(v.tale.lit ? act('E', 'letter', '일지 읽기', how('take')) : act('E', 'tower', need.length ? `${need.map((k) => PARTS[k]).join(', ')} 필요` : '등대 켜기', how('take'), !!need.length)); else A.push(act('E', b.part ? 'hand' : 'letter', b.part ? `${PARTS[b.part]} 챙기기` : '쪽지 읽기', how('take'))); }
+      else if (o.k === 'tale') { const b = leaf(o.v)!, need = missing(v.tale); if (b.id === 'ship') A.push(act('E', 'ferry', '작은 배에 오르기', () => this.page('ship'))); else if (b.id === 'north') A.push(v.tale.lit ? act('E', 'letter', '일지 읽기', how('take')) : act('E', 'tower', need.length ? `${need.map((k) => PARTS[k]).join(', ')} 필요` : '등대 켜기', how('take'), !!need.length)); else A.push(act('E', b.part ? 'hand' : 'letter', b.part ? `${PARTS[b.part]} 챙기기` : b.id === 'sign' ? '간판 읽기' : '쪽지 읽기', how('take'))); }
       else if (FINDS[o.k]) { const F = FINDS[o.k]!; y = 1.2; A.push(n ? act('E', F.tool, F.act, how('work'), !this.has(F.tool)) : act('E', F.icon, '유황이 다시 맺히는 중', () => {}, true)); }
       else if (o.k === 'fall') { y = 1.4; if (o.v !== 'open') { const logs = count(bag, 'log'), held = o.v === 'held'; if (!held) A.push(act('E', 'log', `버팀목 세우기 ${Math.min(logs, MINE.fall.logs)}/${MINE.fall.logs}`, how('prop'), logs < MINE.fall.logs)); A.push(act(held ? 'E' : 'F', this.has('pick') ? 'pick' : this.has('dig') ? 'shovel' : 'hand', held ? `돌 치우기 ${MINE.fall.loads - n}/${MINE.fall.loads}` : '버팀목 없이 치우기', how('clear'))); } }
       else if (o.k === 'lift') { y = 1.6; const L = MINE.lift, stones = [...things.objs.values()].find((q) => q.k === 'lift' && q.v === 'top')?.n ?? 0, g = gateNear(land, o, 4), why = g ? this.bars(g.gate, g.down) : ''; A.push(act('E', 'cave', why ? '승강기 타기. 균형추 부족' : o.v === 'top' ? '승강기로 내려가기' : '승강기로 올라가기', how('ride'), !!why)); if (stones < L.stones) A.push(act('F', 'stone', `균형추 싣기. 돌 ${stones}/${L.stones}`, how('load'), !count(bag, 'stone'))); if (stones < L.stones && !this.link.solo) A.push(act('G', 'hand', '친구 태우고 손잡이 돌리기', how('wind'))); }
