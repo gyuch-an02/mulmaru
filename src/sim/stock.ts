@@ -4,31 +4,35 @@ import { count, make, pour, take, water } from './bag.ts';
 import { CANOE, ISLES, ITEMS, MOBS, PEN, SPAWN, STOCK } from './data.ts';
 import { deepAt } from './deep.ts';
 import { noted } from './dex.ts';
+import { flock, groom, loose, steed } from './pony.ts';
 import { hash, lerp, rng } from './rng.ts';
 import type { Command, MobAt, Obj, Player, World } from './sim.ts';
 import { practise } from './skills.ts';
 import { outOf, type Spot } from './walk.ts';
 
 /** What a beast that knows people carries with it. */
-export interface Tame { /** who leads it, or the number of the pen it lives in */ by?: string; pen?: number; /** where it was left */ x: number; z: number; /** hours of good feeding since each thing was last taken */ milk: number; hair: number; egg: number; dung: number; /** the hour a young one is grown */ grown?: number; /** it sits in this canoe */ ride?: number }
+export interface Tame { /** who leads it, or the number of the pen it lives in */ by?: string; pen?: number; /** where it was left */ x: number; z: number; /** hours of good feeding since each thing was last taken */ milk: number; hair: number; egg: number; dung: number; /** the hour a young one is grown */ grown?: number; /** it sits in this canoe */ ride?: number; /** a pony's saddle, the number of its baskets, the wind left in it from 1 to 0, and whether it has run itself out */ saddle?: boolean; load?: number; wind?: number; spent?: boolean }
 const dist = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** The beasts of a pen. */
 export const heads = (w: World, o: Obj) => [...w.mobs.values()].filter((m) => m.tame?.pen === o.id);
 /** The beasts someone leads. */
 export const led = (w: World, id: string) => [...w.mobs.values()].filter((m) => m.tame?.by === id);
+/** The beasts that whoever sits in a canoe brings along. */
+export const aboard = (w: World, id: number) => [...w.players.values()].filter((p) => p.ride?.id === id).flatMap((p) => led(w, p.id));
 /** Whether a young one has still to grow. */
 const young = (w: World, m: MobAt) => (m.tame?.grown ?? 0) > w.hour;
 /** How large it is by now, next to a grown one. */
 export const sizeOf = (w: World, m: MobAt) => (young(w, m) ? lerp(1, PEN.small, (m.tame!.grown! - w.hour) / PEN.grows) : 1);
 /** What the page has to know of a beast that knows people: how large it is, whether it has milk and hair to give, who leads it, and its pen. */
-export const shown = (w: World, m: MobAt) => { const S = STOCK[m.k], t = m.tame; return t && S ? { s: Math.round(sizeOf(w, m) * 100) / 100, milk: !!S.milk && t.milk >= S.milk.hours, hair: !!S.hair && t.hair >= S.hair.hours, by: t.by ?? '', pen: t.pen ?? 0, ride: t.ride ?? 0, /** its place in the canoe: alone in the middle, or on the left or the right */ side: t.ride && t.by && led(w, t.by).length > 1 ? led(w, t.by).indexOf(m) * 2 - 1 : 0 } : 0; };
+export const shown = (w: World, m: MobAt) => { const S = STOCK[m.k], t = m.tame; return t && S ? { s: Math.round(sizeOf(w, m) * 100) / 100, milk: !!S.milk && t.milk >= S.milk.hours, hair: !!S.hair && t.hair >= S.hair.hours, by: t.by ?? '', pen: t.pen ?? 0, ride: t.ride ?? 0, /** its place in the canoe: alone in the middle, or on the left or the right */ side: t.ride && aboard(w, t.ride).length > 1 ? aboard(w, t.ride).indexOf(m) * 2 - 1 : 0 } : 0; };
 /** The same, as the page gets it. */
 export type Shown = ReturnType<typeof shown>;
-const fresh = (at: Spot): Tame => ({ x: at.x, z: at.z, milk: 0, hair: 0, egg: 0, dung: 0 });
+/** What one that has just been won over knows. */
+export const fresh = (at: Spot): Tame => ({ x: at.x, z: at.z, milk: 0, hair: 0, egg: 0, dung: 0 });
 
 /** Lets a beast stay where it is. */
-function leave(m: MobAt) { const t = m.tame!; t.by = undefined; t.ride = undefined; t.x = m.x; t.z = m.z; m.tx = m.x; m.tz = m.z; m.mode = 'idle'; }
+export function leave(m: MobAt) { const t = m.tame!; t.by = undefined; t.ride = undefined; t.x = m.x; t.z = m.z; m.tx = m.x; m.tz = m.z; m.mode = 'idle'; }
 /** Which way a beast that knows people goes now. Returns its pace, or null for its own. */
 export function ward(w: World, m: MobAt): number | null {
   const t = m.tame!, d = MOBS[m.k]!, p = t.by ? w.players.get(t.by) : undefined;
@@ -36,10 +40,11 @@ export function ward(w: World, m: MobAt): number | null {
   if (t.by && p) {
     const all = led(w, p.id), i = all.indexOf(m), o = p.ride && w.objs.get(p.ride.id);
     if (o && t.ride === undefined && dist(o, m) > CANOE.calls) { w.emit(p.id, { e: 'strayed', k: m.k }); leave(m); return 0; }
-    if (o) { const s = outOf(o, all.length > 1 ? (i - 0.5) * CANOE.apart : 0, CANOE.stock); t.ride = o.id; m.x = m.tx = s.x; m.z = m.tz = s.z; m.ry = o.ry; m.mode = 'idle'; return 0; }
+    if (o) { const on = aboard(w, o.id), s = outOf(o, on.length > 1 ? (on.indexOf(m) - 0.5) * CANOE.apart : 0, CANOE.stock); t.ride = o.id; m.x = m.tx = s.x; m.z = m.tz = s.z; m.ry = o.ry; m.mode = 'idle'; return 0; }
     if (t.ride !== undefined) { t.ride = undefined; const s = outOf(p, 0.9 - i * 1.8, -0.5); if (w.land.depth(s.x, s.z, w.sea) < 0.7) { m.x = s.x; m.z = s.z; } else { m.x = p.x; m.z = p.z; } }
     const to = outOf(p, all.length > 1 ? (i - 0.5) * 1.1 : 0.35, -PEN.behind - d.size * 0.5), far = dist(to, m); m.tx = to.x; m.tz = to.z; m.mode = far < (m.mode === 'idle' ? 1.1 : 0.5) ? 'idle' : far > 3.4 ? 'run' : 'walk'; return m.mode === 'idle' ? 0 : Math.min(d.run, 0.8 + far * 1.6);
   }
+  if (steed(m.k)) { const own = loose(w, m); if (own !== null) return own; }
   const o = t.pen === undefined ? undefined : w.objs.get(t.pen); if (t.pen !== undefined && !o) { t.pen = undefined; t.x = m.x; t.z = m.z; }
   const home = o ? outOf(o, 0, PEN.free[0]!) : t, r = o ? PEN.free[1]! : 6; if (o && dist(o, m) > PEN.r - 0.4 && m.mode === 'idle') m.next = 0;
   if (m.mode === 'run') m.mode = 'walk'; if (w.clock > m.next) { if (m.mode === 'idle' && w.rand() < 0.55) { const a = w.rand() * 6.283, l = Math.sqrt(w.rand()) * r; m.tx = home.x + Math.sin(a) * l; m.tz = home.z + Math.cos(a) * l; m.mode = 'walk'; } else m.mode = 'idle'; m.next = w.clock + 3 + w.rand() * 8; }
@@ -48,8 +53,9 @@ export function ward(w: World, m: MobAt): number | null {
 
 /** Keeps wild goats and hens on their isle: all of them at first, and later one by one in the place of those led away. */
 export function stray(w: World) {
-  const farm = w.land.places.find((q) => q.id === 'farm'), isle = ISLES.find((q) => q.id === 'fallow')!; if (!farm) return;
+  flock(w); const farm = w.land.places.find((q) => q.id === 'farm'), isle = ISLES.find((q) => q.id === 'fallow')!; if (!farm) return;
   for (const [k, S] of Object.entries(STOCK)) {
+    if (S.steed) continue;
     const key = `wild:${k}`, first = w.lairs[key] === undefined, now = [...w.mobs.values()].filter((m) => m.k === k && !m.tame).length; if (now >= S.wild) continue; if (!first && w.hour < w.lairs[key]!) continue;
     const r = rng(hash(w.seed, Math.floor(w.hour * 4), k.length, 71)); let left = first ? S.wild - now : 1; for (let i = 0; i < 200 && left; i++) { const a = r() * 6.283, l = 12 + r() * 62, x = farm.x + Math.sin(a) * l, z = farm.z + Math.cos(a) * l; if (Math.hypot(x - isle.x, z - isle.z) > isle.r || w.land.at(x, z) < 2.2 || w.land.slope(x, z) > 0.5 || w.land.propsNear(x, z, 1.6).length || (!first && w.here().some((p) => dist(p, { x, z }) < 40))) continue; w.addMob(k, x, z); left--; }
     w.lairs[key] = w.hour + PEN.again;
@@ -63,7 +69,7 @@ export function keep(w: World, o: Obj, h: number) {
     const S = STOCK[m.k]!, t = m.tame!, eats = S.feed * h / 24, drinks = S.water * h / 24; if ((o.feed ?? 0) < eats || o.n < drinks) continue; o.feed! -= eats; o.n -= drinks; if (young(w, m)) continue;
     if (S.milk) t.milk = Math.min(S.milk.hours, t.milk + h); if (S.hair) t.hair = Math.min(S.hair.hours, t.hair + h);
     if (S.egg && (t.egg += h) >= S.egg) { t.egg = 0; o.eggs = Math.min(PEN.eggs, (o.eggs ?? 0) + 1); } if ((t.dung += h) >= S.dung) { t.dung = 0; o.dung = Math.min(PEN.dung, (o.dung ?? 0) + 1); }
-    const pair = all.filter((q) => q.k === m.k && !young(w, q)); if (pair[0] === m && pair.length > 1 && all.length < PEN.heads) { const b = (o.brood ??= {}); b[m.k] = (b[m.k] ?? 0) + h; if (b[m.k]! >= PEN.brood) { b[m.k] = 0; const c = w.addMob(m.k, m.x, m.z); c.tame = { ...fresh(o), pen: o.id, grown: w.hour + PEN.grows }; all.push(c); w.emit(null, { e: 'born', k: m.k, x: o.x, z: o.z }); } }
+    if (S.steed) continue; const pair = all.filter((q) => q.k === m.k && !young(w, q)); if (pair[0] === m && pair.length > 1 && all.length < PEN.heads) { const b = (o.brood ??= {}); b[m.k] = (b[m.k] ?? 0) + h; if (b[m.k]! >= PEN.brood) { b[m.k] = 0; const c = w.addMob(m.k, m.x, m.z); c.tame = { ...fresh(o), pen: o.id, grown: w.hour + PEN.grows }; all.push(c); w.emit(null, { e: 'born', k: m.k, x: o.x, z: o.z }); } }
   }
   if (was !== [Math.floor((o.feed ?? 0) * 2), Math.floor(o.n * 2), o.eggs ?? 0, o.dung ?? 0, o.drinks].join()) w.changed(o);
 }
@@ -73,6 +79,7 @@ export const wants = (o: Obj) => (o.drinks ?? 0) > 0 && ((o.feed ?? 0) < 1 || (o
 /** One player's hands on a goat or a hen. */
 export function husband(w: World, p: Player, id: number, how: string, k: string) {
   const m = w.mobs.get(id), S = m && STOCK[m.k]; if (!m || !S || dist(m, p) > PEN.reach || p.ride) return; const here = () => w.mobs.get(id) === m && dist(m, p) < PEN.reach + 1.5, t = m.tame;
+  if (steed(m.k) && groom(w, p, m, how, k)) return;
   if (how === 'feed' && !t) {
     const eats = () => Object.hasOwn(PEN.eats, k) && count(p.bag, k) > 0; if (!eats()) return w.no(p, 'fodder'); m.mode = 'idle'; m.next = w.clock + 6;
     return w.start(p, 'sow', 1.8, () => { if (!here() || m.tame || !eats()) return; take(p.bag, k, 1); m.tame = fresh(m); m.mad = ''; noted(w, p, m.k); practise(w, p, 'farm', 4); w.lairs[`wild:${m.k}`] = w.hour + PEN.again; w.did(p, 'tamed', m.k); });
@@ -95,7 +102,7 @@ export function tendPen(w: World, p: Player, o: Obj, how: string, m: Command): b
 /** What of a bag a beast eats, the poorest first. */
 export const fodder = (l: Iterable<{ k: string } | null>): string[] => [...new Set([...l].flatMap((s) => (s && PEN.eats[s.k] && !ITEMS[s.k]!.rare ? [s.k] : [])))].sort((a, b) => PEN.eats[a]! - PEN.eats[b]!);
 /** Beasts of the farm as a save keeps them, and back again. */
-export const saved = (w: World) => [...w.mobs.values()].filter((m) => STOCK[m.k] && !deepAt(m.x, m.z)).map((m) => ({ k: m.k, x: m.x, z: m.z, tame: m.tame && { ...m.tame, by: undefined, ride: undefined, ...(m.tame.by ? { x: m.x, z: m.z } : {}) } }));
-export function restored(w: World, l: ReturnType<typeof saved> | undefined) { for (const q of l ?? []) { const m = w.addMob(q.k, q.x, q.z); if (q.tame) m.tame = q.tame; } }
+export const saved = (w: World) => [...w.mobs.values()].filter((m) => STOCK[m.k] && !deepAt(m.x, m.z)).map((m) => ({ k: m.k, x: m.x, z: m.z, trust: m.trust, tame: m.tame && { ...m.tame, by: undefined, ride: undefined, ...(m.tame.by ? { x: m.x, z: m.z } : {}) } }));
+export function restored(w: World, l: ReturnType<typeof saved> | undefined) { for (const q of l ?? []) { const m = w.addMob(q.k, q.x, q.z); if (q.tame) m.tame = q.tame; m.trust = q.trust; } }
 /** Whether anybody is near enough to see it move. */
 export const watched = (w: World, m: Spot) => w.here().some((p) => dist(p, m) < SPAWN.drop);

@@ -4,7 +4,7 @@ import { rig, tinted, type BoneDef, type Rig } from './flesh.ts';
 import { G, T, THREE, type V3 } from './shape.ts';
 
 /** Every animal there is a model of; variants are bodies of their own. */
-export const KINDS = ['dog', 'wolf', 'deer', 'bear', 'boar', 'goat', 'rabbit', 'seal', 'croc', 'crab', 'white_wolf', 'old_bear', 'old_croc', 'fox', 'nanny', 'hen'] as const;
+export const KINDS = ['dog', 'wolf', 'deer', 'bear', 'boar', 'goat', 'rabbit', 'seal', 'croc', 'crab', 'white_wolf', 'old_bear', 'old_croc', 'fox', 'nanny', 'hen', 'pony', 'pony_chestnut', 'pony_black', 'pony_pied'] as const;
 interface Body { skin: THREE.BufferGeometry; fur: THREE.BufferGeometry | null; defs: BoneDef[]; mat: THREE.Material; pelt: THREE.Material | null; map: THREE.Texture }
 const bodies = new Map<string, Body>();
 
@@ -55,6 +55,8 @@ function tongue(): THREE.Mesh {
   for (let i = 0; i < rows - 1; i++) for (let j = 0; j < across - 1; j++) for (const f of [0, across]) { const a = i * across * 2 + f + j, b = a + 1, c = a + across * 2, d = c + 1; if (f) ix.push(a, b, c, b, d, c); else ix.push(a, c, b, b, c, d); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(at), 3)); g.setIndex(ix); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshStandardNodeMaterial({ color: '#c4606a', roughness: 0.35, side: THREE.DoubleSide })); m.name = 'tongue'; m.visible = false; return m;
 }
+/** The skin of a kind, as it stands. */
+export const skinOf = (kind: string) => bodies.get(kind)!.skin;
 /** A posable animal of this kind. */
 export function creature(kind: string): Rig {
   const b = bodies.get(kind)!, r = rig(b.skin, b.defs, b.mat);

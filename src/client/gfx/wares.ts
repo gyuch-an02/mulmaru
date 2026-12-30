@@ -1,5 +1,6 @@
 // Pictures of things for the bag and the prompts: each thing is modelled and photographed once, so the icons are
 // the real objects under one light.
+import { tack } from './tack.ts';
 import { billet, BALEEN, HEART, SULFUR } from './finds.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { base, BREWS } from '../../sim/mix.ts';
@@ -8,7 +9,7 @@ import { DRY, fish, LOOK } from './fish.ts';
 import { octopus, razor } from './flats.ts';
 import { BUILDS, ITEMS } from '../../sim/data.ts';
 import { garment, inHand } from './actors.ts';
-import { KINDS } from './beasts.ts';
+import { KINDS, skinOf } from './beasts.ts';
 import { cartridge, pointed, tool } from './tools.ts';
 import { BODY, packBody, STRAP } from './hero.ts';
 import { grow, type Cone } from './flesh.ts';
@@ -76,6 +77,7 @@ const MAKE: Record<string, () => Build | THREE.BufferGeometry> = {
   valve: () => { const b = new Build(2), brass = '#a3804a'; b.limb([[-0.7, 0, 0], [0.7, 0, 0]], 0.19, 0.19, brass, { sides: 20, seg: 2, end: '#1c1712' }); for (const x of [-0.62, 0.62]) b.add(new THREE.CylinderGeometry(0.29, 0.29, 0.13, 6).rotateZ(Math.PI / 2), brass, { p: [x, 0, 0], flat: true }); b.ball(0.29, brass, { s: [1, 1, 0.95] }); b.limb([[0, 0.2, 0], [0, 0.62, 0]], 0.085, 0.06, brass, { sides: 12, seg: 2 }); b.add(new THREE.TorusGeometry(0.36, 0.05, 9, 34), '#7a2f20', { p: [0, 0.66, 0], r: [Math.PI / 2 - 0.5, 0, 0] }); for (let i = 0; i < 3; i++) { const a = i * 1.047, x = Math.cos(a) * 0.36, z = Math.sin(a) * 0.36; b.limb([[-x, 0.66 - z * 0.48 * -1, -z * 0.88], [x, 0.66 + z * 0.48 * -1, z * 0.88]], 0.035, 0.035, '#7a2f20', { sides: 6, seg: 1 }); } return b; },
   pulley_bow: () => { const b = new Build(2); tool(b, 'pulley_bow'); return b.limb([[0, -0.6, -0.08], [0, 0.6, -0.08]], 0.004, 0.004, '#eee', { seg: 1, sides: 4 }); },
   waterskin: () => new Build(4).add(new THREE.LatheGeometry([[0, 0], [0.2, 0.02], [0.4, 0.16], [0.46, 0.38], [0.38, 0.62], [0.2, 0.8], [0.1, 0.9], [0.1, 1.02], [0.14, 1.04], [0.14, 1.1], [0, 1.1]].map(([x, y]) => new THREE.Vector2(x, y)), 28).scale(1, 1, 0.55), '#7a5232', { vary: 0.12 }).limb([[0, 1.08, 0], [0, 1.24, 0]], 0.09, 0.1, '#b08a5a', { seg: 1, sides: 12 }).limb([[-0.12, 0.96, 0], [-0.52, 0.86, 0.04], [-0.6, 0.45, 0.08], [-0.42, 0.14, 0.12]], 0.028, 0.028, '#c2a16c').limb([[-0.13, 0.93, 0], [0.13, 0.93, 0]], 0.05, 0.05, '#c2a16c', { seg: 1 }),
+  saddle: () => tack(skinOf('pony')).saddle, panniers: () => tack(skinOf('pony')).baskets,
   jerrycan: () => { const b = new Build(3).box(0.92, 1.12, 0.4, '#7a2a1c', { p: [0, 0.56, 0], round: 0.1, vary: 0.03 }); for (const z of [-1, 1]) for (const s of [-1, 1]) b.limb([[-0.3, 0.56 - s * 0.36, z * 0.2], [0.3, 0.56 + s * 0.36, z * 0.2]], 0.035, 0.035, '#5c2016', { seg: 1 }); for (const z of [-0.11, 0, 0.11]) b.limb([[-0.28, 1.08, z], [-0.24, 1.26, z], [0.12, 1.26, z], [0.16, 1.08, z]], 0.032, 0.032, '#5c2016'); return b.limb([[0.32, 1.06, 0], [0.4, 1.26, 0]], 0.1, 0.1, '#55585a', { seg: 1, sides: 12 }); },
   bottle: () => jar(new Build(1)), water: () => jar(new Build(1), '#5f8a9a'), water_d: () => jar(new Build(1), '#77683f'), herb: () => MODELS.herb!.make(3), moss: () => leafy('#5f7238', 70),
   bandage: () => { const b = new Build(1).limb([[0, 0, 0], [0, 0.42, 0]], 0.33, 0.33, '#c9c2b0', { sides: 26, seg: 1 }); for (let i = 1; i < 6; i++) b.add(new THREE.TorusGeometry(i * 0.054, 0.007, 5, 24), '#958c78', { p: [0, 0.425, 0], r: [Math.PI / 2, 0, 0] }); return b.strip([[0.32, 0.21, 0.1], [0.5, 0.03, 0.3], [0.8, 0.01, 0.4]], 0.4, 0.02, '#c9c2b0', vec(0, 1, 0)); }, dressing: () => cloths('#bdb6a2', 2).add(leafy('#5f7238', 26).geo(), '#5f7238', { p: [0, 0.3, 0], s: [0.75, 0.3, 0.55] }),
@@ -270,7 +272,7 @@ export function picture(k: string): string | null { if (!taken.has(k)) { if (!st
 function roughen(geo: THREE.BufferGeometry) { const p = geo.attributes.position!, s = geo.boundingSphere ?? (geo.computeBoundingSphere(), geo.boundingSphere!), R = s.radius, a = 0.011 * R, f = (u: number, v: number, w: number) => Math.sin(u * 7.3 + v * 4.1) + 0.7 * Math.sin(v * 15.7 + w * 9.2) + 0.5 * Math.sin(w * 27 + u * 19); for (let i = 0; i < p.count; i++) { const x = p.getX(i) / R, y = p.getY(i) / R, z = p.getZ(i) / R; p.setXYZ(i, x * R + a * f(x, y, z), y * R + a * f(y, z, x), z * R + a * f(z, x, y)); } p.needsUpdate = true; geo.boundingSphere = null; }
 
 /** Lays every thing out under studio light, takes one picture and keeps it for the icons. */
-export async function photograph(renderer: THREE.WebGPURenderer) { studio ??= { ...light(), renderer }; await shoot(NAMES, 17); }
+export async function photograph(renderer: THREE.WebGPURenderer) { studio ??= { ...light(), renderer }; await shoot(NAMES, Math.ceil(Math.sqrt(NAMES.length))); }
 function light() {
   const scene = new THREE.Scene(), tone = T.attribute('tone', 'vec4'), card = T.attribute('uv', 'vec2').toVarying('vC'), g = T.positionGeometry, bark = T.step(tone.w.toVarying('vB'), -0.01), h = relief(g.mul(0.8), 1, bark), leaf = T.texture(leafSheet(), card.max(0)), on = T.step(0, card.x), P = T.positionWorld, dent = fractal(P.mul(6.5), 4);
   // Each picture lies in `rest` as the thing was before it was turned, half a metre across.

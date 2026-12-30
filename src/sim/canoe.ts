@@ -1,13 +1,14 @@
 // A canoe for two: it glides by its paddles, stops where the bottom is too near, and is dragged over land like a trunk.
 // The page of whoever steers and the server move it by the same rule. Rules in design/gdd/canoe.md.
 import { deepAt } from './deep.ts';
-import { CANOE, MOVE } from './data.ts';
+import { CANOE, MOVE, STOCK } from './data.ts';
 import { clamp } from './rng.ts';
 import { worth } from './sites.ts';
-import { led } from './stock.ts';
+import { aboard, led } from './stock.ts';
 import { hands } from './together.ts';
 import { SIZE, type Land } from './land.ts';
 import type { Command, DogAt, Obj, Player, World } from './sim.ts';
+import { dismount, mountOf } from './pony.ts';
 import { outOf, solids, touches, walled, type Spot } from './walk.ts';
 
 /** Who sits where: the number of a canoe, and 0 behind or 1 in front. */
@@ -38,16 +39,18 @@ export function paddle(land: Land, objs: Iterable<Obj>, gone: { has(id: string):
 }
 
 // ---- getting in and out ----------------------------------------------------------------------------
-const crew = (w: World, id: number) => [...w.players.values()].filter((p) => p.ride?.id === id);
+/** Whoever has a seat in a canoe or on a pony. */
+export const crew = (w: World, id: number) => [...w.players.values()].filter((p) => p.ride?.id === id);
 /** Whether anybody sits in it. */
 export const manned = (w: World, o: Obj) => crew(w, o.id).length > 0;
-const place = (p: Player, o: Obj) => { const at = seatAt(o, p.ride!.seat); if (p.busy) { p.busy.x += at.x - p.x; p.busy.z += at.z - p.z; } p.x = at.x; p.z = at.z; };
+/** Moves one who sits, with whatever they are busy with. */
+export const place = (p: Player, at: Spot) => { if (p.busy) { p.busy.x += at.x - p.x; p.busy.z += at.z - p.z; } p.x = at.x; p.z = at.z; };
 /** Gets into a canoe that floats. Someone who left the game gives up the seat when it is needed. */
 export function board(w: World, p: Player, o: Obj) {
   if (p.ride) return; if (!floats(w.land, o, w.sea)) return w.no(p, 'aground'); if (hands(w, `o${o.id}`).length) return w.no(p, 'held');
-  if (led(w, p.id).length && crew(w, o.id).some((q) => led(w, q.id).length)) return w.no(p, 'crowded');
+  const mine = led(w, p.id); if (mine.some((m) => STOCK[m.k]!.steed)) return w.no(p, 'toobig'); if (mine.length && /* one goat fills it, or two hens */ [...mine, ...aboard(w, o.id)].reduce((n, m) => n + 1 / STOCK[m.k]!.lead, 0) > 1) return w.no(p, 'crowded');
   let on = crew(w, o.id); if (on.length >= CANOE.seats.length) { const off = on.find((q) => !q.on); if (!off) return w.no(p, 'crowded'); const s = w.land.shore.reduce((b, q) => (dist(q, off) < dist(b, off) ? q : b)); off.ride = null; off.x = s.x; off.z = s.z; on = crew(w, o.id); }
-  p.ride = { id: o.id, seat: on.some((q) => q.ride!.seat === 0) ? 1 : 0 }; p.ry = o.ry; p.pose = 'ride'; p.open = null; place(p, o); w.emit(null, { e: 'snd', k: 'splash', x: o.x, z: o.z });
+  p.ride = { id: o.id, seat: on.some((q) => q.ride!.seat === 0) ? 1 : 0 }; p.ry = o.ry; p.pose = 'ride'; p.open = null; place(p, seatAt(o, p.ride.seat)); w.emit(null, { e: 'snd', k: 'splash', x: o.x, z: o.z });
 }
 /** Where one gets out: the nearest ground to stand on, else over the side into the water. */
 function ashore(w: World, o: Obj): Spot {
@@ -64,10 +67,10 @@ export function rowTo(w: World, p: Player, m: Command) {
   const o = w.objs.get(p.ride!.id), x = Number(m.x), z = Number(m.z), ry = Number(m.ry), way = Number(m.way); if (!o || !Number.isFinite(ry)) return; p.ry = ry; p.pose = m.pose === 'row' ? 'row' : 'ride'; p.aim = m.aim === true;
   if (helmOf(w.here(), o.id) !== p || m.way === undefined || ![x, z, way].every(Number.isFinite)) return; const gone = Math.hypot(x - o.x, z - o.z);
   if (gone > 4 || Math.abs(x) > SIZE / 2 - 30 || Math.abs(z) > SIZE / 2 - 30 || deepAt(x, z)) { w.changed(o); w.emit(p.id, { e: 'put', x: p.x, z: p.z }); return; }
-  o.x = x; o.z = z; o.ry = way; for (const q of crew(w, o.id)) { place(q, o); if (gone && q.on) w.tally(q, 'row', gone / 1000); }
+  o.x = x; o.z = z; o.ry = way; for (const q of crew(w, o.id)) { place(q, seatAt(o, q.ride!.seat)); if (gone && q.on) w.tally(q, 'row', gone / 1000); }
 }
-/** Lets go of a canoe that is no more, and of whoever is beyond help. */
-export function keepSeats(w: World) { for (const p of w.players.values()) if (p.ride && (!w.objs.has(p.ride.id) || p.over)) p.ride = null; }
+/** Lets go of a canoe or a pony that is no more, and of whoever is beyond help. */
+export function keepSeats(w: World) { for (const p of w.players.values()) if (p.ride) { if (mountOf(w, p)) { /* whoever falls, falls off */ if (p.down || p.over) dismount(w, p); } else if (!w.objs.has(p.ride.id) || p.over) p.ride = null; } }
 /** The dog jumps in after her person, sits in the middle, and gets out with them. True while she is aboard. */
 export function dogAboard(w: World, g: DogAt): boolean {
   const p = w.here().find((q) => q.id === g.friend), o = w.objs.get(p?.ride?.id ?? -1);

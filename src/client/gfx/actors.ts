@@ -1,11 +1,13 @@
 // People, animals and the dog: one smooth body each, posed by code every frame.
 import { TALL } from '../../sim/look.ts';
-import { ITEMS, STOCK } from '../../sim/data.ts';
+import { ITEMS, PONY, STOCK } from '../../sim/data.ts';
 import { clamp, lerp, rng } from '../../sim/rng.ts';
 import { Manners } from './dog.ts';
 import { cadence, foot, glance, keys, leg, paw } from './gait.ts';
 import { skinMat, type Rig } from './flesh.ts';
-import { creature, GAPE, KINDS, loadBeasts, portrait } from './beasts.ts';
+import { creature, GAPE, KINDS, loadBeasts, portrait, skinOf } from './beasts.ts';
+import { PERCH, tack } from './tack.ts';
+import type { Kit } from '../../sim/pony.ts';
 import { clothing, redress, shed, survivor, type Outfit } from './hero.ts';
 import { base, BREWS } from '../../sim/mix.ts';
 import { REACH, tool } from './tools.ts';
@@ -86,11 +88,13 @@ const WASH = ['#f0b45e', '#7fc4cf', '#a8cf7a', '#d99bc4'];
 export class Person implements Actor {
   root = new THREE.Group(); private r!: Rig; private key = ''; /** the look the body was made for */ private body = ''; private frame: THREE.Mesh | null = null; /** How high the hip joint and the ankle are at rest. */ private hip = 0.93; private ankle = 0.1; private item = ''; /** the plain thing it is a kind of */ private plain = ''; private inHand: THREE.Object3D | null = null; private phase = 0; private cur: Record<string, THREE.Euler> = {}; private lift = 0; swing = 0; /** The kick of a shot, 1 just after it. */ kick = 0; /** set to 1 when something hurts */ flinch = 0; light: THREE.Vector3 | null = null; private blend = 0; private go = 0; private stroke = 0; private surge = 0;
   dress(o: Outfit) { const key = `${o.tint}|${o.body}|${o.head}|${o.back}|${o.feet}|${o.legs}|${o.hands}|${o.under}|${o.look ? JSON.stringify(o.look) : ''}`; if (key === this.key) return; this.key = key; const body = `${o.tint}|${JSON.stringify(o.look)}`, same = body === this.body; this.body = body; if (same) redress(this.r, o); else { if (this.r) { this.root.remove(this.r.root); shed(this.r); } this.r = survivor(o); } this.frame?.removeFromParent(); this.frame = null; shade(this.r.root, WASH[o.tint] ?? WASH[0]!); if (o.back && base(o.back) !== 'frame') { const g = fittingsOn(o.back); if (g) { const f = (this.frame = lump(g)); f.scale.setScalar(0.37); f.rotation.y = Math.PI; f.position.set(0, -0.083, -0.206); f.renderOrder = 2; this.r.bones.chest!.add(f); } } if (o.back && base(o.back) === 'frame') { const f = (this.frame = lump(frameOn(o.back))); f.scale.setScalar(0.37); f.rotation.set(-0.06, Math.PI, 0); f.position.set(0, 0.09, base(o.body) === 'shirt' || !o.body ? -0.165 : -0.185); f.renderOrder = 2; this.r.bones.chest!.add(f); } if (same) return; this.root.add(this.r.root); this.r.root.scale.setScalar(1.06 * (o.look?.tall ?? TALL.m) / TALL.m); const y = (n: string): number => { let h = 0; for (let q: THREE.Object3D | null = this.r.bones[n]!; q && (q as THREE.Bone).isBone; q = q.parent) h += q.position.y; return h; }; this.hip = y('legL'); this.ankle = y('footL'); this.item = ''; this.inHand = null; }
+  /** How high the hips are, standing. */
+  get hips() { return this.hip * this.r.root.scale.y; }
   /** How high the base of the skull is above the ground, standing. */
   headAt() { this.root.updateWorldMatrix(true, true); return this.r.bones.head!.getWorldPosition(new THREE.Vector3()).y - this.root.position.y; }
   /** Where the head is in the world. */
   /** Where a hand is now. */
-  fist(out: THREE.Vector3) { return this.r?.bones.handR!.getWorldPosition(out) ?? null; }
+  fist(out: THREE.Vector3, left = false) { return this.r?.bones[left ? 'handL' : 'handR']!.getWorldPosition(out) ?? null; }
   eyes(out: THREE.Vector3) { return this.r ? this.r.bones.head!.getWorldPosition(out) : /* not dressed yet, in the first frame */ null; }
   /** Looks straight ahead. */
   still() { this.r.bones.head!.rotation.set(0, 0, 0); }
@@ -203,6 +207,9 @@ export class Person implements Actor {
     let over = 0; if (this.rolling > 0) { this.rolling = Math.max(0, this.rolling - dt * 2.1); const p = 1 - this.rolling, tuck = Math.sin(Math.min(1, p * 1.05) * Math.PI) ** 0.55; over = p * p * (3 - 2 * p) * Math.PI * 2; feet = false; grip = 0; aim = null; quick = 38; lift = -0.5 * tuck; for (const [n, q] of SIDES) { set(`leg${n}`, -2.0 * tuck, 0, q * 0.06); set(`shin${n}`, 2.15 * tuck); set(`foot${n}`, 0.3 * tuck); set(`arm${n}`, -1.15 * tuck, 0, -q * 0.12); set(`fore${n}`, -1.5 * tuck); } set('hips', 0); set('chest', 0.75 * tuck); set('head', 0.65 * tuck); }
     // A spear at rest leans out from the shoulder, clear of the face.
     // Aboard a canoe: on the seat with the feet before it, whatever the hands do.
+    // On a pony: the legs down round its barrel, the hands at the rein, or on the friend in front.
+    let reins = false, hold = 0; const astride = pose === 'mount' || pose === 'trot' || pose === 'gallop'; if (astride) { const go = pose === 'gallop' ? 1 : pose === 'trot' ? 0.35 : 0; hold = go; const bob = Math.sin(t * (pose === 'gallop' ? 14 : 11)) * go; feet = false; tilt = 0; lift = 0; surge = 0; quick = Math.min(quick, 14); set('hips', 0); for (const [n, q] of SIDES) { set(`leg${n}`, -0.82, 0, q * 0.44); set(`shin${n}`, 1.12 + go * 0.12, 0, -q * 0.2); set(`foot${n}`, -0.22); }
+      if (!busy && !this.draw && !this.swing && !this.waving && !this.calling) { grip = 0; aim = null; const lean = 0.06 + go * 0.3 + bob * 0.03; set('chest', lean + br * 0.012); set('head', -lean * 0.7, glance(t, this.seed) * (1 - go) * 0.5); reins = true; } }
     const slumped = pose === 'slump', seated = pose === 'ride' || pose === 'row' || slumped; let oar = -1; if (seated) { feet = false; tilt = 0; lift = -0.6; surge = 0; quick = Math.min(quick, 14); set('hips', 0); for (const [n, q] of SIDES) { set(`leg${n}`, -1.8, 0, q * 0.05); set(`shin${n}`, 1.5 + q * 0.05); set(`foot${n}`, 0.45); } if (slumped) { grip = 0; aim = null; quick = 5; set('chest', 0.78 + br * 0.02, 0.1); set('head', 0.55, 0.15); for (const [n, q] of SIDES) { set(`arm${n}`, -0.95, 0, q * 0.12); set(`fore${n}`, -0.25); } } else if (!busy && !this.draw && !this.swing && !this.waving && !this.calling) { oar = pose === 'row' ? (t * ROW.rate) % 1 : -0.5; grip = 0; aim = null; const [lean, twist] = pose === 'row' ? (keys(oar, ROW.back) as [number, number]) : [0.06, 0]; set('chest', lean + br * 0.012, twist * this.side_, 0); set('head', -lean * 0.5, -twist * this.side_ * 0.8 + (pose === 'row' ? 0 : glance(t, this.seed) * 0.5)); } }
     if (aim === null && this.item.includes('spear') && P.handR) add('handR', 0, -0.34, 0);
     if (aim !== null) set('handR', aim - P.hips![0] - P.chest![0] - P.armR![0] - P.foreR![0]);
@@ -212,7 +219,7 @@ export class Person implements Actor {
     const k = Math.min(1, dt * quick), fast = Math.min(1, dt * (feet ? Math.max(quick, 12 + 18 * move) : quick)); for (const [n, bone] of Object.entries(b)) { const q = P[n] ?? ZERO, r = (this.cur[n] ??= new THREE.Euler()), j = /leg|shin|foot|hips/.test(n) ? fast : k; r.x = ease(r.x, q[0], j); r.y = ease(r.y, q[1], j); r.z = ease(r.z, q[2], j); bone.rotation.copy(r); }
     this.lift = ease(this.lift, lift, Math.min(1, dt * (warm ? 4 : 16 + run * 45))); this.blend = ease(this.blend, tilt, Math.min(1, dt * 6)); this.surge = ease(this.surge, surge, Math.min(1, dt * 12)); this.r.root.position.z = this.surge; this.r.root.position.y = this.lift + (Math.abs(this.blend) > 0.6 ? 0.1 : 0); b.hips!.rotation.x += this.blend + over;
     if (this.bow) this.bend(this.draw > 0 ? clamp(this.draw * 1.15) * 0.4 : 0);
-    this.fondle(busy === 'pet', t, dt); this.row(oar, dt); this.shovel(dug, dt); this.claw(claw, dt); this.raise(bite, sip, dt); this.leaf(busy === 'read', dt); this.shave(busy === 'shave' ? Math.sin(t * 3.4) : null, dt); this.grip = ease(this.grip, this.inHand ? grip : 0, Math.min(1, dt * 14)); if (this.inHand && this.grip > 0.02) this.reach(at);
+    this.fondle(busy === 'pet', t, dt); this.row(oar, dt); if (this.inHand && reins) this.inHand.visible = false; this.rein(reins, hold, dt); this.shovel(dug, dt); this.claw(claw, dt); this.raise(bite, sip, dt); this.leaf(busy === 'read', dt); this.shave(busy === 'shave' ? Math.sin(t * 3.4) : null, dt); this.grip = ease(this.grip, this.inHand ? grip : 0, Math.min(1, dt * 14)); if (this.inHand && this.grip > 0.02) this.reach(at);
   }
   /** The dog, when she is near enough to be touched. */ pal: Manners | null = null; private near = 0; private palms: Record<'L' | 'R', THREE.Vector3> = { L: vec(0, 0, 0), R: vec(0, 0, 0) };
   /** Both hands on the dog: one strokes her head, the other rubs her cheek. */
@@ -233,6 +240,12 @@ export class Person implements Actor {
     this.rows = ease(this.rows, 1, Math.min(1, dt * 7)); this.laid = ease(this.laid, u < 0 ? 1 : 0, Math.min(1, dt * 6)); if (u >= 0) this.pull = u; const s = this.side_, [x, y, z, bx, by, bz] = keys(this.pull, ROW.shaft) as [number, number, number, number, number, number], mixed = (a: V3, r: V3) => vec(lerp(a[0], r[0], this.laid) * s, lerp(a[1], r[1], this.laid), lerp(a[2], r[2], this.laid)), top = mixed([x, y, z], ROW.rest[0]), way = mixed([bx, by, bz], ROW.rest[1]).sub(top).normalize();
     const flat = vec(0, 0, 1).addScaledVector(way, -way.z).normalize(), m = new THREE.Matrix4().makeBasis(flat.clone().cross(way), flat, way); this.oar.position.copy(top); this.oar.quaternion.setFromRotationMatrix(m); this.root.updateWorldMatrix(true, true); const [up, low] = s > 0 ? (['R', 'L'] as const) : (['L', 'R'] as const);
     this.bendTo(up, this.root.localToWorld(top.clone()), this.rows); this.r.bones.chest!.updateWorldMatrix(true, true); this.bendTo(low, this.root.localToWorld(top.clone().addScaledVector(way, ROW.hold)), this.rows);
+  }
+  private reined = 0;
+  /** Closes both hands on the reins before the saddle. */
+  private rein(on: boolean, go: number, dt: number) {
+    this.reined = ease(this.reined, on ? 1 : 0, Math.min(1, dt * 8)); if (this.reined < 0.02) return; this.root.updateWorldMatrix(true, true); const y = this.hips + 0.2 + go * 0.05, z = 0.3 + go * 0.16;
+    for (const [n, q] of [['L', 1], ['R', -1]] as const) { this.r.bones.chest!.updateWorldMatrix(true, true); this.bendTo(n, this.root.localToWorld(vec(q * 0.07, y, z)), this.reined); }
   }
   private spade = 0; private earth: THREE.Mesh | null = null; private clods: THREE.Mesh[] = []; private load = 0;
   /** Moves the shovel through one load, `u` from 0 to 1, with both hands on the haft; the earth rides on the blade and flies off it. Below 0 it goes back to the hand. */
@@ -284,15 +297,27 @@ export class Person implements Actor {
 
 // ---- four legs -----------------------------------------------------------------------------------
 /** Variants move like the animal they come from. */
-const LIKE: Record<string, string> = { white_wolf: 'wolf', fox: 'wolf', old_bear: 'bear', old_croc: 'croc', nanny: 'goat' };
+const LIKE: Record<string, string> = { white_wolf: 'wolf', fox: 'wolf', old_bear: 'bear', old_croc: 'croc', nanny: 'goat', ...Object.fromEntries(KINDS.filter((k) => k.startsWith('pony_')).map((k) => [k, 'pony'])) };
 /** The gallop, in leg lengths and radians: how far a paw reaches either way, how the body rocks, how far the back bends, how high it leaps and how low it runs. */
-const STRIDE = { reach: 0.62, rock: 0.1, bend: 0.3, leap: 0.09, crouch: 0.1 };
+const HOUND = { reach: 0.62, rock: 0.1, bend: 0.3, leap: 0.09, crouch: 0.1, duty: 0.19, BR: 0.07, FL: 0.54, FR: 0.64 };
+/** A pony's back is stiff: it canters in three beats, a hind foot, the other with a forefoot, the last forefoot, and hangs in the air a moment. */
+const CANTER: typeof HOUND = { reach: 0.6, rock: 0.11, bend: 0.06, leap: 0.06, crouch: 0.03, duty: 0.27, BR: 0.2, FL: 0.24, FR: 0.46 };
 /** Lying on its side it must lie on the ground, not in it: how far the flank is from the middle. */
 const flank = (r: Rig) => { r.mesh.geometry.computeBoundingBox(); return r.mesh.geometry.boundingBox!.max.x * 0.85 - 0.16; };
 
 export class Beastie implements Actor {
   root: THREE.Group = new THREE.Group(); private r: Rig; private phase = Math.random() * 6; private gait = 0; private a: { h: number; flop: boolean; mass: boolean; paws: boolean; d: number }; private cur: Record<string, V3> = {}; private y = 0; wag = 0; private kind: string; private was = ''; private since = 0; private side: number;
   constructor(kind: string) { this.kind = LIKE[kind] ?? kind; this.r = creature(kind); if (kind === 'dog') shade(this.r.root, '#d9a45c'); const { upFL, upBL } = this.r.rest; this.a = { h: upFL!.y + this.r.rest.body!.y, flop: kind === 'dog', mass: this.kind === 'bear', paws: ['dog', 'wolf', 'bear'].includes(this.kind), d: -upBL!.z - this.r.rest.loin!.z }; this.side = flank(this.r); this.root.add(this.r.root); if (kind === 'dog') this.manners = new Manners(this.r); }
+  private worn: Record<'halter' | 'saddle' | 'baskets' | 'goods', THREE.Mesh> | null = null;
+  /** Puts on what a pony wears, or takes it off. */
+  wear(o: Kit) {
+    if (!o || (!this.worn && !o.saddle && o.won < PONY.feeds)) return; const g = tack(skinOf('pony')); if (!this.worn) { const R = this.r.rest, B = this.r.bones, loin = R.body!.clone().add(R.loin!), head = R.body!.clone().add(R.neck!).add(R.head!), hang = (k: 'halter' | 'saddle' | 'baskets' | 'goods', b: THREE.Object3D, at: THREE.Vector3) => { const m = new THREE.Mesh(g[k], propMat()); m.castShadow = m.receiveShadow = true; m.renderOrder = 2; m.position.copy(at).negate(); b.add(m); return m; }; this.worn = { halter: hang('halter', B.head!, head), saddle: hang('saddle', B.body!, R.body!), baskets: hang('baskets', B.loin!, loin), goods: hang('goods', B.loin!, loin) }; }
+    const w = this.worn; w.halter.visible = o.won >= PONY.feeds; w.saddle.visible = o.saddle; w.baskets.visible = !!o.load; w.goods.visible = !!o.load && o.kg > 0;
+  }
+  /** Where a rider sits, as the back moves now. */
+  perch(out: THREE.Vector3) { const b = this.r.bones.body!; b.updateWorldMatrix(true, false); return b.localToWorld(out.set(0, PERCH - this.r.rest.body!.y, PONY.seat)); }
+  /** Where the rein is tied, left (1) or right (-1). */
+  ring(side: number, out: THREE.Vector3) { const { rest: R, bones } = this.r, [x, y, z] = tack(skinOf('pony')).ring; bones.head!.updateWorldMatrix(true, false); return bones.head!.localToWorld(out.set(x * side, y - R.body!.y - R.neck!.y - R.head!.y, z - R.neck!.z - R.head!.z)); }
   /** Where a rope lies round its neck. */
   collar(out: THREE.Vector3) { return this.r.bones.head!.getWorldPosition(out).lerp(this.r.bones.neck!.getWorldPosition(SPOT), 0.55); }
   /** The dog's bearing when she stands still. */ manners?: Manners; /** the head of whoever she knows is near, and the hour */ heed: THREE.Vector3 | null = null; hour = 12;
@@ -302,8 +327,8 @@ export class Beastie implements Actor {
     const { manners } = this, pose = manners ? 'walk' : bearing, speed = manners && !/lie|belly/.test(bearing) ? Math.max(going, Math.abs(this.spin) > 0.9 ? Math.min(1, Math.abs(this.spin) * 0.32) : 0) : going;
     if (pose !== this.was) { this.was = pose; this.since = t; } const at = t - this.since, { a } = this, b = this.r.bones, P: Record<string, V3> = {}, set = (n: string, x: number, y = 0, z = 0) => { P[n] = [x, y, z]; }, add = (n: string, x: number, y = 0, z = 0) => { const q = P[n]!; q[0] += x; q[1] += y; q[2] += z; }, dog = this.kind === 'dog', w = this.wag, ry = this.root.rotation.y, turned = ((ry - this.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; this.yaw = ry; this.spin = ease(this.spin, clamp(turned / Math.max(dt, 1e-3), -8, 8), Math.min(1, dt * 7));
     // Speed for its size decides the gait: a walk in four beats, a trot on the diagonals, a gallop with a leap in it.
-    const fr = speed / Math.sqrt(9.8 * a.h), hop = this.kind === 'rabbit'; this.gait = ease(this.gait, hop ? (fr > 0.1 ? 2 : 0) : clamp((fr - 0.42) / 0.25) + clamp((fr - 1.6) / 0.5), Math.min(1, dt * 5)); const g = this.gait, tr = clamp(g), ga = clamp(g - 1), of = (x: number, y: number, z: number) => lerp(lerp(x, y, tr), z, ga), mv = clamp(speed / 0.4), H = a.h, duty = of(0.66, 0.48, hop ? 0.3 : 0.19), amp = of(0.36, 0.46, hop ? 0.95 : 0.76);
-    this.phase += dt * Math.min(cadence(speed, duty, of(2 * H * Math.sin(amp), 2 * H * Math.sin(amp), hop ? 2 * H * Math.sin(amp) : STRIDE.reach * 2 * H)) * 0.92, 3.3); const f = this.phase, wave = (k: number, o = 0) => Math.sin((f * k + o) * Math.PI * 2), pitch = (hop ? wave(1, 0.1) * 0.17 : -Math.cos((f - 0.08) * Math.PI * 2) * STRIDE.rock) * ga * mv, bend = hop ? 0 : (Math.cos((f - 0.29) * Math.PI * 2) * STRIDE.bend - 0.05) * ga * mv, off: Record<string, number> = { BL: 0, BR: of(0.5, 0.5, hop ? 0 : 0.07), FL: of(0.25, 0.5, hop ? 0.52 : 0.54), FR: of(0.75, 1, hop ? 0.56 : 0.64) };
+    const fr = speed / Math.sqrt(9.8 * a.h), hop = this.kind === 'rabbit', STRIDE = this.kind === 'pony' ? CANTER : HOUND; this.gait = ease(this.gait, hop ? (fr > 0.1 ? 2 : 0) : clamp((fr - 0.42) / 0.25) + clamp((fr - 1.6) / 0.5), Math.min(1, dt * 5)); const g = this.gait, tr = clamp(g), ga = clamp(g - 1), of = (x: number, y: number, z: number) => lerp(lerp(x, y, tr), z, ga), mv = clamp(speed / 0.4), H = a.h, duty = of(0.66, 0.48, hop ? 0.3 : STRIDE.duty), amp = of(0.36, 0.46, hop ? 0.95 : 0.76);
+    this.phase += dt * Math.min(cadence(speed, duty, of(2 * H * Math.sin(amp), 2 * H * Math.sin(amp), hop ? 2 * H * Math.sin(amp) : STRIDE.reach * 2 * H)) * 0.92, 3.3); const f = this.phase, wave = (k: number, o = 0) => Math.sin((f * k + o) * Math.PI * 2), pitch = (hop ? wave(1, 0.1) * 0.17 : -Math.cos((f - 0.08) * Math.PI * 2) * STRIDE.rock) * ga * mv, bend = hop ? 0 : (Math.cos((f - 0.29) * Math.PI * 2) * STRIDE.bend - 0.05) * ga * mv, off: Record<string, number> = { BL: 0, BR: of(0.5, 0.5, hop ? 0 : STRIDE.BR), FL: of(0.25, 0.5, hop ? 0.52 : STRIDE.FL), FR: of(0.75, 1, hop ? 0.56 : STRIDE.FR) };
     for (const [n, o] of Object.entries(off)) { const s = foot(f + o, duty), hind = n[0] === 'B'; set(`up${n}`, (-s.along * amp - s.up * (hind ? 0.1 : 0.28)) * mv - pitch, 0, 0); set(`lo${n}`, (hind ? -1 : 1) * (s.up * of(0.62, 0.85, 1.25) + s.heel * 0.12) * mv); }
     let y = (of(Math.abs(wave(1)) * 0.012, Math.abs(wave(1, 0.12)) * 0.05, hop ? Math.max(0, wave(1, -0.02)) * 0.9 : Math.cos((f - 0.295) * Math.PI * 4) * STRIDE.leap - STRIDE.crouch) - 0.02) * a.h * mv; const lean = -clamp(this.spin * speed * 0.012, -0.22, 0.22), look = glance(t, this.seed) * (1 - mv), breath = Math.sin(t * (dog ? 3.2 : 1.8)) * 0.012;
     set('loin', bend); set('body', pitch + breath * 0.5, wave(1) * 0.05 * (1 - ga) * mv, wave(1, 0.2) * 0.05 * (1 - tr) * mv + lean); set('neck', -pitch * 0.9 + wave(2, 0.1) * 0.05 * (1 - ga) * mv + ga * (hop ? 0.2 : 0.3 + Math.cos((f - 0.33) * Math.PI * 2) * 0.13 * mv) + (this.kind === 'wolf' ? 0.32 * mv * (1 - ga) : 0) + breath, clamp(this.spin * 0.09, -0.5, 0.5) + look * 0.55, 0); set('head', pitch * 0.3 - ga * (hop ? 0 : 0.2) - wave(2, 0.02) * 0.04 * mv - (this.kind === 'wolf' ? 0.25 * mv * (1 - ga) : 0), clamp(this.spin * 0.05, -0.25, 0.25) + look * 0.35, 0);
@@ -318,7 +343,7 @@ export class Beastie implements Actor {
     }
 
     // Something to do while standing about; a new idea every few seconds.
-    if (pose === 'idle' && speed < 0.05 && !hop) { const idea = (Math.sin(Math.floor(t / 5.5 + this.seed) * 78.2 + this.seed) * 437.5) % 1, m = Math.abs(idea); if (this.kind === 'wolf') { if (m < 0.35) { set('neck', 0.78 + Math.sin(t * 10) * 0.03, Math.sin(t * 1.1) * 0.35); set('head', 0.3 + Math.sin(t * 10 + 1) * 0.05); } } else if (m < 0.68) { set('neck', 1.02 + Math.sin(t * 0.8) * 0.05, Math.sin(t * 0.5) * 0.2); set('head', 0.28 + Math.sin(t * 6) * 0.045, 0, Math.sin(t * 6) * 0.03); } else { add('neck', -0.12); set('earL', -0.15, 0.3); set('earR', -0.15, -0.3); } if (m > 0.85) add('upFR', Math.max(0, Math.sin(t * 5)) * -0.3); }
+    if (pose === 'idle' && speed < 0.05 && !hop) { const idea = (Math.sin(Math.floor(t / 5.5 + this.seed) * 78.2 + this.seed) * 437.5) % 1, m = Math.abs(idea); if (this.kind === 'wolf') { if (m < 0.35) { set('neck', 0.78 + Math.sin(t * 10) * 0.03, Math.sin(t * 1.1) * 0.35); set('head', 0.3 + Math.sin(t * 10 + 1) * 0.05); } } else if (m < 0.68 && this.kind === 'pony') { /* a long neck reaches the grass: down from the shoulder, the face hanging straight */ set('neck', 1.52 + Math.sin(t * 0.8) * 0.04, Math.sin(t * 0.5) * 0.12); set('head', -0.75 + Math.sin(t * 6) * 0.04, 0, Math.sin(t * 6) * 0.03); } else if (m < 0.68) { set('neck', 1.02 + Math.sin(t * 0.8) * 0.05, Math.sin(t * 0.5) * 0.2); set('head', 0.28 + Math.sin(t * 6) * 0.045, 0, Math.sin(t * 6) * 0.03); } else { add('neck', -0.12); set('earL', -0.15, 0.3); set('earR', -0.15, -0.3); } if (m > 0.85) add('upFR', Math.max(0, Math.sin(t * 5)) * -0.3); }
     if (pose === 'sit') { y = -a.h * 0.14; set('body', -0.52 + breath); set('upFL', 0.46); set('upFR', 0.46); set('loFL', 0.05); set('loFR', 0.05); set('upBL', -1.05); set('upBR', -1.05); set('loBL', 1.35); set('loBR', 1.35); set('neck', 0.3, look * 0.6); set('head', 0.1, look * 0.35, Math.max(0, Math.sin(t * 0.37 + this.seed)) ** 6 * 0.38); set('tail', -0.25, Math.sin(beat) * (0.3 + w * 0.6)); }
     if (pose === 'lie') { y = -a.h * 0.62 + breath * 0.3; for (const n of ['FL', 'FR']) { set(`up${n}`, -1.45); set(`lo${n}`, 0.15); } for (const n of ['BL', 'BR']) { set(`up${n}`, -1.2); set(`lo${n}`, 1.7); } set('neck', 0.75 + Math.sin(t * 1.3) * 0.03, look * 0.25); set('head', 0.1); set('tail', -0.3, Math.sin(t * 1.2) * 0.12); }
     if (pose === 'bite') { const [n, h, bd, l] = keys((at * 0.95 + 0.3) % 1, [[0, 0.3, -0.1, 0.05, 0], [0.3, 0.05, -0.35, -0.12, 0.2], [0.48, 0.6, 0.28, 0.16, -0.5], [0.62, 0.5, 0.2, 0.12, -0.4], [1, 0.3, -0.1, 0.05, 0]]) as [number, number, number, number]; set('neck', n); set('head', h); set('body', bd); add('upFL', l); add('upFR', l); set('earL', -0.5); set('earR', -0.5); }
@@ -333,7 +358,7 @@ export class Beastie implements Actor {
     // Dead, on its side: slack legs, no two alike.
     const dead = pose === 'x'; this.r.root.position.x = dead ? this.side : 0; if (dead) { y = 0; const j = (n: number) => Math.sin(this.seed * 7 + n * 2.3) * 0.22; set('body', 0); [['FL', 1], ['FR', 2], ['BL', 3], ['BR', 4]].forEach(([n, i]) => { const hind = String(n)[0] === 'B'; set(`up${n}`, (hind ? 0.12 : -0.35) + j(+i!)); set(`lo${n}`, (hind ? -0.25 : 0.55) + j(+i! + 5)); }); set('neck', 0.18 + j(9), 0.12); set('head', 0.15, 0.1); set('tail', 0.35, j(11)); set('earL', -0.2); set('earR', -0.2); }
     // Water: paddling when it floats, and a good shake once ashore.
-    if (wade > 0.42) { // A dog's paddle: nose high, rump low; each forepaw reaches out, presses down and back, and folds on its way forward again.
+    if (wade > (this.kind === 'pony' ? PONY.wades + 0.2 : 0.42)) { // A dog's paddle: nose high, rump low; each forepaw reaches out, presses down and back, and folds on its way forward again.
       const w = lerp(5.5, 8.5, mv); y = -a.h * 0.32 + Math.sin(t * 2) * 0.015; set('body', -0.24, Math.sin(t * w) * 0.03, Math.sin(t * w) * 0.035); if (P.loin) set('loin', 0.12); set('neck', -0.18 + Math.sin(t * w * 2) * 0.02); set('head', 0.12); set('tail', 0.25, Math.sin(t * w * 0.5) * 0.3);
       for (const [n, o] of [['FL', 0], ['FR', Math.PI], ['BL', Math.PI], ['BR', 0]] as const) { const c = t * w + o, fold = Math.max(0, Math.cos(c)); if (n[0] === 'F') { set(`up${n}`, -0.45 - Math.sin(c) * 0.6); set(`lo${n}`, 0.25 + fold * 1.0); } else { set(`up${n}`, -0.3 - Math.sin(c) * 0.45); set(`lo${n}`, 0.35 + fold * 0.7); } } } if (wade > 0.3) this.wet = 1.5; else if (this.wet > 0 && speed < 1.2 && !manners) { this.wet -= dt; if (this.wet < 1.2) { const k = Math.sin(t * 46), m = Math.sin(clamp(this.wet / 1.2) * Math.PI); add('body', 0, 0, k * 0.24 * m); add('neck', 0.1 * m, 0, -k * 0.3 * m); add('head', 0, 0, k * 0.5 * m); add('tail', 0, k * 0.5 * m); add('earL', 0, 0, 0.7 * m); add('earR', 0, 0, -0.7 * m); } }
     const k = Math.min(1, dt * (this.wet > 0 && this.wet < 1.2 ? 45 : 14 + 12 * mv + 90 * ga * mv)); /* A gallop is too quick to be eased: the legs would lag and hardly move. */ for (const [n, q] of Object.entries(P)) { const e = (this.cur[n] ??= [0, 0, 0]); const j = pose === 'idle' && !mv && this.wet <= 0 && (n === 'neck' || n === 'head') ? Math.min(1, dt * 5) : k; for (let i = 0; i < 3; i++) e[i] = ease(e[i]!, q[i]!, j); b[n]!.rotation.set(e[0], e[1], e[2]); } this.y = ease(this.y, y, Math.min(1, dt * (18 + 90 * ga * mv))); this.r.root.position.y = this.y; if (manners) { manners.update(t, dt, { pose: bearing, speed, wag: w, wade, heed: this.heed, hour: this.hour }); GAPE.value = clamp(this.r.bones.jaw!.rotation.x / 0.06); }
@@ -378,6 +403,6 @@ class Fowl implements Actor {
   }
 }
 /** A posable animal of any kind the island has. */
-export const animal = (k: string): Actor & { wag?: number } => { const a = k === 'hen' ? new Fowl() : /seal|croc|crab/.test(k) ? new Crawler(k) : new Beastie(k); /* one that walks at somebody's side is painted after the shapes of the hidden, or people show through it */ if (STOCK[k]) a.root.traverse((o) => { o.renderOrder = 2; }); return a; };
+export const animal = (k: string): Actor & { wag?: number } => { const a = k === 'hen' ? new Fowl() : /seal|croc|crab/.test(k) ? new Crawler(k) : new Beastie(k); /* one that walks at somebody's side is painted after the shapes of the hidden, or people show through it */ if (STOCK[k] || k.startsWith('pony')) a.root.traverse((o) => { o.renderOrder = 2; }); return a; };
 /** Fetches every animal before the game opens. */
 export const warmUp = () => loadBeasts(KINDS);
