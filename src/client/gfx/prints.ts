@@ -5,13 +5,14 @@ import { T, THREE } from './shape.ts';
 /** `lasts`: seconds on soft ground; `snow`: times longer in snow; `fades`: seconds a print takes to fill; `washed`: how much faster in a downpour; `most`: kept at once; `map`: texels across the map; `wide`: metres it covers, by how far the eye is; `deep`: metres pressed into earth and into snow. */
 export const TRACK = { lasts: { person: 200, beast: 110 }, snow: 2.5, fades: 25, washed: 6, most: 800, map: 2048, wide: [32, 64, 128], deep: [0.028, 0.075] };
 /** The shapes a foot leaves, in the order they lie on the sheet. */
-const SHAPES = ['boot', 'paw', 'hoof', 'bear', 'web', 'dot', 'bird'] as const; type Shape = (typeof SHAPES)[number];
+const SHAPES = ['boot', 'paw', 'hoof', 'bear', 'web', 'dot', 'bird', 'round'] as const; type Shape = (typeof SHAPES)[number];
 /** What a walker leaves: the shape, metres across of the stamp, metres from foot to foot, metres to either side; `hind`: how far behind the fore foot the hind one lands. */
 export interface Tread { shape: Shape; size: number; stride: number; side: number; hind?: number }
 export const TREADS: Record<string, Tread> = {
   person: { shape: 'boot', size: 0.44, stride: 0.7, side: 0.1 }, dog: { shape: 'paw', size: 0.15, stride: 0.42, side: 0.09, hind: 0.13 }, wolf: { shape: 'paw', size: 0.23, stride: 0.6, side: 0.1, hind: 0.18 }, white_wolf: { shape: 'paw', size: 0.28, stride: 0.7, side: 0.13, hind: 0.2 }, fox: { shape: 'paw', size: 0.13, stride: 0.36, side: 0.05, hind: 0.11 }, rabbit: { shape: 'paw', size: 0.12, stride: 0.42, side: 0.06, hind: 0.16 },
   nanny: { shape: 'hoof', size: 0.13, stride: 0.42, side: 0.08, hind: 0.12 }, deer: { shape: 'hoof', size: 0.18, stride: 0.6, side: 0.1, hind: 0.15 }, goat: { shape: 'hoof', size: 0.16, stride: 0.5, side: 0.1, hind: 0.14 }, boar: { shape: 'hoof', size: 0.17, stride: 0.46, side: 0.11, hind: 0.14 }, bear: { shape: 'bear', size: 0.42, stride: 0.75, side: 0.2, hind: 0.32 }, old_bear: { shape: 'bear', size: 0.5, stride: 0.85, side: 0.24, hind: 0.38 },
   croc: { shape: 'web', size: 0.28, stride: 0.5, side: 0.28, hind: 0.5 }, old_croc: { shape: 'web', size: 0.36, stride: 0.62, side: 0.36, hind: 0.6 }, seal: { shape: 'web', size: 0.32, stride: 0.4, side: 0.26 }, crab: { shape: 'dot', size: 0.12, stride: 0.16, side: 0.1 },
+  ...Object.fromEntries(['pony', 'pony_chestnut', 'pony_black', 'pony_pied'].map((k) => [k, { shape: 'round', size: 0.17, stride: 0.72, side: 0.11, hind: 0.2 }])),
   hen: { shape: 'bird', size: 0.11, stride: 0.2, side: 0.035 },
 };
 
@@ -24,6 +25,7 @@ export function outline(k: Shape, u: number, v: number): number {
   if (k === 'paw') return near(blend(oval(u, v, 0, -0.1, 0.17, 0.13), oval(u, v, 0, -0.17, 0.2, 0.07), 0.05), ...[[-0.22, 0.09, 0.25], [-0.085, 0.24, 0.08], [0.085, 0.24, -0.08], [0.22, 0.09, -0.25]].flatMap(([x, y, t]) => [oval(u, v, x!, y!, 0.068, 0.105, t), oval(u, v, x! * 1.12, y! + 0.15, 0.016, 0.03)]));
   if (k === 'hoof') return near(...[-1, 1].flatMap((s) => [oval(u, v, s * 0.105, 0.04 - Math.abs(u) * 0.15, 0.085, 0.3, s * 0.13), oval(u, v, s * 0.13, -0.38, 0.035, 0.04)]));
   if (k === 'bear') return near(blend(oval(u, v, 0, 0.0, 0.25, 0.12), oval(u, v, 0.02, -0.2, 0.15, 0.17), 0.09), ...[-2, -1, 0, 1, 2].flatMap((i) => [oval(u, v, i * 0.112, 0.2 - i * i * 0.017, 0.05, 0.062), oval(u, v, i * 0.122, 0.34 - i * i * 0.022, 0.013, 0.042)]));
+  if (k === 'round') { /* one hoof, open at the heel, with the wedge of the frog in it */ const rim = Math.abs(oval(u, v, 0, 0.02, 0.27, 0.32)) - 0.055, heel = Math.max(rim, -0.24 - v); return near(heel, oval(u, v, 0, -0.1, 0.06 + clamp(-v) * 0.12, 0.17)); }
   if (k === 'web') return blend(oval(u, v, 0, -0.12, 0.13, 0.12), near(...[-1.5, -0.5, 0.5, 1.5].map((i) => oval(u, v, i * 0.12, 0.13 - Math.abs(i) * 0.05, 0.04, 0.22, -i * 0.32))), 0.07);
   return near(...[-1, 0, 1].map((i) => oval(u, v, i * 0.2, 0.1 - Math.abs(i) * 0.2, 0.05, 0.09)));
 }

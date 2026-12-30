@@ -1,4 +1,5 @@
 // Cuts the cries of animals out of the recordings and packs them into one sound file with a table of where each lies.
+// First `python tools/ui/hush.py <folder> croc 5.6 6.6 wolf2 10.5 12` takes the wind and water out of two of them.
 //   node tools/ui/voices.mjs <folder with the recordings>   -> assets/voices.webm, src/client/voices.ts
 // Where the recordings came from is in assets/provenance.yaml.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'; import { chromium } from '@playwright/test';
@@ -11,13 +12,13 @@ const CUTS = {
   growl: [['doggrowl', 21.66, 22.88, 0.62], ['doggrowl', 21.66, 22.5, 0.7], ['doggrowl', 21.95, 22.88, 0.56]],
   bear: [['bear', 0.1, 1.55, 0.72], ['bear', 2.95, 4.1, 0.72], ['bear', 4.4, 6, 0.72]],
   boar: [['pig1', 0.5, 1.4, 0.85], ['pig1', 1.6, 2.4, 0.85], ['pig2', 1.9, 3.3, 0.85]],
-  croc: [['croc', 3.55, 5.3, 1, 500], ['croc', 7.1, 8.6, 1, 500]],
-  howl: [['wolf1', 0.15, 7.5], ['wolf2', 0.3, 9.5, 1, 1800], ['wolf2', 16, 25.5, 1, 1800]],
+  croc: [['croc_hush', 3.55, 5.2, 1, 900], ['croc_hush', 7.1, 8.6, 1, 900]],
+  howl: [['wolf1', 0.15, 7.5], ['wolf2_hush', 0.3, 9.5, 1, 1800], ['wolf2_hush', 16, 25.5, 1, 1800]],
   deer: [['deer1', 0.1, 2.3], ['deer1', 2.3, 4.2], ['deer1', 6.5, 9]],
   gull: [['gull', 9.8, 12.6], ['gull', 14.6, 17.4], ['gull', 32.6, 35.6]],
   frog: [['frog', 2.2, 3.6], ['frog', 5.3, 7], ['frog', 12.7, 14.6]],
 };
-const from = process.argv[2], files = Object.fromEntries(readdirSync(from).filter((f) => /\.(ogg|mp3)$/.test(f)).map((f) => [f.replace(/\.\w+$/, ''), readFileSync(`${from}/${f}`).toString('base64')])), used = new Set(Object.values(CUTS).flat().map((c) => c[0]));
+const from = process.argv[2], files = Object.fromEntries(readdirSync(from).filter((f) => /\.(ogg|mp3|wav)$/.test(f)).map((f) => [f.replace(/\.\w+$/, ''), readFileSync(`${from}/${f}`).toString('base64')])), used = new Set(Object.values(CUTS).flat().map((c) => c[0]));
 const b = await chromium.launch({ executablePath: process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] }), p = await b.newPage(); p.on('pageerror', (e) => console.error(e.message));
 const out = await p.evaluate(async ([CUTS, files]) => {
   const R = 48000, raw = {}, bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer; for (const [k, s] of Object.entries(files)) raw[k] = await new OfflineAudioContext(1, 1, R).decodeAudioData(bytes(s));

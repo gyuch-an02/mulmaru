@@ -10,7 +10,7 @@ import { settle, type Spot, type Tag } from './labels.ts';
 const RING = '<svg viewBox="0 0 100 100" fill="none" stroke="#b8402b" stroke-linecap="round"><path d="M58 7Q22 2 11 33T25 86Q58 104 84 78T79 17Q62 4 40 9" stroke-width="5.5"/><path d="M84 78Q99 48 79 17" stroke-width="3"/></svg>';
 const VIEW = 1600, N = SIZE / 2, M = SIZE / N, FINE = 3, INK = '#3d2c1f', TINT: Record<string, string> = { coast: '#d3bf83', palm: '#e0cb8e', marsh: '#9ea277', forest: '#96a068', ridge: '#c59c78', summit: '#dcd8cc', ice: '#d4dee0', reef: '#cdbf98', fallow: '#b9ac68' };
 /** The small map: metres from its middle to its rim, how much wider than the circle it is painted, its size in pixels, and what shows at the rim when it is farther away. */
-const MINI = { reach: 95, spare: 1.5, px: 640, far: ['dog', 'person', 'help', 'ferry', 'lost', 'treasure', 'house', 'canoe'] };
+const MINI = { reach: 95, spare: 1.5, px: 640, far: ['dog', 'person', 'help', 'ferry', 'lost', 'treasure', 'house', 'canoe', 'pony'] };
 export interface Dot { x: number; z: number; icon: string; name?: string; ry?: number; big?: boolean; /** on the large map only */ large?: boolean }
 /** The place the story leads to, ringed in red with a note pinned beside it. */
 export interface Quest { x: number; z: number; map: [string, string?] }

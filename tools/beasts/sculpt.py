@@ -103,6 +103,8 @@ def flow(p, n, w):
         elif b == 'tail': d = d * (1 - k) + tail * k
         elif b[:3] == 'ear': d = d * (1 - k) + np.array(A.get('ear_dir', [0, 1, -.2])) * k
         elif b == 'neck': d = d * (1 - k) + np.array([0, -1, -.7]) * k
+    X, Y, O = pic(p)
+    for x, y, rx, ry, to in A.get('comb', []): k = step(1.3, .8, np.hypot((X - x) / rx, (Y - y) / ry))[:, None]; d = d * (1 - k) + np.array(to) * k
     d[:, 0] += .25 * np.sign(p[:, 0]) * (np.abs(p[:, 0]) > .004) * (1 - .9 * wh(w)); return unit(d - n * (d * n).sum(1, keepdims=True))
 import openvdb
 grid = openvdb.FloatGrid(1.0); grid.copyFromArray(F); pts, tri, quad = grid.convertToPolygons(isovalue=0, adaptivity=0); pts = pts * CELL + lo
@@ -207,7 +209,11 @@ for t, uv in zip(T, UV):
 TP, TN, TW, AT = map(np.concatenate, (TP, TN, TW, AT)); c, dull = coat(TP, unit(TN), TW); tex[AT[:, 0], AT[:, 1]] = np.concatenate([c, dull[:, None]], 1); hit[AT[:, 0], AT[:, 1]] = 1
 rgba = spread(tex[..., :3], hit.astype(np.float32)); al = spread(np.repeat(tex[..., 3:], 3, 2), hit.astype(np.float32))[..., :1]; tex = np.dstack([rgba, np.maximum(al, .1)])
 # the eye keeps a corner of the picture: ball seen from its front, white to pupil outwards in
-E_ = int(SIZE * .04); y, x = np.mgrid[0:E_, 0:E_]; rad = np.hypot(x - E_ / 2 + .5, y - E_ / 2 + .5) / (E_ / 2); iris = np.array([int(A['iris'][i:i + 2], 16) / 255 for i in (1, 3, 5)]); ang = np.arctan2(y - E_ / 2, x - E_ / 2); eye = np.where(rad[..., None] < A.get('pupil', .3), .02, np.where(rad[..., None] < .86, iris * (1 + .25 * np.sin(ang * 17)[..., None] * .6) * lerp(1.15, .55, np.clip((rad - .3) / .56, 0, 1))[..., None], np.array([.05, .035, .03]))); tex[-E_:, -E_:, :3] = eye; tex[-E_:, -E_:, 3] = .12
+E_ = int(SIZE * .04); y, x = np.mgrid[0:E_, 0:E_]; rad = np.hypot(x - E_ / 2 + .5, y - E_ / 2 + .5) / (E_ / 2); iris = np.array([int(A['iris'][i:i + 2], 16) / 255 for i in (1, 3, 5)]); ang = np.arctan2(y - E_ / 2, x - E_ / 2); eye = np.where(rad[..., None] < A.get('pupil', .3), .02, np.where(rad[..., None] < .86, iris * (1 + .25 * np.sin(ang * 17)[..., None] * .6) * lerp(1.15, .55, np.clip((rad - .3) / .56, 0, 1))[..., None], np.array([.05, .035, .03]))); 
+if A.get('glint'):  # the sky in a wet eye: a bright window above, a faint one below, and the iris lit through from under it
+    up = (y - E_ / 2 + .5) / (E_ / 2); across = (x - E_ / 2 + .5) / (E_ / 2); eye = eye * (1 + np.clip(-up * 2.2, 0, 1.2) * (rad > .2))[..., None]
+    for at, r, k in ((.24, .085, 1), (-.2, .05, .3)): eye = lerp(eye, np.array([.95, .97, 1.]), (k * step(1.25, .75, np.hypot(across / 1.15, up - at) / r))[..., None])
+tex[-E_:, -E_:, :3] = eye; tex[-E_:, -E_:, 3] = .12
 # plain corners for horn, claw and strap
 SW = int(SIZE * .02); swat = A.get('swatch', []); 
 for i, h in enumerate(swat): g = np.array([[int(c[q:q + 2], 16) / 255 for q in (1, 3, 5)] for c in h.split('|')]); tex[-E_:, i * SW:(i + 1) * SW, :3] = np.stack([np.interp(np.linspace(0, 1, E_), np.linspace(0, 1, len(g)), g[:, c]) for c in range(3)], 1)[:, None]; tex[-E_:, i * SW:(i + 1) * SW, 3] = .55
