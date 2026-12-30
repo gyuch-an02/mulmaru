@@ -99,7 +99,7 @@ export const ITEMS: Record<string, Item> = {
   bk_forage: { name: '섬에서 나는 풀', kg: 0.4, stack: 1, fuel: 0.5, book: 'forage' },
   bk_hunt: { name: '짐승의 길', kg: 0.4, stack: 1, fuel: 0.5, book: 'hunt' },
   bk_fish: { name: '물때와 낚시', kg: 0.4, stack: 1, fuel: 0.5, book: 'fish' },
-  bk_cook: { name: '선원의 부엌', kg: 0.4, stack: 1, fuel: 0.5, book: 'cook' },
+  bk_cook: { name: '어부의 부엌', kg: 0.4, stack: 1, fuel: 0.5, book: 'cook' },
   bk_craft: { name: '목수의 공책', kg: 0.4, stack: 1, fuel: 0.5, book: 'craft' },
   bk_farm: { name: '작은 밭 가꾸기', kg: 0.4, stack: 1, fuel: 0.5, book: 'farm' },
   bk_gun: { name: '사냥총 손질과 조준', kg: 0.4, stack: 1, fuel: 0.5, book: 'gun' },
@@ -115,7 +115,7 @@ export const ITEMS: Record<string, Item> = {
   bk_forage3: { name: '사철 채집 달력', kg: 0.6, stack: 1, fuel: 0.5, book: 'forage', vol: 3 },
   bk_hunt3: { name: '큰 짐승을 쫓는 밤', kg: 0.6, stack: 1, fuel: 0.5, book: 'hunt', vol: 3 },
   bk_fish3: { name: '깊은 바다의 물고기', kg: 0.6, stack: 1, fuel: 0.5, book: 'fish', vol: 3 },
-  bk_cook3: { name: '주방장의 비밀 장부', kg: 0.6, stack: 1, fuel: 0.5, book: 'cook', vol: 3 },
+  bk_cook3: { name: '종갓집 비밀 장부', kg: 0.6, stack: 1, fuel: 0.5, book: 'cook', vol: 3 },
   bk_craft3: { name: '장인의 도면집', kg: 0.6, stack: 1, fuel: 0.5, book: 'craft', vol: 3 },
   bk_farm3: { name: '땅이 쉬는 해', kg: 0.6, stack: 1, fuel: 0.5, book: 'farm', vol: 3 },
   bk_gun3: { name: '먼 과녁', kg: 0.6, stack: 1, fuel: 0.5, book: 'gun', vol: 3 },
@@ -288,7 +288,7 @@ export const ITEMS: Record<string, Item> = {
   wraps: { name: '천 손싸개', kg: 0.1, stack: 1, wear: { slot: 'hands', warm: 1, dry: 0, fix: 'cloth' } },
   mitts: { name: '모피 장갑', kg: 0.3, stack: 1, wear: { slot: 'hands', warm: 3, dry: 0.1, fix: 'leather' } },
   raincoat: { name: '돛천 비옷', kg: 1.1, stack: 1, wear: { slot: 'body', warm: 3.5, dry: 0.65, fix: 'sail' } },
-  coat: { name: '선원 외투', kg: 1.8, stack: 1, wear: { slot: 'body', warm: 7, dry: 0.3, fix: 'cloth', guard: 0.06 } },
+  coat: { name: '어부 외투', kg: 1.8, stack: 1, wear: { slot: 'body', warm: 7, dry: 0.3, fix: 'cloth', guard: 0.06 } },
   fur_coat: { name: '모피 외투', kg: 3, stack: 1, wear: { slot: 'body', warm: 13, dry: 0.3, fix: 'leather', guard: 0.15 } },
   scale_vest: { name: '비늘 갑옷', kg: 4, stack: 1, wear: { slot: 'body', warm: 6, dry: 0.4, fix: 'leather', guard: 0.4 }, rare: true },
   white_cloak: { name: '흰 늑대 망토', kg: 2.6, stack: 1, wear: { slot: 'body', warm: 16, dry: 0.45, fix: 'fur', guard: 0.2, quiet: 0.3 }, rare: true },
@@ -470,7 +470,7 @@ export const BUILDS: Record<string, Build> = {
   tilt: { name: '기울대', tab: 'food', in: { stick: 4, clay: 2, rope: 1 }, secs: 5, r: 0.2 },
   cans: { name: '깡통 종', tab: 'guard', in: { stick: 3, scrap: 2, rope: 1 }, secs: 4, r: 0.2 },
   pen: { name: '우리', tab: 'food', in: { stick: 14, log: 4, rope: 3 }, secs: 12, r: 2.6 },
-  canoe: { name: '카누', tab: 'work', in: { stick: 16, leather: 5, resin: 3, rope: 3 }, secs: 14, r: 0, box: 8, wet: true },
+  canoe: { name: '쪽배', tab: 'work', in: { stick: 16, leather: 5, resin: 3, rope: 3 }, secs: 14, r: 0, box: 8, wet: true },
   burrow: { name: '눈 움막', tab: 'home', in: { stick: 8 }, secs: 6, r: 0, roof: 1.2, snow: true },
 };
 /** Snow lies deep where the climate is colder than `deep`. What is built of it loses these shares of itself an hour: to a fire within `near` metres, to each degree above freezing, to rain; each degree of frost gives `frost` back, `most` at best. People hear of it at `warn`. */
@@ -832,7 +832,7 @@ export const PERKS: Record<string, Perk> = {
   strap: { name: '고쳐 멘 끈', tell: '짐 한도 5kg 증가', icon: 'frame', line: 2, need: ['craft', 2] },
   chopper: { name: '몸에 밴 도끼질', tell: '벌목과 채굴 시간 25% 감소', icon: 'log', line: 2, need: ['wood', 2] },
   salvage: { name: '남김없이', tell: '실패 시 재료 손실 감소, 분해 획득량 증가', icon: 'cloth', line: 2, need: ['craft', 3] },
-  eye: { name: '장인의 눈', tell: '고품질 제작 확률 증가', icon: 'bench', line: 2, need: ['craft', 4] },
+  eye: { name: '장인의 눈', tell: '잘 만든 물건이 나올 확률 증가', icon: 'bench', line: 2, need: ['craft', 4] },
   keen: { name: '밝은 눈', tell: '채집 시 추가 획득 확률 증가', icon: 'berry', line: 3, need: ['forage', 1] },
   patient: { name: '낚시꾼의 손끝', tell: '입질 반응 시간 증가', icon: 'rod', line: 3, need: ['fish', 1] },
   healer: { name: '약초꾼', tell: '치료 속도 2배, 생명력 소량 회복', icon: 'herb', line: 3, need: ['forage', 3] },
@@ -879,7 +879,7 @@ export const EVENTS: Record<string, Happening> = {
   meteor: { say: '하늘에서 빛이 떨어졌습니다', icon: 'star', weight: 1.6, night: true },
   deer: { say: '가까이에 다친 사슴이 있습니다. 핏자국을 따라가십시오', icon: 'bleed', weight: 2 },
   crabs: { say: '게 떼가 뭍으로 올라옵니다', icon: 'crab', weight: 2 },
-  fox: { say: '여우가 짐 냄새를 맡고 다가옵니다', icon: 'fox', weight: 2, from: 2 },
+  fox: { say: '여우가 음식 냄새를 맡고 다가옵니다', icon: 'fox', weight: 2, from: 2 },
   wolves: { say: '늑대 울음이 점점 가까워집니다. 불가로 피하십시오', icon: 'wolf', weight: 2.4, bad: true, night: true, from: 3 },
   bear: { say: '곰이 고기 냄새를 맡고 다가옵니다', icon: 'bear', weight: 1.3, bad: true, from: 5 },
   whale: { say: '북쪽 유빙 해안에 고래가 떠밀려 왔습니다', icon: 'whale', weight: 1, from: 3 },
@@ -931,23 +931,31 @@ export const DEEDS: Record<string, { name: string; icon: string; n: number }> = 
   fire: { name: '첫 불 지피기', icon: 'fire', n: 1 }, days: { name: '7일 생존', icon: 'moon', n: 7 }, regions: { name: '일곱 지역 밟기', icon: 'map', n: 7 }, dog: { name: '보리와 친구 되기', icon: 'dog', n: 1 },
   fish: { name: '물고기 20마리 낚기', icon: 'fish', n: 20 }, hunt: { name: '짐승 15마리 사냥', icon: 'spear', n: 15 }, lords: { name: '세 우두머리 쓰러뜨리기', icon: 'claw', n: 3 }, dig: { name: '묻힌 상자 3개 파내기', icon: 'shovel', n: 3 },
   crop: { name: '밭에서 5번 수확', icon: 'potato', n: 5 }, deal: { name: '뱃사공과 5번 거래', icon: 'pearl', n: 5 }, house: { name: '내 집 짓기', icon: 'house', n: 1 }, star: { name: '별쇠 도구 들기', icon: 'star', n: 1 },
-  notes: { name: '등대지기의 쪽지 모두 읽기', icon: 'letter', n: 1 }, lamp: { name: '북쪽 등대 다시 켜기', icon: 'tower', n: 1 }, home: { name: '집으로 가는 배 타기', icon: 'ferry', n: 1 },
+  notes: { name: '등대 켜는 법 알아내기', icon: 'letter', n: 1 }, lamp: { name: '북쪽 등대 다시 켜기', icon: 'tower', n: 1 }, home: { name: '집으로 가는 배 타기', icon: 'ferry', n: 1 },
 };
 /** Kilograms and share of breath each finished deed adds. */
 export const DEED = { carry: 0.8, breath: 2 };
 
 /** One step of the keeper's story: where it is (a place, and metres to its right and front), what the map says about it, and what is written there. */
-export interface Beat { id: string; at: string; off: [number, number]; /** the note pinned beside the circle on the map */ map: [string, string?]; /** a sheet to read */ page?: string[]; /** a piece of the lamp picked up here */ part?: string }
+export interface Beat extends Leaf { /** the note pinned beside the circle on the map */ map: [string, string?] }
+/** Something the keeper or others left: where it is, a sheet to read, or a piece of the lamp picked up there. */
+export interface Leaf { id: string; at: string; off: [number, number]; page?: string[]; part?: string }
 /** In the order the map leads; the pieces can be found in any order. */
 export const STORY: Beat[] = [
   { id: 'dog', at: '', off: [0, 0], map: ['갈대밭에 누군가 앉아 있습니다.', '먹을 것을 나눠 주면 다가올지도 모릅니다.'] },
-  { id: 'fisher', at: 'fisher', off: [-1.7, 0.75], map: ['보리의 목줄에 적힌 곳입니다.', '어부의 집으로 가십시오.'], page: ['보리를 데려와 주신 분께.', '저는 북쪽 등대를 지키던 사람입니다. 다리를 다쳐 오늘 배를 타고 섬을 떠납니다. 보리는 천둥에 놀라 달아났고, 떠나는 시간까지 찾지 못했습니다.', '보리를 만나셨다면 먹을 것을 나눠 주세요. 해 질 무렵이면 갈대밭에서 저를 기다릴 겁니다.', '섬을 나가려면 북쪽 등대를 켜야 합니다. 그 불이 켜져야 배가 옵니다. 숲속 사냥꾼의 집에 다음 쪽지를 두었습니다.'] },
-  { id: 'hunter', at: 'hunter', off: [-1.7, 0.75], map: ['등대를 켜는 법이 적힌 쪽지가 있습니다.', '숲속 사냥꾼의 집으로 가십시오.'], page: ['등대가 꺼진 건 고장 때문이 아닙니다. 제가 껐습니다.', '지키는 사람 없이 켜 둔 등대는 언젠가 거짓말을 합니다. 그 빛을 믿고 온 배가 바위에 부딪히면 안 되니까요.', '그래서 렌즈를 빼서 폐광에 숨겼습니다. 거기엔 곰이 드나듭니다. 창과 불을 챙기고, 혼자라면 무리하지 마세요.', '불을 다시 켜려면 렌즈, 심지, 기름이 있어야 합니다.'] },
+  { id: 'fisher', at: 'fisher', off: [-1.7, 0.75], map: ['보리의 목줄에 적힌 곳입니다.', '어부의 집으로 가십시오.'], page: ['보리를 데려와 주신 분께.', '저는 북쪽 등대를 지키던 사람입니다. 다리를 다쳐 오늘 배를 타고 섬을 떠납니다. 그런데 보리가 천둥에 놀라 달아나, 떠날 시간이 되도록 찾지 못했습니다.', '보리를 만나셨다면 먹을 것을 나눠 주세요. 해 질 무렵이면 갈대밭에서 저를 기다릴 겁니다.', '섬을 나가려면 북쪽 등대를 켜야 합니다. 그 불이 켜져야 배가 옵니다. 숲속 사냥꾼의 집에 다음 쪽지를 두었습니다.'] },
+  { id: 'hunter', at: 'hunter', off: [-1.7, 0.75], map: ['등대를 켜는 법이 적힌 쪽지가 있습니다.', '숲속 사냥꾼의 집으로 가십시오.'], page: ['등대가 꺼진 건 고장 때문이 아닙니다. 제가 껐습니다.', '지키는 사람 없이 켜 둔 등대는 언젠가 거짓말을 합니다. 그 빛을 믿고 온 배가 바위에 부딪히면 안 되니까요.', '그래서 렌즈를 빼 폐광에 숨겨 두었습니다. 다만 그곳에는 곰이 드나듭니다. 창과 불을 챙기고, 혼자라면 무리하지 마세요.', '불을 다시 켜려면 렌즈, 심지, 기름이 있어야 합니다.'] },
   { id: 'mine', at: 'mine', off: [1.5, 1.9], map: ['렌즈는 폐광에 있습니다.', '곰을 조심하십시오.'], part: 'lens' },
   { id: 'hut', at: 'hut', off: [-1.7, 0.75], map: ['심지는 눈마루 산장에 있습니다.', '따뜻한 옷이 필요합니다.'], part: 'wick', page: ['겨울이면 보리와 여기서 눈이 그치기를 기다렸습니다. 보리는 늘 문 쪽에 누웠습니다. 바람을 막아 주려고 그랬던 것 같습니다.', '새 심지를 말려서 여기 두었습니다. 가져가세요.', '기름은 고래 무덤에 있습니다. 마지막 배가 싣고 오던 통이 그쪽 바닷가로 떠밀려 갔습니다.'] },
   { id: 'bones', at: 'bones', off: [1.5, 4.6], map: ['기름통은 고래 무덤에 있습니다.', '북쪽 바닷가는 몹시 춥습니다.'], part: 'oil' },
   { id: 'north', at: 'north', off: [0, 3.2], map: ['북쪽 등대를 켜야 합니다.', '렌즈, 심지, 기름이 필요합니다.'], page: ['일지의 마지막 장.', '이 등대는 27년 동안 하루도 거르지 않고 켜졌습니다. 누가 보았는지는 모릅니다. 누군가는 보았기를 바랍니다.', '이 글을 읽는 분이 불을 켰다면, 이번에는 제가 바다 건너에서 그 빛을 보고 있을 겁니다.', '바로 배를 보내겠습니다. 보리에게 조금만 더 기다리라고 전해 주세요.'] },
   { id: 'ship', at: '', off: [0, 0], map: ['배가 왔습니다.', '등대 아래 바닷가의 작은 배에 오르십시오.'], page: ['등대지기가 배 위에서 손을 흔듭니다. 보리가 먼저 알아보고 꼬리를 칩니다.', '함께 집으로 돌아갈 수도, 섬에 남아 등대를 지킬 수도 있습니다. 남아도 배는 10일마다 다시 옵니다.'] },
+];
+/** What nobody has to read: the resort that never opened, and why palms and crocodiles live here. No map points to it. */
+export const STRAYS: Leaf[] = [
+  { id: 'sign', at: 'light', off: [5, 6], page: ['남쪽 나라 야자 곶 리조트', '야자수 300그루, 온천 수영장, 악어 공원', '내년 여름 대개장!!'] },
+  { id: 'palms', at: 'light', off: [0, 3.6], page: ['저 야자나무들은 배로 실어 와 심은 것입니다. 한 그루씩 뿌리를 싸매고 꼬박 2년 동안 날랐지요.', '다들 겨울을 못 넘길 거라고 했습니다. 실제로 첫해에 절반쯤 죽고 말았지요. 그런데 남은 것들은 의외로 잘 버티더군요.', '그러다 공사하던 사람들이 어느 날 점심을 먹다 말고 섬을 떠났습니다. 들리는 말로는 월급이 끊겼다고 하더군요. 그날 저녁까지도 솥에 국이 그대로 남아 있었습니다.', '요즘도 가끔 여기 와서 앉아 있다 갑니다. 결국 리조트는 문을 못 열었지만, 그늘 하나는 참 좋으니까요.'] },
+  { id: 'crocs', at: 'stilt', off: [-1.7, 0.75], page: ['물가에는 가까이 가지 마세요. 악어가 풀숲에 숨어 있으면 어지간해서는 안 보이거든요.', '원래 악어 공원에 있던 녀석들입니다. 떠나는 사람들이 차마 죽이지 못하고 우리를 열어 두고 갔지요. 아마 따뜻한 물을 찾아 여기까지 흘러든 모양입니다.', '처음 봤을 때는 고작 팔뚝만 했습니다. 그런데 이제 제일 큰 녀석은 제 키를 훌쩍 넘더군요.', '그렇다고 미워하지는 않습니다. 데려다 놓고 떠난 건 결국 사람이니까요. 다만 보리는 절대 이쪽으로 못 오게 합니다.'] },
 ];
 /** Times of the story: seconds to read and to light the lamp; hours until a ship can come, the hour it comes in, how long until it returns; metres at which the mine's bear notices, and hours until another. */
 export const TALE = { read: 1.6, light: 6, sail: 6, dawn: 6.3, again: 240, bear: 90, guards: 30, /** metres from which the boat is pointed out */ shown: 160 };
@@ -956,7 +964,7 @@ export const PARTS: Record<string, string> = { lens: '렌즈', wick: '심지', o
 /** Making a person on the beach: the hour, the side looked from, metres to the eye for the whole body and the head, the height of the middle, how far left of the choices one stands (share of half the picture). */
 export const POSE = { hour: 9.2, turn: 0.35, pitch: 3, whole: 5.4, head: 1.5, middle: 0.98, aside: 0.36 };
 /** The scripted scenes. Seconds from the start: when the ship breaks, when she is gone and the morning begins, the lightning as [second, how far], and seconds after waking until one stands up. Hours for the light of each. Metres: wave height, how deep a hull lies, how far out a ship anchors. */
-export const FILM = { line: '9일째 되던 밤, 배가 부서졌습니다', storm: 21.4, breaks: 7.2, sinks: 13, bolts: [[2.3, 0.35], [5.1, 0.5], [7.1, 0], [10.2, 0.3]] as [number, number][], up: 9, dawn: 6.6, home: 6.9, swell: 1.7, draught: 1.5, sails: 72, anchor: 46 };
+export const FILM = { line: '항해 9일째 밤, 배가 부서졌습니다', storm: 21.4, breaks: 7.2, sinks: 13, bolts: [[2.3, 0.35], [5.1, 0.5], [7.1, 0], [10.2, 0.3]] as [number, number][], up: 9, dawn: 6.6, home: 6.9, swell: 1.7, draught: 1.5, sails: 72, anchor: 46 };
 /** One of these is read while the game gets ready. Each holds for the rules above. */
 export const TIPS = ['끓이지 않은 물은 배탈을 일으킵니다', '몸이 젖으면 추위를 더 탑니다', '마른 갈대는 좋은 불쏘시개입니다', '비와 바람 속에서는 불이 잘 붙지 않습니다', '날고기 냄새는 먼 맹수를 부릅니다', '바람을 안고 다가가면 짐승이 잘 알아채지 못합니다', '솜씨는 해 볼수록, 책을 읽을수록 늘어납니다', '함께 들면 통나무도 빨리 나릅니다', '김치는 더울수록 빨리 익고, 땅에 묻으면 오래갑니다', '장독 뚜껑은 볕이 좋을 때 열고, 비가 오면 덮으십시오', '썰물에 드러난 갯벌 구멍에 소금을 뿌리면 맛조개가 올라옵니다'];
 
