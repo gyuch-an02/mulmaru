@@ -15,7 +15,13 @@ export type ToolKind = 'knife' | 'axe' | 'pick' | 'spear' | 'bow' | 'rod' | 'fir
 /** Lasting goods: fed slows hunger, hot warms, brisk refills breath faster. */
 /** The parts of a body that can be hurt. */
 export type Part = 'head' | 'body' | 'armR' | 'armL' | 'legR' | 'legL';
-export type Buff = 'fed' | 'hot' | 'brisk' | 'shared';
+export type Buff = 'fed' | 'hot' | 'brisk' | 'quench' | 'mend' | 'shared';
+/** What each material gives the dish it goes into. All others only fill, and cure as ever. A dish has one: that of the last seat with any (seasoning, then what goes beside, then the main thing). */
+export const GOODS: Record<string, Buff> = { barley: 'fed', potato: 'fed', cheese: 'fed', sancho: 'hot', pumpkin: 'hot', noodles: 'hot', choco: 'brisk', cabbage: 'quench', apple: 'quench', berry: 'quench', seaweed: 'mend', snapper: 'mend' };
+/** Hours it lasts, by the way of cooking. */
+export const LASTS: Record<string, number> = { jerky: 4, skewer: 5, soup: 7, porridge: 7, bread: 7, ramen: 7, saute: 9, fries: 9, hotpot: 12, braise: 12 };
+/** Hours salt adds; how much fuller a dish is than its materials cooked one by one; times hunger, weariness, thirst and healing; degrees; times the pace of breath. */
+export const MEAL = { salt: 3, fuller: 1.15, fed: 0.45, tire: 0.8, quench: 0.8, mend: 1.2, hot: 6, brisk: 1.5 };
 export interface Item {
   name: string; kg: number; /** How many go into one slot: 1, or 10 heavy or wet things, 20 materials and dry food, 50 small ones. Weight is what limits a pack. */ stack: number;
   /** What eating or drinking it gives; `sick` is the chance of food poisoning. */
@@ -163,7 +169,7 @@ export const ITEMS: Record<string, Item> = {
   razor: { name: '맛조개', kg: 0.08, stack: 20, keeps: 24, eat: { food: 4, sick: 0.35 } }, razor_c: { name: '구운 맛조개', kg: 0.06, stack: 20, keeps: 48, eat: { food: 10 } },
   octopus: { name: '낙지', kg: 0.5, stack: 10, keeps: 24, eat: { food: 9, rest: 6, sick: 0.3 } }, octopus_c: { name: '구운 낙지', kg: 0.4, stack: 10, keeps: 48, eat: { food: 26, rest: 12 } },
   snapper: { name: '참돔', kg: 2.2, stack: 10, keeps: 24, eat: { food: 26, sick: 0.35 }, rare: true },
-  snapper_c: { name: '구운 참돔', kg: 1.6, stack: 10, keeps: 60, eat: { food: 62, buff: ['fed', 6] } },
+  snapper_c: { name: '구운 참돔', kg: 1.6, stack: 10, keeps: 60, eat: { food: 62 } },
   potato: { name: '감자', kg: 0.2, stack: 20, keeps: 700, eat: { food: 6, sick: 0.15 } },
   potato_c: { name: '구운 감자', kg: 0.18, stack: 20, keeps: 90, eat: { food: 18, warm: 6 } },
   barley: { name: '보리', kg: 0.05, stack: 50, keeps: 2000 },

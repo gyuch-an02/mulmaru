@@ -3,7 +3,7 @@
 // Every mixture is an item of its own, named `base-first-second-third` ('0' for an empty seat), so all that reads ITEMS
 // reads it too: name, weight, blow, repair. The mixture a thing was always made of keeps the plain name.
 import type { Bag } from './bag.ts';
-import { DOG, ITEMS, RECIPES, REFIT, type Item, type Recipe } from './data.ts';
+import { DOG, GOODS, ITEMS, LASTS, MEAL, RECIPES, REFIT, type Item, type Recipe } from './data.ts';
 
 /** What a material does in a seat. */
 export interface Bit {
@@ -17,7 +17,7 @@ export interface Bit {
   /** metres farther off that beasts keep from its smoke; seconds what it hits burns */ fume?: number; flame?: number;
   /** Of arrows: added to the blow, times the shots, times the straying. */ tip?: number; lasts?: number; stray?: number;
   // Food: added, but `keeps` multiplies the hours until it spoils and `long` adds hours to its lasting good.
-  food?: number; water?: number; warm?: number; rest?: number; keeps?: number; long?: number; buff?: NonNullable<NonNullable<Item['eat']>['buff']>; cures?: NonNullable<Item['cures']>;
+  food?: number; water?: number; warm?: number; rest?: number; keeps?: number; long?: number; cures?: NonNullable<Item['cures']>;
   // Clothes: added (and `warm`), but `tough` multiplies how long they last.
   dry?: number; guard?: number; quiet?: number; speed?: number; /** added to the steepest rise a metre that feet still take */ climb?: number; carry?: number; grip?: number; ease?: number; tough?: number; /** times the weight bulky goods keep */ bulk?: number;
   kg?: number;
@@ -140,49 +140,49 @@ export const MIXES: Record<string, Mix> = {
       { name: '먹이는 것', spot: AT.tie, of: { resin: { n: 1, tell: '밝음' }, fat: { n: 1, tell: '천천히 탐', burn: 1.5, glow: -1 }, charcoal: { n: 3, tell: '뜨거움', glow: 4, burn: 0.8 }, sulfur: { n: 2, tell: '매운 연기, 맹수가 물러섬', fume: 7, burn: 1.1 } } },
     ],
     call: ([s, w, o]) => `${GRIP[s!] ?? ''}${w === 'sail' ? '돛천 ' : w === 'cloth' ? '천 ' : ''}${o === 'charcoal' ? '숯불 횃불' : o === 'fat' ? '기름 횃불' : o === 'sulfur' ? '유황 횃불' : '횃불'}`, about: ([s, w, o]) => `${HAFT[s!]}에 ${w === 'fibre' ? '풀을' : eul(CUT[w!]!)} 감고 ${o === 'charcoal' ? '숯을' : o === 'fat' ? '기름을' : o === 'sulfur' ? '유황을' : '송진을'} 먹인 횃불. ${o === 'sulfur' ? '매운 연기에 곰도 물러선다.' : ''}${o === 'sulfur' ? '' : s === 'bone' ? '다 타도 뼈는 건진다.' : s === 'boltwood' ? '벼락 맞은 속불이 좀처럼 꺼지지 않는다.' : o === 'charcoal' ? '들고만 있어도 몸이 녹는다.' : w === 'sail' ? '밤새 걸을 만큼 오래 탄다.' : ''}`.trim() },
-  soup: { name: '국', law: '해물과 미역을 함께 넣으면 속이 오래 따뜻함', rule: (p, it) => { if (['fish', 'crab', 'snapper', 'razor', 'octopus'].includes(p[1]!) && p[3] === 'seaweed') it.eat!.buff ??= ['hot', 4]; }, plain: { soup: 'water-meat-mushroom-0', stew: 'water-meat-potato-salt' }, known: ['soup-water-fish-0-seaweed'],
+  soup: { name: '국', law: '국물이 목마름과 추위까지 달램', plain: { soup: 'water-meat-mushroom-0', stew: 'water-meat-potato-salt' }, known: ['soup-water-fish-0-seaweed'],
     seats: [
       { name: '국물', spot: [0.14, 0.14, 0.3, 0.48], of: { water: { n: 1, tell: '맑음', water: 22 }, coconut: { n: 1, tell: '달큼함', water: 26, food: 10 } } },
-      { name: '건더기', spot: [0.86, 0.14, 0.62, 0.46], of: { meat: { n: 1, tell: '든든함', food: 32 }, fish: { n: 1, tell: '담백함', food: 30 }, crab: { n: 1, tell: '시원함', food: 22, water: 6 }, egg: { n: 2, tell: '부드러움', food: 22, warm: 4 }, snapper: { n: 1, tell: '귀한 맛', food: 58, buff: ['fed', 6] }, razor: { n: 3, tell: '쫄깃하고 달큼함', food: 26, water: 3 }, octopus: { n: 1, tell: '기운이 돌아옴', food: 30, rest: 12 } } },
+      { name: '건더기', spot: [0.86, 0.14, 0.62, 0.46], of: { meat: { n: 1, tell: '푸짐함', food: 32 }, fish: { n: 1, tell: '담백함', food: 30 }, crab: { n: 1, tell: '시원함', food: 22, water: 6 }, egg: { n: 2, tell: '부드러움', food: 22, warm: 4 }, snapper: { n: 1, tell: '귀한 맛', food: 58 }, razor: { n: 3, tell: '쫄깃하고 달큼함', food: 26, water: 3 }, octopus: { n: 1, tell: '기운이 돌아옴', food: 30, rest: 12 } } },
       { name: '더 넣기', free: true, spot: [0.14, 0.82, 0.4, 0.55], of: { potato: { n: 2, tell: '걸쭉함', food: 16, warm: 6 }, mushroom: { n: 2, tell: '향긋함', food: 10 }, cabbage: { n: 1, tell: '달큼하고 시원함', food: 12, water: 6 } } },
-      { name: '간', free: true, spot: [0.86, 0.82, 0.56, 0.55], of: { seaweed: { n: 2, tell: '바다 맛', food: 12 }, salt: { n: 1, tell: '짭짤함', food: 4, buff: ['fed', 5] } } },
+      { name: '간', free: true, spot: [0.86, 0.82, 0.56, 0.55], of: { seaweed: { n: 2, tell: '바다 맛', food: 12 }, salt: { n: 1, tell: '짭짤함', food: 4 } } },
     ],
     call: ([w, m, x, s]) => `${w === 'coconut' ? '코코넛 ' : ''}${MAIN[m!]}${MORE[x!] ? ` ${MORE[x!]}국` : s === 'seaweed' ? ' 미역국' : '국'}`,
     about: ([w, m, x, s]) => { const l = [MAIN[m!]!, MORE[x!], MORE[s!]].filter((q): q is string => !!q); return `${w === 'coconut' ? '코코넛 물에' : '맑은 물에'} ${l.join(', ')}${(l.at(-1)!.charCodeAt(l.at(-1)!.length - 1) - 0xac00) % 28 ? '을' : '를'} 넣고 푹 끓인 국.${s === 'salt' ? ' 간이 딱 맞는다.' : x === 'potato' ? ' 걸쭉해서 속이 든든하다.' : ' 몸속까지 데운다.'}`; } },
-  skewer: { name: '꼬치', law: '서로 다른 셋을 꿰면 8시간 든든함', with: { stick: 1 }, plain: { skewer: 'meat-mushroom-0-0' }, rule: (p, it) => { if (p[1] !== '0' && p[2] !== '0' && p[1] !== p[2]) it.eat!.buff = ['fed', 8]; },
+  skewer: { name: '꼬치', law: '많이 꿸수록 배부르고, 소금을 치면 오래감', with: { stick: 1 }, plain: { skewer: 'meat-mushroom-0-0' },
     seats: [
       { name: '첫째', spot: [0.86, 0.14, 0.57, 0.52], of: { meat: { n: 1, tell: '육즙', food: 36 }, fish: { n: 1, tell: '담백함', food: 30 }, crab: { n: 1, tell: '짭조름함', food: 22 }, snapper: { n: 1, tell: '귀한 맛', food: 60 }, razor: { n: 3, tell: '쫄깃하고 달큼함', food: 24, water: 3 }, octopus: { n: 1, tell: '기운이 돌아옴', food: 28, rest: 12 } } },
       { name: '둘째', free: true, spot: [0.14, 0.14, 0.37, 0.44], of: { mushroom: { n: 2, tell: '향긋함', food: 12 }, potato: { n: 1, tell: '포슬함', food: 14, warm: 4 }, egg: { n: 1, tell: '부드러움', food: 10 }, seaweed: { n: 2, tell: '바다 맛', food: 7 } } },
       { name: '셋째', free: true, spot: [0.14, 0.82, 0.47, 0.54], of: { mushroom: { n: 2, tell: '향긋함', food: 12 }, potato: { n: 1, tell: '포슬함', food: 14, warm: 4 }, berry: { n: 4, tell: '새콤함', food: 9, water: 5 }, pumpkin: { n: 1, tell: '달큼함', food: 18, water: 4 } } },
       { name: '바르기', free: true, spot: AT.se, of: { salt: { n: 1, tell: '짭짤함, 오래감', food: 4, water: -5, keeps: 1.8 }, fat: { n: 1, tell: '고소함', food: 9, warm: 8 } } },
     ],
-    call: ([a, b, c]) => `${[MAIN[a!], MORE[b!], c === b ? '' : MORE[c!]].filter(Boolean).join(' ')} 꼬치`, about: ([a, b, c, s]) => `${eul(listed([MAIN[a!], MORE[b!], c === b ? undefined : MORE[c!]]))} 가지에 꿰어 구운 꼬치. ${b !== '0' && c !== '0' && b !== c ? '한 입마다 맛이 달라 오래 든든하다.' : s === 'fat' ? '기름이 불에 떨어질 때마다 냄새가 퍼진다.' : s === 'salt' ? '소금을 쳐서 며칠은 거뜬하다.' : '불가에 둘러앉아 들고 먹는다.'}` },
-  fries: { name: '튀김', law: '옷을 입히면 8시간 든든함', with: { fat: 1 }, plain: { fries: 'potato-0-salt' }, rule: (p, it) => { if (p[1] !== '0') it.eat!.buff = ['fed', 8]; },
+    call: ([a, b, c]) => `${[MAIN[a!], MORE[b!], c === b ? '' : MORE[c!]].filter(Boolean).join(' ')} 꼬치`, about: ([a, b, c, s]) => `${eul(listed([MAIN[a!], MORE[b!], c === b ? undefined : MORE[c!]]))} 가지에 꿰어 구운 꼬치. ${b !== '0' && c !== '0' && b !== c ? '한 입마다 맛이 다르다.' : s === 'fat' ? '기름이 불에 떨어질 때마다 냄새가 퍼진다.' : s === 'salt' ? '소금을 쳐서 며칠은 거뜬하다.' : '불가에 둘러앉아 들고 먹는다.'}` },
+  fries: { name: '튀김', law: '옷을 입히면 더 배부름', with: { fat: 1 }, plain: { fries: 'potato-0-salt' },
     seats: [
       { name: '튀길 것', spot: AT.nw, of: { potato: { n: 3, tell: '포슬함', food: 40 }, fish: { n: 1, tell: '담백함', food: 34 }, crab: { n: 1, tell: '짭조름함', food: 28 }, snapper: { n: 1, tell: '귀한 맛', food: 62 }, meat: { n: 1, tell: '육즙', food: 40 }, mushroom: { n: 3, tell: '향긋함', food: 26 }, pumpkin: { n: 1, tell: '달큼함', food: 24, water: 4 }, seaweed: { n: 3, tell: '파삭함', food: 14 }, razor: { n: 3, tell: '쫄깃하고 달큼함', food: 28, water: 3 }, octopus: { n: 1, tell: '기운이 돌아옴', food: 34, rest: 12 } } },
       { name: '튀김옷', free: true, spot: AT.ne, of: { barley: { n: 4, tell: '바삭함', food: 14 }, egg: { n: 1, tell: '폭신함', food: 9 } } },
-      { name: '곁들임', free: true, spot: AT.se, of: { salt: { n: 1, tell: '짭짤함', food: 4 }, sancho: { n: 1, tell: '얼얼함, 속이 더워짐', warm: 10, buff: ['hot', 4] }, berry: { n: 3, tell: '새콤함', food: 5, water: 5 } } },
+      { name: '곁들임', free: true, spot: AT.se, of: { salt: { n: 1, tell: '짭짤함', food: 4 }, sancho: { n: 1, tell: '얼얼함', warm: 10 }, berry: { n: 3, tell: '새콤함', food: 5, water: 5 } } },
     ],
     call: ([a, b, c]) => `${b === 'barley' ? '바삭한 ' : b === 'egg' ? '폭신한 ' : ''}${c === 'sancho' ? '산초 ' : c === 'berry' ? '산딸기 ' : ''}${FOODS[a!]}튀김`, about: ([a, b, c]) => `${eul(FOODS[a!]!)} ${b === '0' ? '' : `${FOODS[b!]} 옷을 입혀 `}기름에 튀겼다. ${c === 'sancho' ? '혀끝이 얼얼해 자꾸 손이 간다.' : c === 'berry' ? '새콤한 즙이 느끼함을 잡는다.' : b !== '0' ? '베어 물면 껍질이 부서진다.' : '식기 전에 집어 먹는다.'}` },
-  saute: { name: '볶음', law: '보리를 넣으면 볶음밥이 되어 10시간 든든함', plain: { saute: 'meat-potato-salt' }, rule: (p, it) => { if (p[1] === 'barley') it.eat!.buff = ['fed', 10]; },
+  saute: { name: '볶음', law: '보리를 넣으면 볶음밥이 됨', plain: { saute: 'meat-potato-salt' },
     seats: [
-      { name: '볶을 것', spot: AT.nw, of: { meat: { n: 1, tell: '든든함', food: 40 }, egg: { n: 2, tell: '부드러움', food: 28 }, fish: { n: 1, tell: '담백함', food: 32 }, crab: { n: 1, tell: '짭조름함', food: 28 }, snapper: { n: 1, tell: '귀한 맛', food: 60 }, can: { n: 1, tell: '짭짤한 햄', food: 38 }, razor: { n: 3, tell: '쫄깃하고 달큼함', food: 30, water: 3 }, octopus: { n: 1, tell: '기운이 돌아옴', food: 38, rest: 12 } } },
+      { name: '볶을 것', spot: AT.nw, of: { meat: { n: 1, tell: '푸짐함', food: 40 }, egg: { n: 2, tell: '부드러움', food: 28 }, fish: { n: 1, tell: '담백함', food: 32 }, crab: { n: 1, tell: '짭조름함', food: 28 }, snapper: { n: 1, tell: '귀한 맛', food: 60 }, can: { n: 1, tell: '짭짤한 햄', food: 38 }, razor: { n: 3, tell: '쫄깃하고 달큼함', food: 30, water: 3 }, octopus: { n: 1, tell: '기운이 돌아옴', food: 38, rest: 12 } } },
       { name: '함께 볶기', free: true, spot: AT.ne, of: { potato: { n: 2, tell: '포슬함', food: 24 }, mushroom: { n: 2, tell: '향긋함', food: 14 }, cabbage: { n: 1, tell: '아삭함', food: 18, water: 4 }, barley: { n: 5, tell: '고슬함', food: 22 }, seaweed: { n: 2, tell: '바다 맛', food: 9 }, pumpkin: { n: 1, tell: '달큼함', food: 20, water: 4 } } },
-      { name: '맛내기', free: true, spot: AT.se, of: { salt: { n: 1, tell: '짭짤함', food: 4 }, fat: { n: 1, tell: '고소함', food: 12, warm: 6 }, sancho: { n: 1, tell: '얼얼함, 속이 더워짐', warm: 10, buff: ['hot', 5] } } },
+      { name: '맛내기', free: true, spot: AT.se, of: { salt: { n: 1, tell: '짭짤함', food: 4 }, fat: { n: 1, tell: '고소함', food: 12, warm: 6 }, sancho: { n: 1, tell: '얼얼함', warm: 10 } } },
     ],
     call: ([a, b, c]) => `${c === 'sancho' ? '산초 ' : ''}${b === 'barley' ? `${MAIN[a!]} 볶음밥` : a === 'egg' ? `${b === '0' ? '' : `${FOODS[b!]} `}알부침` : `${MAIN[a!]}${b === '0' ? '' : ` ${FOODS[b!]}`} 볶음`}`, about: ([a, b, c]) => `${eul(listed([MAIN[a!], b === '0' ? undefined : FOODS[b!]]))} 달군 팬에 ${a === 'egg' && b !== 'barley' ? '부쳤다' : '볶았다'}. ${b === 'barley' ? '바닥에 눌은 것이 제일 맛있다.' : c === 'fat' ? '기름이 돌아 윤이 난다.' : c === 'sancho' ? '한 입마다 입안이 화끈하다.' : '불 냄새가 살짝 배었다.'}` },
-  hotpot: { name: '탕', law: '산초를 넣으면 속이 10시간 따뜻함', with: { water: 3 }, plain: { hotpot: 'fish-potato-sancho' }, rule: (p, it) => { const e = it.eat!; if (p[2] === 'salt') e.buff = ['fed', 6]; else if (p[2] !== 'sancho') delete e.buff; },
+  hotpot: { name: '탕', law: '한 번에 세 그릇, 효능이 가장 오래감', with: { water: 3 }, plain: { hotpot: 'fish-potato-sancho' },
     seats: [
-      { name: '건더기', spot: AT.nw, of: { fish: { n: 2, tell: '시원함', food: 24 }, crab: { n: 2, tell: '깊은 맛', food: 20, water: 4 }, snapper: { n: 1, tell: '귀한 맛', food: 34 }, meat: { n: 2, tell: '든든함', food: 28 }, razor: { n: 3, tell: '쫄깃하고 달큼함', food: 20, water: 3 }, octopus: { n: 1, tell: '기운이 돌아옴', food: 26, rest: 12 } } },
+      { name: '건더기', spot: AT.nw, of: { fish: { n: 2, tell: '시원함', food: 24 }, crab: { n: 2, tell: '깊은 맛', food: 20, water: 4 }, snapper: { n: 1, tell: '귀한 맛', food: 34 }, meat: { n: 2, tell: '푸짐함', food: 28 }, razor: { n: 3, tell: '쫄깃하고 달큼함', food: 20, water: 3 }, octopus: { n: 1, tell: '기운이 돌아옴', food: 26, rest: 12 } } },
       { name: '채소', free: true, spot: AT.ne, of: { potato: { n: 3, tell: '걸쭉함', food: 16 }, mushroom: { n: 3, tell: '향긋함', food: 10 }, cabbage: { n: 1, tell: '달큼하고 시원함', food: 10, water: 6 }, pumpkin: { n: 1, tell: '달큼함', food: 11 }, seaweed: { n: 3, tell: '바다 맛', food: 9 } } },
-      { name: '양념', free: true, spot: AT.se, of: { sancho: { n: 2, tell: '얼얼함, 속이 더워짐', warm: 10 }, salt: { n: 2, tell: '짭짤함', food: 4 }, coconut: { n: 1, tell: '달큼함', food: 5, water: 8 } } },
+      { name: '양념', free: true, spot: AT.se, of: { sancho: { n: 2, tell: '얼얼함', warm: 10 }, salt: { n: 2, tell: '짭짤함', food: 4 }, coconut: { n: 1, tell: '달큼함', food: 5, water: 8 } } },
     ],
     call: ([a, b, c]) => `${c === 'coconut' ? '코코넛 ' : ''}${MAIN[a!]}${b === '0' ? '' : ` ${FOODS[b!]}`} ${c === 'sancho' ? '매운탕' : c === 'coconut' ? '전골' : '맑은탕'}`, about: ([a, b, c]) => `${eul(listed([MAIN[a!], b === '0' ? undefined : FOODS[b!]]))} 솥에 안쳐 세 그릇을 끓였다. ${c === 'sancho' ? '땀이 날 만큼 얼얼하다.' : c === 'coconut' ? '국물이 달고 뽀얗다.' : '국물이 맑고 시원하다.'}` },
   braise: { name: '조림', law: '소금에 조리면 두 배로 오래감', with: { water: 1 }, plain: { braise: 'fish-potato-salt' },
     seats: [
-      { name: '조릴 것', spot: AT.nw, of: { fish: { n: 2, tell: '담백함', food: 28 }, meat: { n: 2, tell: '든든함', food: 34 }, crab: { n: 2, tell: '짭조름함', food: 22 }, egg: { n: 4, tell: '쫀득함', food: 24 }, snapper: { n: 1, tell: '귀한 맛', food: 36 }, razor: { n: 3, tell: '쫄깃하고 달큼함', food: 23, water: 3 }, octopus: { n: 1, tell: '기운이 돌아옴', food: 30, rest: 12 } } },
+      { name: '조릴 것', spot: AT.nw, of: { fish: { n: 2, tell: '담백함', food: 28 }, meat: { n: 2, tell: '푸짐함', food: 34 }, crab: { n: 2, tell: '짭조름함', food: 22 }, egg: { n: 4, tell: '쫀득함', food: 24 }, snapper: { n: 1, tell: '귀한 맛', food: 36 }, razor: { n: 3, tell: '쫄깃하고 달큼함', food: 23, water: 3 }, octopus: { n: 1, tell: '기운이 돌아옴', food: 30, rest: 12 } } },
       { name: '함께 조리기', free: true, spot: AT.ne, of: { potato: { n: 3, tell: '포슬함', food: 16 }, pumpkin: { n: 1, tell: '달큼함', food: 13 }, mushroom: { n: 3, tell: '향긋함', food: 11 }, seaweed: { n: 3, tell: '바다 맛', food: 9 } } },
-      { name: '조림장', spot: AT.se, of: { salt: { n: 2, tell: '짭짤함, 오래감', food: 2, keeps: 2 }, berry: { n: 5, tell: '새콤달콤함', food: 6, rest: 6 }, sancho: { n: 2, tell: '얼얼함, 속이 더워짐', warm: 10, buff: ['hot', 6] } } },
+      { name: '조림장', spot: AT.se, of: { salt: { n: 2, tell: '짭짤함, 오래감', food: 2, keeps: 2 }, berry: { n: 5, tell: '새콤달콤함', food: 6, rest: 6 }, sancho: { n: 2, tell: '얼얼함', warm: 10 } } },
     ],
     call: ([a, b, c]) => `${c === 'berry' ? '달콤한 ' : c === 'sancho' ? '매운 ' : ''}${MAIN[a!]}${b === '0' ? '' : ` ${FOODS[b!]}`} 조림`, about: ([a, b, c]) => `${eul(listed([MAIN[a!], b === '0' ? undefined : FOODS[b!]]))} 국물이 졸아들 때까지 끓였다. ${c === 'salt' ? '짭짤해서 며칠을 두고 먹는다.' : c === 'berry' ? '산딸기 즙이 반들반들하게 배었다.' : '매운맛이 속까지 배었다.'}` },
   tea: { name: '차', law: '잎이 효과를, 단것이 지속 시간을 정함', plain: { tea: 'water-herb-0', pine_tea: 'water-resin-berry', black_tea: 'water-leaves-0', coffee_c: 'water-coffee-0' },
@@ -194,28 +194,28 @@ export const MIXES: Record<string, Mix> = {
     call: ([w, l, x]) => `${w === 'coconut' ? '코코넛 ' : ''}${x === '0' ? '' : `${MORE[x!]} `}${({ herb: '톱풀 차', resin: '솔잎차', leaves: '홍차', coffee: '커피' } as Record<string, string>)[l!]}`, about: ([w, l, x]) => `${w === 'coconut' ? '코코넛 물에' : '맑은 물에'} ${({ herb: '톱풀을', resin: '송진과 솔잎을', leaves: '찻잎을', coffee: '커피를' } as Record<string, string>)[l!]} ${x === '0' ? '우렸다.' : `넣고 ${eul(MORE[x!]!)} 더해 우렸다.`} ${x === 'choco' ? '달콤해서 기운이 오래 돈다.' : x === 'berry' ? '새콤한 맛이 혀끝에 남는다.' : x === 'moss' ? '맛은 고약해도 약이 된다.' : '한 모금마다 김이 오른다.'}` },
   porridge: { name: '죽', law: '톱풀을 넣으면 배탈에 듣는 약죽이 됨', with: { water: 2 }, plain: { porridge: 'pumpkin-0-0' },
     seats: [
-      { name: '바탕', spot: AT.nw, of: { pumpkin: { n: 1, tell: '달큼함, 속이 더워짐' }, barley: { n: 6, tell: '구수함, 든든함', food: 4, warm: -4, buff: ['fed', 7] }, potato: { n: 4, tell: '걸쭉함, 오래 더워짐', food: -4, warm: 6, long: 3 } } },
+      { name: '바탕', spot: AT.nw, of: { pumpkin: { n: 1, tell: '달큼함' }, barley: { n: 6, tell: '구수함', food: 4, warm: -4 }, potato: { n: 4, tell: '걸쭉함', food: -4, warm: 6 } } },
       { name: '더 넣기', free: true, spot: AT.ne, of: { egg: { n: 2, tell: '부드러움', food: 8, rest: 4 }, fish: { n: 1, tell: '깊은 맛', food: 14 }, crab: { n: 1, tell: '시원함', food: 12, water: 4 }, mushroom: { n: 3, tell: '향긋함', food: 9 }, apple: { n: 2, tell: '새콤달콤함', food: 9, water: 5 } } },
       { name: '맛내기', free: true, spot: AT.se, of: { herb: { n: 2, tell: '씀, 배탈에 들음', cures: ['poison'] }, coconut: { n: 1, tell: '고소함', food: 7, water: 9 }, salt: { n: 1, tell: '짭짤함, 오래감', food: 3, keeps: 1.6 } } },
     ],
     call: ([a, b, c]) => `${c === 'herb' ? '톱풀 ' : c === 'coconut' ? '코코넛 ' : ''}${b === '0' ? '' : `${MORE[b!]} `}${MORE[a!]}죽`, about: ([a, b, c]) => `${eul(listed([MORE[a!], MORE[b!], MORE[c!]]))} 넣고 오래 저은 죽. ${c === 'herb' ? '쓰지만 뒤틀린 속이 가라앉는다.' : a === 'barley' ? '한 그릇이면 한나절은 버틴다.' : '아픈 몸에도 술술 넘어간다.'}` },
-  bread: { name: '빵', law: '속을 채우면 든든하지만 빨리 상함', with: { water: 1 }, plain: { bread: 'barley-0-0' },
+  bread: { name: '빵', law: '속을 채우면 배부르지만 빨리 상함', with: { water: 1 }, plain: { bread: 'barley-0-0' },
     seats: [
       { name: '반죽', spot: AT.nw, of: { barley: { n: 6, tell: '투박함, 오래감' }, potato: { n: 4, tell: '촉촉함', food: -3, water: 4, keeps: 0.6 }, pumpkin: { n: 1, tell: '달큼함', food: 2, water: 4, keeps: 0.6 } } },
-      { name: '속', free: true, spot: AT.ne, of: { meat: { n: 1, tell: '푸짐함', food: 20, keeps: 0.3 }, fish: { n: 1, tell: '담백함', food: 16, keeps: 0.3 }, egg: { n: 2, tell: '부드러움', food: 9, keeps: 0.4 }, mushroom: { n: 3, tell: '향긋함', food: 8, keeps: 0.6 }, berry: { n: 6, tell: '새콤달콤함', food: 9, water: 5, keeps: 0.6 }, apple: { n: 3, tell: '새콤달콤함', food: 12, water: 5, keeps: 0.6 }, cheese: { n: 1, tell: '짭짤하고 고소함', food: 16, keeps: 0.8, buff: ['fed', 8] }, choco: { n: 1, tell: '달콤함, 기운이 남', food: 9, rest: 8, buff: ['brisk', 5] } } },
+      { name: '속', free: true, spot: AT.ne, of: { meat: { n: 1, tell: '푸짐함', food: 20, keeps: 0.3 }, fish: { n: 1, tell: '담백함', food: 16, keeps: 0.3 }, egg: { n: 2, tell: '부드러움', food: 9, keeps: 0.4 }, mushroom: { n: 3, tell: '향긋함', food: 8, keeps: 0.6 }, berry: { n: 6, tell: '새콤달콤함', food: 9, water: 5, keeps: 0.6 }, apple: { n: 3, tell: '새콤달콤함', food: 12, water: 5, keeps: 0.6 }, cheese: { n: 1, tell: '짭짤하고 고소함', food: 16, keeps: 0.8 }, choco: { n: 1, tell: '달콤함', food: 9, rest: 8 } } },
       { name: '겉', free: true, spot: AT.se, of: { salt: { n: 1, tell: '짭짤함, 오래감', food: 2, keeps: 1.7 }, fat: { n: 1, tell: '바삭함', food: 7, warm: 5 } } },
     ],
     call: ([a, b, c]) => `${c === 'fat' ? '기름에 구운 ' : ''}${b === '0' ? '' : `${MORE[b!]} `}${MORE[a!]}빵`, about: ([a, b, c]) => `${eul(a === 'barley' ? '보리 반죽' : `${MORE[a!]} 반죽`)} ${b === '0' ? '돌판에 구웠다.' : `빚어 ${eul(MORE[b!]!)} 채워 구웠다.`} ${b === '0' ? (c === 'salt' ? '짭짤해서 물리지 않는다.' : '뜯을수록 구수하다.') : b === 'choco' || b === 'berry' ? '식기 전에 먹으면 더 달다.' : '하나면 끼니가 된다.'}` },
   jerky: { name: '말린 고기', law: '연기에 그을리면 가장 오래가고 목이 덜 마름', plain: { jerky: 'meat-salt-0', fish_d: 'fish-salt-0' },
     seats: [
-      { name: '말릴 것', spot: AT.nw, of: { meat: { n: 1, tell: '질김, 든든함' }, fish: { n: 1, tell: '담백함', out: 'fish_d' }, snapper: { n: 1, tell: '두툼함', out: 'fish_d', food: 22 } } },
+      { name: '말릴 것', spot: AT.nw, of: { meat: { n: 1, tell: '질김' }, fish: { n: 1, tell: '담백함', out: 'fish_d' }, snapper: { n: 1, tell: '두툼함', out: 'fish_d', food: 22 } } },
       { name: '절임', spot: AT.ne, of: { salt: { n: 1, tell: '바싹 마름' }, seaweed: { n: 3, tell: '감칠맛, 덜 짬', food: 3, water: 3, keeps: 0.6 }, charcoal: { n: 2, tell: '연기 맛, 오래감', water: 3, keeps: 1.6 } } },
-      { name: '향', free: true, spot: AT.se, of: { herb: { n: 1, tell: '쌉쌀함, 덜 상함', keeps: 1.3 }, berry: { n: 3, tell: '새콤함', food: 3, water: 3, keeps: 0.8 }, fat: { n: 1, tell: '기름짐, 아주 든든함', food: 13, keeps: 0.7, buff: ['fed', 4] } } },
+      { name: '향', free: true, spot: AT.se, of: { herb: { n: 1, tell: '쌉쌀함, 덜 상함', keeps: 1.3 }, berry: { n: 3, tell: '새콤함', food: 3, water: 3, keeps: 0.8 }, fat: { n: 1, tell: '기름짐, 배부름', food: 13, keeps: 0.7 } } },
     ],
     call: ([a, b, c]) => `${c === '0' ? '' : c === 'fat' ? '기름 ' : `${MORE[c!]} `}${b === 'charcoal' ? '훈제' : '말린'} ${MAIN[a!]}`, about: ([a, b, c]) => `${eul(MAIN[a!]!)} 얇게 저며 ${b === 'charcoal' ? '숯 연기에 그을렸다.' : b === 'seaweed' ? '미역에 재워 말렸다.' : '소금에 절여 말렸다.'} ${c === 'fat' ? '기름을 먹여 한 줌으로도 하루를 걷는다.' : c === 'berry' ? '산딸기 즙이 배어 새콤하다.' : '오래 씹을수록 맛이 난다.'}` },
-  ramen: { name: '라면', law: '두 자리를 다 채우면 온기가 두 배로 오래감', with: { noodles: 1, water: 1 }, plain: { ramen: '0-0' }, rule: (p, it) => { if (!p.includes('0')) it.eat!.buff = ['hot', 10]; },
+  ramen: { name: '라면', law: '매콤해서 속이 더워지고, 건더기만큼 배부름', with: { noodles: 1, water: 1 }, plain: { ramen: '0-0' },
     seats: [
-      { name: '건더기', free: true, spot: AT.ne, of: { egg: { n: 1, tell: '부드러움', food: 9 }, crab: { n: 1, tell: '시원함', food: 16, water: 4 }, meat: { n: 1, tell: '든든함', food: 26 }, can: { n: 1, tell: '푸짐함', food: 30 } } },
+      { name: '건더기', free: true, spot: AT.ne, of: { egg: { n: 1, tell: '부드러움', food: 9 }, crab: { n: 1, tell: '시원함', food: 16, water: 4 }, meat: { n: 1, tell: '푸짐함', food: 26 }, can: { n: 1, tell: '푸짐함', food: 30 } } },
       { name: '더 넣기', free: true, spot: AT.nw, of: { mushroom: { n: 2, tell: '향긋함', food: 9 }, seaweed: { n: 2, tell: '바다 맛', food: 7 }, potato: { n: 2, tell: '걸쭉함', food: 13, warm: 4 } } },
     ],
     call: ([a, b]) => `${[MAIN[a!], MORE[b!]].filter(Boolean).join(' ')} 라면`, about: ([a, b]) => `${eul(listed([MAIN[a!], MORE[b!]]))} 넣고 끓인 라면. ${a !== '0' && b !== '0' ? '국물까지 비우면 땀이 난다.' : '봉지 맛 그대로인데 한결 낫다.'}` },
@@ -327,7 +327,7 @@ for (const [mix, M] of Object.entries(MIXES)) {
     if (from.tool) { const t = it.tool = { ...from.tool, hurt: Math.round(from.tool.hurt * by('hurt')), uses: Math.round(from.tool.uses * by('uses')), fix: /* nobody hunts another bear to mend a knife */ mend === 'claw' ? 'bone' : mend }; if (damp !== 1) t.damp = damp; else delete t.damp; for (const f of TOOL_TIMES) if (Math.abs(by(f) - 1) > 1e-6) t[f] = by(f); for (const f of TOOL_MORE) if (sum(f)) t[f] = sum(f); }
     if (from.lasts) { it.tip = from.tip! + sum('tip'); const l = from.lasts * by('lasts'); /* what never wears still burns its sulphur away (`World.landed`) */ it.lasts = l === Infinity && sum('flame') ? from.lasts * 2 : Math.max(1, Math.round(l)); it.stray = by('stray'); it.bleed = sum('bleed'); if (sum('flame')) it.flame = sum('flame'); }
     if (from.eat) {
-      const e = it.eat = { ...from.eat }, buff = bits.find((b) => b.buff)?.buff ?? from.eat.buff; for (const f of EAT) { const v = (from.eat[f] ?? 0) + sum(f); if (v) e[f] = v; else delete e[f]; } if (buff) e.buff = [buff[0], buff[1] + sum('long')]; if (from.keeps) it.keeps = Math.round(from.keeps * by('keeps'));
+      const e = it.eat = { ...from.eat }, buff = from.eat.buff; for (const f of EAT) { const v = (from.eat[f] ?? 0) + sum(f); if (v) e[f] = v; else delete e[f]; } if (buff) e.buff = [buff[0], buff[1] + sum('long')]; if (from.keeps) it.keeps = Math.round(from.keeps * by('keeps'));
       const cures = new Set([...(from.cures ?? []), ...bits.flatMap((b) => b.cures ?? [])]); if (cures.size) it.cures = [...cures]; if (parts.includes('can')) r.back = { scrap: 1 };
     }
     if (from.wear) { const w = it.wear = { ...from.wear, fix: ITEMS[mend]!.rare ? from.wear.fix : mend }; for (const f of WEAR) { const v = two((from.wear[f] ?? 0) + sum(f)); if (v || f === 'warm' || f === 'dry') w[f] = v; else delete w[f]; } if (Math.abs(by('tough') - 1) > 1e-6) w.tough = by('tough'); if (w.bulk) w.bulk = two(w.bulk * by('bulk')); }
@@ -335,4 +335,12 @@ for (const [mix, M] of Object.entries(MIXES)) {
     // Not listed with the others: whoever goes through all things meets the plain ones only.
     Object.defineProperty(ITEMS, k, { value: it, enumerable: false });
   }
+}
+/** What one of these fills when it is eaten by itself, cooked if it has to be. */
+const alone = (k: string) => (['water', 'salt', 'sancho', 'fat'].includes(k) ? 0 : ITEMS[RECIPES.find((r) => r.at === 'fire' && !r.mix && Object.keys(r.in).length === 1 && r.in[k] === 1)?.out ?? k]?.eat?.food ?? 0);
+// Every dish: the good of its materials, and never less filling than they are one by one.
+for (const [k, { mix, parts, r }] of Object.entries(BREWS)) {
+  if (!LASTS[mix]) continue; const e = ITEMS[k]!.eat!, good = GOODS[[...Object.keys(r.in).filter((q) => !parts.includes(q)), ...parts].reverse().find((q) => GOODS[q]) ?? '']; if (good) e.buff = [good, LASTS[mix] + (parts.includes('salt') ? MEAL.salt : 0)]; else delete e.buff;
+  if (mix === 'jerky') continue; const apart = Object.entries(r.in).reduce((s, [q, n]) => s + alone(q) * n, 0), beside = parts.reduce((s, q, i) => s + (alone(q) ? 0 : MIXES[mix]!.seats[i]!.of[q]?.food ?? 0), 0);
+  e.food = Math.min(100, Math.max(e.food ?? 0, Math.round((apart * MEAL.fuller) / (r.n ?? 1) + beside)));
 }
