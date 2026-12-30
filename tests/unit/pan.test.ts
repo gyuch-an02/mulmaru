@@ -29,5 +29,5 @@ it('test_each_family_keeps_its_rule', () => {
   for (const [k, b] of Object.entries(BREWS)) if (['fries', 'saute', 'hotpot', 'braise'].includes(b.mix)) { const eat = e(k).eat!; expect(eat.food!, k).toBeGreaterThan(20); expect(eat.food!, k).toBeLessThanOrEqual(110); expect(b.r.ware, k).toBe(MIXES[b.mix]!.with?.water || b.mix === 'braise' ? 'pot' : 'pan'); }
 });
 it('test_the_seasoning_grows_beside_the_yarrow_and_names_read_well', () => {
-  expect(['fries-crab-barley-sancho', 'saute-meat-barley-0', 'saute-egg-0-0', 'hotpot-snapper-0-salt', 'braise-egg-0-berry'].map((k) => ITEMS[k]!.name)).toEqual(['바삭한 산초 게튀김', '고기 볶음밥', '알부침', '참돔 맑은탕', '달콤한 새알 조림']);
+  expect(['fries-crab-barley-sancho', 'saute-meat-barley-0', 'saute-egg-0-0', 'hotpot-snapper-0-salt', 'braise-egg-0-berry'].map((k) => ITEMS[k]!.name)).toEqual(['바삭한 산초 게튀김', '고기 볶음밥', '알부침', '참돔 맑은탕', '달콤한 알 조림']);
 });

@@ -4,10 +4,11 @@
 // Rules in design/gdd/waterways-and-ropes.md.
 import { count, make, pour, room, take, type Stack } from './bag.ts';
 import { deepAt } from './deep.ts';
-import { BEACON, BUILDS, CANOE, FARM, PROPS, ROPES, WAY } from './data.ts';
+import { BEACON, BUILDS, CANOE, FARM, PEN, PROPS, ROPES, WAY } from './data.ts';
 import type { Land } from './land.ts';
 import type { Command, Obj, Player, World } from './sim.ts';
 import { worth } from './sites.ts';
+import { wants } from './stock.ts';
 import { airTemp, daylight } from './weather.ts';
 
 interface Spot { x: number; z: number }
@@ -54,17 +55,20 @@ const feeds = (a: Obj, b: Obj) => a !== b && (a.k === 'tank' ? far(a, ends(b)[0]
 export function course(objs: Objs, tank: Obj, open: (o: Obj) => boolean = () => true): Obj[] { const all = [...objs].filter((o) => o.k === 'trough'), out: Obj[] = [], line = [tank]; for (let at = line.shift(); at; at = line.shift()) for (const o of all) if (!out.includes(o) && feeds(at, o) && open(o)) { out.push(o); line.push(o); } return out; }
 const growing = (o: Obj) => o.k === 'plot' && !!o.v && (o.n ?? 0) < 1;
 const beside = (objs: Objs, way: Obj[]) => [...objs].filter((o) => growing(o) && way.some((t) => passes(t, o) < WAY.wets));
+/** Pens whose basin a trough runs past. */
+const pens = (objs: Objs, way: Obj[]) => [...objs].filter((o) => o.k === 'pen' && way.some((t) => passes(t, o) < PEN.r + PEN.spill));
 /** Catchers that stand beside a barrel and high enough to run into it. */
 export const fills = (land: Land, objs: Objs, tank: Obj): Obj[] => [...objs].filter((o) => o.k === 'catcher' && far(o, tank) < WAY.near && land.at(o.x, o.z) + WAY.spout >= land.at(tank.x, tank.z) + WAY.top);
 /** Bottles a day a barrel gives now, for its plots and for what drips from its troughs, and how many days it lasts. */
-export function budget(objs: Objs, tank: Obj): { plots: number; drips: number; days: number } { const l = [...objs], way = course(l, tank), plots = beside(l, way).length * 24 / FARM.perWater, drips = way.filter((o) => o.on).length * WAY.drips; return { plots, drips, days: plots + drips ? (tank.n ?? 0) / (plots + drips) : Infinity }; }
+export function budget(objs: Objs, tank: Obj): { plots: number; drips: number; days: number; pens: number } { const l = [...objs], way = course(l, tank), plots = beside(l, way).length * 24 / FARM.perWater, drinks = pens(l, way).reduce((s, o) => s + (o.drinks ?? 0), 0), drips = way.filter((o) => o.on).length * WAY.drips, all = plots + drinks + drips; return { plots, drips, pens: drinks, days: all ? (tank.n ?? 0) / all : Infinity }; }
 /** Lets the water run for `h` hours. */
 export function run(w: World, h: number) {
   const objs = [...w.objs.values()], wet = new Set<Obj>(), pass = (o: Obj) => (o.hp ?? 1) > 0 && !iced(w, o) && gateOf(objs, o)?.on !== false;
   for (const t of objs) if (t.k === 'tank') {
     const was = t.n ?? 0; let n = was; for (const c of fills(w.land, objs, t)) { const q = Math.min(Math.floor(c.n ?? 0), Math.floor(WAY.holds - n)); if (q > 0) { n += q; c.n! -= q; w.changed(c); } }
     if (n >= 0.1) { const way = course(objs, t, pass); for (const o of way) { wet.add(o); n = Math.max(0, n - WAY.drips * h / 24); const before = o.hp ?? 1; o.hp = Math.max(0, before - h / (WAY.lasts * 24)); if (!o.hp || Math.ceil(o.hp * 4) !== Math.ceil(before * 4)) w.changed(o); }
-      for (const o of beside(objs, way)) if (n >= 1 && (o.wet ?? 0) <= FARM.holds - FARM.perWater) { n--; o.wet = (o.wet ?? 0) + FARM.perWater; o.dry = false; w.changed(o); } }
+      for (const o of beside(objs, way)) if (n >= 1 && (o.wet ?? 0) <= FARM.holds - FARM.perWater) { n--; o.wet = (o.wet ?? 0) + FARM.perWater; o.dry = false; w.changed(o); }
+      for (const o of pens(objs, way)) { const q = Math.min(Math.floor(n), Math.floor(PEN.water - (o.n ?? 0))); if (q > 0) { n -= q; o.n = (o.n ?? 0) + q; w.changed(o); } } }
     if (n < 0.1) { n = 0; t.v = undefined; } t.n = n; if (Math.floor(n * 4) !== Math.floor(was * 4)) w.changed(t);
   }
   for (const o of objs) if (o.k === 'trough' && !!o.on !== wet.has(o)) { o.on = wet.has(o); w.changed(o); }
@@ -95,7 +99,7 @@ function pulled(w: World, o: Obj): boolean {
   switch (t.when) {
     case 'dry': return [...w.objs.values()].some((q) => growing(q) && far(q, o) < S.soil && (q.wet ?? 0) <= (on ? FARM.holds - FARM.perWater : FARM.again));
     case 'rain': return rains; case 'sun': return day;
-    case 'full': return (o.n ?? 0) >= WAY.holds * (on ? S.slack : S.full); case 'trip': return w.hour < (o.due ?? 0); case 'caught': return !!o.hold; case 'done': return !!o.hold && w.hour >= (o.due ?? 0); default: return false;
+    case 'full': return (o.n ?? 0) >= WAY.holds * (on ? S.slack : S.full); case 'trip': return w.hour < (o.due ?? 0); case 'caught': return !!o.hold; case 'empty': return wants(o); case 'done': return !!o.hold && w.hour >= (o.due ?? 0); default: return false;
   }
 }
 /** Sees which ropes are pulled now, and what that does at their other ends. */

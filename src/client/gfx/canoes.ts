@@ -1,6 +1,7 @@
 // Canoes on the water: each glides to where the server says it is, rides the ripples, leans into its turns and draws a wake.
 import { CANOE } from '../../sim/data.ts';
 import { seatAt } from '../../sim/canoe.ts';
+import { outOf } from '../../sim/walk.ts';
 import { clamp, lerp } from '../../sim/rng.ts';
 import { looks } from '../../sim/sites.ts';
 import type { Land } from '../../sim/land.ts';
@@ -23,8 +24,8 @@ export class Fleet {
   pose(id: number): Readonly<Afloat> | undefined { return this.at.get(id); }
   /** Where someone sits in it: the place, the height of the seat's boards and the way they face. */
   seat(id: number, seat: number): { x: number; y: number; z: number; ry: number } | null { const a = this.at.get(id); return a ? { ...seatAt(a, seat), y: a.y + BOARDS, ry: a.ry } : null; }
-  /** The middle, where the dog sits. */
-  middle(id: number) { const a = this.at.get(id); return a ? { x: a.x, y: a.y + BOARDS, z: a.z, ry: a.ry } : null; }
+  /** A place on the boards `along` it and `across` it: the dog sits in the middle, led beasts stand there. */
+  spot(id: number, across = 0, along = 0) { const a = this.at.get(id); return a ? { ...outOf(a, across, along), y: a.y + BOARDS, ry: a.ry } : null; }
   /** Moves them on by `dt` and returns how each is drawn. `own` is the one steered here, which is where its number says already; `gap` the seconds between two words of the server. */
   update(t: number, dt: number, objs: Iterable<Obj>, near: (o: Obj) => boolean, land: Land, sea: number, own: number, gap: number, borne: (id: number) => boolean): Map<string, Copy[]> {
     const out = new Map<string, Copy[]>(), live = new Set<number>(), going: Afloat[] = [];

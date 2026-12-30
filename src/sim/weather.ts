@@ -24,7 +24,10 @@ export function weatherAt(seed: number, hour: number): Weather {
 }
 /** Where the wind blows to, as an angle like a facing. It turns slowly, and faster in a storm's days. */
 export const windTo = (seed: number, hour: number) => (hash(seed, 31) % 628) / 100 + Math.sin(hour / 9 + seed) * 1.1 + Math.sin(hour / 23 + seed * 2) * 1.7;
-export const seaAt = (hour: number) => Math.sin((hour / TIDE.period) * Math.PI * 2) * TIDE.height;
+/** Hours since the lowest water of the great tide nearest to this hour, less than 0 before it. It falls on the low water nearest to noon. */
+export function greatTide(hour: number): number { const G = TIDE.great, n = Math.max(0, Math.round((hour - G.first) / G.every)), noon = G.first + n * G.every; return hour - (Math.round(noon / TIDE.period - 0.75) + 0.75) * TIDE.period; }
+/** Height of the sea in metres. */
+export function seaAt(hour: number): number { const G = TIDE.great, s = Math.sin((hour / TIDE.period) * Math.PI * 2), big = 1 - step(G.full, G.fades, Math.abs(greatTide(hour))); return s * lerp(TIDE.height, s < 0 ? G.low : G.high, big); }
 export const tideIndex = (hour: number) => Math.floor(hour / TIDE.period - 0.25);
 /** 0 at night, 1 in full day, with about an hour of dusk. */
 export const daylight = (hour: number) => { const h = ((hour % 24) + 24) % 24; return step(5.2, 7, h) * (1 - step(18.6, 20.4, h)); };

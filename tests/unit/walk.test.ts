@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { walk } from '../../src/sim/walk.ts';
 import { PROPS } from '../../src/sim/data.ts';
-import { landOf } from '../../src/sim/land.ts';
+import { landOf, SIZE } from '../../src/sim/land.ts';
 import { World, type Obj } from '../../src/sim/sim.ts';
 import { rng } from '../../src/sim/rng.ts';
 
@@ -17,7 +17,7 @@ describe('walking', () => {
     const by = (x: number, z: number, dx: number, dz: number) => { let p = { x, z }; for (let i = 0; i < 40; i++) p = walk(land, [hut], bare, p, dx * 0.1, dz * 0.1, false); return p; };
     expect(by(hut.x, hut.z + 4, 0, -1).z).toBeLessThan(hut.z + 1); expect(by(hut.x - 4, hut.z, 1, 0).x).toBeLessThan(hut.x - 2);
   });
-  it('the_edge_of_the_world_holds', () => { const p = go(983, 0, 1, 0, 50); expect(p.x).toBeLessThanOrEqual(984); });
+  it('the_edge_of_the_world_holds', () => { const p = go(SIZE / 2 - 41, 0, 1, 0, 50); expect(p.x).toBeLessThanOrEqual(SIZE / 2 - 40); });
 });
 
 describe('solid things', () => {

@@ -9,7 +9,7 @@ import { HAIR } from './mirror.ts';
 import type { Dex } from '../sim/dex.ts';
 import { count, has, inside, joins, partOf, topped, weight, type Bag, type Stack } from '../sim/bag.ts';
 import { lore, readOf, span } from '../sim/reading.ts';
-import { BONDS, BOOK, BUILDS, DEEDS, DOG, FIGHT, FIRE, FISH, FISHING, HOTBAR, ITEMS, LAIRS, LINES, LUCK, PARTS_OF_BODY, PERKS, RECIPES, REGIONS, MOBS, SECONDS_PER_HOUR, SKILL, SKILLS, type Item, type Part, type Recipe, type Skill, type Slot } from '../sim/data.ts';
+import { BONDS, BOOK, BUILDS, DEEDS, DOG, FIGHT, FIRE, FISH, FISHING, HOTBAR, ITEMS, LAIRS, LINES, LUCK, PARTS_OF_BODY, PERKS, STOCK, RECIPES, REGIONS, MOBS, SECONDS_PER_HOUR, SKILL, SKILLS, type Item, type Part, type Recipe, type Skill, type Slot } from '../sim/data.ts';
 import { ABOUT } from './about.ts';
 import { smells } from '../sim/dog.ts';
 import { bondsOf, BREWS, common, fitted, learned, likes, MIXES, nameOf, treats, type Bond, type Mix } from '../sim/mix.ts';
@@ -210,9 +210,9 @@ function daysPage(l: Leaf): string {
 }
 /** The creatures of the book, under the headings they stand in. */
 const FAUNA: [string, string[]][] = [['바다', Object.keys(FISH).filter((k) => FISH[k]!.water === 'sea')], ['민물', Object.keys(FISH).filter((k) => FISH[k]!.water === 'fresh')], ['짐승', Object.keys(MOBS).filter((k) => !MOBS[k]!.lord)], ['우두머리', Object.keys(MOBS).filter((k) => MOBS[k]!.lord)]];
-const WHEN = { day: '낮', night: '밤', dusk: '해 뜰 무렵과 질 무렵' }, LAIRED: Record<string, string> = { den: '깊은 숲의 곰굴', icecave: '눈마루의 얼음 동굴', stilt: '안개 습지의 집' }, MIND = { prey: '달아남', hunter: '먼저 덤빔', temper: '가까이 가면 덤빔', ambush: '숨어서 기다림', crab: '달아남', thief: '음식을 훔침' };
+const WHEN = { day: '낮', night: '밤', dusk: '해 뜰 무렵과 질 무렵' }, LAIRED: Record<string, string> = { den: '깊은 숲의 곰굴', icecave: '눈마루의 얼음 동굴', stilt: '안개 습지의 집' }, MIND = { prey: '달아남', hunter: '먼저 덤빔', temper: '가까이 가면 덤빔', ambush: '숨어서 기다림', crab: '달아남', thief: '음식을 훔침', mild: '먹이를 주면 따름' };
 /** Where a creature lives, in words. */
-export const haunts = (k: string): string => { const f = FISH[k]; if (f) return f.at ? f.at.map((q) => REGIONS.find((r) => r.id === q)!.name).join(', ') : f.water === 'sea' ? '모든 바닷가' : '모든 호수와 개울'; const l = LAIRS.find((q) => q.mob === k); return l ? LAIRED[l.at]! : REGIONS.filter((r) => r.mobs[k]).map((r) => r.name).join(', '); };
+export const haunts = (k: string): string => { const f = FISH[k]; if (f) return f.at ? f.at.map((q) => REGIONS.find((r) => r.id === q)!.name).join(', ') : f.water === 'sea' ? '모든 바닷가' : '모든 호수와 개울'; const l = LAIRS.find((q) => q.mob === k); if (STOCK[k]) return REGIONS.find((r) => r.id === 'fallow')!.name; return l ? LAIRED[l.at]! : REGIONS.filter((r) => r.mobs[k]).map((r) => r.name).join(', '); };
 /** The book of creatures: what is known stands in its colours, the rest is a shadow that only says where to look. */
 function dexPage(l: Leaf): string {
   const all = FAUNA.flatMap(([, q]) => q), k = all.includes(l.beast) ? l.beast : all.find((q) => l.dex[q]) ?? all[0]!, f = FISH[k], m = MOBS[k], d = l.dex[k], pic = (q: string) => thing(FISH[q] ? q : `beast_${q}`), row = (name: string, v: string | number) => `<div><span>${name}</span><b>${v}</b></div>`;

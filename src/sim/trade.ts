@@ -9,7 +9,7 @@ import { better, deed } from './skills.ts';
 export interface Trader { x: number; z: number; ry: number; here: boolean; until: number; next: number; stock: Bag; ask: string; trust: number }
 /** Both sides of a swap between two players. */
 export interface Swap { a: string; b: string; give: Record<string, [number, number][]>; ok: Record<string, boolean> }
-export const noTrader = (): Trader => ({ x: 0, z: 0, ry: 0, here: false, until: 0, next: TRADER.first, stock: [], ask: 'pearl', trust: 0 });
+export const noTrader = (): Trader => ({ x: 0, z: 0, ry: 0, here: false, until: 0, next: 0, stock: [], ask: 'pearl', trust: 0 });
 /** What the materials of one are worth. */
 const cost = (r: Recipe) => { return Object.entries(r.in).reduce((s, [q, n]) => s + (WORTH[q] ?? 1) * n, 0) / (r.n ?? 1); };
 /** What one of a thing is worth new: a mixture is worth its plain kind, and what its materials are worth more or less than those of that. */
@@ -20,10 +20,10 @@ export const worth = (s: Stack, n: number, hour: number, ask = '') => price(s.k)
 export const markup = (trust: number, price: number) => Math.max(TRADER.least, TRADER.price - trust * TRADER.perDeal) * price;
 
 function stock(w: World): Bag { const list = [...TRADER.stock], out: Stack[] = []; while (out.length < TRADER.slots - 2 && list.length) { let q = w.rand() * list.reduce((s, l) => s + l[1], 0); const i = list.findIndex((l) => (q -= l[1]) <= 0), [k, , a, b] = list.splice(Math.max(0, i), 1)[0]!; out.push(make(k, Math.floor(lerp(a, b + 1, w.rand() * 0.999)), w.hour)); } return w.bagOf(out, TRADER.slots); }
-/** Brings the boat in and sends it off again. */
+/** Brings the boat in and sends it off again. Nobody sails here before the lamp of the lighthouse is lit. */
 export function ferry(w: World) {
   const t = w.trader, h = w.hour % 24, here = w.here(); if (t.here) { if (w.hour > t.until && !here.some((p) => Math.hypot(p.x - t.x, p.z - t.z) < 6)) { t.here = false; t.next = w.hour + lerp(TRADER.every[0], TRADER.every[1], w.rand()); w.emit(null, { e: 'trader', on: false }); } return; }
-  if (w.hour < t.next || h < TRADER.arrives[0] || h > TRADER.arrives[1] || !here.length) return; const p = here[0]!, s = w.land.shore.map((q) => ({ q, d: Math.hypot(q.x - p.home.x, q.z - p.home.z) + Math.hypot(q.x - p.x, q.z - p.z) * 0.5 })).filter((q) => !w.land.places.some((l) => Math.hypot(l.x - q.q.x, l.z - q.q.z) < 26)).sort((a, b) => a.d - b.d)[Math.floor(w.rand() * 4)]!.q;
+  if (!w.tale.lit || w.hour < Math.max(t.next, w.tale.lit + TRADER.first) || h < TRADER.arrives[0] || h > TRADER.arrives[1] || !here.length) return; const p = here[0]!, s = w.land.shore.map((q) => ({ q, d: Math.hypot(q.x - p.home.x, q.z - p.home.z) + Math.hypot(q.x - p.x, q.z - p.z) * 0.5 })).filter((q) => !w.land.places.some((l) => Math.hypot(l.x - q.q.x, l.z - q.q.z) < 26)).sort((a, b) => a.d - b.d)[Math.floor(w.rand() * 4)]!.q;
   Object.assign(t, { x: s.x, z: s.z, ry: Math.atan2(-s.x, -s.z), here: true, until: w.hour + TRADER.stays, stock: stock(w), ask: TRADER.asks[Math.floor(w.rand() * TRADER.asks.length)]! }); w.emit(null, { e: 'trader', on: true, x: t.x, z: t.z });
 }
 /** Reads an untrusted list of [slot, how many] against a bag; null when any of it is not there. */

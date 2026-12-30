@@ -4,6 +4,7 @@ import { DIFFICULTY, EVENT, EVENTS, SHOAL } from './data.ts';
 import { deepAt } from './deep.ts';
 import { netted } from './dex.ts';
 import { befall } from './finds.ts';
+import { SIZE } from './land.ts';
 import { lerp } from './rng.ts';
 import type { Player, World } from './sim.ts';
 import { daylight } from './weather.ts';
@@ -11,7 +12,7 @@ import { daylight } from './weather.ts';
 const pickOf = (w: World, list: [string, number][]) => { let q = w.rand() * list.reduce((s, l) => s + l[1], 0); for (const [k, v] of list) { q -= v; if (q <= 0) return k; } return list[0]?.[0] ?? ''; };
 /** Dry, gentle ground between two distances of a point, or null. */
 export function spotNear(w: World, x: number, z: number, near: number, far: number, tries = 40): { x: number; z: number } | null {
-  for (let i = 0; i < tries; i++) { const a = w.rand() * 6.283, r = lerp(near, far, w.rand()), q = { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r }; if (Math.abs(q.x) < 960 && Math.abs(q.z) < 960 && w.land.at(q.x, q.z) > 1.8 && w.land.slope(q.x, q.z) < 0.45 && !w.land.lakeAt(q.x, q.z, 2) && !w.land.places.some((p) => Math.hypot(p.x - q.x, p.z - q.z) < 14) && !w.land.propsNear(q.x, q.z, 1.6).length) return q; } return null;
+  for (let i = 0; i < tries; i++) { const a = w.rand() * 6.283, r = lerp(near, far, w.rand()), q = { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r }; if (Math.abs(q.x) < SIZE / 2 - 64 && Math.abs(q.z) < SIZE / 2 - 64 && !deepAt(q.x, q.z) && w.land.at(q.x, q.z) > 1.8 && w.land.slope(q.x, q.z) < 0.45 && !w.land.lakeAt(q.x, q.z, 2) && !w.land.places.some((p) => Math.hypot(p.x - q.x, p.z - q.z) < 14) && !w.land.propsNear(q.x, q.z, 1.6).length) return q; } return null;
 }
 const shoreNear = (w: World, p: Player, from = 30) => w.land.shore.map((s) => ({ s, d: Math.hypot(s.x - p.x, s.z - p.z) })).filter((q) => q.d > from).sort((a, b) => a.d - b.d)[Math.floor(w.rand() * 5)]!;
 

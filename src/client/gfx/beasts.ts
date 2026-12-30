@@ -4,7 +4,7 @@ import { rig, tinted, type BoneDef, type Rig } from './flesh.ts';
 import { G, T, THREE, type V3 } from './shape.ts';
 
 /** Every animal there is a model of; variants are bodies of their own. */
-export const KINDS = ['dog', 'wolf', 'deer', 'bear', 'boar', 'goat', 'rabbit', 'seal', 'croc', 'crab', 'white_wolf', 'old_bear', 'old_croc', 'fox'] as const;
+export const KINDS = ['dog', 'wolf', 'deer', 'bear', 'boar', 'goat', 'rabbit', 'seal', 'croc', 'crab', 'white_wolf', 'old_bear', 'old_croc', 'fox', 'nanny', 'hen'] as const;
 interface Body { skin: THREE.BufferGeometry; fur: THREE.BufferGeometry | null; defs: BoneDef[]; mat: THREE.Material; pelt: THREE.Material | null; map: THREE.Texture }
 const bodies = new Map<string, Body>();
 
@@ -44,7 +44,7 @@ export async function loadBeasts(kinds: readonly string[]): Promise<void> {
   await Promise.all(kinds.map(async (k) => {
     const { scene } = await from.loadAsync(new URL(`../../../assets/models/beasts/${k}.glb`, import.meta.url).href), found: Record<string, THREE.SkinnedMesh> = {}; scene.updateMatrixWorld(true); scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) found[o.name] = o as THREE.SkinnedMesh; });
     const s = found.coat!, map = (m: THREE.SkinnedMesh) => { const t = (m.material as THREE.MeshStandardMaterial).map!; t.anisotropy = 4; return t; }, defs = s.skeleton.bones.map((b): BoneDef => ({ name: b.name, at: b.getWorldPosition(at).toArray() as V3, ...((b.parent as THREE.Bone).isBone ? { up: b.parent!.name } : {}) }));
-    if (!/seal|croc|crab/.test(k)) limber(defs, [s.geometry, ...(found.fur ? [found.fur.geometry] : [])]);
+    if (!/seal|croc|crab|hen/.test(k)) limber(defs, [s.geometry, ...(found.fur ? [found.fur.geometry] : [])]);
     if (k === 'dog') { const all = [s.geometry, ...(found.fur ? [found.fur.geometry] : [])], from = defs.find((d) => d.name === 'tail')!.at, [, dy, dz] = DOG.tip.map((v, i) => v - from[i]!) as V3, l = Math.hypot(dy, dz); joint(defs, all, 'tail', 'tip', DOG.tip, (_x, y, z) => step(((y - from[1]) * dy + (z - from[2]) * dz) / l, l - DOG.bend, l + DOG.bend)); joint(defs, all, 'head', 'jaw', DOG.jaw, (_x, y, z) => jawed(y, z)); const p = s.geometry.attributes.position!; s.geometry.setAttribute('maw', new THREE.BufferAttribute(Float32Array.from({ length: p.count }, (_, i) => jawed(p.getY(i), p.getZ(i))), 1)); }
     bodies.set(k, { skin: s.geometry, fur: found.fur?.geometry ?? null, defs, mat: coat(map(s), k === 'dog'), pelt: found.fur ? pelt(map(found.fur)) : null, map: map(s) });
   }));

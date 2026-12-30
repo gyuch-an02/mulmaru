@@ -1,6 +1,6 @@
 // People, animals and the dog: one smooth body each, posed by code every frame.
 import { TALL } from '../../sim/look.ts';
-import { ITEMS } from '../../sim/data.ts';
+import { ITEMS, STOCK } from '../../sim/data.ts';
 import { clamp, lerp, rng } from '../../sim/rng.ts';
 import { Manners } from './dog.ts';
 import { cadence, foot, glance, keys, leg, paw } from './gait.ts';
@@ -89,6 +89,8 @@ export class Person implements Actor {
   /** How high the base of the skull is above the ground, standing. */
   headAt() { this.root.updateWorldMatrix(true, true); return this.r.bones.head!.getWorldPosition(new THREE.Vector3()).y - this.root.position.y; }
   /** Where the head is in the world. */
+  /** Where a hand is now. */
+  fist(out: THREE.Vector3) { return this.r?.bones.handR!.getWorldPosition(out) ?? null; }
   eyes(out: THREE.Vector3) { return this.r ? this.r.bones.head!.getWorldPosition(out) : /* not dressed yet, in the first frame */ null; }
   /** Looks straight ahead. */
   still() { this.r.bones.head!.rotation.set(0, 0, 0); }
@@ -282,7 +284,7 @@ export class Person implements Actor {
 
 // ---- four legs -----------------------------------------------------------------------------------
 /** Variants move like the animal they come from. */
-const LIKE: Record<string, string> = { white_wolf: 'wolf', fox: 'wolf', old_bear: 'bear', old_croc: 'croc' };
+const LIKE: Record<string, string> = { white_wolf: 'wolf', fox: 'wolf', old_bear: 'bear', old_croc: 'croc', nanny: 'goat' };
 /** The gallop, in leg lengths and radians: how far a paw reaches either way, how the body rocks, how far the back bends, how high it leaps and how low it runs. */
 const STRIDE = { reach: 0.62, rock: 0.1, bend: 0.3, leap: 0.09, crouch: 0.1 };
 /** Lying on its side it must lie on the ground, not in it: how far the flank is from the middle. */
@@ -291,6 +293,8 @@ const flank = (r: Rig) => { r.mesh.geometry.computeBoundingBox(); return r.mesh.
 export class Beastie implements Actor {
   root: THREE.Group = new THREE.Group(); private r: Rig; private phase = Math.random() * 6; private gait = 0; private a: { h: number; flop: boolean; mass: boolean; paws: boolean; d: number }; private cur: Record<string, V3> = {}; private y = 0; wag = 0; private kind: string; private was = ''; private since = 0; private side: number;
   constructor(kind: string) { this.kind = LIKE[kind] ?? kind; this.r = creature(kind); if (kind === 'dog') shade(this.r.root, '#d9a45c'); const { upFL, upBL } = this.r.rest; this.a = { h: upFL!.y + this.r.rest.body!.y, flop: kind === 'dog', mass: this.kind === 'bear', paws: ['dog', 'wolf', 'bear'].includes(this.kind), d: -upBL!.z - this.r.rest.loin!.z }; this.side = flank(this.r); this.root.add(this.r.root); if (kind === 'dog') this.manners = new Manners(this.r); }
+  /** Where a rope lies round its neck. */
+  collar(out: THREE.Vector3) { return this.r.bones.head!.getWorldPosition(out).lerp(this.r.bones.neck!.getWorldPosition(SPOT), 0.55); }
   /** The dog's bearing when she stands still. */ manners?: Manners; /** the head of whoever she knows is near, and the hour */ heed: THREE.Vector3 | null = null; hour = 12;
   private yaw = 0; private spin = 0; private wet = 0; private seed = Math.random() * 9;
   update(t: number, dt: number, { speed: going, pose: bearing, wade = 0 }: Frame) {
@@ -359,7 +363,21 @@ class Crawler implements Actor {
     for (const [n, o] of [['FL', 0], ['BR', 0.6], ['FR', Math.PI], ['BL', Math.PI + 0.6]] as const) { const s = n[1] === 'L' ? 1 : -1, g = f * 2 + o; turn(`leg${n}`, 0, Math.cos(g) * 0.42 * m * s, s * Math.max(0, Math.sin(g)) * 0.22 * m + (dead ? s * 0.4 : 0)); }
   }
 }
+const SPOT = vec(0, 0, 0);
+// ---- hen -------------------------------------------------------------------------------------------
+class Fowl implements Actor {
+  root = new THREE.Group(); private r = creature('hen'); private ph = Math.random() * 6; private seed = Math.random() * 90; private was = ''; private since = 0; private down = 0; private side = flank(this.r); private flap = 0;
+  constructor() { this.root.add(this.r.root); }
+  update(t: number, dt: number, { speed, pose }: { speed: number; pose: string }) {
+    if (pose !== this.was) { this.was = pose; this.since = t; } const { bones: b, root } = this.r, turn = (n: string, x: number, y = 0, z = 0) => b[n]!.rotation.set(x, y, z), m = clamp(speed / 0.25), dead = pose === 'x', at = t - this.since; this.ph += dt * Math.min(speed * 13, 25); const f = this.ph, fright = pose === 'hurt' ? Math.exp(-at * 2) : clamp((speed - 2.4) / 1.5);
+    // Standing, it scratches about: down to the ground in quick pecks, then up again for a look round.
+    const turnOf = Math.floor(t / 3.4 + this.seed), mood = Math.abs(Math.sin(turnOf * 78.2 + this.seed) * 437.5) % 1, pecks = !dead && m < 0.1 && mood < 0.6; this.down = ease(this.down, pecks ? 1 : 0, Math.min(1, dt * 7)); const d = this.down, peck = d * Math.max(0, Math.sin(t * 9)) * 0.22, look = (1 - d) * (1 - m) * Math.sin(Math.floor(t * 1.4 + this.seed) * 2.7) * 0.7;
+    // The head is held still while the body moves on under it, then thrown forward: once a step.
+    const nod = Math.sin(f * 2) * 0.22 * m; root.position.y = Math.abs(Math.sin(f)) * 0.008 * m; root.position.x = dead ? this.side : 0; turn('mid', d * 0.42 - fright * 0.12, 0, Math.sin(f) * 0.05 * m); turn('neck', d * 1.05 + peck + nod + fright * 0.35, look * 0.4, 0); turn('head', d * 0.35 - nod * 0.9 - fright * 0.3, look, 0); turn('tail', -d * 0.2 + Math.sin(t * 1.3 + this.seed) * 0.04, 0, 0);
+    this.flap = ease(this.flap, fright, Math.min(1, dt * 9)); for (const [n, s] of [['L', 1], ['R', -1]] as const) { const g = f + (s > 0 ? 0 : Math.PI); turn(`wing${n}`, 0, 0, s * this.flap * (0.9 + Math.sin(t * 34) * 0.7)); turn(`leg${n}`, dead ? 0.7 : -Math.cos(g) * 0.55 * m - d * 0.42 + fright * 0.12, 0, 0); turn(`foot${n}`, dead ? 0.6 : Math.max(0, Math.sin(g)) * 0.9 * m, 0, 0); }
+  }
+}
 /** A posable animal of any kind the island has. */
-export const animal = (k: string): Actor & { wag?: number } => (/seal|croc|crab/.test(k) ? new Crawler(k) : new Beastie(k));
+export const animal = (k: string): Actor & { wag?: number } => { const a = k === 'hen' ? new Fowl() : /seal|croc|crab/.test(k) ? new Crawler(k) : new Beastie(k); /* one that walks at somebody's side is painted after the shapes of the hidden, or people show through it */ if (STOCK[k]) a.root.traverse((o) => { o.renderOrder = 2; }); return a; };
 /** Fetches every animal before the game opens. */
 export const warmUp = () => loadBeasts(KINDS);

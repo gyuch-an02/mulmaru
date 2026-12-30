@@ -1,14 +1,14 @@
 // The map: a parchment that fills in only where someone has been.
 import { deepAt } from '../sim/deep.ts';
 import { REGIONS } from '../sim/data.ts';
-import { POOL, SIZE, type Land } from '../sim/land.ts';
+import { CELLS, POOL, SIZE, type Land } from '../sim/land.ts';
 import type { Mark } from '../sim/sim.ts';
 import { clamp, hash } from '../sim/rng.ts';
 import { brushed } from './icons.ts';
 import { settle, type Spot, type Tag } from './labels.ts';
 
 const RING = '<svg viewBox="0 0 100 100" fill="none" stroke="#b8402b" stroke-linecap="round"><path d="M58 7Q22 2 11 33T25 86Q58 104 84 78T79 17Q62 4 40 9" stroke-width="5.5"/><path d="M84 78Q99 48 79 17" stroke-width="3"/></svg>';
-const VIEW = 1600, N = 1024, M = SIZE / N, CELLS = 256, FINE = 3, INK = '#3d2c1f', TINT: Record<string, string> = { coast: '#d3bf83', palm: '#e0cb8e', marsh: '#9ea277', forest: '#96a068', ridge: '#c59c78', summit: '#dcd8cc', ice: '#d4dee0' };
+const VIEW = 1600, N = SIZE / 2, M = SIZE / N, FINE = 3, INK = '#3d2c1f', TINT: Record<string, string> = { coast: '#d3bf83', palm: '#e0cb8e', marsh: '#9ea277', forest: '#96a068', ridge: '#c59c78', summit: '#dcd8cc', ice: '#d4dee0', reef: '#cdbf98', fallow: '#b9ac68' };
 /** The small map: metres from its middle to its rim, how much wider than the circle it is painted, its size in pixels, and what shows at the rim when it is farther away. */
 const MINI = { reach: 95, spare: 1.5, px: 640, far: ['dog', 'person', 'help', 'ferry', 'lost', 'treasure', 'house'] };
 export interface Dot { x: number; z: number; icon: string; name?: string; ry?: number; big?: boolean; /** on the large map only */ large?: boolean }
@@ -17,12 +17,13 @@ export interface Quest { x: number; z: number; map: [string, string?] }
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
 
 /** The height of the row of pages over the map, and the zoom at which the whole island lies under it. */
-const HEAD = 84, whole = () => (Math.min(innerWidth, innerHeight - HEAD) - 12) / Math.max(innerWidth, innerHeight);
+/** How near the map opens. */
+const CLOSE = 5.4, HEAD = 84, whole = () => (Math.min(innerWidth, innerHeight - HEAD) - 12) / Math.max(innerWidth, innerHeight);
 export class Chart {
-  el = document.createElement('div'); /** The row of pages over the map. */ head = document.createElement('div'); private sheet = document.createElement('div'); private view = document.createElement('canvas'); private pins = document.createElement('div'); private art: HTMLCanvasElement | null = null; private zoom = 3.6; private x = 0; private z = 0; private seen: Uint8Array; private veil = document.createElement('canvas'); open = false; onMark: (x: number, z: number) => void = () => {}; onOpen: () => void = () => {};
+  el = document.createElement('div'); /** The row of pages over the map. */ head = document.createElement('div'); private sheet = document.createElement('div'); private view = document.createElement('canvas'); private pins = document.createElement('div'); private art: HTMLCanvasElement | null = null; private zoom = CLOSE; private x = 0; private z = 0; private seen: Uint8Array; private veil = document.createElement('canvas'); open = false; onMark: (x: number, z: number) => void = () => {}; onOpen: () => void = () => {};
   constructor(private land: Land, seen: Uint8Array) {
     this.seen = seen; setTimeout(() => this.ahead(5), 1500); this.el.className = 'chart hide'; this.sheet.className = 'field'; this.head.className = 'panel book over'; this.view.width = this.view.height = VIEW; this.pins.className = 'pins'; this.sheet.append(this.view, this.pins); this.el.append(this.sheet, this.head); let drag: { x: number; y: number; moved: boolean } | null = null;
-    this.sheet.addEventListener('wheel', (e) => { e.preventDefault(); const r = this.view.getBoundingClientRect(), k = SIZE / this.zoom, mx = this.x + ((e.clientX - r.left) / r.width - 0.5) * k, mz = this.z + ((e.clientY - r.top) / r.height - 0.5) * k, z = clamp(this.zoom * (e.deltaY < 0 ? 1.25 : 0.8), whole(), 8); this.x = mx - ((e.clientX - r.left) / r.width - 0.5) * SIZE / z; this.z = mz - ((e.clientY - r.top) / r.height - 0.5) * SIZE / z; this.zoom = z; this.draw(); }, { passive: false });
+    this.sheet.addEventListener('wheel', (e) => { e.preventDefault(); const r = this.view.getBoundingClientRect(), k = SIZE / this.zoom, mx = this.x + ((e.clientX - r.left) / r.width - 0.5) * k, mz = this.z + ((e.clientY - r.top) / r.height - 0.5) * k, z = clamp(this.zoom * (e.deltaY < 0 ? 1.25 : 0.8), whole(), 12); this.x = mx - ((e.clientX - r.left) / r.width - 0.5) * SIZE / z; this.z = mz - ((e.clientY - r.top) / r.height - 0.5) * SIZE / z; this.zoom = z; this.draw(); }, { passive: false });
     this.sheet.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, moved: false }; this.sheet.setPointerCapture(e.pointerId); }); this.sheet.addEventListener('pointermove', (e) => { if (!drag) return; const r = this.view.getBoundingClientRect(), k = SIZE / this.zoom / r.width; if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4) drag.moved = true; if (!drag.moved) return; this.x -= (e.clientX - drag.x) * k; this.z -= (e.clientY - drag.y) * k; drag.x = e.clientX; drag.y = e.clientY; this.draw(); });
     this.sheet.addEventListener('pointerup', (e) => { if (drag && !drag.moved) { const r = this.view.getBoundingClientRect(), k = SIZE / this.zoom; const x = this.x + ((e.clientX - r.left) / r.width - 0.5) * k, z = this.z + ((e.clientY - r.top) / r.height - 0.5) * k; if (Math.abs(x) < SIZE / 2 && Math.abs(z) < SIZE / 2) this.onMark(x, z); } drag = null; });
   }
@@ -45,6 +46,7 @@ export class Chart {
       else if (id === 'forest' && pick < 34) { g.fillStyle = '#6d7b48'; g.strokeStyle = '#3d3a24'; g.beginPath(); g.moveTo(a - s * 0.55, b); g.lineTo(a, b - s * 1.7); g.lineTo(a + s * 0.55, b); g.closePath(); g.fill(); line(1.8, a - s * 0.55, b, a, b - s * 1.7); line(3.6, a, b - s * 1.7, a + s * 0.55, b); }
       else if ((id === 'summit' || id === 'ridge') && pick < 11) { const t = s * (1.6 + (h & 7) * 0.13); g.strokeStyle = INK; g.fillStyle = id === 'summit' ? '#e9e6dc' : '#cfa985'; g.beginPath(); g.moveTo(a - t, b); g.lineTo(a, b - t * 1.5); g.lineTo(a + t, b); g.closePath(); g.fill(); g.globalAlpha = 0.55; g.fillStyle = INK; g.beginPath(); g.moveTo(a, b - t * 1.5); g.lineTo(a + t, b); g.lineTo(a + t * 0.12, b); g.lineTo(a + t * 0.24, b - t * 0.6); g.closePath(); g.fill(); g.globalAlpha = 1; line(2.4, a - t, b, a - t * 0.4, b - t * 0.75, a, b - t * 1.5); line(5.2, a, b - t * 1.5, a + t * 0.35, b - t * 0.85, a + t, b); line(2.6, a + t * 0.05, b - t * 1.1, a + t * 0.2, b - t * 0.55); }
       else if (id === 'marsh' && pick < 14) { g.strokeStyle = '#4d5138'; line(2.6, a - s, b, a + s, b); for (const o of [-5, 0, 5]) line(2.4, a + o, b - 3, a + o * 1.5, b - s); }
+      else if (id === 'fallow' && pick < 9) { g.strokeStyle = '#5d4a2c'; line(3, a, b, a, b - s * 0.8); g.fillStyle = '#8a8a48'; g.beginPath(); g.arc(a, b - s * 1.25, s * 0.6, 0, 7); g.fill(); line(1.8, a - s * 0.6, b - s * 1.2, a - s * 0.3, b - s * 1.75, a + s * 0.3, b - s * 1.8, a + s * 0.6, b - s * 1.2); }
       else if (id === 'palm' && pick < 9) { g.strokeStyle = '#5d4a2c'; line(3.2, a, b, a + 3, b - s * 1.5); for (const o of [-1.1, -0.6, 0.6, 1.1]) line(2.6, a + 3, b - s * 1.5, a + 3 + o * s * 0.5, b - s * 1.8, a + 3 + o * s, b - s * 1.25); }
     } }
     return c;
@@ -52,7 +54,7 @@ export class Chart {
   // Painting takes about a second, so it is done a little at a time from the start; opening the map early finishes the rest.
   private work = this.paint(); private ahead(ms: number) { const end = performance.now() + ms; while (!this.art && performance.now() < end) { const r = this.work.next(); if (r.done) this.art = r.value; } if (!this.art) setTimeout(() => this.ahead(ms), 30); }
   /** Shows the map centred on a spot, with these things on it. */
-  show(x: number, z: number, dots: Dot[], marks: Mark[], quest: Quest | null) { this.open = true; this.el.classList.remove('hide'); this.ahead(Infinity); this.x = x; this.z = z; /* Opens wide enough to hold both the player and the ring. */ if (quest) { this.x = (x + quest.x) / 2; this.z = (z + quest.z) / 2; this.zoom = clamp(SIZE * 0.62 * Math.min(1, innerHeight / innerWidth) / Math.max(Math.abs(x - quest.x), Math.abs(z - quest.z), 1), whole(), 3.6); } this.lift(); this.name(); this.put(dots, marks, quest); }
+  show(x: number, z: number, dots: Dot[], marks: Mark[], quest: Quest | null) { this.open = true; this.el.classList.remove('hide'); this.ahead(Infinity); this.x = x; this.z = z; /* Opens wide enough to hold both the player and the ring. */ if (quest) { this.x = (x + quest.x) / 2; this.z = (z + quest.z) / 2; this.zoom = clamp(SIZE * 0.62 * Math.min(1, innerHeight / innerWidth) / Math.max(Math.abs(x - quest.x), Math.abs(z - quest.z), 1), whole(), CLOSE); } this.lift(); this.name(); this.put(dots, marks, quest); }
   private lifted = new Uint8Array(CELLS * CELLS);
   /** Takes the veil off what has been seen since the last time; false when that is nothing. */
   private lift(): boolean { const n = this.lifted; let fresh = this.veil.width !== CELLS; for (let i = 0; i < n.length; i++) { /* the caves lie off the corners of the island and are no part of its map */ const on = this.seen[i] && !deepAt((i % CELLS + 0.5) * SIZE / CELLS - SIZE / 2, (((i / CELLS) | 0) + 0.5) * SIZE / CELLS - SIZE / 2) ? 1 : 0; if (on !== n[i]) { n[i] = on; fresh = true; } } if (!fresh) return false; const v = this.veil; v.width = v.height = CELLS; const g = v.getContext('2d')!, d = g.createImageData(CELLS, CELLS); for (let i = 0; i < CELLS * CELLS; i++) if (n[i]) d.data[i * 4 + 3] = 255; g.putImageData(d, 0, 0); return true; }

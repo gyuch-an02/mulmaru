@@ -1,7 +1,7 @@
 // The scripted scenes: the storm and the waking, the lamp coming back, the voyage home. Rules in design/gdd/story.md.
 import type { Look } from '../sim/look.ts';
 import { FILM } from '../sim/data.ts';
-import { SIZE } from '../sim/land.ts';
+import { CELLS, SIZE } from '../sim/land.ts';
 import { clamp, lerp, step } from '../sim/rng.ts';
 import { anchorage, landing } from '../sim/story.ts';
 import type { Weather } from '../sim/weather.ts';
@@ -58,7 +58,7 @@ export class Opening extends Film {
   private ship = new Vessel(this.scene); private at: { x: number; z: number; out: number }; private drift: Crowd[]; private wake: { x: number; z: number; turn: number }; private hour = FILM.storm;
   constructor(scene: Scene, sound: Sound, private to: { turn: number; zoom: number; hour: number; look: Look }) {
     super(scene, sound); const s = scene.land.start, out = Math.atan2(s.x, s.z), R = Math.min(SIZE / 2 - 20, Math.hypot(s.x, s.z) + 210); this.at = { x: Math.sin(out) * R, z: Math.cos(out) * R, out }; this.drift = ['crate', 'barrel'].map((k) => new Crowd(MODELS[k]!.make(7).geo(), painted(MODELS[k]!.mat), 4, scene.stage.scene));
-    const w = scene.land.places.find((p) => p.id === 'wreck')!, a = Math.atan2(s.x - w.x, s.z - w.z) - 0.42; this.wake = { x: (s.x + w.x) / 2 + Math.sin(a + Math.PI / 2) * 7, z: (s.z + w.z) / 2 + Math.cos(a + Math.PI / 2) * 7, turn: a }; scene.stage.reveal(Array(65536).keys(), true); scene.things.hero.root.visible = false; scene.stage.quick = true;
+    const w = scene.land.places.find((p) => p.id === 'wreck')!, a = Math.atan2(s.x - w.x, s.z - w.z) - 0.42; this.wake = { x: (s.x + w.x) / 2 + Math.sin(a + Math.PI / 2) * 7, z: (s.z + w.z) / 2 + Math.cos(a + Math.PI / 2) * 7, turn: a }; scene.stage.reveal(Array(CELLS * CELLS).keys(), true); scene.things.hero.root.visible = false; scene.stage.quick = true;
   }
   protected play(now: number, dt: number) { if (this.t < FILM.sinks) this.storm(now, dt); else this.morning(now, dt); }
   private storm(now: number, dt: number) {
@@ -88,7 +88,7 @@ export class LampFilm extends Film {
 /** The ship sails home with the keeper, the player and the dog. */
 export class HomeFilm extends Film {
   private ship = new Vessel(this.scene, ['packet'], 1); private a: ReturnType<typeof anchorage>;
-  constructor(scene: Scene, sound: Sound, days: number, bye: () => void) { super(scene, sound, false); this.a = anchorage(scene.land); scene.things.hero.root.visible = scene.things.dog.root.visible = false; scene.stage.reveal(Array(65536).keys(), true); scene.stage.quick = true; const e = $(`<div class="fate"><div><h1>${days}일 만의 귀향</h1><p>보리와 함께 집으로 돌아갑니다</p></div><div class="go"><p>이어 하기를 누르면 섬에서 계속 지낼 수 있습니다</p><button>처음으로</button></div></div>`); e.querySelector('button')!.addEventListener('click', bye); this.el.append(e); setTimeout(() => e.classList.add('on'), 6500); }
+  constructor(scene: Scene, sound: Sound, days: number, bye: () => void) { super(scene, sound, false); this.a = anchorage(scene.land); scene.things.hero.root.visible = scene.things.dog.root.visible = false; scene.stage.reveal(Array(CELLS * CELLS).keys(), true); scene.stage.quick = true; const e = $(`<div class="fate"><div><h1>${days}일 만의 귀향</h1><p>보리와 함께 집으로 돌아갑니다</p></div><div class="go"><p>이어 하기를 누르면 섬에서 계속 지낼 수 있습니다</p><button>처음으로</button></div></div>`); e.querySelector('button')!.addEventListener('click', bye); this.el.append(e); setTimeout(() => e.classList.add('on'), 6500); }
   protected play(now: number, dt: number) { const { t, a, scene, sound } = this, out = a.out, d = 14 + Math.min(t, 60) * 0.9, x = a.x + Math.sin(out) * d, z = a.z + Math.cos(out) * d; if (this.cue(1)) sound.play('horn', 0.2); scene.sky = CLEAR; scene.ground.swell.value = 0.16; this.ship.ride(now, x, z, out - Math.PI / 2 + 0.25, 0.16); this.black(1 - t / 2); this.look(lerp(62, 76, soft(0, 30, t)), 7, out + 0.62 + t * 0.004, x, 9.5, z); sound.air({ shore: 1, wind: 0.3, rain: 0, day: 1, fire: 0, region: 'sea', under: false, fog: 0 }, now); scene.draw(now, dt, FILM.home, vec(x, 2, z), WELL, 0, 230); }
   override close() { super.close(); this.ship.gone(); this.scene.sky = null; }
 }
