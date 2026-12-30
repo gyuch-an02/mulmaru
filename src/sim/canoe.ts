@@ -1,10 +1,10 @@
 // A canoe for two: it glides by its paddles, stops where the bottom is too near, and is dragged over land like a trunk.
 // The page of whoever steers and the server move it by the same rule. Rules in design/gdd/canoe.md.
 import { deepAt } from './deep.ts';
-import { CANOE, MOVE } from './data.ts';
+import { CANOE, MOVE, STOCK } from './data.ts';
 import { clamp } from './rng.ts';
 import { worth } from './sites.ts';
-import { led } from './stock.ts';
+import { aboard, led } from './stock.ts';
 import { hands } from './together.ts';
 import { SIZE, type Land } from './land.ts';
 import type { Command, DogAt, Obj, Player, World } from './sim.ts';
@@ -45,7 +45,7 @@ const place = (p: Player, o: Obj) => { const at = seatAt(o, p.ride!.seat); if (p
 /** Gets into a canoe that floats. Someone who left the game gives up the seat when it is needed. */
 export function board(w: World, p: Player, o: Obj) {
   if (p.ride) return; if (!floats(w.land, o, w.sea)) return w.no(p, 'aground'); if (hands(w, `o${o.id}`).length) return w.no(p, 'held');
-  if (led(w, p.id).length && crew(w, o.id).some((q) => led(w, q.id).length)) return w.no(p, 'crowded');
+  const mine = led(w, p.id); if (mine.length && /* one goat fills it, or two hens */ [...mine, ...aboard(w, o.id)].reduce((n, m) => n + 1 / STOCK[m.k]!.lead, 0) > 1) return w.no(p, 'crowded');
   let on = crew(w, o.id); if (on.length >= CANOE.seats.length) { const off = on.find((q) => !q.on); if (!off) return w.no(p, 'crowded'); const s = w.land.shore.reduce((b, q) => (dist(q, off) < dist(b, off) ? q : b)); off.ride = null; off.x = s.x; off.z = s.z; on = crew(w, o.id); }
   p.ride = { id: o.id, seat: on.some((q) => q.ride!.seat === 0) ? 1 : 0 }; p.ry = o.ry; p.pose = 'ride'; p.open = null; place(p, o); w.emit(null, { e: 'snd', k: 'splash', x: o.x, z: o.z });
 }
