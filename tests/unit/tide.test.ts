@@ -3,7 +3,7 @@ import { TIDE, TRADER } from '../../src/sim/data.ts';
 import { rng } from '../../src/sim/rng.ts';
 import { World } from '../../src/sim/sim.ts';
 import { ferry } from '../../src/sim/trade.ts';
-import { greatTide, seaAt } from '../../src/sim/weather.ts';
+import { greatTide, seaAt, tideTurn } from '../../src/sim/weather.ts';
 
 const G = TIDE.great, world = (hour: number) => { const w = new World(7, 'easy', rng(3)), p = w.join('a', '가람'); w.hour = hour; w.nextEvent = 1e9; w.drain(); return { w, p }; };
 const run = (w: World, hours: number) => { const said: string[] = []; for (let i = 0; i < hours * 60; i++) { for (const p of w.players.values()) Object.assign(p.body, { warm: 90, food: 90, water: 90, rest: 90, hp: 90 }); w.mobs.clear(); w.tick(1); for (const { ev } of w.drain()) if (ev.e === 'tide') said.push(String(ev.k)); } return said; };
@@ -25,3 +25,4 @@ it('nobody_sails_here_before_the_lamp_is_lit', () => {
   const { w } = world(24 * 9 + 8); w.trader.next = 0; ferry(w); expect(w.trader.here).toBe(false); const s = w.put({ k: 'signal', x: 0, z: 0, ry: 0 }); w.trader.next = 1e9; w.flare(s); expect(w.trader.next).toBe(1e9);
   w.trader.next = 0; w.tale.lit = w.hour; ferry(w); expect(w.trader.here).toBe(false); w.hour += TRADER.first; ferry(w); expect(w.trader.here).toBe(true);
 });
+it('the_turn_of_the_tide_is_told_as_the_sea_moves', () => { for (let h = 0.3; h < TIDE.period * 3; h += 0.7) { const { rising, left } = tideTurn(h), up = (t: number) => seaAt(t + 0.01) > seaAt(t - 0.01); expect(left).toBeGreaterThan(0); expect(left).toBeLessThanOrEqual(TIDE.period / 2 + 1e-9); expect(up(h), String(h)).toBe(rising); expect(up(h + left - 0.05)).toBe(rising); expect(up(h + left + 0.05)).toBe(!rising); } });
