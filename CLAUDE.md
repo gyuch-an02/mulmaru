@@ -139,6 +139,9 @@ The user asked for these on 2026-12-27.
 - An animal that walks at somebody's side needs `renderOrder` 2 (`animal` in `actors.ts`), or the shape of the person behind it shows through.
 - The land is `SIZE` wide and stored in `CELLS`: never write 1024, 256 or 65536. A canoe goes anywhere on the sea, so what lies hidden there (caves off the corners) must refuse it.
 - Photographed surfaces (`surface.ts`, packed by `tools/ui/surfaces.py`) give only light, hue and tilt over the colours of the game. One stone or mound that stands out is seen again every few metres: press it down or heal it (`HEAL`), lay the ground with `strewn`, never plain `skin`, or its grid shows, and look from 60 m too.
+- A pony carries one rider (the user corrected two to a pony): each friend has their own, and it stands while its rider aims.
+- The picture sheet of things (`photograph` in `wares.ts`) must have a cell for each name: past the last one, another thing's picture is shown.
+- A horse's barrel is half its height, or it looks fat, and a painted glint gives the eye life. What it wears is cut to its skin by rays (`tack.ts`), so it fits every coat.
 
 ## Look After Every Change
 

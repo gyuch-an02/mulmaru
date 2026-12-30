@@ -182,6 +182,10 @@ export class Sound {
       case 'howl': this.tone(t, 1.0, 300, 0.09 * v, 520, 'triangle', 1, 0.3); this.tone(t + 0.9, 1.9, 520, 0.09 * v, 330, 'triangle', 1, 0.1); break;
       case 'bleat': { const f = (310 + Math.random() * 60) * r; for (let i = 0; i < 9; i++) this.tone(t + i * 0.055, 0.06, f * (i % 2 ? 1.07 : 0.96) * (1 - i * 0.012), 0.075 * v * (1 - i * 0.07), f * 0.93, 'sawtooth', 0.5); this.hiss(t, 0.45, 'bandpass', 1500, 0.05 * v, 1100, 4); break; }
       case 'cluck': { const n = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { const a = t + i * 0.21, up = i === n - 1 ? 1.5 : 1; this.tone(a, 0.07 * up, 520 * r, 0.06 * v, 380 * up, 'sawtooth', 0.4); this.hiss(a, 0.05, 'bandpass', 1300, 0.07 * v, 900, 3); } break; }
+      case 'hoof': this.tone(t, 0.06, 150 * r, 0.16 * v, 70, 'triangle'); this.hiss(t, 0.05, 'lowpass', 900, 0.16 * v, 300); break;
+      case 'gallop': [0, 0.1, 0.17].forEach((d, i) => { this.tone(t + d, 0.07, (130 + i * 14) * r, (0.17 + i * 0.03) * v, 60, 'triangle'); this.hiss(t + d, 0.05, 'lowpass', 1000, 0.16 * v, 300); }); break;
+      case 'snort': this.hiss(t, 0.5, 'bandpass', 700, 0.16 * v, 380, 1.4); for (let i = 0; i < 9; i++) this.hiss(t + 0.05 + i * 0.042, 0.03, 'lowpass', 520, 0.17 * v * (1 - i * 0.08), 240); break;
+      case 'whinny': for (let i = 0; i < 16; i++) { const k = i / 15, f = (i < 3 ? 620 + i * 190 : 1130 - 640 * k) * r; this.tone(t + i * 0.068, 0.075, f * (i % 2 ? 1.09 : 0.94), 0.075 * v * (1 - k * 0.55), f * 0.95, 'sawtooth', 0.6); this.hiss(t + i * 0.068, 0.05, 'bandpass', f * 1.6, 0.035 * v, f, 3); } break;
       case 'growl': for (let i = 0; i < 7; i++) this.tone(t + i * 0.055, 0.07, 78 + Math.random() * 25, 0.17 * v, 62, 'sawtooth'); break;
       case 'thunder': this.hiss(t, 0.25, 'lowpass', 2400, 0.4 * v, 400); this.hiss(t + 0.1, 3.4, 'lowpass', 260, 0.75 * v, 45); break;
       case 'friend': [392, 494, 587, 784, 988].forEach((f, i) => this.pluck(t + i * 0.17, f, 0.12)); break;

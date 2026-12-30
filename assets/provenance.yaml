@@ -17,9 +17,9 @@
   licence: {id: CC0-1.0}
   date: 2026-12-27
   ships: true
-- path: assets/models/beasts/    # dog wolf deer bear boar goat rabbit seal croc crab white_wolf old_bear old_croc fox nanny hen, .glb each
+- path: assets/models/beasts/    # dog wolf deer bear boar goat rabbit seal croc crab white_wolf old_bear old_croc fox nanny hen pony pony_chestnut pony_black pony_pied, .glb each
   origin: ai
-  tool: "tools/beasts/make.sh (Blender 4.5.10): bodies sculpted by our code; coats painted from design/concepts/4-animals.png, our own AI picture; seal, croc and crab painted by code alone"
+  tool: "tools/beasts/make.sh (Blender 4.5.10): bodies sculpted by our code; coats painted from design/concepts/4-animals.png, our own AI picture; seal, croc, crab and pony painted by code alone"
   model: "claude-opus-5-6 wrote the code"
   date: 2026-12-27
   ships: true
