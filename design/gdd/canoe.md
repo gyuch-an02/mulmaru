@@ -13,6 +13,7 @@ The island gets smaller on a calm morning: two paddles in time, the dog between,
 - **Aboard:** nobody gets wet or drowns. Eating, shooting, fishing (G with a rod) and the hold (F) work; rolling, building, carrying and other things on land do not.
 - **Getting out:** E. One steps onto the nearest ground within 4 m under at most 1 m of water, else over the side.
 - **Overland:** Z drags it, two bear it, as with a trunk. Nobody may sit in it.
+- **On the map:** a canoe nobody sits in is marked where it lies, on the large map and the small one; on the small one the mark stays at the rim when it is far.
 - **The dog** jumps in after her friend from 9 m unless told to stay, sits in the middle, and gets out with them. She is never hurt.
 - **Taking it down:** as any building, with an empty hold and nobody aboard.
 

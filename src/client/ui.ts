@@ -41,7 +41,7 @@ const STAT: Record<string, [string, string]> = {
   bleed: ['출혈', '생명력 계속 감소. 붕대로 지혈.'], sprain: ['삔 발목', '걸음이 느려지고 구르기 불가. 부목을 대면 빨리 회복.'], infect: ['덧난 상처', '생명력 조금씩 감소. 이끼 붕대나 톱풀 차로 치료.'], poison: ['배탈', '생명력 감소. 톱풀 차나 충분한 휴식 필요.'],
   run: ['달리는 중', '기운, 배고픔과 목마름이 빨리 감소. 발소리가 커서 짐승이 일찍 알아챔.'], sneak: ['살금살금', '걸음이 느리고 조용함. 짐승이 늦게 알아챔.'],
   sore: ['다친 곳', '다친 부위는 몸 상태 화면에 표시. 붕대를 감으면 빨리 회복.'],
-  fed: ['든든함', '든든한 배, 기운 소모 감소.'], hot: ['따뜻한 속', '따뜻한 속, 추위 감소.'], brisk: ['가벼운 몸', '숨 회복 속도 증가.'],
+  fed: ['든든함', '든든한 배, 배고픔과 기운 소모 감소.'], hot: ['따뜻한 속', '따뜻한 속, 추위 감소.'], brisk: ['가벼운 몸', '숨 회복 속도 증가.'], quench: ['갈증 해소', '물기 많은 음식, 갈증 감소.'], mend: ['빠른 회복', '몸을 추스르는 음식, 생명력 회복 속도 증가.'],
   shared: ['함께한 식사', '생명력 회복 증가, 기운 소모 감소.'], huddle: ['나누는 온기', '친구와 붙어 있어 체감 온도 상승. 떨어지면 사라짐.'], watch: ['불침번', '불 옆에 앉아 친구의 잠을 지키는 중. 맹수가 없으면 밤이 빨리 지나감.'], guarded: ['지켜지는 잠', '친구의 불침번 덕에 기운 회복 증가.'] };
 export interface Act { key: string; icon: string; text: string; dim?: boolean; run: () => void }
 /** What the hands can do while a building is being placed. */
@@ -58,7 +58,7 @@ const NO: Record<string, [string, string]> = { dogfood: ['dog', '보리가 배�
   aground: ['canoe', '물이 얕아 뜨지 않습니다. 더 깊은 물로 끌고 가십시오'], aboard: ['canoe', '카누에서는 할 수 없습니다. 먼저 내리십시오'], crowded: ['x', '빈자리가 없습니다'], fodder: ['fibre', '먹일 것이 없습니다. 풀섬유나 채소를 준비하십시오'], led: ['rope', '이미 다른 가축을 데리고 있습니다'], manned: ['canoe', '사람이 타고 있습니다'],
   held: ['hand', '다른 사람이 이미 잡고 있습니다'], away: ['person', '친구가 너무 멀리 있습니다'], asleep: ['sleep', '잠든 친구에게는 할 수 없습니다'], sated: ['food', '친구가 배고프거나 목마르지 않습니다'], load: ['heavy', '더 들 수 없습니다. 끌거나 맞드십시오'],
   read: ['book', '더 배울 내용이 없습니다'], dark: ['moon', '어두워서 글자가 보이지 않습니다. 불이나 등불 곁에서 읽으십시오'], prowl: ['wolf', '맹수가 가까이 있어 책을 읽을 수 없습니다'], weak: ['hp', '몸이 버티지 못해 책을 읽을 수 없습니다'], hearth: ['fire', '타오르는 불 가까이에서 끓일 수 있습니다'], spilt: ['bag', '가방이 가득 차 발밑에 내려놓았습니다'], reload: ['round', '장전하는 중입니다'], deal: ['pearl', '값이 모자랍니다'], pack: ['bag', '가방이 가득 찼습니다'], seed: ['seed_b', '심을 씨앗이 없습니다'], unripe: ['potato', '아직 여물지 않았습니다'], ferry: ['ferry', '배가 이미 와 있습니다'], burnt: ['signal', '봉화는 조금 뒤에 다시 올릴 수 있습니다'] };
-const BUFF: Record<string, string> = { fed: '배가 든든합니다. 기운이 천천히 줍니다', hot: '속이 따뜻합니다. 추위를 덜 탑니다', brisk: '몸이 가볍습니다. 숨이 빨리 돌아옵니다', shared: '함께 먹었습니다. 몸이 빨리 회복됩니다' };
+const BUFF: Record<string, string> = { fed: '배가 든든합니다. 배고픔과 기운이 천천히 줍니다', hot: '속이 따뜻합니다. 추위를 덜 탑니다', brisk: '몸이 가볍습니다. 숨이 빨리 돌아옵니다', quench: '목이 개운합니다. 갈증이 천천히 옵니다', mend: '몸이 추슬러집니다. 생명력이 빨리 돌아옵니다', shared: '함께 먹었습니다. 몸이 빨리 회복됩니다' };
 const HURT: Record<string, string> = { bleed: '피가 납니다. 붕대가 필요합니다', sprain: '발목을 삐었습니다. 부목이 필요합니다', infect: '상처가 덧났습니다. 이끼 붕대나 톱풀 차가 필요합니다', poison: '배탈이 났습니다. 톱풀 차를 마시거나 푹 쉬어야 합니다' }, CURE: Record<string, string> = { bleed: '피가 멎었습니다', sprain: '발목이 나았습니다', infect: '상처가 가라앉았습니다', poison: '속이 편해졌습니다', bound: '붕대를 감았습니다. 상처가 빨리 낫습니다' };
 const CAUSE: Record<string, string> = { cold: '추위에 쓰러졌습니다', food: '굶주려 쓰러졌습니다', water: '목이 말라 쓰러졌습니다', rest: '지쳐 쓰러졌습니다', bleed: '피를 흘려 쓰러졌습니다', infect: '상처가 덧나 쓰러졌습니다', poison: '탈이 나 쓰러졌습니다', drown: '물에 빠져 쓰러졌습니다', air: '나쁜 공기를 마셔 쓰러졌습니다', rocks: '무너진 돌에 깔려 쓰러졌습니다' };
 /** How someone fell, as the end of a sentence. */
