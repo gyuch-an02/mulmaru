@@ -215,3 +215,32 @@ def low(v):
 BEASTS['white_wolf'] = grown('wolf', 1.32, paint=pale); BEASTS['white_wolf']['iris'] = '#9fb4b8'
 BEASTS['old_bear'] = grown('bear', 1.22, paint=grim, eyes=(1,)); BEASTS['old_croc'] = grown('croc', 1.4, paint=mossy)
 BEASTS['fox'] = grown('wolf', .5, paint=red); BEASTS['fox'].update(ground=low(548), joint={k: [v[0], low(v[1]), *v[2:]] for k, v in BEASTS['wolf']['joint'].items()}, forms=slim(BEASTS['wolf']['forms']), ears=[dict(base=[602,241,16], tip=[596,188,30], w=17, d=8, face=34)], furk=.62, faces=5200, iris='#b5792c', blobs=paws((653,low(548),28),(881,low(548),28),3.8,reach=5,w=4.4)+[T([[569,253,10],[582,243,16],[594,240,18]],[4,5.5,5],.006,bone='head'), T([[606,282,20],[590,285,20],[574,286,13]],[14,14,8],.015,bone='head'), T([[523,287,0],[529,285,0]],[4.6,4.6],.002,bone='head',flat=(1.2,.95,1))])
+
+def farm(c, dull, q):
+    """A goat of the farm: cream all over, brown on the back, the face and the shanks."""
+    X, Y, O, n = q['X'], q['Y'], q['O'], q['noise']; l = lum(c); cream = l * [1.05, .99, .88] * .55 + [.42, .385, .325]; brown = l * [1.1, .8, .55] * .85 + [.05, .03, .015]
+    k = step(745, 712, Y + 9 * n(9)) * step(600, 660, X) * .8; k = np.maximum(k, step(590, 566, X) * step(728, 715, Y) * step(3, 9, O + 2 * n(20))); k = np.maximum(k, step(872, 900, Y)); k = np.maximum(k, step(840, 800, Y) * step(18, 8, np.hypot((X - 772) / 2.2, Y - 772) - 24) * .85); c = mix2(cream, brown, np.clip(k, 0, 1))
+    c = eyelid(c, q, (551.5, 662), 3.7, [.16, .12, .1]); return muzzle(c, dull, q, (506, 696), (4, 3.6), 5), dull
+BEASTS['nanny'] = grown('goat', .82, paint=farm); BEASTS['nanny'].update(furk=.42, horn=[dict(at=[[560,646,8],[569,622,11],[584,606,15],[598,603,18]], r=(6.5,1.4), ring=.05, seg=8, sub=8)], ears=[dict(base=[584,656,18], tip=[590,668,46], w=9.5, d=4, face=50)], blobs=BEASTS['goat']['blobs'] + [T([[752,822,0],[768,836,7],[773,850,8]],[15,12,3],.03,bone='body')])
+
+def hen(c, dull, q):
+    x, y, z, n = q['x'], q['y'], q['z'], q['noise']; ax = np.abs(x); head = q['w']('head'); neck = q['w']('neck') + head; tail = q['w']('tail'); leg = np.maximum(q['w']('legL'), 0) * 0 + step(.125, .112, y); wing = q['w']('wingL') + q['w']('wingR')
+    # laced feathers: rows across the body, each edged darker, longer on the wing
+    a = np.arctan2(ax, y - .1); w = np.where(wing > .5, .026, .017); z2 = z + .004 * n(40); v = a / np.where(wing > .5, .2, .155) + .15 * n(24); r0 = np.floor(z2 / w); best = np.full(len(z), -1.); tone = np.zeros(len(z))
+    for k in (1, 0): row = r0 + k; vv = v + .5 * (row % 2); fv = np.abs(vv - np.floor(vv) - .5) * 2; d = z2 / w - row + 1.05 * np.sqrt(np.maximum(0, 1 - fv * fv)) ; on = (d > 0) & (best < 0); best = np.where(on, d, best); tone = np.where(on, np.sin(row * 12.9 + np.floor(vv) * 78.2) % 1, tone)
+    edge = step(.34, .06, best) * (1 - leg)
+    c = np.tile(np.array([.47, .235, .105]), (len(z), 1)) * (1 + .16 * n(18) + .12 * n(70))[:, None]; c = mix(c, [.62, .40, .2], step(.18, .12, y) * step(-.05, .08, z) * .55); c = mix(c, [.66, .4, .15], np.clip(neck, 0, 1) * .75); c = c * (.86 + .3 * tone * (1 - leg))[:, None]; c = mix(c, [.71, .47, .26], edge * .5 * (1 - np.clip(neck + tail * 2, 0, 1))); c = mix(c, [.2, .1, .05], step(.5, .95, best) * .35 * (1 - np.clip(neck + leg, 0, 1))); c = mix(c, [.13, .1, .085], np.clip(tail * 1.3, 0, 1) * (.75 + .25 * n(40)))
+    stripe = step(.2, .75, np.sin(a * 26 + n(20) * 2)) * np.clip(q['w']('neck'), 0, 1); c = mix(c, [.32, .15, .06], stripe * .4)
+    face = head * step(.128, .142, z) * step(.476, .468, y) * step(.418, .43, y); c = mix(c, [.62, .16, .12], face * .8); comb = head * step(.480, .487, y); wat = head * step(.422, .412, y) * step(.146, .154, z); red = np.maximum(comb, wat); c = mix(c, [.66, .085, .07], red); beak = head * step(.181, .186, z) * (1 - wat); c = mix(c, [.72, .53, .24], beak)
+    c = mix(c, np.array([.7, .52, .2]) , leg); c = c * (1 - .25 * leg * step(.3, .9, np.sin(y * 900)) * (y > .02))[:, None]; dull[:] = .82 - red * .25 - beak * .35 - leg * .2; return c, dull
+BEASTS['hen'] = dict(scale=.01, mid=0, ground=0, eye=q3(.152,.452), eyeR=.0062, iris='#b8641e', pupil=.45, sink=.35,
+  joint=dict(mid=(q3(0,.2),None), neck=(q3(.08,.29),'mid'), head=(q3(.125,.425),'neck'), tail=(q3(-.13,.28),'mid'), wingL=(q3(.07,.27,.075),'mid'), legL=(q3(-.005,.18,.045),'mid'), footL=(q3(-.012,.105,.05),'legL')),
+  forms=[F(['mid', s3(.158,.29,.142,.19,.03), s3(.13,.312,.12,.145,.064), s3(.07,.312,.065,.115,.09), s3(-.01,.298,-.01,.112,.098), s3(-.08,.3,-.08,.135,.085), 'tail', s3(-.125,.325,-.15,.19,.062), s3(-.15,.38,-.21,.255,.043), s3(-.175,.43,-.262,.325,.03), s3(-.205,.462,-.29,.385,.021), s3(-.235,.475,-.3,.43,.01)], k=.02, e=2.1),
+    F(['mid', s3(.0,.3,.155,.2,.072), 'neck', s3(.045,.345,.158,.285,.052), s3(.085,.395,.155,.365,.034), 'head', s3(.105,.44,.158,.42,.026)], k=.02, e=2.1),
+    F(['head', s3(.1,.47,.105,.415,.02), s3(.128,.484,.13,.41,.0275), s3(.156,.478,.158,.416,.0225), s3(.18,.46,.18,.43,.011)], k=.008, e=2.1),
+    F(['wingL', s3(.1,.265,.1,.225,.008,.07), s3(.055,.288,.05,.18,.015,.088), s3(-.03,.29,-.04,.165,.016,.095), s3(-.11,.292,-.125,.2,.013,.077), s3(-.175,.31,-.185,.265,.008,.046)], k=.012, e=2.2)],
+  blobs=[T([q3(.178,.448), q3(.197,.443), q3(.214,.43)], [1.15,.85,.25], .003, bone='head')] + [T([q3(z,.476), q3(z-.004,h)], [.85,.55], .004, bone='head', flat=(.55,1.25,1)) for z,h in ((.168,.496),(.152,.509),(.135,.513),(.118,.506),(.104,.494))]
+    + [T([q3(.17,.424,.008), q3(.169,.405,.011), q3(.166,.39,.011)], [.5,.85,.6], .003, bone='head', flat=(.55,1,1))]
+    + [T([q3(.01,.17,.05), q3(-.004,.135,.052), q3(-.012,.105,.05)], [4.2,2.7,1.15], .02, bone='legL'), T([q3(-.012,.108,.05), q3(-.004,.06,.05), q3(.004,.014,.05)], [1.0,.8,.9], .006, bone='footL')]
+    + [T([q3(.002,.012,.05), q3(.03,.012,.05+j*.013), q3(.062+.012*(j==0),.006,.05+j*.03)], [.8,.68,.3], .004, bone='footL') for j in (-1,0,1)] + [T([q3(.002,.014,.05), q3(-.03,.007,.046)], [.7,.3], .004, bone='footL')],
+  base=(.47,.24,.11), paint=hen, size=1024, open=(1.0,.95,.95,0), look=[.95,.05,.28], cell=.0028, soft=.012, faces=6400, headkeep=.6, cards=1500, spare=1.2, fur=dict(mid=.022, neck=.026, head=0, tail=.045, wing=.018, leg=0, foot=0), tufts=[(0,-13,100,3,0),(-14,-45,7,9,0)], clump=.5, lie=[0,-.15,-1], tail_dir=[0,.75,-.65], strand=.1, portrait=q3(.13,.44), headsize=9)

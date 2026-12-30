@@ -23,6 +23,17 @@ export class Tackle {
   }
 }
 
+const LINKS = 12;
+/** The rope a goat is led by: from a hand to its neck, hanging the more the nearer they walk. */
+export class Leash {
+  mesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.013, 0.013, 1, 6).translate(0, 0.5, 0), Object.assign(new THREE.MeshStandardNodeMaterial({ roughness: 0.95 }), { colorNode: T.color('#8a7450') }), LINKS); private o = new THREE.Object3D(); private a = vec(0, 0, 0); private b = vec(0, 0, 0);
+  constructor() { this.mesh.frustumCulled = false; this.mesh.castShadow = true; }
+  draw(from: THREE.Vector3, to: THREE.Vector3) {
+    const long = from.distanceTo(to), sag = Math.max(0.05, 0.85 - long * 0.24), at = (k: number, v: THREE.Vector3) => { v.lerpVectors(from, to, k); v.y -= Math.sin(k * Math.PI) * sag; return v; };
+    for (let i = 0; i < LINKS; i++) { at(i / LINKS, this.a); at((i + 1) / LINKS, this.b).sub(this.a); this.o.position.copy(this.a); this.o.scale.set(1, this.b.length() * 1.04, 1); this.o.quaternion.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, this.b.normalize()); this.o.updateMatrix(); this.mesh.setMatrixAt(i, this.o.matrix); } this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
 const JUMPS = 9, SHADES = 46;
 /** A shoal off the beach: dark backs crowding under the surface, fish leaping from it, and rings where they fall. */
 export class School {

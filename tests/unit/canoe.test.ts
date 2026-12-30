@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { floats, helmOf, paddle, seatAt, stride, under, type Hull } from '../../src/sim/canoe.ts';
-import { CANOE, MOVE } from '../../src/sim/data.ts';
+import { CANOE, DEEP, MOVE } from '../../src/sim/data.ts';
 import { count, make } from '../../src/sim/bag.ts';
+import { deepAt, DEEPS } from '../../src/sim/deep.ts';
 import { World, type Obj, type Player } from '../../src/sim/sim.ts';
 
 let w: World, p: Player, q: Player, o: Obj, out: number;
@@ -20,6 +21,7 @@ describe('gliding', () => {
   it('gathers_way_and_runs_out', () => { const h = go({ ...o, v: 0 }, sea(), 4); expect(h.v).toBeGreaterThan(CANOE.solo * 0.9); const at = { ...h }; go(h, null, 1); expect(h.v).toBeGreaterThan(1); expect(Math.hypot(h.x - at.x, h.z - at.z)).toBeGreaterThan(2); go(h, null, 20); expect(h.v).toBe(0); });
   it('never_runs_up_the_beach_and_comes_off_again', () => { const h = go({ ...o, v: 0 }, { x: -Math.sin(out), z: -Math.cos(out) }, 25); expect(under(w.land, h, w.sea)).toBeGreaterThan(CANOE.draft - 0.02); const at = { ...h }; go(h, sea(), 8); expect(Math.hypot(h.x - at.x, h.z - at.z)).toBeGreaterThan(8); });
 });
+it('never_sails_into_a_cave_hidden_off_the_corners', () => { for (const d of DEEPS) { const sx = Math.sign(d.x), h = go({ x: d.x - sx * (DEEP.half + 25), z: d.z, ry: sx * Math.PI / 2, v: 0 }, { x: sx, z: 0 }, 15); expect(deepAt(h.x, h.z), d.id).toBeNull(); } });
 describe('getting in and out', () => {
   it('the_first_steers_and_the_second_sits_before', () => { ride(p); ride(q); expect(p.ride).toEqual({ id: o.id, seat: 0 }); expect(q.ride).toEqual({ id: o.id, seat: 1 }); expect(helmOf(w.here(), o.id)).toBe(p); });
   it('whoever_steers_brings_the_other_along_and_the_other_cannot', () => { ride(p); ride(q); const x = o.x + Math.sin(out), z = o.z + Math.cos(out); w.act(q.id, { c: 'move', x: 0, z: 0, ry: 0, pose: 'row', way: 0 }); expect(o.x).not.toBe(0); w.act(p.id, { c: 'move', x, z, ry: out, pose: 'row', way: out }); expect([o.x, o.z]).toEqual([x, z]); const s = seatAt(o, 1); expect([q.x, q.z]).toEqual([s.x, s.z]); });

@@ -1,11 +1,11 @@
 // The island: height, regions, lakes, ruins and everything that grows. A pure function of the seed, so the
 // server and every player build the same land and only changes to it travel over the network.
-import { DEEP, LANDING, LAY, LEDGES, MAX_WOODS, MINE, PROPS, PROP_TRIES, REGIONS, RELIEF, RIVERS, STANDS, type Stand } from './data.ts';
+import { DEEP, LANDING, LAY, LEDGES, MAX_WOODS, MINE, PROPS, PROP_TRIES, REGIONS, RELIEF, RIVERS, SIGHT, STANDS, ISLES, type Isle, type Stand } from './data.ts';
 import { clamp, hash, lerp, noise2, rng, step } from './rng.ts';
 import { deepAt, DEEPS, floorAt, LEVELS, lodes } from './deep.ts';
 
-export const SIZE = 2048, CHUNK = 64, HALF = SIZE / 2;
-const CELL = 4, N = SIZE / CELL + 1;
+export const SIZE = 3072, CHUNK = 64, /** Squares of the map a side, by which it is uncovered. */ CELLS = SIZE / SIGHT.cell;
+const CELL = 4, /** The square the main island is made in, before the sea around it and its isles are added. */ INNER = 2048;
 /** Metres between the points a lake's water is measured at. */
 export const POOL = 2;
 
@@ -32,8 +32,12 @@ const made = new Map<string, Land>();
 /** The island of a seed, built once. It never changes, so everyone may share it; who levels ground on it asks for a copy of their `own`. */
 export function landOf(seed: number, lay = LAY): Land { const k = `${seed}_${lay}`; let l = made.get(k); if (!l) { l = new Land(seed, lay); made.set(k, l); } return l; }
 
+/** The isle this spot belongs to and how far, 0 to 1. */
+function isleNear(x: number, z: number): { region: number; k: number } | null { for (const o of ISLES) { const k = step(o.r * 1.9, o.r * 1.35, Math.hypot(o.x - x, o.z - z)); if (k > 0) return { region: REGIONS.findIndex((g) => g.id === o.id), k }; } return null; }
+
 export class Land {
-  readonly h = new Float32Array(N * N); readonly region = new Uint8Array(N * N);
+  /** Points of the ground a side, and metres from its middle to its edge. */ n = INNER / CELL + 1; private half = INNER / 2;
+  h = new Float32Array(this.n * this.n); region = new Uint8Array(this.n * this.n);
   lakes: Lake[] = []; /** Streams from their springs to the sea. */ readonly rivers: Bend[][] = []; private wet = new Map<number, [number, number]>(); readonly places: Place[] = []; readonly shore: { x: number; z: number; ry: number }[] = [];
   start = { x: 0, z: 0 };
   private chunks = new Map<string, PropAt[]>(); private nz; private warp;
@@ -41,8 +45,8 @@ export class Land {
   constructor(seed: number, lay = LAY) {
     this.seed = seed; this.lay = lay;
     this.nz = noise2(hash(seed, 1)); this.warp = noise2(hash(seed, 2));
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const [y, r] = this.raw(i * CELL - HALF, j * CELL - HALF); this.h[j * N + i] = y; this.region[j * N + i] = r; }
-    this.addLakes(); this.addPlaces(); if (lay > 1) this.addRivers(); if (lay > 2) this.openPits(); for (const l of this.lakes) this.settle(l); this.lakes = this.lakes.filter((l) => l.y - this.at(l.x, l.z) > 0.6); this.findShore();
+    for (let j = 0; j < this.n; j++) for (let i = 0; i < this.n; i++) { const [y, r] = this.raw(i * CELL - this.half, j * CELL - this.half); this.h[j * this.n + i] = y; this.region[j * this.n + i] = r; }
+    this.addLakes(); this.addPlaces(); if (lay > 1) this.addRivers(); if (lay > 2) this.openPits(); for (const l of this.lakes) this.settle(l); this.lakes = this.lakes.filter((l) => l.y - this.at(l.x, l.z) > 0.6); this.findShore(); this.widen();
   }
   /** Lets a lake find its level: water runs out over the lowest place in its bank, and lies only where it can be reached from the middle. */
   private settle(l: Lake) {
@@ -58,12 +62,12 @@ export class Land {
   }
   /** Lowers the rim of every hollow that can be fallen into but not climbed out of. */
   private openPits() {
-    const y = new Float32Array(N * N), deep = new Uint8Array(N * N), home = this.cell(this.start.x, this.start.z), can = (a: number, b: number) => y[a]! > -3 && y[b]! > -3 && (deep[a]! > 0 || (y[b]! - y[a]!) / CELL < 1);
-    const flood = (ok: (a: number, b: number) => boolean) => { const seen = new Uint8Array(N * N), todo = [home]; seen[home] = 1; while (todo.length) { const k = todo.pop()!; for (const d of [1, -1, N, -N]) { const q = k + d; if (q < 0 || q >= N * N || seen[q] || !ok(k, q)) continue; seen[q] = 1; todo.push(q); } } return seen; };
+    const y = new Float32Array(this.n * this.n), deep = new Uint8Array(this.n * this.n), home = this.cell(this.start.x, this.start.z), can = (a: number, b: number) => y[a]! > -3 && y[b]! > -3 && (deep[a]! > 0 || (y[b]! - y[a]!) / CELL < 1);
+    const flood = (ok: (a: number, b: number) => boolean) => { const seen = new Uint8Array(this.n * this.n), todo = [home]; seen[home] = 1; while (todo.length) { const k = todo.pop()!; for (const d of [1, -1, this.n, -this.n]) { const q = k + d; if (q < 0 || q >= this.n * this.n || seen[q] || !ok(k, q)) continue; seen[q] = 1; todo.push(q); } } return seen; };
     for (let n = 0; n < 12; n++) {
-      for (let k = 0; k < N * N; k++) { const x = (k % N) * CELL - HALF, z = Math.floor(k / N) * CELL - HALF; y[k] = this.at(x, z); deep[k] = y[k]! < -1 ? 1 : 0; } for (const l of this.lakes) if (!l.ice) this.each(l.x, l.z, l.r, (k) => { if (l.y - y[k]! > 1) deep[k] = 1; });
-      const to = flood(can), back = flood((a, b) => can(b, a)), rim = new Set<number>(); for (let k = N * 4; k < N * (N - 4); k++) if (to[k] && !back[k]) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) rim.add(k + j * N + i); if (!rim.size) return;
-      const next = [...rim].map((k) => [k, (this.h[k - 1]! + this.h[k + 1]! + this.h[k - N]! + this.h[k + N]! + this.h[k]!) / 5] as const); for (const [k, v] of next) this.h[k] = v;
+      for (let k = 0; k < this.n * this.n; k++) { const x = (k % this.n) * CELL - this.half, z = Math.floor(k / this.n) * CELL - this.half; y[k] = this.at(x, z); deep[k] = y[k]! < -1 ? 1 : 0; } for (const l of this.lakes) if (!l.ice) this.each(l.x, l.z, l.r, (k) => { if (l.y - y[k]! > 1) deep[k] = 1; });
+      const to = flood(can), back = flood((a, b) => can(b, a)), rim = new Set<number>(); for (let k = this.n * 4; k < this.n * (this.n - 4); k++) if (to[k] && !back[k]) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) rim.add(k + j * this.n + i); if (!rim.size) return;
+      const next = [...rim].map((k) => [k, (this.h[k - 1]! + this.h[k + 1]! + this.h[k - this.n]! + this.h[k + this.n]! + this.h[k]!) / 5] as const); for (const [k, v] of next) this.h[k] = v;
     }
   }
 
@@ -99,10 +103,11 @@ export class Land {
     return [y, k];
   }
 
-  private cell(x: number, z: number) { const i = clamp(Math.round((x + HALF) / CELL), 0, N - 1), j = clamp(Math.round((z + HALF) / CELL), 0, N - 1); return j * N + i; }
+  /** The number of the ground point nearest to a spot. */
+  cell(x: number, z: number) { const i = clamp(Math.round((x + this.half) / CELL), 0, this.n - 1), j = clamp(Math.round((z + this.half) / CELL), 0, this.n - 1); return j * this.n + i; }
   private each(x: number, z: number, r: number, f: (k: number, d: number, px: number, pz: number) => void) {
-    const a = Math.ceil(r / CELL), ci = Math.round((x + HALF) / CELL), cj = Math.round((z + HALF) / CELL);
-    for (let j = cj - a; j <= cj + a; j++) for (let i = ci - a; i <= ci + a; i++) { if (i < 0 || j < 0 || i >= N || j >= N) continue; const px = i * CELL - HALF, pz = j * CELL - HALF, d = Math.hypot(px - x, pz - z); if (d <= r) f(j * N + i, d, px, pz); }
+    const a = Math.ceil(r / CELL), ci = Math.round((x + this.half) / CELL), cj = Math.round((z + this.half) / CELL);
+    for (let j = cj - a; j <= cj + a; j++) for (let i = ci - a; i <= ci + a; i++) { if (i < 0 || j < 0 || i >= this.n || j >= this.n) continue; const px = i * CELL - this.half, pz = j * CELL - this.half, d = Math.hypot(px - x, pz - z); if (d <= r) f(j * this.n + i, d, px, pz); }
   }
   private addLakes() {
     const spots: [number, number, number, boolean?][] = [[-70, 560, 20], [330, 540, 17], [560, 380, 13], [-90, 330, 30], [210, 120, 24], [-350, 170, 26], [-560, -60, 22], [430, -60, 14, true], [560, -300, 12, true], [-140, -120, 24], [120, -480, 22], [-330, -520, 18]];
@@ -134,16 +139,16 @@ export class Land {
   }
   // Water finds its way: the sea floods inland over the lowest ground first, and every cell remembers where it was reached from. Followed back, that is the bed of a stream.
   private addRivers() {
-    const S = 8, n = SIZE / S + 1, back = new Int32Array(n * n).fill(-2), top = new Float32Array(n * n), heap: [number, number][] = [], at = (k: number) => [(k % n) * S - HALF, Math.floor(k / n) * S - HALF] as const;
+    const S = 8, n = INNER / S + 1, back = new Int32Array(n * n).fill(-2), top = new Float32Array(n * n), heap: [number, number][] = [], at = (k: number) => [(k % n) * S - this.half, Math.floor(k / n) * S - this.half] as const;
     const push = (c: number, k: number) => { let i = heap.push([c, k]) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p]![0] <= c) break; heap[i] = heap[p]!; i = p; } heap[i] = [c, k]; };
     const pop = () => { const out = heap[0]!, last = heap.pop()!; if (heap.length) { let i = 0; for (;;) { let c = i * 2 + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1]![0] < heap[c]![0]) c++; if (heap[c]![0] >= last[0]) break; heap[i] = heap[c]!; i = c; } heap[i] = last; } return out; };
     const kept = [...this.places, this.start], far = (x: number, z: number) => (kept.some((p) => Math.hypot(p.x - x, p.z - z) < RIVERS.clear) || this.lakes.some((l) => Math.hypot(l.x - x, l.z - z) < l.r * 1.5 + 6) || FIELDS.some(([a, b, r]) => Math.hypot(a - x, b - z) < r * 0.8) ? 90 : 0);
     for (let k = 0; k < n * n; k++) { const [x, z] = at(k); top[k] = this.h[this.cell(x, z)]! + this.nz.fbm(x * 0.02 + 300, z * 0.02, 2) * 5 + far(x, z); if (this.h[this.cell(x, z)]! < -1.5) { back[k] = -1; push(-99, k); } }
     while (heap.length) { const [c, k] = pop(), i = k % n, j = Math.floor(k / n); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { if ((!a && !b) || i + a < 0 || j + b < 0 || i + a >= n || j + b >= n) continue; const q = k + b * n + a; if (back[q] !== -2) continue; back[q] = k; push(Math.max(c + 0.02 * Math.hypot(a, b), top[q]!), q); } }
-    const springs = [...RIVERS.lakes.map((i) => { const l = this.lakes[i]!; let best = 1e9, x = l.x, z = l.z; for (let a = 0; a < 24; a++) { const px = l.x + Math.cos(a / 24 * 6.283) * (l.r * 1.5 + 14), pz = l.z + Math.sin(a / 24 * 6.283) * (l.r * 1.5 + 14), v = top[Math.round((pz + HALF) / S) * n + Math.round((px + HALF) / S)]!; if (v < best) { best = v; x = px; z = pz; } } return [x, z]; }), ...RIVERS.heights];
+    const springs = [...RIVERS.lakes.map((i) => { const l = this.lakes[i]!; let best = 1e9, x = l.x, z = l.z; for (let a = 0; a < 24; a++) { const px = l.x + Math.cos(a / 24 * 6.283) * (l.r * 1.5 + 14), pz = l.z + Math.sin(a / 24 * 6.283) * (l.r * 1.5 + 14), v = top[Math.round((pz + this.half) / S) * n + Math.round((px + this.half) / S)]!; if (v < best) { best = v; x = px; z = pz; } } return [x, z]; }), ...RIVERS.heights];
     const owner = new Map<number, Bend>();
     for (const [sx, sz] of springs) {
-      let k = Math.round((sz! + HALF) / S) * n + Math.round((sx! + HALF) / S); const cells: number[] = []; let join: Bend | undefined; while (k >= 0 && !(join = owner.get(k))) { cells.push(k); k = back[k]!; } if (cells.length * S < RIVERS.shortest) continue;
+      let k = Math.round((sz! + this.half) / S) * n + Math.round((sx! + this.half) / S); const cells: number[] = []; let join: Bend | undefined; while (k >= 0 && !(join = owner.get(k))) { cells.push(k); k = back[k]!; } if (cells.length * S < RIVERS.shortest) continue;
       let line = cells.map((c) => at(c) as readonly [number, number]); if (join) line.push([join.x, join.z]);
       for (let t = 0; t < 3; t++) line = line.map((p, i) => { const a = line[i - 1], b = line[i + 1]; return a && b ? [(a[0] + p[0] * 2 + b[0]) / 4, (a[1] + p[1] * 2 + b[1]) / 4] as const : p; });
       // The water never climbs: where the ground does, the stream has cut a gorge through it. It keeps its height until enough of a drop has gathered, then falls all at once.
@@ -160,6 +165,21 @@ export class Land {
   streamAt(x: number, z: number, pad = 0): Bend | null { const c = this.wet.get(this.cell(x, z)); if (!c) return null; const r = this.rivers[c[0]]!; let out: Bend | null = null, near = 1e9; for (let i = Math.max(0, c[1] - 1); i < Math.min(r.length - 1, c[1] + 2); i++) { const p = r[i]!, q = r[i + 1]!, l = (q.x - p.x) ** 2 + (q.z - p.z) ** 2 || 1, t = clamp(((x - p.x) * (q.x - p.x) + (z - p.z) * (q.z - p.z)) / l), d = Math.hypot(p.x + (q.x - p.x) * t - x, p.z + (q.z - p.z) * t - z), w = lerp(p.w, q.w, t); if (d < near && d < w * 1.35 + pad) { near = d; out = { x: p.x, z: p.z, y: lerp(p.y, q.y, t), w, dx: p.dx, dz: p.dz }; } } return out; }
   private findShore() { for (let k = 0; k < 420; k++) { const a = k / 420 * Math.PI * 2, p = this.toShore(a, 0.95); this.shore.push({ ...p, ry: -a }); } }
 
+  /** Lays more sea around the island, raises the isles out of it and strews the bar of sand. What stands above the water of the main island stays as it was. */
+  private widen() {
+    const was = this.h, zone = this.region, m = this.n, a = (SIZE - INNER) / 2 / CELL, n = (this.n = SIZE / CELL + 1), old = this.wet; this.half = SIZE / 2; this.h = new Float32Array(n * n); this.region = new Uint8Array(n * n);
+    this.wet = new Map([...old].map(([k, v]) => [(Math.floor(k / m) + a) * n + (k % m) + a, v]));
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const u = i - a, v = j - a, k = j * n + i; if (u >= 0 && v >= 0 && u < m && v < m) { this.h[k] = was[v * m + u]!; this.region[k] = zone[v * m + u]!; continue; } /* out here the bottom only goes on falling */ const e = zone[clamp(v, 0, m - 1) * m + clamp(u, 0, m - 1)]!, d = Math.hypot(Math.max(0, -u, u - m + 1), Math.max(0, -v, v - m + 1)) * CELL, x = i * CELL - this.half, z = j * CELL - this.half; this.region[k] = e; this.h[k] = Math.max(-24, was[clamp(v, 0, m - 1) * m + clamp(u, 0, m - 1)]! - d * 0.07 + this.nz.fbm(x * 0.02, z * 0.02, 2) * Math.min(1.4, d * 0.05)); }
+    ISLES.forEach((o) => {
+      const region = REGIONS.findIndex((g) => g.id === o.id); this.each(o.x, o.z, o.r * 3.2, (k, d, x, z) => { const y = this.isle(o, x, z, d); if (y > this.h[k]!) this.h[k] = y; if (d < o.r * 1.6) this.region[k] = region; });
+      if (o.bar) { const { bar } = o, l = Math.hypot(o.x - bar.x, o.z - bar.z), ux = (o.x - bar.x) / l, uz = (o.z - bar.z) / l; this.each((o.x + bar.x) / 2, (o.z + bar.z) / 2, l / 2 + 80, (k, _, x, z) => { const t = (x - bar.x) * ux + (z - bar.z) * uz; if (t < 0 || t > l) return; const off = Math.abs((x - bar.x) * -uz + (z - bar.z) * ux - Math.sin(t / l * Math.PI * 2) * bar.bend), y = bar.top + this.nz.fbm(x * 0.03 + 9, z * 0.03, 2) * 0.1 - Math.max(0, off - bar.wide) * 0.13; if (y > this.h[k]!) this.h[k] = y; }); }
+      if (o.id === 'fallow') { const x = o.x + 14, z = o.z - 30, y = Math.max(2.4, this.at(x, z)); this.each(x, z, 34, (k, d) => { this.h[k] = lerp(y, this.h[k]!, step(8, 34, d)); }); this.places.push({ id: 'farm', kind: 'cabin', name: '묵정 농가', x, z, y, ry: 0.5 }); }
+      for (let i = 0; i < 40; i++) { const g = i / 40 * Math.PI * 2, c = Math.cos(g), s = Math.sin(g); let r = o.r * 1.6; while (r > 10 && this.at(o.x + c * r, o.z + s * r) < 0.95) r -= 1.5; this.shore.push({ x: o.x + c * r, z: o.z + s * r, ry: -g }); }
+    });
+  }
+  /** How high an isle would stand at a spot `d` metres from its middle. */
+  private isle(o: Isle, x: number, z: number, d: number) { const { nz } = this, a = Math.atan2(z - o.z, x - o.x), s = o.r * (1 + nz.fbm(Math.cos(a) * 1.3 + o.r, Math.sin(a) * 1.3, 3) * 0.55) + nz.fbm(x * 0.03 + o.r, z * 0.03, 2) * 9 - d; return s < 0 ? s * 0.055 - 0.6 : lerp(-0.6, 1.9, step(0, 22, s)) + step(0, 14, s - 22) * o.rise + step(0, 45, s - 24) * Math.max(0, nz.fbm(x * 0.014 + 50, z * 0.014, 3) + 0.25) * o.rolls; }
+
   /** How far below the dry floor the water in the mine stands. */ flood = MINE.water.brim;
   private base?: Land; private pads: { x: number; z: number; y: number; flat: number; rim: number }[] = [];
   /** The same island to build on: only the ground levelled on it is its own. */
@@ -174,10 +194,10 @@ export class Land {
   outside<T extends { x: number; z: number }>(p: T): T { const d = deepAt(p.x, p.z), q = d && this.places.find((c) => c.id === (d.of ?? d.id)); return q ? { ...p, x: q.x, z: q.z } : p; }
   /** The ground as it was before anyone built. */
   private wild(x: number, z: number): number {
-    const fx = clamp((x + HALF) / CELL, 1, N - 3), fz = clamp((z + HALF) / CELL, 1, N - 3), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, h = this.h;
+    const fx = clamp((x + this.half) / CELL, 1, this.n - 3), fz = clamp((z + this.half) / CELL, 1, this.n - 3), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, h = this.h;
     // Uniform cubic B-spline: smooth slopes, no creases at cell borders.
     const b = (t: number) => { const s = 1 - t; return [s * s * s / 6, (3 * t * t * t - 6 * t * t + 4) / 6, (3 * s * s * s - 6 * s * s + 4) / 6, t * t * t / 6] as const; }, bu = b(u), bv = b(v); let y = 0;
-    for (let n = 0; n < 4; n++) { const k = (j + n - 1) * N + i - 1; y += bv[n]! * (bu[0] * h[k]! + bu[1] * h[k + 1]! + bu[2] * h[k + 2]! + bu[3] * h[k + 3]!); }
+    for (let n = 0; n < 4; n++) { const k = (j + n - 1) * this.n + i - 1; y += bv[n]! * (bu[0] * h[k]! + bu[1] * h[k + 1]! + bu[2] * h[k + 2]! + bu[3] * h[k + 3]!); }
     return y;
   }
   /** How thick the tall reed stands here, 0 to 1. */
@@ -187,8 +207,8 @@ export class Land {
   tilt(x: number, z: number): [number, number] { return [(this.at(x + 1, z) - this.at(x - 1, z)) / 2, (this.at(x, z + 1) - this.at(x, z - 1)) / 2]; }
   regionAt(x: number, z: number) { if (this.places && deepAt(x, z)) ({ x, z } = this.outside({ x, z })); return REGIONS[this.region[this.cell(x, z)]!]!; }
   /** Region temperature blended across borders. */
-  mix(x: number, z: number) { return this.weights(x, z).w; }
-  climate(x: number, z: number) { const { w } = this.weights(x, z); let temp = 0, swing = 0, damp = 0, wind = 0; REGIONS.forEach((g, i) => { temp += g.temp * w[i]!; swing += g.swing * w[i]!; damp += g.damp * w[i]!; wind += g.wind * w[i]!; }); return { temp, swing, damp, wind }; }
+  mix(x: number, z: number) { const o = isleNear(x, z), w = o && o.k >= 1 ? REGIONS.map(() => 0) : this.weights(x, z).w; if (o) { w.forEach((v, i) => (w[i] = v * (1 - o.k))); w[o.region] = o.k; } return w; }
+  climate(x: number, z: number) { const w = this.mix(x, z); let temp = 0, swing = 0, damp = 0, wind = 0; REGIONS.forEach((g, i) => { temp += g.temp * w[i]!; swing += g.swing * w[i]!; damp += g.damp * w[i]!; wind += g.wind * w[i]!; }); return { temp, swing, damp, wind }; }
   /** Fresh water here: a lake, or a stream standing in for one. */
   lakeAt(x: number, z: number, pad = 0): Lake | null { const deep = deepAt(x, z); if (deep) { const y = DEEP.floor - this.flood; if (!deep.low) return null; /* where one stands, else the nearest edge within reach */ for (let i = 0; i <= (pad ? 16 : 0); i++) { const r = i && (i > 8 ? pad : pad / 2), px = x + Math.sin(i * 0.785) * r, pz = z + Math.cos(i * 0.785) * r; if (this.at(px, pz) < y) return { x: px, z: pz, r: 9, y, ice: false }; } return null; } const l = this.lakes.find((q) => this.holds(q, x, z, pad) && this.at(x, z) < q.y + pad * 0.12); if (l) return l; const s = this.streamAt(x, z, pad); return s && s.y > 0.25 && this.at(x, z) < s.y + pad * 0.12 ? { x: s.x, z: s.z, r: s.w, y: s.y, ice: false, flow: s } : null; }
   /** Depth of water here at this sea level: lakes and the sea. */

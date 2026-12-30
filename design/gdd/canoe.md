@@ -35,3 +35,4 @@ Building materials (`items-and-crafting.md`), carrying (`TOGETHER`, `src/sim/tog
 
 ## Acceptance Criteria
 `tests/unit/canoe.test.ts` passes; two players see each other, the dog and the canoe move as one; no water shows inside it; nobody can row onto land.
+- 바다 모서리의 동굴 자리로는 들어가지 않는다. 데려가던 가축은 함께 타고 내린다(`livestock.md`).

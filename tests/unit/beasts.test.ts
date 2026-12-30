@@ -8,7 +8,7 @@ const read = (k: string): Gltf => { const f = readFileSync(`assets/models/beasts
 const legs = ['upFL', 'upFR', 'loFL', 'loFR', 'upBL', 'upBR', 'loBL', 'loBR'], four = ['body', 'neck', 'head', 'tail', 'earL', 'earR', ...legs];
 const own: Record<string, string[]> = {
   crab: ['body', 'clawL', 'clawR', ...[1, 2, 3, 4].flatMap((i) => [`leg${i}L`, `leg${i}R`])],
-  seal: ['mid', 'head', 'tail', 'finL', 'finR'], croc: ['mid', 'head', 'jaw', 'tail', 'legFL', 'legFR', 'legBL', 'legBR'],
+  hen: ['mid', 'neck', 'head', 'tail', 'wingL', 'wingR', 'legL', 'legR', 'footL', 'footR'], seal: ['mid', 'head', 'tail', 'finL', 'finR'], croc: ['mid', 'head', 'jaw', 'tail', 'legFL', 'legFR', 'legBL', 'legBR'],
 };
 
 it.each([...KINDS])('%s has a coat, the bones its motions turn, and a fair number of triangles', (k) => {

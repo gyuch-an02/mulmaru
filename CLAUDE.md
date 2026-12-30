@@ -136,6 +136,8 @@ The user asked for these on 2026-12-27.
 - "It cannot be pressed" was a rule refusing without saying why (slopes): test at the player's own spot on a copy of their save, not on flat ground. A refusal names its reason (`World.barred`), and all work under way can be left with Esc.
 - A shell with an inside and an outside (canoe): colour the two faces apart once. Wound the wrong way round it still looks right, but its far wall is what one sees (the canoe looked full of water).
 - What is drawn on the sky (stars, moon) is added after the focus blur in `finish()`, or it is smeared away.
+- An animal that walks at somebody's side needs `renderOrder` 2 (`animal` in `actors.ts`), or the shape of the person behind it shows through.
+- The land is `SIZE` wide and stored in `CELLS`: never write 1024, 256 or 65536. A canoe goes anywhere on the sea, so what lies hidden there (caves off the corners) must refuse it.
 
 ## Look After Every Change
 

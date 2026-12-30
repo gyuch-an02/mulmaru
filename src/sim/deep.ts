@@ -25,6 +25,13 @@ export function floorAt(d: Deep, x: number, z: number): number {
   for (const h of d.halls) if (d.low.includes(h[0]) && d.low.includes(h[1])) k = Math.max(k, 1 - step(h[2] + 0.6, h[2] + 2, off(d, h, u, v))); return DEEP.floor - k * MINE.dip;
 }
 
+/** Where a deep lay when the sea was narrower. */
+const inner = (d: Spot): [number, number] => [d.x - Math.sign(d.x) * DEEP.moved, d.z - Math.sign(d.z) * DEEP.moved];
+/** Brings what an older save has in a deep to where that lies now. */
+export function movedOut<T extends Spot>(p: T): T { const d = ALL.find((q) => { const [x, z] = inner(q); return Math.abs(x - p.x) <= DEEP.half && Math.abs(z - p.z) <= DEEP.half; }); if (d) { p.x += Math.sign(d.x) * DEEP.moved; p.z += Math.sign(d.z) * DEEP.moved; } return p; }
+/** The same for the name of a lode there, which begins with its chunk. */
+export const movedId = (id: string) => { const m = /^(-?\d+)_(-?\d+)_([a-z]+\d*)\d/.exec(id), n = DEEP.moved / 64; if (!m || !ALL.some((d) => id.split('_')[2]!.startsWith(d.id))) return id; const out = (v: number) => v + (v < 0 ? -n : n); return id.replace(/^-?\d+_-?\d+/, `${out(Number(m[1]))}_${out(Number(m[2]))}`); };
+
 /** The deep whose own piece of the map this is, rock and all. */
 export function deepAt(x: number, z: number): Deep | null {
   if (Math.abs(z) < DEEP.at - DEEP.half) return null; return ALL.find((d) => Math.abs(d.x - x) <= DEEP.half && Math.abs(d.z - z) <= DEEP.half) ?? null;
@@ -66,7 +73,7 @@ export function inHall(d: Deep, h: number, t: number): Spot & { ry: number } { c
 const ores = new Map<string, PropAt[]>();
 /** What can be broken or picked in a deep; the same for everyone on an island. */
 export function lodes(seed: number, d: Deep): PropAt[] {
-  const key = `${seed}_${d.id}`; let l = ores.get(key); if (l) return l; const r = rng(hash(seed, d.x, d.z, 901)), grows = DEEP.grows[d.id] ?? MINE.grows[d.id]!; l = [];
+  const key = `${seed}_${d.id}`; let l = ores.get(key); if (l) return l; const [ox, oz] = inner(d), r = rng(hash(seed, ox, oz, 901)), grows = DEEP.grows[d.id] ?? MINE.grows[d.id]!; l = [];
   d.rooms.forEach(([, , size], i) => { for (let n = 0; n < Math.round(size * DEEP.lodes); n++) {
     let q = r() * grows.reduce((s, g) => s + g[1], 0), kind = ''; for (const [k, w] of grows) { q -= w; if (q <= 0) { kind = k; break; } } if (d.id === MINE.crystal.id && i === MINE.crystal.room) kind = 'quartz'; const at = nook(d, i, r, 0.9); if (!at || l!.some((p) => Math.hypot(p.x - at.x, p.z - at.z) < 2.3)) continue;
     l!.push({ id: `${d.id}.${i}.${n}`, kind, x: at.x, y: floorAt(d, at.x, at.z), z: at.z, ry: r() * 6.283, s: 0.7 + r() * 0.3 });

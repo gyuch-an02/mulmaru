@@ -1,0 +1,45 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { add, count, make } from '../../src/sim/bag.ts';
+import { CANOE, CROPS, ITEMS, PEN, STOCK } from '../../src/sim/data.ts';
+import { rng } from '../../src/sim/rng.ts';
+import { World, type MobAt, type Obj, type Player } from '../../src/sim/sim.ts';
+import { heads, keep, led, stray } from '../../src/sim/stock.ts';
+import { run as flow } from '../../src/sim/water.ts';
+
+let w: World, p: Player, pen: Obj;
+const secs = (n: number, dt = 0.1) => { for (let t = 0; t < n; t += dt) w.tick(dt); }, give = (k: string, n = 1) => add(p.bag, make(k, n, w.hour)), beast = (k: string): MobAt => { const m = w.addMob(k, p.x + 1.2, p.z); return m; }, act = (m: MobAt, how: string, k?: string) => w.act(p.id, { c: 'beast', id: m.id, how, k }), said = () => w.drain().map((q) => q.ev);
+/** A flat, open place far from trees. */
+const field = () => { for (let i = 0; i < 4000; i++) { const x = (i * 37) % 900 - 450, z = 380 + (i * 53) % 260; if (w.land.at(x, z) > 2.5 && w.land.slope(x, z) < 0.15 && !w.land.propsNear(x, z, 7).length && !w.land.lakeAt(x, z, 8)) return { x, z }; } throw new Error('no field'); };
+const tamed = (k: string) => { const m = beast(k); give('barley', 1); act(m, 'feed', 'barley'); secs(2); return m; };
+const penned = (k: string, n: number) => Array.from({ length: n }, () => { const m = w.addMob(k, pen.x, pen.z); m.tame = { x: pen.x, z: pen.z, milk: 0, hair: 0, egg: 0, dung: 0, pen: pen.id }; return m; }), days = (n: number, feed = true) => { for (let i = 0; i < n * 96; i++) { if (feed) { pen.feed = PEN.feed; pen.n = PEN.water; } w.hour += 0.25; keep(w, pen, 0.25); } };
+beforeEach(() => { w = new World(7, 'easy', rng(3)); p = w.join('a', '가람'); const f = field(); p.x = f.x; p.z = f.z + 4; w.nextEvent = 1e9; w.mobs.clear(); w.lairs = { 'wild:nanny': 1e9, 'wild:hen': 1e9 }; pen = w.put({ k: 'pen', x: f.x, z: f.z, ry: 0, n: 0, feed: 0 }); w.drain(); });
+
+describe('winning them over', () => {
+  it('food_makes_a_friend_and_costs_one_piece', () => { const m = beast('nanny'); act(m, 'feed', 'barley'); expect(m.tame).toBeUndefined(); expect(said().some((e) => e.why === 'fodder')).toBe(true); give('barley', 3); act(m, 'feed', 'barley'); secs(2); expect(m.tame).toBeTruthy(); expect(count(p.bag, 'barley')).toBe(2); act(m, 'feed', 'constructor'); });
+  it('a_goat_is_led_by_a_rope_and_follows', () => { for (const [i, s] of p.bag.entries()) if (s?.k === 'rope') p.bag[i] = null; const m = tamed('nanny'); act(m, 'lead'); expect(m.tame!.by).toBeUndefined(); give('rope'); act(m, 'lead'); expect(m.tame!.by).toBe(p.id); expect(count(p.bag, 'rope')).toBe(1); for (let i = 0; i < 100; i++) { p.z += 0.12; w.tick(0.05); } secs(2); expect(Math.hypot(m.x - p.x, m.z - p.z)).toBeLessThan(4); });
+  it('one_person_leads_one_goat_or_two_hens', () => { give('rope'); const a = tamed('hen'), b = tamed('hen'), c = tamed('hen'), g = tamed('nanny'); for (const m of [a, b, c, g]) act(m, 'lead'); expect(led(w, p.id)).toEqual([a, b]); act(a, 'loose'); act(b, 'loose'); expect(led(w, p.id)).toEqual([]); });
+  it('one_left_far_behind_is_lost_and_waits_there', () => { give('rope'); const m = tamed('nanny'); act(m, 'lead'); p.x += PEN.lost + 6; w.drain(); secs(0.3); expect(m.tame!.by).toBeUndefined(); expect(said().some((e) => e.e === 'strayed')).toBe(true); });
+  it('no_blow_falls_on_a_beast_that_knows_people', () => { const m = tamed('nanny'), hp = m.hp; for (let i = 0; i < 6; i++) { w.act(p.id, { c: 'hit', ry: Math.atan2(m.x - p.x, m.z - p.z), hold: 1 }); secs(1); } expect(m.hp).toBe(hp); });
+});
+describe('the pen', () => {
+  it('takes_in_what_one_leads_and_keeps_it', () => { const m = tamed('hen'); act(m, 'lead'); w.act(p.id, { c: 'obj', id: pen.id, how: 'drive' }); expect(m.tame!.pen).toBe(pen.id); secs(30, 0.2); expect(Math.hypot(m.x - pen.x, m.z - pen.z)).toBeLessThan(PEN.r); expect(pen.drinks).toBe(STOCK.hen!.water); });
+  it('has_room_for_six', () => { penned('hen', 6); const m = tamed('hen'); act(m, 'lead'); w.act(p.id, { c: 'obj', id: pen.id, how: 'drive' }); expect(m.tame!.pen).toBeUndefined(); });
+  it('gives_milk_eggs_hair_and_dung_for_feed_and_water', () => { const [g] = penned('nanny', 1); penned('hen', 2); days(4); expect(pen.eggs).toBeGreaterThanOrEqual(8); expect(pen.dung).toBeGreaterThanOrEqual(2); for (const s of p.bag.keys()) p.bag[s] = null; give('bottle', 3); give('knife'); w.mobs.get(g!.id)!.x = p.x + 1; g!.z = p.z; act(g!, 'milk'); secs(3); expect(count(p.bag, 'milk')).toBe(2); g!.x = p.x + 1; g!.z = p.z; act(g!, 'shear'); secs(4); expect(count(p.bag, 'hair')).toBe(2); act(g!, 'milk'); secs(3); expect(count(p.bag, 'milk')).toBe(2); w.act(p.id, { c: 'obj', id: pen.id, how: 'gather' }); secs(2); expect(count(p.bag, 'egg')).toBeGreaterThanOrEqual(8); expect(pen.eggs).toBe(0); });
+  it('gives_nothing_unfed_and_nobody_dies', () => { const l = penned('hen', 3); pen.feed = 0; pen.n = 0; for (let i = 0; i < 2000; i++) { pen.n = 0; w.hour += 0.25; keep(w, pen, 0.25); } expect(pen.eggs ?? 0).toBe(0); expect(l.every((m) => w.mobs.has(m.id))).toBe(true); });
+  it('two_well_fed_have_young_that_grow_up_and_the_pen_never_overfills', () => { penned('nanny', 2); days(4.2); expect(heads(w, pen).length).toBe(3); const kid = heads(w, pen)[2]!; expect(kid.tame!.grown).toBeGreaterThan(w.hour); days(40); expect(heads(w, pen).length).toBe(PEN.heads); expect(kid.tame!.grown).toBeLessThan(w.hour); });
+  it('is_filled_by_hand_up_to_its_brim', () => { give('fibre', 60); w.act(p.id, { c: 'obj', id: pen.id, how: 'feed', k: 'fibre' }); secs(2); expect(pen.feed).toBe(PEN.feed); expect(count(p.bag, 'fibre')).toBeLessThanOrEqual(60 + 8 - PEN.feed / PEN.eats.fibre!); w.act(p.id, { c: 'obj', id: pen.id, how: 'feed', k: '__proto__' }); secs(2); expect(pen.feed).toBe(PEN.feed); give('water_d', 5); w.act(p.id, { c: 'obj', id: pen.id, how: 'water' }); secs(2); expect(pen.n).toBeGreaterThanOrEqual(5); });
+  it('a_trough_that_runs_past_fills_its_basin', () => { const t = w.put({ k: 'tank', x: pen.x - 4, z: pen.z + 3.2, ry: 0, n: 30 }); w.put({ k: 'trough', x: pen.x - 4 + 0.5 + 2, z: pen.z + 3.2, ry: Math.PI / 2, len: 4, y: [3, 2.8], hp: 1 }); const warm = w.hour; w.hour = warm; flow(w, 0.25); expect(pen.n).toBeGreaterThan(PEN.water - 1); expect(t.n).toBeLessThan(30 - PEN.water + 2); });
+  it('taken_down_leaves_its_beasts_where_they_are', () => { const [m] = penned('hen', 1); w.remove(pen.id); secs(1); expect(m!.tame!.pen).toBeUndefined(); expect(w.mobs.has(m!.id)).toBe(true); });
+});
+describe('the isle', () => {
+  it('goats_and_hens_run_wild_there_and_come_back_one_by_one', () => { w.lairs = {}; stray(w); const farm = w.land.places.find((q) => q.id === 'farm')!, wild = () => [...w.mobs.values()].filter((m) => !m.tame && STOCK[m.k]); expect(wild().length).toBe(STOCK.nanny!.wild + STOCK.hen!.wild); for (const m of wild()) { expect(w.land.at(m.x, m.z)).toBeGreaterThan(2); expect(Math.hypot(m.x - farm.x, m.z - farm.z)).toBeLessThan(80); } w.mobs.delete(wild().find((m) => m.k === 'nanny')!.id); stray(w); expect(wild().length).toBe(6); w.hour += PEN.again + 1; stray(w); expect(wild().length).toBe(7); });
+  it('a_canoe_takes_a_goat_along_and_no_second', () => {
+    const s = w.land.shore[0]!, a = Math.atan2(s.x, s.z); let d = 0; while (w.land.depth(s.x + Math.sin(a) * d, s.z + Math.cos(a) * d, w.sea) < 1) d++; const o = w.put({ k: 'canoe', x: s.x + Math.sin(a) * d, z: s.z + Math.cos(a) * d, ry: a, bag: Array(8).fill(null) }), q = w.join('b', '노을'); for (const r of [p, q]) { r.x = o.x - Math.sin(a) * 1.5; r.z = o.z - Math.cos(a) * 1.5; } const m = w.addMob('nanny', p.x, p.z), n = w.addMob('nanny', q.x, q.z); for (const g of [m, n]) g.tame = { x: g.x, z: g.z, milk: 0, hair: 0, egg: 0, dung: 0, by: g === m ? p.id : q.id };
+    w.act(p.id, { c: 'obj', id: o.id, how: 'ride' }); w.act(q.id, { c: 'obj', id: o.id, how: 'ride' }); expect(p.ride).toBeTruthy(); expect(q.ride ?? null).toBeNull(); w.tick(0.1); expect(m.tame!.ride).toBe(o.id); expect(Math.hypot(m.x - o.x, m.z - o.z)).toBeLessThan(Math.abs(CANOE.stock) + 0.05); w.act(p.id, { c: 'alight' }); w.tick(0.1); expect(m.tame!.ride).toBeUndefined(); expect(Math.hypot(m.x - p.x, m.z - p.z)).toBeLessThan(3);
+  });
+  it('a_save_keeps_every_beast', () => { const [m] = penned('nanny', 1); m!.tame!.milk = 11; w.addMob('hen', p.x + 3, p.z); const v = World.load(w.save(), rng(1)), l = [...v.mobs.values()]; expect(l.map((q) => q.k).sort()).toEqual(['hen', 'nanny']); expect(l.find((q) => q.k === 'nanny')!.tame).toMatchObject({ pen: pen.id, milk: 11 }); });
+});
+describe('crops', () => {
+  it('an_apple_tree_stays_and_bears_again', () => { const o = w.put({ k: 'plot', x: p.x + 1, z: p.z, ry: 0, v: 'apple', n: 1, wet: 9 }); w.act(p.id, { c: 'obj', id: o.id, how: 'reap' }); secs(4); expect(o.v).toBe('apple'); expect(o.n).toBeCloseTo(1 - CROPS.apple!.again! / CROPS.apple!.hours, 1); expect(count(p.bag, 'apple')).toBeGreaterThanOrEqual(8); });
+  it('every_seed_is_a_thing', () => { for (const c of Object.values(CROPS)) expect(ITEMS[c.seed]).toBeTruthy(); });
+});

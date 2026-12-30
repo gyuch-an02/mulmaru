@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { add, count, make, move, type Bag } from '../../src/sim/bag.ts';
-import { BUILDS, CROPS, DIFFICULTY, DRYING, FINDS, FISH, FISHING, ITEMS, LOOT, MOBS, PROPS, RECIPES, REGIONS, SECONDS_PER_HOUR } from '../../src/sim/data.ts';
-import { Land } from '../../src/sim/land.ts';
+import { BUILDS, CROPS, DIFFICULTY, DRYING, FINDS, FISH, FISHING, ITEMS, LOOT, MOBS, PROPS, RECIPES, REGIONS, SECONDS_PER_HOUR, STOCK } from '../../src/sim/data.ts';
+import { CELLS, Land } from '../../src/sim/land.ts';
 import { rng } from '../../src/sim/rng.ts';
 import { pace, pack, unpack, World, type Player } from '../../src/sim/sim.ts';
 import { skyOf, weatherAt } from '../../src/sim/weather.ts';
@@ -27,6 +27,7 @@ describe('data', () => {
       for (const k of grow) { const q = PROPS[k]!; q.hand?.gives.forEach((y) => have.add(y[0])); if (q.tool && kinds.has(q.tool.kind)) q.tool.gives.forEach((y) => have.add(y[0])); }
       if (kinds.has('spear')) Object.values(MOBS).forEach((m) => m.gives.forEach((y) => have.add(y[0])));
       for (const [k, b] of Object.entries(BUILDS)) if (Object.keys(b.in).every((q) => have.has(q))) built.add(k);
+      if (built.has('pen')) Object.values(STOCK).forEach((s) => { if (s.milk) have.add('milk'); if (s.hair) have.add('hair'); });
       for (const f of Object.values(FINDS)) if (kinds.has(f.tool)) f.gives.forEach((y) => have.add(y[0]));
       if (kinds.has('rod')) { FISHING.of.forEach((f) => have.add(f[0])); Object.keys(FISH).forEach((k) => have.add(k)); } if (built.has('plot')) Object.values(CROPS).forEach((c) => have.has(c.seed) && c.gives.forEach((y) => have.add(y[0])));
       if (built.has('rack')) Object.entries(DRYING).forEach(([k, d]) => have.has(k) && have.add(d.to));
@@ -40,7 +41,7 @@ describe('data', () => {
 describe('land', () => {
   it('same_seed_builds_the_same_island_and_ids_resolve', () => { const a = new Land(SEED), b = new Land(SEED); expect(Array.from(a.h.slice(130000, 130100))).toEqual(Array.from(b.h.slice(130000, 130100))); const q = a.propsNear(0, 400, 80)[0]!; expect(b.prop(q.id)).toEqual(q); expect(a.prop('9_x')).toBeNull(); expect(a.prop('99999_0_0')).toBeNull(); });
   it.each([1, 7, 42, 2026])('seed_%i_has_every_region_a_dry_start_and_reachable_places', (seed) => {
-    const l = new Land(seed), seen = new Set<string>(); for (let x = -1000; x < 1000; x += 25) for (let z = -1000; z < 1000; z += 25) if (l.at(x, z) > 1) seen.add(l.regionAt(x, z).id);
+    const l = new Land(seed), seen = new Set<string>(); for (let x = -1450; x < 1450; x += 25) for (let z = -1300; z < 1300; z += 25) if (l.at(x, z) > 1) seen.add(l.regionAt(x, z).id);
     expect(seen.size).toBe(REGIONS.length); expect(l.at(l.start.x, l.start.z)).toBeGreaterThan(0.7); for (const q of l.places) expect(l.at(q.x, q.z), q.id).toBeGreaterThan(-1.2); for (const q of l.lakes) expect(l.depth(q.x, q.z, 0) > 0.8 || q.ice, `${q.x},${q.z}`).toBe(true);
   });
 });
@@ -84,7 +85,8 @@ describe('dog', () => {
 
 describe('world', () => {
   it('save_and_load_keep_everything', () => { give('axe'); hours(5); const q = World.load(w.save()); expect(q.hour).toBe(w.hour); expect(q.objs.size).toBe(w.objs.size); expect(Array.from(q.seen)).toEqual(Array.from(w.seen)); expect(count(q.join('a', '하나').bag, 'axe')).toBe(1); expect(q.players.size).toBe(1); });
-  it('explored_map_packs_and_unpacks', () => { const a = new Uint8Array(65536); a[0] = 1; a.fill(1, 500, 900); expect(Array.from(unpack(pack(a)))).toEqual(Array.from(a)); });
+  it('explored_map_packs_and_unpacks', () => { const a = new Uint8Array(CELLS * CELLS); a[0] = 1; a.fill(1, 500, 900); expect(Buffer.compare(unpack(pack(a)), a)).toBe(0); });
+  it('a_map_from_before_the_wider_sea_lies_in_its_middle', () => { const old = new Uint8Array(65536); old[128 * 256 + 128] = 1; const b = unpack(pack(old)); expect(b.length).toBe(CELLS * CELLS); expect(b.indexOf(1)).toBe(CELLS / 2 * CELLS + CELLS / 2); expect(b.lastIndexOf(1)).toBe(b.indexOf(1)); });
   it('only_the_surroundings_are_seen', () => { const n = w.seen.reduce((s, v) => s + v, 0); expect(n).toBeGreaterThan(100); expect(n).toBeLessThan(1500); });
   it('each_tide_brings_something', () => { const before = w.nextId; hours(14); expect([...w.objs.values()].filter((o) => o.k === 'wash' && o.id >= before).length).toBeGreaterThan(15); });
   it('nonsense_from_a_client_changes_nothing', () => { const s = JSON.stringify([p.bag, p.x, p.z, p.body]); for (const m of [{ c: 'move', x: NaN, z: 1, ry: 0 }, { c: 'move', x: p.x + 300, z: p.z, ry: 0 }, { c: 'drop', i: -1 }, { c: 'drop', i: 1.5 }, { c: 'swap', i: 0, j: 99 }, { c: 'craft', i: 1e9 }, { c: 'build', k: '__proto__', x: p.x, z: p.z, ry: 0 }, { c: 'prop', id: '../x' }, { c: 'obj', id: 'x', how: 'open' }, { c: 'box', from: 'box', i: 0 }, { c: 'off', slot: 'constructor' }, { c: 'use', i: 'a' }, { c: 'help', id: 'p9' }, {}]) w.act(p.id, m as never); expect(JSON.stringify([p.bag, p.x, p.z, p.body])).toBe(s); });

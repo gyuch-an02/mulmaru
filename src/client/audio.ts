@@ -180,6 +180,8 @@ export class Sound {
       case 'shout': this.tone(t, 0.42, 300 * r, 0.09 * v, 400 * r, 'sawtooth', 0.7, 0.05); this.hiss(t, 0.4, 'bandpass', 850, 0.1 * v, 1200, 5); this.hiss(t + 0.02, 0.38, 'bandpass', 2300, 0.05 * v, 1900, 6); break;
       case 'whistle': this.tone(t, 0.22, 1500, 0.08, 2100, 'sine', 0.6); this.tone(t + 0.27, 0.3, 2100, 0.08, 1600, 'sine', 0.6); break;
       case 'howl': this.tone(t, 1.0, 300, 0.09 * v, 520, 'triangle', 1, 0.3); this.tone(t + 0.9, 1.9, 520, 0.09 * v, 330, 'triangle', 1, 0.1); break;
+      case 'bleat': { const f = (310 + Math.random() * 60) * r; for (let i = 0; i < 9; i++) this.tone(t + i * 0.055, 0.06, f * (i % 2 ? 1.07 : 0.96) * (1 - i * 0.012), 0.075 * v * (1 - i * 0.07), f * 0.93, 'sawtooth', 0.5); this.hiss(t, 0.45, 'bandpass', 1500, 0.05 * v, 1100, 4); break; }
+      case 'cluck': { const n = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { const a = t + i * 0.21, up = i === n - 1 ? 1.5 : 1; this.tone(a, 0.07 * up, 520 * r, 0.06 * v, 380 * up, 'sawtooth', 0.4); this.hiss(a, 0.05, 'bandpass', 1300, 0.07 * v, 900, 3); } break; }
       case 'growl': for (let i = 0; i < 7; i++) this.tone(t + i * 0.055, 0.07, 78 + Math.random() * 25, 0.17 * v, 62, 'sawtooth'); break;
       case 'thunder': this.hiss(t, 0.25, 'lowpass', 2400, 0.4 * v, 400); this.hiss(t + 0.1, 3.4, 'lowpass', 260, 0.75 * v, 45); break;
       case 'friend': [392, 494, 587, 784, 988].forEach((f, i) => this.pluck(t + i * 0.17, f, 0.12)); break;
