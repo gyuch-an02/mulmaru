@@ -1,8 +1,8 @@
 // Stacks and slots.
 import { base } from './mix.ts';
 import { FRESH, gunOf, ITEMS, JOIN, WATER, WORTH, type Item } from './data.ts';
-/** `n` how many, `d` condition 0..1 for tools and clothes, `t` the hour it spoils, `q` how finely it is made, `w` the water in a vessel and `v` how many bottles of it. */
-export interface Stack { k: string; n: number; d?: number; t?: number; q?: number; w?: string; v?: number }
+/** `n` how many, `d` condition 0..1 for tools and clothes, `t` the hour it spoils, `q` how finely it is made, `w` the water in a vessel and `v` how many bottles of it, `r` how far it has ripened in a jar, 0..1. */
+export interface Stack { k: string; n: number; d?: number; t?: number; q?: number; w?: string; v?: number; r?: number }
 export type Bag = (Stack | null)[];
 /** What a stack is good for: the water, if it is a vessel with some in it. */
 export const inside = (s: Stack): Item => ITEMS[s.v ? s.w! : s.k]!;
@@ -30,7 +30,7 @@ export const spend = (b: Bag, need: Record<string, number>) => Object.entries(ne
 export const weight = (b: Bag) => b.reduce((s, i) => s + (i ? ITEMS[i.k]!.kg * i.n + (i.v ?? 0) * WATER.kg : 0), 0);
 export function make(k: string, n: number, hour: number): Stack { const it = ITEMS[k]!, s: Stack = { k, n }; if (it.tool || it.wear || it.lasts) s.d = 1; if (it.keeps) s.t = hour + it.keeps; return s; }
 /** `q` of `s` join `i`: freshness and the wear of arrows even out over the whole stack. */
-function blend(i: Stack, s: Stack, q: number) { const mean = (a: number, c: number) => (a * i.n + c * q) / (i.n + q); if (i.t !== undefined && s.t !== undefined) i.t = mean(i.t, s.t); if (ITEMS[i.k]!.lasts) i.d = mean(i.d ?? 1, s.d ?? 1); i.n += q; }
+function blend(i: Stack, s: Stack, q: number) { const mean = (a: number, c: number) => (a * i.n + c * q) / (i.n + q); if (i.t !== undefined && s.t !== undefined) i.t = mean(i.t, s.t); if (ITEMS[i.k]!.lasts) i.d = mean(i.d ?? 1, s.d ?? 1); if (i.r || s.r) i.r = mean(i.r ?? 0, s.r ?? 0); i.n += q; }
 /** Whether two stacks of a kind may lie together at this hour: what has gone bad never joins what has not, nor what is much fresher. */
 export const alike = (i: Stack, s: Stack, hour: number) => i.k === s.k && (i.t === undefined || s.t === undefined || (i.t <= hour ? s.t <= hour : s.t > hour && Math.abs(i.t - s.t) <= ITEMS[i.k]!.keeps! * FRESH.apart));
 /** Adds as much as fits and returns what is left over. */

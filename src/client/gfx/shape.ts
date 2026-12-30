@@ -90,6 +90,8 @@ export class Build {
     let turn = 1; if (of) { geo.computeBoundingBox(); const v = geo.boundingBox!.getSize(vec(0, 0, 0)); g.computeBoundingBox(); if (!m && !r.some(Boolean)) g.boundingBox!.getSize(v); turn = v.x > v.y && v.x > v.z ? 0 : v.z > v.y ? 2 : 1; }
     const out = new THREE.BufferGeometry(); out.setAttribute('position', P); out.setAttribute('normal', g.attributes.normal!); out.setAttribute('tone', new THREE.BufferAttribute(a, 4)); out.setAttribute('uv', new THREE.BufferAttribute(uv ? new Float32Array(uv) : Float32Array.from({ length: n * 2 }, (_, i) => -1 - (i & 1 ? turn : of)), 2)); this.g.push(out); return this;
   }
+  /** Colours the last shape anew, corner by corner; how light each was stays. */
+  tone(f: (i: number, p: V3) => V3) { const g = this.g.at(-1)!, P = g.attributes.position!, a = g.attributes.tone!; for (let i = 0; i < P.count; i++) { const c = f(i, [P.getX(i), P.getY(i), P.getZ(i)]); a.setXYZ(i, ...c); } return this; }
   /** Takes in a finished shape with the colours it has. */
   whole(g: THREE.BufferGeometry) { this.g.push(g); return this; }
   box(w: number, h: number, d: number, col: string, o: Part & { round?: number } = {}) { return this.add(softBox(w, h, d, o.round ?? Math.min(w, h, d) * 0.14), col, o); }
