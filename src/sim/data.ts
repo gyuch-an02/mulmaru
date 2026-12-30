@@ -640,6 +640,7 @@ export const FIGHT = {
   threatPerDay: 0.02, threatMax: 0.5, circle: 5.5, bleedPerSec: 0.9, bleedSecs: 14, bloodEvery: 2.6,
   /** A fierce beast that notices someone growls for `warn` seconds before it comes, and lets go of whoever walks `yields` metres back meanwhile without running, for `calm` seconds. `brace` is the crouch before each charge.
    *  `dares`: the share of its sight at which it picks a fight; smaller on the `first` day, growing by `grows` a day; the `wind` can hide no more of a person from their eyes than this. A shot or arrow aimed by eye starts at `eye` metres; `tall` is how high a body stands for its size. */
+  /** Seconds a beast prowls around a house, on average, before it leaves whoever is inside alone. */ prowls: 14,
   warn: 1.3, yields: 2, calm: 9, brace: 0.55, dares: { hunter: 0.7, night: 0.45, temper: 0.85, ambush: 0.9, first: 0.6, grows: 0.2, wind: 0.85 }, eye: 1.55, tall: 1.35,
   /** A burning arrow: life a beast loses a second, the rain that puts it out, how deep water does, and how near and low it must pass a laid fire to light it. */
   fire: { perSec: 2.6, drowns: 0.75, wades: 0.35, r: 0.9, catches: 1.1 },
@@ -775,7 +776,7 @@ export const PERKS: Record<string, Perk> = {
 export const SIP = 26;
 export const KNOW = { ember: 1.2, tracker: 2, savour: 1.15, iron_gut: 0.5, soft: 0.2, clean: 0.7, deep: 2, vital: 0.25, thrift: 0.75, strap: 5, chopper: 0.75, salvage: 0.15, eye: 0.12, keen: 0.3, patient: 0.8, healer: 0.5, heals: 8, green: 1.25, swimmer: 1.3, hardy: 0.85, sleeper: 1.25, lungs: 25, mend: 1.5, stand: { hp: 8, every: 24 } };
 /** Hunting. The wind carries scent: beasts downwind of a person notice from `down` times as far, upwind ones from `up`. */
-export const HUNT = { down: 1.45, up: 0.7, /** kilograms of raw meat and hides that make one smell as strongly as can be, and how much farther hunters notice then */ reek: 5, smell: 0.6, /** an arrow in the side: how square, how often it finds the lungs, how hard it is */ side: 0.7, lungs: 0.3, lungHurt: 1.9, lungBleed: 4, /** metres from which raw meat lures a hunter, and seconds it takes over a piece */ lure: 48, meal: 7, eating: 0.35,
+export const HUNT = { down: 1.45, up: 0.7, /** kilograms of raw meat and hides that make one smell as strongly as can be, and how much farther hunters notice then */ reek: 5, smell: 0.6, /** an arrow in the side: how square, how often it finds the lungs, how hard it is */ side: 0.7, lungs: 0.3, lungHurt: 1.9, lungBleed: 4, /** metres from which raw meat lures a hunter, and seconds it takes over a piece */ lure: 48, meal: 7, eating: 0.35, /** the share of its sight and smell that a wall leaves a beast */ walls: 0.5,
   stone: { range: 15, hurt: 9, stagger: 1.6 }, /** seconds to take each part, times the size of the beast */ part: { meat: 4, hide: 3.5, rest: 2 }, whole: 0.6 };
 /** Books, by volume: hours to read one, how many times as fast its skill then grows, and the level from which it has nothing new to say.
  *  `step` is the shortest sitting in hours, `light` the daylight it takes, `near` how close a friend hears and a lamp helps, `alarm` how

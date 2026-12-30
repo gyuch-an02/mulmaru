@@ -9,6 +9,7 @@ import { MODELS } from './models.ts';
 import { basin } from './works.ts';
 import { Prints, TRACK } from './prints.ts';
 import { Crowd, foliage, G, paint, painted, setSnow, T, THREE, vec, type Copy, cells, fractal, noise } from './shape.ts';
+import { hueOf, skin, SKIN, wrap } from './surface.ts';
 import { spline, type Stage } from './stage.ts';
 
 interface Look { sand: string; grass: string; soil: string; rock: string; water: string; murk: number; thick: number; snow: number; light: string; mist: number }
@@ -53,6 +54,8 @@ function ribbon(r: Bend[], land: Land): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('run', new THREE.Float32BufferAttribute(run, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
+/** Metres one square of photographed ground and of cliff covers, and how strongly its bumps tilt the ground and the snow. */
+const GRAIN = { ground: 2.6, cliff: 7, deep: 1.5, snow: 0.55 };
 /** Milliseconds a frame may spend on land and grass coming into reach, and metres of a leap after which there is no time to wait. */
 const CHORE = { ms: 2.5, leap: 25 };
 /** Goes on with a long piece of work until it is done or the time is up. */
@@ -87,12 +90,15 @@ export class Ground {
     const m = new THREE.MeshStandardNodeMaterial(), p = T.positionWorld, y = p.y, up = T.normalWorldGeometry.y, big = fractal(p.mul(0.045), 2).toVar(), mid = noise(p.mul(0.33)).toVar(), fine = fractal(p.mul(T.vec3(2.6, 1, 2.6)), 2).toVar(), warp = p.add(T.vec3(mid, 0, big).mul(7));
     const sand = read(0, warp), grass = read(1, warp), soil = read(2, warp), rock = read(3, warp), field = rock.a;
     const lush = T.smoothstep(0.34, 0.62, grass.a.add(big.mul(0.42)).add(mid.mul(0.14))).toVar(); let c = T.mix(soil.rgb, grass.rgb.mul(big.mul(0.28).add(mid.mul(0.1)).add(0.98)), lush); c = T.mix(c, T.color('#a8905c'), field.mul(0.8));
-    c = T.mix(c, T.mix(sand.rgb.mul(mid.mul(0.12).add(1.02)), soil.rgb.mul(0.85), T.smoothstep(0.02, 0.42, fractal(p.mul(T.vec3(0.13, 0.13, 0.21)), 3)).mul(0.72)).mul(noise(p.mul(T.vec3(7, 1, 7))).mul(0.09).add(noise(p.mul(T.vec3(1.1, 1, 1.7))).mul(0.1)).add(0.98)), T.smoothstep(2.75, 1.75, y.add(mid.mul(0.45)).add(big.mul(0.5)))); const strata = noise(T.vec3(p.x.mul(0.12), y.mul(0.85).add(mid.mul(0.5)), p.z.mul(0.12))); c = T.mix(c, rock.rgb.mul(strata.mul(0.24).add(1)), T.smoothstep(0.86, 0.74, up.add(mid.mul(0.05))));
+    const beach = T.smoothstep(2.75, 1.75, y.add(mid.mul(0.45)).add(big.mul(0.5))).toVar(); c = T.mix(c, T.mix(sand.rgb.mul(mid.mul(0.12).add(1.02)), soil.rgb.mul(0.85), T.smoothstep(0.02, 0.42, fractal(p.mul(T.vec3(0.13, 0.13, 0.21)), 3)).mul(0.72)).mul(noise(p.mul(T.vec3(7, 1, 7))).mul(0.09).add(noise(p.mul(T.vec3(1.1, 1, 1.7))).mul(0.1)).add(0.98)), beach); const steep = T.smoothstep(0.86, 0.74, up.add(mid.mul(0.05))).toVar(), strata = noise(T.vec3(p.x.mul(0.12), y.mul(0.85).add(mid.mul(0.5)), p.z.mul(0.12))); c = T.mix(c, rock.rgb.mul(strata.mul(0.24).add(1)), steep);
     const snow = this.lying(soil.a), white = T.smoothstep(0.12, 0.42, snow.add(y.sub(45).div(140).max(0).mul(snow)).add(big.mul(0.12)).sub(0.22)).mul(T.smoothstep(0.62, 0.8, up.add(mid.mul(0.07)))).mul(T.smoothstep(0.5, 1.6, y)).toVar(); c = T.mix(c, T.mix(T.color('#dfe9f4'), T.color('#f8fbfe'), mid.mul(0.5).add(0.5)), white);
+    // Photographed surfaces over those colours, laid in the same order as the colours are.
+    const at = p.xz.div(GRAIN.ground), green = T.mix(skin(SKIN.moss, at).mul(T.vec4(1, 0.55, 1, 1)), skin(SKIN.litter, at.mul(0.9)), T.smoothstep(-0.2, 0.25, big.add(mid.mul(0.5)))); let look = T.mix(skin(SKIN.soil, at), green, lush); look = T.mix(look, skin(SKIN.sand, at), beach); look = T.mix(look, skin(SKIN.snow, at.mul(0.7)), white);
+    /* The layers of a cliff rise and fall, and from afar larger ones take over, or the same rows would be seen again and again. */ const bent = p.add(T.vec3(mid, big.mul(3), mid)).div(GRAIN.cliff), near = wrap(SKIN.cliff, bent, T.normalWorldGeometry, false), wide = wrap(SKIN.cliff, bent.mul(0.23), T.normalWorldGeometry, false), away = T.smoothstep(0.01, 0.06, p.fwidth().length()).mul(0.65).add(0.2), wall = { s: T.mix(near.s, wide.s, away), tilt: T.mix(near.tilt, wide.tilt, away) }, bare = steep.mul(white.oneMinus()).toVar(), seen = T.mix(look, wall.s.mul(T.vec4(1, 0.3, 1, 1)), bare).toVar(), tilt = T.mix(T.vec3(look.z, 0, look.w.negate()), wall.tilt, bare).mul(T.mix(T.float(GRAIN.deep), T.float(GRAIN.snow), white)); c = c.mul(hueOf(seen, T.mix(T.float(1), T.float(0.35), white)));
     c = c.mul(fine.mul(0.075).add(1)); const wet = T.smoothstep(G.sea.add(0.55), G.sea.add(0.08), y.add(mid.mul(0.12))).toVar(); c = c.mul(T.mix(T.float(1), T.float(0.66), wet.max(G.wet.mul(0.6).mul(white.oneMinus()))));
     // Feet press it down: earth and wet sand darken in the print, snow turns blue in the shade of its walls and stands up around it.
     const foot = this.prints.read(p), takes = T.smoothstep(0.76, 0.88, up).mul(T.smoothstep(0.2, 0.08, p.fwidth().length())).toVar(), trod = foot.press.mul(takes).toVar(), heap = foot.rim.mul(takes); c = c.mul(T.mix(trod.mul(0.42).oneMinus().add(heap.mul(0.1)), T.float(1), white)); c = T.mix(c, c.mul(T.vec3(0.5, 0.62, 0.82)), trod.mul(white)).mul(heap.mul(white).mul(0.05).add(1));
-    m.colorNode = c; m.roughnessNode = T.mix(T.float(0.95), T.float(0.42), wet.max(G.wet.mul(0.45))); const near = T.smoothstep(0.06, 0.015, p.fwidth().length()), grit = fractal(p.mul(T.vec3(11, 4, 11)), 3).mul(near).toVar(), pebble = T.smoothstep(0.16, 0.05, cells(T.vec3(p.x.mul(3.1), p.z.mul(3.1), 1))).mul(T.smoothstep(0.1, 0.5, mid.add(fine.mul(0.5)))).mul(near).mul(white.oneMinus()).toVar(); m.colorNode = T.mix(c.mul(grit.mul(0.3).add(1)), c.mul(T.vec3(0.62, 0.61, 0.62)), pebble.mul(0.75)); m.normalNode = T.bumpMap(fine.mul(0.05).add(grit.mul(0.045)).add(pebble.mul(0.05)).add(mid.mul(0.1)).add(strata.mul(T.smoothstep(0.86, 0.7, up)).mul(0.5)), 1).sub(T.cameraViewMatrix.mul(T.vec4(T.vec3(foot.slope.x, 0, foot.slope.y).mul(T.mix(T.float(TRACK.deep[0]), T.float(TRACK.deep[1]), white)).mul(takes), 0)).xyz).normalize(); return m;
+    m.colorNode = c; m.roughnessNode = T.mix(T.float(0.95), T.float(0.42), wet.max(G.wet.mul(0.45))); const lift = T.vec3(foot.slope.x, 0, foot.slope.y).mul(T.mix(T.float(TRACK.deep[0]), T.float(TRACK.deep[1]), white)).mul(takes); m.normalNode = T.bumpMap(mid.mul(0.1).add(strata.mul(T.smoothstep(0.86, 0.7, up)).mul(0.5)), 1).add(T.cameraViewMatrix.mul(T.vec4(tilt.sub(lift), 0)).xyz).normalize(); return m;
   }
   /** Blades take the colour of the ground they grow from, lean with the wind and part around whoever walks through. */
   private bladeMat(read: (k: number, p: any) => any, far: any, tall: number) {

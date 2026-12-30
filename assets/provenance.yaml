@@ -41,3 +41,10 @@
   model: "claude-opus-5-6 wrote the code"
   date: 2026-12-27
   ships: true
+- path: assets/surfaces.webp    # ground, rock and bark: lightness, hue and tilt of twelve photographed surfaces
+  origin: cc0
+  tool: "tools/ui/surfaces.py packs the 1k files; the colours in the game are ours"
+  source: {vendor: "Poly Haven", product: "coast_sand_01, forest_ground_04, forest_leaves_02, brown_mud_leaves_01, snow_02, rock_face_03, mossy_rock, pine_bark, bark_brown_02, palm_tree_bark, jolcham_oak_bark_01, cliff_side", url: "https://polyhaven.com/textures"}
+  licence: {id: CC0-1.0}
+  date: 2026-12-30
+  ships: true

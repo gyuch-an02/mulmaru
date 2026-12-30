@@ -5,6 +5,7 @@ import { CANOE } from '../../sim/data.ts';
 import { clamp, lerp } from '../../sim/rng.ts';
 import { bed, CLOTH, DARK, lash, MODELS, pole, ROPE, sag, thatch, THATCH, UPV, WOOD, X, type Model } from './models.ts';
 import { Build, clump, rockGeo, rockShade, STUFF, THREE, type V3 } from './shape.ts';
+import { SKIN as FACE } from './surface.ts';
 
 type At = (u: number, y: number, w: number) => V3;
 const MW: Record<string, string> = { log: '#8f785c', plank: '#9a7a55', stone: '#8d8a84', clay: '#b08a66' }, SKIN: Record<string, string> = { sail: '#d6cbae', cloth: '#a9a493', leather: '#8a6443', fur: '#5d4836', white_pelt: '#d0c5ac', scale: '#5b5f4a', claw: '#3a302a', gut: '#d9cfae', baleen: '#443c34', rope: ROPE, bone: '#cbbf9f', stick: WOOD, scrap: '#7d6a5c', obsidian: '#23242b', moss: '#5f7238', fibre: THATCH }, BEAM = '#6d5138';
@@ -60,7 +61,7 @@ function hutRoof(seed: number, [cover, wall, , , hearth]: readonly string[]): Bu
   if (hearth !== '0') { const x = 1.78, z = 0.95; if (hearth === 'clay') { b.add(new THREE.CylinderGeometry(0.2, 0.27, 1.5, 14, 1, true), MW.clay!, { p: [x, h + 0.75, z] }); b.add(new THREE.TorusGeometry(0.21, 0.05, 7, 16), '#9c7857', { p: [x, h + 1.5, z], r: [Math.PI / 2, 0, 0] }); } else { b.add(new THREE.CylinderGeometry(0.17, 0.19, 1.45, 10, 1, true), '#4d4843', { p: [x, h + 0.72, z] }); for (let i = 0; i < 42; i++) { const a = i * 1.047 + Math.floor(i / 6) * 0.5; b.add(rockGeo(60 + i % 40, 0.85, 8, 2), i % 2 ? '#8d8a84' : '#7a766e', { p: [x + Math.cos(a) * 0.2, h + Math.floor(i / 6) * 0.215, z + Math.sin(a) * 0.2], s: [0.2, 0.14, 0.2], shade: rockShade }); } } } return b;
 }
 /** Snow heaped over a frame of branches. `cut` is how high the part goes that stays when one is inside. */
-const HEAP = { back: -1.75, front: 1.2, cut: 0.42 }, ICY = { snow: 0, rough: 0.94, grain: 2 as const, bump: 0.02, both: true };
+const HEAP = { back: -1.75, front: 1.2, cut: 0.42 }, ICY = { snow: 0, rough: 0.94, grain: 2 as const, skin: FACE.snow, both: true };
 /** One side of the heap from the mouth to the back, up to `cut` or from there on; `inner` is the hollow under it. */
 function heap(b: Build, low: boolean) {
   const lump = (x: number, y: number, z: number) => 0.06 * Math.sin(x * 3.1 + z * 2.3) + 0.05 * Math.sin(z * 5.3 - y * 4.1 + 1) + 0.025 * Math.sin(x * 9 + y * 7 + z * 6);
