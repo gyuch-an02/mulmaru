@@ -33,6 +33,8 @@ const TOOLS: Record<string, [string, string]> = { knife: ['knife', '칼'], axe: 
 /** What a meal does for hours after it. */
 const GOOD: Record<string, string> = { fed: '든든함', hot: '따뜻한 속', brisk: '가벼운 몸', quench: '갈증 해소', mend: '빠른 회복', shared: '함께 먹은 힘' };
 const ILLS: Record<string, [string, string]> = { bleed: ['출혈', '붕대로 지혈'], sprain: ['삔 발목', '부목을 대면 빨리 회복'], infect: ['덧난 상처', '이끼 붕대나 톱풀 차로 치료'], poison: ['배탈', '톱풀 차나 충분한 휴식 필요'] };
+/** How a thing's square is marked: a frame for one made well, gold behind a rare one, a dot for food about to spoil or gone. */
+export const marks = (s: Stack, hour: number) => { const it = ITEMS[s.k]!, left = s.t !== undefined && it.keeps ? (s.t - hour) / it.keeps : 1; return `${s.q ? ` q${s.q}` : ''}${it.rare ? ' rare' : ''}${left < 0 ? ' gone' : left < 0.3 ? ' soon' : ''}`; };
 export const FINE = ['', '잘 만든 ', '빼어난 '];
 
 /** How far a thing has ripened in a jar, or that it wants one. */
@@ -78,7 +80,7 @@ const gauge = (w: number) => `<u class="life${w < 0.25 ? ' low' : ''}"><i style=
 export const content = (s: Stack) => (s.v ? `<i class="full${s.w === 'water' ? '' : ' foul'}">${icon('thirst')}${s.v}</i>` : '');
 function cell(l: Leaf, s: Stack | null | undefined, i: number, on: boolean): string {
   if (!s) return `<div class="cell${i < HOTBAR && i >= 0 ? ' quick' : ''}" data-src="bag" data-i="${i}"></div>`; const it = ITEMS[s.k]!, w = soundness(s, l.hour), worn = s.d !== undefined || (s.t !== undefined && !!it.keeps);
-  return `<div class="cell${on ? ' on' : ''}${i < HOTBAR ? ' quick' : ''}${s.q ? ` q${s.q}` : ''}${it.rare ? ' rare' : ''}" data-src="bag" data-i="${i}">${thing(s.k)}${s.n > 1 ? `<b>${s.n}</b>` : ''}${content(s)}<small><span></span><span>${weight([s]).toFixed(1)}</span></small>${worn ? gauge(w) : ''}</div>`;
+  return `<div class="cell${on ? ' on' : ''}${i < HOTBAR ? ' quick' : ''}${marks(s, l.hour)}" data-src="bag" data-i="${i}">${thing(s.k)}${s.n > 1 ? `<b>${s.n}</b>` : ''}${content(s)}<small><span></span><span>${weight([s]).toFixed(1)}</span></small>${worn ? gauge(w) : ''}</div>`;
 }
 /** The thing itself, large, with all that can be done with it. */
 function closeUp(l: Leaf, s: Stack | null | undefined, src: 'bag' | 'wear'): string {
@@ -122,7 +124,7 @@ export function matePage(v: View, p: View['pl'][number], part = ''): string {
 }
 function wearPage(l: Leaf): string {
   const m = l.v.me, w = Object.values(m.wear).filter((s): s is Stack => !!s).map((s) => ITEMS[s.k]!.wear!), sum = (f: (x: NonNullable<Item['wear']>) => number | undefined) => w.reduce((s, x) => s + (f(x) ?? 0), 0), spot = l.spot.slot, on = l.spot.src === 'wear' ? m.wear[spot] : m.bag[l.spot.i], spare = m.bag.map((s, i) => [s, i] as const).filter(([s]) => s && ITEMS[s.k]!.wear?.slot === spot);
-  const put = (from: number, to: number) => PLACES.slice(from, to).map(([k, ic, name]) => { const s = m.wear[k]; return `<div class="cell ${s ? '' : 'none'} ${spot === k ? 'on' : ''}" data-wear="${k}" data-name="${name}${s ? `. ${ITEMS[s.k]!.name}` : ''}">${s ? thing(s.k) : icon(ic)}<small><span></span><span>${s ? '' : name}</span></small>${s?.d !== undefined ? gauge(s.d) : ''}</div>`; }).join('');
+  const put = (from: number, to: number) => PLACES.slice(from, to).map(([k, ic, name]) => { const s = m.wear[k]; return `<div class="cell ${s ? marks(s, 0) : 'none'} ${spot === k ? 'on' : ''}" data-wear="${k}" data-name="${name}${s ? `. ${ITEMS[s.k]!.name}` : ''}">${s ? thing(s.k) : icon(ic)}<small><span></span><span>${s ? '' : name}</span></small>${s?.d !== undefined ? gauge(s.d) : ''}</div>`; }).join('');
   return `<section class="pane"><div class="spares">${spare.map(([s, i]) => cell(l, s, i, l.spot.src === 'bag' && l.spot.i === i)).join('') || '<p class="empty">갈아입을 옷 없음</p>'}</div>
     <div class="air"><div>${icon('warm')}<span>따뜻함</span><b>${signed(Math.round(sum((x) => x.warm) * 10) / 10)}도</b></div><div>${icon('rain')}<span>비 막이</span><b>${pct(Math.min(0.85, sum((x) => x.dry)))}</b></div><div>${icon('hp')}<span>막아냄</span><b>${pct(sum((x) => x.guard))}</b></div><div>${icon('boots')}<span>이동 속도</span><b>+${pct(sum((x) => x.speed))}</b></div><div>${icon('feather')}<span>조용함</span><b>${pct(sum((x) => x.quiet))}</b></div></div></section>
     <section class="mid dressed"><div class="places">${put(0, 4)}</div>${doll(l)}<div class="places">${put(4, 7)}</div></section>${closeUp(l, on, l.spot.src)}`;

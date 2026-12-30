@@ -22,7 +22,7 @@ import { BACK, desktop, myKey } from '../net/link.ts';
 import type { Mix } from './audio.ts';
 import { LEVELS, nextLevel, type LevelId } from './quality.ts';
 import { Wheel } from './wheel.ts';
-import { ripeness, another, content, dogPage, draw, head, HOLD, hours, TIDY, makings, matePage, most, ready, soundness, spare, hearthPage, GROUPS, PAGES, FINE, gains, type Day, type Hearth, type Leaf, type PageId } from './book.ts';
+import { ripeness, another, content, dogPage, draw, head, HOLD, hours, TIDY, makings, matePage, most, ready, soundness, spare, hearthPage, GROUPS, PAGES, FINE, marks, gains, type Day, type Hearth, type Leaf, type PageId } from './book.ts';
 import type { Made } from '../sim/person.ts';
 import { choose } from './who.ts';
 import { brushed, compass, dial, icon, lifeline, thing, vane, vessel } from './icons.ts';
@@ -104,7 +104,7 @@ export class Ui {
     const bk = JSON.stringify([m.bag.slice(0, HOTBAR), m.sel]); if (bk !== this.barShown) { this.barShown = bk; this.bar.innerHTML = m.bag.slice(0, HOTBAR).map((q, i) => this.slot(q, i, 'bag', i === m.sel ? 'on' : '')).join(''); } if (this.bagOpen) this.panelDraw();
     this.cover.classList.toggle('sleeping', m.asleep); if (m.asleep) { this.cover.classList.remove('hide'); if (!this.cover.dataset.s) { this.cover.dataset.s = '1'; this.cover.innerHTML = '<div class="nap"><p></p></div>'; this.cover.querySelector('.nap')!.prepend(this.dream.el); } this.dream.set(v.hour); const h = Math.floor(v.hour % 24); this.cover.querySelector('p')!.textContent = v.rate > 1 ? `${h < 5 ? '깊은 밤' : h < 8 ? '새벽' : h < 12 ? '아침' : h < 18 ? '낮' : h < 21 ? '저녁' : '밤'}` : '친구도 잠들거나 불가에 앉으면 밤이 빨리 지나갑니다'; } else if (this.cover.dataset.s) { delete this.cover.dataset.s; this.cover.innerHTML = ''; this.cover.classList.add('hide'); }
   }
-  private slot(s: Stack | null | undefined, i: number, src: string, cls = '') { const it = s && ITEMS[s.k]; const old = s?.t !== undefined && it?.keeps ? (s.t - this.h.hour()) / it.keeps : 1; return `<div class="slot ${cls}${s?.q ? ` q${s.q}` : ''}${it?.rare ? ' rare' : ''}" data-src="${src}" data-i="${i}">${s ? `${thing(s.k)}${s.n > 1 ? `<b>${s.n}</b>` : ''}${content(s)}${s.d !== undefined && s.d < 0.98 ? `<u><i style="width:${Math.max(4, s.d * 100)}%;${s.d < 0.25 ? 'background:#cf4a3c' : ''}"></i></u>` : ''}${old < 0 ? '<em class="bad"></em>' : old < 0.3 ? '<em></em>' : ''}` : ''}</div>`; }
+  private slot(s: Stack | null | undefined, i: number, src: string, cls = '') { return `<div class="slot ${cls}${s ? marks(s, this.h.hour()) : ''}" data-src="${src}" data-i="${i}">${s ? `${thing(s.k)}${s.n > 1 ? `<b>${s.n}</b>` : ''}${content(s)}${s.d !== undefined && s.d < 0.98 ? `<u><i style="width:${Math.max(4, s.d * 100)}%;${s.d < 0.25 ? 'background:#cf4a3c' : ''}"></i></u>` : ''}` : ''}</div>`; }
   got(items: [string, number][]) { for (const [k, n] of items) { const e = $(`<div>${thing(k)}<span>${ITEMS[k]!.name}</span>${n > 1 ? `<b>${n}</b>` : ''}</div>`); if (!this.known.has(k)) { this.known.add(k); e.classList.add('new'); } this.gotList.append(e); setTimeout(() => e.remove(), 3800); } while (this.gotList.childElementCount > 6) this.gotList.firstElementChild!.remove(); }
   /** One short line with a picture, for things that went wrong or changed. */
   /** One line about what just happened. A thing one can carry shows its photograph, all else the brush. */
