@@ -34,7 +34,9 @@ export const tideIndex = (hour: number) => Math.floor(hour / TIDE.period - 0.25)
 /** 0 at night, 1 in full day, with about an hour of dusk. */
 export const daylight = (hour: number) => { const h = ((hour % 24) + 24) % 24; return step(5.2, 7, h) * (1 - step(18.6, 20.4, h)); };
 /** How deep in winter the island is, 0 to 1. */
-export const winter = (hour: number) => Math.max(0, -Math.cos((hour / 24 / SEASON.year) * Math.PI * 2));
+export const winter = (hour: number) => Math.max(0, (-Math.cos((hour / 24 / SEASON.year) * Math.PI * 2) - SEASON.mild) / (1 - SEASON.mild));
+/** The day of the year on which the first cold comes. */
+export const winterFrom = () => SEASON.year * Math.acos(-SEASON.mild) / (Math.PI * 2);
 export function airTemp(land: Land, w: Weather, x: number, z: number, hour: number): number {
   const deep = deepAt(x, z); if (deep) return DEEP.air[deep.id] ?? MINE.air[deep.id]!; const c = land.climate(x, z), h = hour % 24, sun = Math.cos(((h - 14.5) / 24) * Math.PI * 2); return c.temp + sun * c.swing + w.chill - winter(hour) * SEASON.cold - clamp((land.at(x, z) - 30) / 100) * 6;
 }

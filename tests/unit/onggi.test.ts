@@ -53,6 +53,9 @@ const sky = (rain = 0) => ({ ...w.sky, rain });
 it('test_boiled_soy_hangs_on_a_rack_until_it_is_meju', () => {
   const rack = w.put({ k: 'rack', x: p.x + 1, z: p.z, ry: 0 }); give(p, { meat: 1, meju_r: 2 }); w.act(p.id, { c: 'sel', i: p.bag.findIndex((s) => s?.k === 'meju_r') }); w.act(p.id, { c: 'obj', id: rack.id, how: 'hang' }); expect(rack.hold).toBe('meju_r'); rack.due = w.hour; w.act(p.id, { c: 'obj', id: rack.id, how: 'take' }); expect(count(p.bag, 'meju')).toBeGreaterThan(0);
 });
+it('test_what_was_picked_is_hung_up_and_nothing_else', () => {
+  const rack = w.put({ k: 'rack', x: p.x + 1, z: p.z, ry: 0 }); give(p, { hide: 1, meat: 1 }); w.act(p.id, { c: 'obj', id: rack.id, how: 'hang', k: 'meat' }); expect(rack.hold).toBe('meat'); expect(count(p.bag, 'hide')).toBe(1);
+});
 it('test_brine_of_meju_parts_into_doenjang_and_soy_sauce_and_waits_for_room', () => {
   const o = jar('onggi1'); o.bag![0] = { ...make('jang_r', 6, w.hour), r: 0.999 }; for (let i = 1; i < 6; i++) o.bag![i] = make('stone', 1, w.hour); ferment(w, o, 2, 20, sky()); expect(o.bag![0]!.k).toBe('jang_r'); o.bag![3] = null; ferment(w, o, 2, 20, sky()); expect([count(o.bag!, 'doen'), count(o.bag!, 'gan'), count(o.bag!, 'jang_r')]).toEqual([3, 3, 0]);
 });

@@ -18,6 +18,11 @@ describe('fight', () => {
     const m = front('wolf', 1.2); m.mad = p.id; let ready = false; for (let i = 0; i < 60 && !ready; i++) { w.tick(0.05); ready = m.mode === 'ready'; } expect(ready).toBe(true); expect(p.body.hp).toBeGreaterThan(99);
     while (m.wind - w.clock > 0.2) w.tick(0.05); w.act(p.id, { c: 'roll' }); expect(p.breath).toBeLessThan(100); run(0.4); expect(p.body.hp).toBeGreaterThan(99); expect(w.drain().some((o) => o.ev.e === 'dodged')).toBe(true); run(8); expect(p.body.hp).toBeLessThan(90);
   });
+  it('nobody_rolls_in_water_above_the_knee', () => {
+    const at = (min: number, max: number) => { for (const s of w.land.shore) for (let d = 0; d < 24; d++) for (const a of [0, 1.57, 3.14, 4.71]) { const q = { x: s.x + Math.sin(a) * d, z: s.z + Math.cos(a) * d }, y = w.land.depth(q.x, q.z, w.sea); if (y > min && y < max) return Object.assign(p, q); } throw Error('no such water'); };
+    const rolls = () => { w.drain(); w.act(p.id, { c: 'roll' }); return w.drain().filter((o) => o.ev.e === 'roll').length; };
+    at(FIGHT.rollDepth + 0.05, 1); expect(rolls()).toBe(0); expect(p.breath).toBe(100); at(2, 9); expect(rolls()).toBe(0); at(0.05, FIGHT.rollDepth - 0.05); expect(rolls()).toBe(1);
+  });
   it('rolls_cannot_be_strung_together_but_one_is_ready_before_the_next_bite', () => {
     const rolls = () => w.drain().filter((o) => o.ev.e === 'roll').length; w.act(p.id, { c: 'roll' }); expect(rolls()).toBe(1); run(FIGHT.free + 0.3); w.act(p.id, { c: 'roll' }); expect(rolls()).toBe(0);
     run(FIGHT.rollGap - FIGHT.free - 0.3); w.act(p.id, { c: 'roll' }); expect(rolls()).toBe(1); expect(FIGHT.rollGap).toBeLessThan(FIGHT.rest + FIGHT.ready); for (const m of Object.values(MOBS)) if (m.rush) expect(FIGHT.rollGap).toBeLessThan(m.rush.every);

@@ -35,10 +35,10 @@ const choices = (v: View, S: Place, now: string, known: Set<string>, on?: string
 const pile = (l: Record<string, number>, v?: View) => Object.entries(l).map(([q, n]) => `<span class="${v && stock(v, q) < n ? 'short' : ''}" data-name="${ITEMS[q]!.name}">${thing(q)}${v ? `${Math.min(stock(v, q), 99)}/` : ''}${n}</span>`).join('');
 
 /** The page a building is planned on: its materials lie around its picture. */
-export function sitePage(l: Leaf, x: Making, foot: string): string {
+export function sitePage(l: Leaf, x: Making, needs: string, foot: string): string {
   const k = x.k, S = SITES[k]!, of = x.of!, seat = Math.min(l.seat, S.seats.length - 1), P = S.seats[seat]!, W = 320, H = 330;
-  return `<section class="show mixed"><h3>${called(k, of)}</h3><p class="law">${S.law}</p><div class="table"><svg viewBox="0 0 ${W} ${H}">${S.seats.map(({ spot: [a, b, c, d] }, i) => `<path class="${i === seat ? 'on' : ''}" d="M${a * W} ${b * H}L${c * W} ${d * H}"/><circle cx="${c * W}" cy="${d * H}" r="3"/>`).join('')}</svg><div class="huge">${thing(looks(k, of))}</div>${S.seats.map((s, i) => `<button class="at${s.free ? ' free' : ''}${i === seat ? ' on' : ''}${of[i] !== '0' && stock(l.v, of[i]!) < s.of[of[i]!]!.n ? ' short' : ''}" data-seat="${i}" style="left:${s.spot[0] * 100}%;top:${s.spot[1] * 100}%"><i>${of[i] === '0' ? '<em>+</em>' : thing(of[i]!)}</i>${s.name}</button>`).join('')}${S.with ? `<div class="with">${pile(S.with, l.v)}</div>` : ''}</div><p class="about">${ABOUT[k] ?? ''}</p></section>
-    <section class="reqs"><h4>${P.name}${must(P)}</h4>${choices(l.v, P, of[seat]!, l.known)}${against(k, worth(k), worth(k, of))}${foot}</section>`;
+  return `<section class="show mixed"><h3>${called(k, of)}</h3><p class="law">${S.law}</p><div class="table"><svg viewBox="0 0 ${W} ${H}">${S.seats.map(({ spot: [a, b, c, d] }, i) => `<path class="${i === seat ? 'on' : ''}" d="M${a * W} ${b * H}L${c * W} ${d * H}"/><circle cx="${c * W}" cy="${d * H}" r="3"/>`).join('')}</svg><div class="huge">${thing(looks(k, of))}</div>${S.seats.map((s, i) => `<button class="at${s.free ? ' free' : ''}${i === seat ? ' on' : ''}${of[i] !== '0' && stock(l.v, of[i]!) < s.of[of[i]!]!.n ? ' short' : ''}" data-seat="${i}" style="left:${s.spot[0] * 100}%;top:${s.spot[1] * 100}%"><i>${of[i] === '0' ? '<em>+</em>' : thing(of[i]!)}</i>${s.name}</button>`).join('')}</div><p class="about">${ABOUT[k] ?? ''}</p></section>
+    <section class="reqs">${needs}<h4>${P.name}${must(P)}</h4>${choices(l.v, P, of[seat]!, l.known)}${against(k, worth(k), worth(k, of))}${foot}</section>`;
 }
 
 /** A shelter that stands, as its sheet needs it: its parts, where each lies on the screen, and whether it has room to become a house. */
