@@ -1,12 +1,11 @@
-// Two ways of making one thing stand on two rows, told apart by a picture of what differs.
+// The ways of making one thing stand under one name, whatever goes in and however many come out.
 import { expect, it } from 'vitest';
-import { byWhat, makings } from '../../src/client/book.ts';
+import { makings, waysOf } from '../../src/client/book.ts';
 import { ITEMS, RECIPES } from '../../src/sim/data.ts';
 
-it('test_every_thing_with_several_recipes_shows_a_different_material_on_each_row', () => {
-  const known = new Set(Object.keys(ITEMS)), told: Record<string, string[]> = {};
-  for (const group of new Set(RECIPES.map((r) => r.group))) { const list = makings({ page: 'make', group, known }), seen: Record<string, string[]> = {};
-    for (const x of list) { const by = byWhat(list, x); if (list.filter((q) => q.k === x.k).length > 1) { expect(by, x.k).toBeTruthy(); (seen[x.k] ??= []).push(by!); } else expect(by, x.k).toBeUndefined(); }
-    for (const [k, l] of Object.entries(seen)) expect(new Set(l).size, k).toBe(l.length); Object.assign(told, seen); }
-  expect(told.water).toEqual(['water_d', 'water_s']); /* the hook of a rod is picked on its page instead */ expect(told.rod).toBeUndefined();
+it('every_thing_with_several_recipes_has_one_row_that_holds_them_all', () => {
+  const known = new Set(Object.keys(ITEMS)), ways: Record<string, number> = {};
+  for (const group of new Set(RECIPES.map((r) => r.group))) { const list = makings({ page: 'make', group, known }), rows = list.filter((q) => waysOf(list, q)[0] === q);
+    expect(new Set(rows.map((x) => `${x.k}${x.mix ?? ''}`)).size).toBe(rows.length); expect(rows.reduce((s, x) => s + waysOf(list, x).length, 0)).toBe(list.length); for (const x of rows) if (!x.mix) ways[x.k] = waysOf(list, x).length; }
+  expect(ways.water).toBe(2); expect(ways.fish).toBe(4); expect(ways.lead).toBe(1);
 });
