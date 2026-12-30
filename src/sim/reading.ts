@@ -1,7 +1,7 @@
 // Books. One teaches nothing by itself: it makes a skill grow faster while it is practised, by as much of it as has been read.
 // Reading takes hours, can be broken off anywhere, and a friend who sits beside the reader hears it too. Rules in design/gdd/people.md.
-import { count } from './bag.ts';
-import { BOOK, ITEMS, MOBS, TOGETHER, type Skill } from './data.ts';
+import { count, type Bag } from './bag.ts';
+import { BOOK, FIRE, ITEMS, MOBS, TOGETHER, type Skill } from './data.ts';
 import { clamp } from './rng.ts';
 import type { Player, World } from './sim.ts';
 import { bond } from './together.ts';
@@ -18,6 +18,10 @@ export const lasts = (k: string) => BOOK.hours[(ITEMS[k]!.vol ?? 1) - 1]!;
 export const span = (k: string) => { const v = (ITEMS[k]!.vol ?? 1) - 1, from = (BOOK.upTo[v - 1] ?? 0) + 1, to = BOOK.upTo[v]!; return `${from === to ? '' : `${from}~`}${to}단계`; };
 /** How much of a book someone has read, 0 to 1. */
 export const readOf = (p: Pick<Reader, 'pages'>, k: string) => p.pages[k] ?? 0;
+/** The books of a pack its owner has read to the end: these may be burnt. */
+export const readOut = (p: Pick<Reader, 'pages'> & { bag: Bag }) => [...new Set(p.bag.flatMap((s) => (s && ITEMS[s.k]!.book && readOf(p, s.k) >= 1 ? [s.k] : [])))];
+/** What lights a fire: dry fibre, or without enough of it a book that was read out, unless its last copy is `laid` as fuel. */
+export const tinderOf = (p: Pick<Reader, 'pages'> & { bag: Bag }, laid: Record<string, number> = {}): [string, number] | undefined => { if (count(p.bag, 'fibre') - (laid.fibre ?? 0) >= FIRE.tinder) return ['fibre', FIRE.tinder]; const k = readOut(p).find((q) => count(p.bag, q) > (laid[q] ?? 0)); return k ? [k, 1] : undefined; };
 /** Why a book is no use to someone at this level: all read, or its levels are behind them. */
 export const teaches = (p: Reader, k: string, level: number) => !!ITEMS[k]?.book && readOf(p, k) < 1 && level < BOOK.upTo[(ITEMS[k]!.vol ?? 1) - 1]!;
 /** How many times as fast a skill grows at this level, for what has been read. */

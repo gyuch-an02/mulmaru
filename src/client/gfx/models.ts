@@ -4,6 +4,7 @@ import { CABIN, CAVE } from '../../sim/land.ts';
 import { clamp, lerp, rng, step } from '../../sim/rng.ts';
 import { struck, vent, whale } from './finds.ts';
 import { DRY, fish, LOOK } from './fish.ts';
+import { clamHole, clamUp, octoHole } from './flats.ts';
 import { packet } from './packet.ts';
 import { Build, cards, clump, rockGeo, rockShade, softBox, THREE, vec, type Card, type PaintOpts, type V3 } from './shape.ts';
 import { BARK, SKIN } from './surface.ts';
@@ -268,6 +269,7 @@ export const MODELS: Record<string, Model> = {
   gravel: { make: gravel, mat: { rough: 0.95, snow: 0 } }, crag0: { make: () => rock(151, 1.15, '#857f77', 1.05, 5), mat: stone }, crag1: { make: () => rock(163, 1.15, '#7c766e', 0.95, 5), mat: stone }, crag2: { make: () => rock(178, 1.15, '#8a837a', 1.15, 5), mat: stone },
   floor_cove: { make: deepFloor('#58605d'), mat: { grain: 1, rough: 0.55, snow: 0 } }, floor_den: { make: deepFloor('#6a5740'), mat: { grain: 1, rough: 0.97, snow: 0 } }, floor_windcave: { make: deepFloor('#6d6a67'), mat: { grain: 1, rough: 0.95, snow: 0 } }, floor_icecave: { make: deepFloor('#9fb2c0'), mat: { grain: 1, rough: 0.35, snow: 0 } }, spire: { make: spire('#94897a'), mat: { grain: 1, rough: 0.6, snow: 0 } }, spire_ice: { make: spire('#b9d3e2'), mat: { grain: 0, rough: 0.16, snow: 0 } }, crack: { make: crackIn('#060505'), mat: { grain: 0, rough: 1, snow: 0, both: true } }, crack_lit: { make: crackIn('#dfe6e4'), mat: { grain: 0, rough: 1, snow: 0, both: true, glow: 1.4 } },
   cave: { make: cave, mat: { grain: 2, rough: 0.94, snow: 0, moss: 0.25, cut: true } }, cave_roof: { make: caveRoof, mat: { ...stone, moss: 0.5, cut: true, both: true } }, pool: { make: pool, mat: { rough: 0.18, snow: 0, grain: 0 } }, mound: { make: mound, mat: { snow: 0.6 } }, arrow: { make: arrowIn('#54565a'), mat: { both: true, snow: 0 } }, iron_arrow: { make: arrowIn('#aab2ba'), mat: { both: true, snow: 0 } },
+  clam: { make: clamHole, mat: { rough: 0.45, snow: 0 } }, clam_up: { make: clamUp, mat: { rough: 0.45, snow: 0 } }, octo: { make: octoHole, mat: { rough: 0.4, snow: 0 } },
   still: { make: stillAt, mat: { both: true, snow: 0.3, rough: 0.5 } }, plot: { make: plot, mat: { snow: 0.4 } }, signal: { make: signal, mat: { snow: 0.4 } }, boat: { make: (s) => boat(s), mat: { both: true, snow: 0.5 } }, ferry: { make: (s) => boat(s, true), mat: { both: true, snow: 0.3 } }, struck: { make: struck, mat: { snow: 0.3, cut: true, both: true } }, vent: { make: (s) => vent(s), mat: { snow: 0, grain: 2, rough: 0.9 } }, vent_bare: { make: (s) => vent(s, false), mat: { snow: 0, grain: 2, rough: 0.9 } }, whale: { make: whale, mat: { snow: 0.3, rough: 0.42, grain: 0, both: true } }, meteor: { make: meteor, mat: { grain: 2, rough: 0.6, snow: 0 } },
   ...Object.fromEntries(Object.keys(CROPS).flatMap((k) => [0, 1, 2, 3].map((i) => [`${k}_${i}`, { make: crop(k, i / 3), mat: { both: true, leaf: true, snow: 0.3 } }]))),
 };

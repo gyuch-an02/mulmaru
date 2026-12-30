@@ -2,7 +2,7 @@ import { deepAt } from '../../src/sim/deep.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { make } from '../../src/sim/bag.ts';
 import { BOOK, ITEMS, SKILL, type Skill } from '../../src/sim/data.ts';
-import { bookOf, lore, readOf } from '../../src/sim/reading.ts';
+import { bookOf, lore, readOf, readOut, tinderOf } from '../../src/sim/reading.ts';
 import { rng } from '../../src/sim/rng.ts';
 import { World, type Player } from '../../src/sim/sim.ts';
 import { level, practise } from '../../src/sim/skills.ts';
@@ -42,4 +42,11 @@ describe('books', () => {
     for (const k of ['fire', 'forage', 'hunt', 'fish', 'cook', 'craft', 'farm', 'gun'] as Skill[]) for (const v of [1, 2, 3]) expect(ITEMS[bookOf(k, v)]?.book).toBe(k);
     for (const seed of [11, 22, 33]) { const far = [...new World(seed, 'normal', rng(seed)).objs.values()].filter((o) => o.v === 'crate' && !deepAt(o.x, o.z)).flatMap((o) => o.bag ?? []).filter((s) => s && ITEMS[s.k]!.book), n = (v: number) => far.filter((s) => ITEMS[s!.k]!.vol === v).length; expect(n(2)).toBeGreaterThanOrEqual(3); expect(n(3)).toBeGreaterThanOrEqual(1); expect(n(3)).toBeLessThanOrEqual(2); }
   });
+});
+
+it('a_book_burns_and_lights_a_fire_only_once_it_was_read_out', () => {
+  p.bag.fill(null); p.bag[0] = make('bk_fire', 1, 0); p.bag[1] = { ...make('lighter', 1, 0), d: 1 }; expect(readOut(p)).toEqual([]); expect(tinderOf(p)).toBeUndefined();
+  p.pages.bk_fire = 1; expect(readOut(p)).toEqual(['bk_fire']); expect(tinderOf(p)).toEqual(['bk_fire', 1]); expect(tinderOf(p, { bk_fire: 1 })).toBeUndefined();
+  const o = w.put({ k: 'fire', x: p.x + 1, z: p.z, ry: 0, fuel: 2 }); w.act(p.id, { c: 'obj', id: o.id, how: 'light' }); run(5); expect(p.bag.some((s) => s?.k === 'bk_fire')).toBe(false);
+  p.bag[0] = make('bk_fire', 1, 0); p.bag[2] = make('fibre', 5, 0); expect(tinderOf(p)![0]).toBe('fibre');
 });

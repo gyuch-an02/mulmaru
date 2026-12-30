@@ -1,5 +1,5 @@
 // The creatures of the island: what bites where, and the book of them that everybody on the island fills together.
-import { FISH, MOBS, SIGHTED } from './data.ts';
+import { FISH, MOBS, SIGHTED, type Swimmer } from './data.ts';
 import { make, type Stack } from './bag.ts';
 import type { Player, World } from './sim.ts';
 
@@ -11,7 +11,7 @@ export const CREATURES = [...Object.keys(FISH), ...Object.keys(MOBS)];
 
 const isWhen = (when: string | undefined, h: number) => !when || (when === 'dusk' ? Math.abs(h - 6.5) < 2 || Math.abs(h - 18.5) < 2 : (h >= 6 && h < 18.5) === (when === 'day'));
 /** What may bite at a place at this hour, and how often each does. `rare` lifts the rare ones. */
-export function biting(water: 'sea' | 'fresh', region: string, hour: number, rare = 1): [string, number][] { return Object.entries(FISH).filter(([, f]) => f.water === water && (!f.at || f.at.includes(region)) && isWhen(f.when, ((hour % 24) + 24) % 24)).map(([k, f]) => [k, f.often * (f.big ? rare : 1)]); }
+export function biting(water: Swimmer['water'], region: string, hour: number, rare = 1): [string, number][] { return Object.entries(FISH).filter(([, f]) => f.water === water && (!f.at || f.at.includes(region)) && isWhen(f.when, ((hour % 24) + 24) % 24)).map(([k, f]) => [k, f.often * (f.big ? rare : 1)]); }
 /** The water at a place: lakes and streams are fresh. */
 export const waterAt = (w: World, x: number, z: number) => (w.land.lakeAt(x, z) || w.land.streamAt(x, z) ? 'fresh' as const : 'sea' as const);
 const drawn = (w: World, l: [string, number][]) => { let q = w.rand() * l.reduce((s, o) => s + o[1], 0); return (l.find((o) => (q -= o[1]) <= 0) ?? l[0]!)[0]; };
