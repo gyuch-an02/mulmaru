@@ -25,7 +25,7 @@ it('test_a_dead_fire_gives_back_the_pot_and_what_lay_in_it', () => {
 });
 it('test_one_pot_feeds_three', () => { pack('hotpot', 1, 'pot'); cook('hotpot'); run(60); lift(p); expect(count(p.bag, 'hotpot')).toBe(3); });
 it('test_each_family_keeps_its_rule', () => {
-  const e = (k: string) => ITEMS[k]!; expect(e('fries-fish-barley-0').eat!.buff).toEqual(['fed', 8]); expect(e('saute-egg-barley-0').eat!.buff).toEqual(['fed', 10]); expect(e('hotpot-fish-potato-0').eat!.buff).toBeUndefined(); expect(e('hotpot-meat-0-sancho').eat!.buff).toEqual(['hot', 10]); expect(e('hotpot').eat!.buff).toEqual(['hot', 10]); expect(e('braise-fish-potato-salt'.replace('-fish-potato-salt', '')).keeps).toBe(240); expect(e('braise-fish-potato-berry').keeps).toBe(120);
+  const e = (k: string) => ITEMS[k]!; expect(e('fries-fish-barley-0').eat!.buff).toEqual(['fed', 9]); expect(e('saute-egg-barley-0').eat!.buff).toEqual(['fed', 9]); expect(e('hotpot-fish-mushroom-0').eat!.buff).toBeUndefined(); expect(e('hotpot-meat-0-sancho').eat!.buff).toEqual(['hot', 12]); expect(e('hotpot').eat!.buff).toEqual(['hot', 12]); expect(e('braise-fish-potato-salt'.replace('-fish-potato-salt', '')).keeps).toBe(240); expect(e('braise-fish-potato-berry').keeps).toBe(120);
   for (const [k, b] of Object.entries(BREWS)) if (['fries', 'saute', 'hotpot', 'braise'].includes(b.mix)) { const eat = e(k).eat!; expect(eat.food!, k).toBeGreaterThan(20); expect(eat.food!, k).toBeLessThanOrEqual(110); expect(b.r.ware, k).toBe(MIXES[b.mix]!.with?.water || b.mix === 'braise' ? 'pot' : 'pan'); }
 });
 it('test_the_seasoning_grows_beside_the_yarrow_and_names_read_well', () => {
