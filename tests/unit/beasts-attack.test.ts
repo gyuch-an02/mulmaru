@@ -3,6 +3,7 @@ import { add, count, make } from '../../src/sim/bag.ts';
 import { FIGHT, ITEMS, LOOT, MOBS } from '../../src/sim/data.ts';
 import { rng } from '../../src/sim/rng.ts';
 import { World, type MobAt, type Player } from '../../src/sim/sim.ts';
+import { outOf } from '../../src/sim/walk.ts';
 
 let w: World, p: Player;
 const front = (k: string, d: number): MobAt => { const m = w.addMob(k, p.x, p.z - d); m.ry = 0; m.next = 1e9; return m; };
@@ -24,6 +25,19 @@ describe('beasts that attack', () => {
   });
   it('a_charge_that_lands_hits_hard_and_shoves', () => { const m = front('boar', 9); m.mad = p.id; w.drain(); let shoved = false; expect(until(() => { shoved ||= w.drain().some((o) => o.ev.e === 'bite' && 'push' in o.ev); return p.body.hp < 95; }, 5)).toBe(true); expect(shoved).toBe(true); });
   it('the_first_day_is_gentler', () => { w.hour = 12; front('bear', MOBS.bear!.sees * FIGHT.dares.temper * 0.9); until(() => false, 3); expect(heard()).not.toContain('growl'); });
+});
+
+describe('walls', () => {
+  /** A house without a door around the player, who stands `z` metres towards its front. */
+  const home = (z: number) => { const o = w.put({ k: 'hut', x: p.x, z: p.z, ry: 0 }), at = (x: number, y: number) => outOf(o, x, y); Object.assign(p, at(0, z)); w.dog.friend = ''; return at; };
+  it('no_beast_bites_through_a_wall_and_it_gives_up', () => {
+    for (const k of ['wolf', 'bear', 'boar']) { w.mobs.clear(); p.body.hp = 100; for (const o of [...w.objs.values()]) if (o.k === 'hut') w.remove(o.id); const at = home(-1.3), m = w.addMob(k, 0, 0); Object.assign(m, at(0, -2.7)); m.mad = p.id; m.wind = w.clock + 0.3;
+      let left = false; until(() => { p.body.food = p.body.water = p.body.rest = 90; left ||= m.mad === ''; return p.body.hp < 95; }, 60); expect(p.body.hp, k).toBeGreaterThan(95); expect(left, k).toBe(true); }
+  });
+  it('nobody_strikes_out_through_a_wall_either', () => { const at = home(-1.3), m = w.addMob('wolf', 0, 0); Object.assign(m, at(0, -2.7)); p.bag[0] = make('spear', 1, 0); p.sel = 0; const hp = m.hp; w.act(p.id, { c: 'hit', ry: Math.PI, hold: 0 }); expect(m.hp).toBe(hp); for (const o of [...w.objs.values()]) if (o.k === 'hut') w.remove(o.id); p.busy = null; w.act(p.id, { c: 'hit', ry: Math.PI, hold: 0 }); expect(m.hp).toBeLessThan(hp); });
+  it('it_does_not_charge_at_a_door_it_cannot_pass', () => { const at = home(-1.2), m = w.addMob('wolf', 0, 0); Object.assign(m, at(0, 5)); m.mad = p.id; w.drain(); until(() => false, 8); expect(heard()).not.toContain('charge'); expect(p.body.hp).toBeGreaterThan(95); });
+  it('the_open_doorway_is_no_shelter', () => { const at = home(1.6), m = w.addMob('wolf', 0, 0); Object.assign(m, at(0, 3.2)); m.mad = p.id; expect(until(() => p.body.hp < 95, 12)).toBe(true); });
+  it('a_fox_comes_in_by_the_door_to_steal', () => { const at = home(-1.2), m = w.addMob('fox', 0, 0); Object.assign(m, at(0, -4)); p.bag.fill(null); p.bag[0] = make('jerky', 2, 0); p.asleep = true; let where = 0; expect(until(() => { if (!m.loot) where = m.z; return !!m.loot; }, 40)).toBe(true); expect(where).toBeGreaterThan(at(0, -1.8).z); });
 });
 
 describe('guns', () => {
