@@ -14,7 +14,7 @@ const hour = (good?: Buff) => {
 describe('the good of a dish', () => {
   it('is_that_of_the_last_seat_which_has_any', () => { for (const [k, b] of dishes) { const last = [...b.parts].reverse().find((q) => GOODS[q]); expect(eat(k).buff?.[0], k).toBe(last ? GOODS[last] : b.mix === 'ramen' ? 'hot' : undefined); } });
   it('lasts_by_the_way_of_cooking_and_longer_with_salt', () => { for (const [k, b] of dishes) if (eat(k).buff) expect(eat(k).buff![1], k).toBe(LASTS[b.mix]! + (b.parts.includes('salt') ? MEAL.salt : 0)); });
-  it('common_meat_and_fish_only_fill', () => { for (const k of ['meat', 'fish', 'crab', 'egg', 'mushroom']) expect(GOODS[k], k).toBeUndefined(); for (const k of ['meat_c', 'fish_c', 'snapper_c', 'potato_c']) expect(eat(k).buff, k).toBeUndefined(); });
+  it('common_meat_and_fish_only_fill', () => { for (const k of ['meat', 'fish', 'crab', 'razor', 'octopus', 'egg', 'mushroom']) expect(GOODS[k], k).toBeUndefined(); for (const k of ['meat_c', 'fish_c', 'snapper_c', 'potato_c']) expect(eat(k).buff, k).toBeUndefined(); });
   it('a_dish_fills_no_less_than_its_materials_one_by_one', () => {
     const one = (k: string) => (['water', 'fat'].includes(k) ? 0 : ITEMS[RECIPES.find((r) => r.at === 'fire' && !r.mix && Object.keys(r.in).length === 1 && r.in[k] === 1)?.out ?? k]!.eat?.food ?? 0);
     for (const [k, b] of dishes) if (b.mix !== 'jerky') expect(eat(k).food!, k).toBeGreaterThanOrEqual(Math.min(100, Math.floor(Object.entries(b.r.in).reduce((s, [q, n]) => s + one(q) * n, 0) / (b.r.n ?? 1))));
