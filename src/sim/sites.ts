@@ -19,18 +19,18 @@ export interface Site { seats: Place[]; /** what it is made of when nobody picks
 
 const N = [0.5, 0.06, 0.5, 0.3], W = [0.08, 0.46, 0.3, 0.56], E = [0.92, 0.36, 0.7, 0.4], SW = [0.2, 0.86, 0.42, 0.7], SE = [0.8, 0.86, 0.58, 0.66], NW = [0.14, 0.14, 0.38, 0.42] as const;
 const spot = (q: readonly number[]) => [...q] as Place['spot'];
-const WALLS: Record<string, string> = { log: '통나무집', plank: '판잣집', stone: '돌집', clay: '흙집' };
+const WALLS: Record<string, string> = { log: '귀틀집', plank: '판잣집', stone: '돌집', clay: '흙집' };
 
 export const SITES: Record<string, Site> = {
   leanto: { law: '지붕부터 얹고, 옆과 바닥은 나중에 채워도 됨', plain: ['fibre', '0', '0'], with: { stick: 12, rope: 2 }, base: { warm: 2, draught: 0.45 },
     seats: [
-      { name: '지붕', spot: spot(N), at: [0, 1.6, 0.2], of: { fibre: { n: 14, tell: '흔하고 포근함, 조금 샘', warm: 4, leak: 0.1 }, sail: { n: 3, tell: '비가 안 샘, 얇음', warm: 2 }, leather: { n: 6, tell: '비가 안 샘, 따뜻함', warm: 5, draught: -0.05 }, plank: { n: 8, tell: '바람에 안 들림', warm: 3, leak: 0.04, draught: -0.1 } } },
+      { name: '지붕', spot: spot(N), at: [0, 1.6, 0.2], of: { fibre: { n: 14, tell: '흔하고 포근함, 비가 조금 샘', warm: 4, leak: 0.1 }, sail: { n: 3, tell: '비가 안 샘, 얇음', warm: 2 }, leather: { n: 6, tell: '비가 안 샘, 따뜻함', warm: 5, draught: -0.05 }, plank: { n: 8, tell: '바람에 안 날아감', warm: 3, leak: 0.04, draught: -0.1 } } },
       { name: '옆막이', free: true, spot: spot(W), at: [-1.5, 0.7, 0], of: { plank: { n: 6, tell: '금방 세움', warm: 1, draught: -0.25 }, log: { n: 5, tell: '두꺼움', warm: 2, draught: -0.25 }, stone: { n: 12, tell: '바람이 못 뚫음, 차가움', warm: 0.5, draught: -0.35, fuel: 1.15 }, clay: { n: 8, tell: '틈이 없고 포근함', warm: 2.5, draught: -0.3 } } },
       { name: '바닥', free: true, spot: spot(SE), at: [0.4, 0.15, 0.9], of: { plank: { n: 5, tell: '마른 자리', warm: 0.5, rest: 1.08 }, moss: { n: 10, tell: '푹신함', warm: 1, rest: 1.12 }, fur: { n: 3, tell: '아주 푹신함', warm: 2.5, rest: 1.2 }, white_pelt: { n: 1, tell: '가장 포근함', warm: 4, rest: 1.35 } } },
     ], call: () => '기댄 움막' },
   hut: { law: '벽은 바람을, 지붕은 비를, 문은 여우를 막음', plain: ['fibre', 'log', 'plank', '0', '0'], with: { nails: 12, rope: 4 }, base: { warm: 2, draught: 0.5 },
     seats: [
-      { name: '지붕', spot: spot(N), at: [0, 2.8, 0.6], of: { fibre: { n: 20, tell: '흔하고 포근함, 조금 샘', warm: 3, leak: 0.06 }, sail: { n: 6, tell: '비가 안 샘, 얇음', warm: 1 }, leather: { n: 12, tell: '비가 안 샘, 따뜻함', warm: 4, draught: -0.05 }, plank: { n: 16, tell: '바람에 안 들림', warm: 2.5, leak: 0.02, draught: -0.05 } } },
+      { name: '지붕', spot: spot(N), at: [0, 2.8, 0.6], of: { fibre: { n: 20, tell: '흔하고 포근함, 비가 조금 샘', warm: 3, leak: 0.06 }, sail: { n: 6, tell: '비가 안 샘, 얇음', warm: 1 }, leather: { n: 12, tell: '비가 안 샘, 따뜻함', warm: 4, draught: -0.05 }, plank: { n: 16, tell: '바람에 안 날아감', warm: 2.5, leak: 0.02, draught: -0.05 } } },
       { name: '벽', spot: spot(W), at: [-1.4, 1.1, 1.8], of: { plank: { n: 18, tell: '금방 세움, 외풍이 듦', warm: 2.5, draught: -0.2, secs: 0.7, stays: -2 }, log: { n: 14, tell: '두꺼움', warm: 4, draught: -0.3 }, stone: { n: 26, tell: '바람이 못 뚫고 불기를 품음, 차가움', warm: 2.5, draught: -0.4, fuel: 1.3, secs: 1.3, stays: 3 }, clay: { n: 22, tell: '틈이 없고 아주 포근함', warm: 5.5, draught: -0.35, secs: 1.2, stays: 2 } } },
       { name: '바닥', free: true, spot: spot(SW), at: [0, 0.1, 2.1], of: { plank: { n: 10, tell: '마른 자리', warm: 1, rest: 1.08 }, moss: { n: 20, tell: '푹신함', warm: 1.5, rest: 1.12 }, fur: { n: 6, tell: '아주 푹신함', warm: 3, rest: 1.2 }, white_pelt: { n: 2, tell: '가장 포근함', warm: 5, rest: 1.35 }, slab: { n: 8, tell: '불이 꺼져도 따뜻함, 데워지면 잠 회복 25% 증가', warm: 0.5, stays: ONDOL.stays } } },
       { name: '문', free: true, spot: spot(SE), at: [0.75, 1.1, 1.9], of: { plank: { n: 5, tell: '여우가 못 들어옴', warm: 0.5, draught: -0.15, shut: true }, leather: { n: 3, tell: '드리운 가죽', warm: 1, draught: -0.1 }, fur: { n: 2, tell: '드리운 털가죽', warm: 1.5, draught: -0.12 }, scale: { n: 1, tell: '비늘을 덧댄 문, 바람도 못 듦', warm: 1.5, draught: -0.25, shut: true } } },
@@ -43,7 +43,7 @@ export const SITES: Record<string, Site> = {
   box: { law: '두꺼울수록 짐승이 못 열고, 이음새가 단단할수록 많이 들어감', plain: ['plank', 'rope'], base: { slots: 20 },
     seats: [{ name: '몸통', spot: spot(NW), of: { plank: { n: 5, tell: '널찍함' }, stick: { n: 14, tell: '흔함, 좁음', slots: -6 }, log: { n: 4, tell: '짐승이 못 엶', shut: true } } }, { name: '이음새', spot: spot(SE), of: { rope: { n: 1, tell: '흔함' }, nails: { n: 6, tell: '빈틈없음', slots: 4 }, star: { n: 1, tell: '짐승이 못 엶, 넉넉함', slots: 10, shut: true } } }] },
   catcher: { law: '천이 넓고 촘촘할수록 빗물이 많이 모임', plain: ['stick', 'sail'], with: { rope: 1 }, base: { holds: WATER.rain.holds },
-    seats: [{ name: '받침', spot: spot(SW), of: { stick: { n: 4, tell: '가벼움' }, bone: { n: 4, tell: '단단함', holds: 4 }, plank: { n: 3, tell: '튼튼함', holds: 6 } } }, { name: '천', spot: spot(N), of: { sail: { n: 1, tell: '물이 안 샘' }, leather: { n: 3, tell: '깊게 처짐', holds: 8 }, scale: { n: 1, tell: '한 방울도 안 샘', holds: 16, fills: 1.2 }, cloth: { n: 4, tell: '조금 샘', fills: 0.75, holds: -4 }, fibre: { n: 16, tell: '많이 샘', fills: 0.5, holds: -8 } } }] },
+    seats: [{ name: '받침', spot: spot(SW), of: { stick: { n: 4, tell: '가벼움' }, bone: { n: 4, tell: '단단함', holds: 4 }, plank: { n: 3, tell: '튼튼함', holds: 6 } } }, { name: '천', spot: spot(N), of: { sail: { n: 1, tell: '물이 안 샘' }, leather: { n: 3, tell: '깊게 처짐', holds: 8 }, scale: { n: 1, tell: '한 방울도 안 샘', holds: 16, fills: 1.2 }, cloth: { n: 4, tell: '물이 조금 샘', fills: 0.75, holds: -4 }, fibre: { n: 16, tell: '물이 많이 샘', fills: 0.5, holds: -8 } } }] },
   rack: { law: '틀이 튼튼하면 많이 널고, 줄이 가늘면 빨리 마름', plain: ['stick', 'rope'], base: { more: 3 },
     seats: [{ name: '틀', spot: spot(SW), of: { stick: { n: 6, tell: '가벼움' }, bone: { n: 5, tell: '단단함', more: 1 }, plank: { n: 4, tell: '튼튼함', more: 2 } } }, { name: '줄', spot: spot(N), of: { rope: { n: 2, tell: '굵음' }, gut: { n: 4, tell: '가늘어 바람이 잘 통함', hours: 0.75 } } }] },
   snare: { law: '고리가 가늘수록 토끼가 못 알아챔', plain: ['stick', 'rope'],
@@ -55,7 +55,7 @@ export const SITES: Record<string, Site> = {
   spikes: { law: '날카로울수록 깊이 찌르고, 질길수록 오래 버팀', plain: ['stick', 'rope'], base: { hurt: FIGHT.spikes.hurt, uses: FIGHT.spikes.uses },
     seats: [{ name: '가시', spot: spot(N), of: { stick: { n: 8, tell: '흔함' }, bone: { n: 8, tell: '단단함', hurt: 1.3, uses: 1.3 }, scrap: { n: 6, tell: '날카롭고 질김', hurt: 1.6, uses: 1.6 }, obsidian: { n: 6, tell: '아주 날카로움, 잘 깨짐', hurt: 2.4, uses: 0.6 }, claw: { n: 1, tell: '맹수도 물러섬', hurt: 2.2, uses: 2.5 } } }, { name: '묶는 것', spot: spot(SW), of: { rope: { n: 1, tell: '흔함' }, leather: { n: 1, tell: '질김', uses: 1.4 } } }] },
   scarecrow: { law: '사람처럼 보일수록 멀리서 피함', plain: ['fibre', 'cloth', '0'], with: { stick: 4 }, base: { range: FARM.scare },
-    seats: [{ name: '몸', spot: spot(W), of: { fibre: { n: 8, tell: '바스락거림' }, moss: { n: 8, tell: '묵직함', range: 1 } } }, { name: '옷', spot: spot(SE), of: { cloth: { n: 1, tell: '펄럭임' }, leather: { n: 1, tell: '사람 냄새가 뱀', range: 4 }, fur: { n: 1, tell: '맹수 냄새가 남', range: 8 }, white_pelt: { n: 1, tell: '우두머리 냄새가 남', range: 16 } } }, { name: '머리', free: true, spot: spot(N), of: { pumpkin: { n: 1, tell: '무서운 얼굴', range: 6 } } }] },
+    seats: [{ name: '몸', spot: spot(W), of: { fibre: { n: 8, tell: '바스락거림' }, moss: { n: 8, tell: '묵직함', range: 1 } } }, { name: '옷', spot: spot(SE), of: { cloth: { n: 1, tell: '펄럭임' }, leather: { n: 1, tell: '사람 냄새가 남', range: 4 }, fur: { n: 1, tell: '맹수 냄새가 남', range: 8 }, white_pelt: { n: 1, tell: '우두머리 냄새가 남', range: 16 } } }, { name: '머리', free: true, spot: spot(N), of: { pumpkin: { n: 1, tell: '무서운 얼굴', range: 6 } } }] },
 };
 
 /** What a building is made of; one from before materials were picked is a plain one. */
