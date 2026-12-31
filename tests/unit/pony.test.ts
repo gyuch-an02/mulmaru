@@ -4,7 +4,7 @@ import { helmOf } from '../../src/sim/canoe.ts';
 import { FIELDS, SIZE } from '../../src/sim/land.ts';
 import { MOVE, PEN, PONY, STOCK } from '../../src/sim/data.ts';
 import { rng } from '../../src/sim/rng.ts';
-import { flock, kit, saddleAt, speedOf, steed, trot, type Mount } from '../../src/sim/pony.ts';
+import { flock, kit, ranges, saddleAt, speedOf, steed, trot, type Mount } from '../../src/sim/pony.ts';
 import { World, type MobAt, type Obj, type Player } from '../../src/sim/sim.ts';
 
 let w: World, p: Player, q: Player, m: MobAt;
@@ -15,7 +15,17 @@ const tame = (saddle = true, k = 'pony') => { const b = w.addMob(k, p.x + 1.2, p
 beforeEach(() => { w = new World(7, 'easy', rng(3)); p = w.join('a', '가람'); q = w.join('b', '노을'); const f = open(); p.x = q.x = f.x; p.z = f.z; q.z = f.z + 1; w.nextEvent = 1e9; w.mobs.clear(); w.lairs = { 'wild:nanny': 1e9, 'wild:hen': 1e9 }; m = tame(); w.drain(); });
 
 describe('the wild ones', () => {
-  it('one_of_each_coat_lives_in_the_reeds_and_never_a_second', () => { w.mobs.clear(); p.x = q.x = 900; flock(w); const l = [...w.mobs.values()], kinds = Object.keys(STOCK).filter(steed); expect(l.map((b) => b.k).sort()).toEqual([...kinds].sort()); expect(kinds.length).toBe(4); for (const b of l) expect(Math.hypot(b.x - FIELDS[0]![0], b.z - FIELDS[0]![1])).toBeLessThan(FIELDS[0]![2]); flock(w); expect(w.mobs.size).toBe(4); });
+  it('one_of_each_coat_lives_in_the_reeds_and_never_a_second', () => { w.mobs.clear(); p.x = q.x = 900; flock(w); const l = [...w.mobs.values()], kinds = Object.keys(STOCK).filter(steed); expect(l.map((b) => b.k).sort()).toEqual([...kinds].sort()); expect(kinds.length).toBe(4); flock(w); expect(w.mobs.size).toBe(4); });
+  const inside = (b: MobAt, f: (typeof FIELDS)[number]) => Math.hypot(b.x - f[0], b.z - f[1]) < f[2];
+  it('each_field_of_reeds_has_one_and_islands_differ', () => {
+    const dealt = new Set<string>(); for (let s = 1; s <= 12; s++) { const v = new World(s * 977, 'easy', rng(3)); v.mobs.clear(); flock(v); const l = [...v.mobs.values()].filter((b) => steed(b.k)); expect(l.length).toBe(4); for (const f of FIELDS) expect(l.filter((b) => inside(b, f)).length).toBe(1); for (const b of l) expect(inside(b, ranges(v.seed).get(b.k)!)).toBe(true); dealt.add(l.map((b) => b.k + FIELDS.findIndex((f) => inside(b, f))).sort().join()); }
+    expect(dealt.size).toBeGreaterThan(4);
+  });
+  it('an_older_herd_parts_but_fed_tame_and_seen_ones_stay', () => {
+    w.mobs.clear(); p.x = q.x = 900; const [x, z] = FIELDS[0]!, away = [...ranges(w.seed)].filter(([, f]) => f !== FIELDS[0]).map(([k]) => k), [a, b, c] = away.map((k) => w.addMob(k, x, z)) as [MobAt, MobAt, MobAt]; b.trust = { n: 1, at: 0 }; c.tame = { x, z, milk: 0, hair: 0, egg: 0, dung: 0 };
+    p.x = x + 80; p.z = z; flock(w); expect(w.mobs.get(a.id)).toBe(a); p.x = 900; flock(w); expect(w.mobs.has(a.id)).toBe(false); expect(w.mobs.get(b.id)).toBe(b); expect(w.mobs.get(c.id)).toBe(c); expect(w.mobs.size).toBe(4); const now = [...w.mobs.values()].find((m) => m.k === a.k)!; expect(inside(now, ranges(w.seed).get(a.k)!)).toBe(true);
+    now.x += 400; flock(w); expect(inside([...w.mobs.values()].find((m) => m.k === a.k)!, ranges(w.seed).get(a.k)!)).toBe(true);
+  });
   it('runs_from_whoever_walks_up_and_lets_near_who_creeps', () => { m.tame = undefined; m.x = p.x + 6; q.x += 300; p.pose = 'sneak'; secs(2); expect(m.mode).not.toBe('run'); p.pose = 'walk'; m.x = p.x + 6; m.z = p.z; secs(0.3); expect(m.mode).toBe('run'); });
   it('is_won_over_with_three_feedings_over_two_days', () => {
     m.tame = undefined; p.pose = 'sneak'; give('fibre'); act('feed', 'fibre'); expect(why()).toContain('treat'); give('apple', 5); const near = () => { m.x = p.x + 1; m.z = p.z; };

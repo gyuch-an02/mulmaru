@@ -629,7 +629,7 @@ export const MOBS: Record<string, Mob> = {
   seal: { name: '물범', hp: 36, walk: 0.5, run: 2.1, hurt: 0, size: 0.9, mind: 'prey', sees: 9, gives: [['meat', 3, 4], ['fur', 2, 2], ['fat', 3, 5], ['gut', 1, 2]] },
 };
 /** Beasts of the farm. How many run wild on the isle, feed and bottles of water a day, how many one person leads and with what, and the hours of good feeding for each thing they give. */
-export interface Livestock { wild: number; feed: number; water: number; lead: number; cord?: string; milk?: { hours: number; n: number }; hair?: { hours: number; n: number }; egg?: number; dung: number; /** lives in the reeds of the main island, one of each coat, has no young, and is ridden (`pony.ts`) */ steed?: boolean }
+export interface Livestock { wild: number; feed: number; water: number; lead: number; cord?: string; milk?: { hours: number; n: number }; hair?: { hours: number; n: number }; egg?: number; dung: number; /** lives in the reeds of the main island, one to a field and one of each coat, has no young, and is ridden (`pony.ts`) */ steed?: boolean }
 const STEED: Livestock = { wild: 1, feed: 3, water: 2, lead: 1, cord: 'rope', dung: 30, steed: true };
 export const STOCK: Record<string, Livestock> = {
   nanny: { wild: 3, feed: 2, water: 1, lead: 1, cord: 'rope', milk: { hours: 20, n: 2 }, hair: { hours: 96, n: 2 }, dung: 40 },
