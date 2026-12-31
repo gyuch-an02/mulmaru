@@ -10,7 +10,7 @@ export interface Air { shore: number; brook?: number; wind: number; rain: number
 export type Part = 'music' | 'fx' | 'nature';
 export type Mix = Record<Part, number>;
 /** How loud a cry is, which all lie equally loud in the file. */
-const CRY: Record<string, number> = { cluck: 0.45, bleat: 0.6, bark: 1, yip: 0.4, growl: 1.1, bear: 1.5, boar: 1, croc: 1.4, howl: 0.8, deer: 0.6, gull: 0.3, frog: 0.35 };
+const CRY: Record<string, number> = { cluck: 0.45, bleat: 0.6, bark: 1, yip: 0.4, growl: 1.1, bear: 1.5, boar: 1, croc: 1.4, howl: 0.8, deer: 0.6, gull: 0.3, frog: 0.35, whinny: 0.8, nicker: 0.45, snort: 0.4, hoof: 0.45, gallop: 0.6 };
 /** Sounds of the island itself; everything else counts as effects. */
 const NATURE = new Set(['gull', 'deer', 'bird', 'cricket', 'frog', 'thunder']);
 /** Where sounds are let in: straight, and into the echo. */
@@ -187,10 +187,6 @@ export class Sound {
       case 'pant': for (let i = 0; i < 8; i++) { const a = t + i * 0.17; this.hiss(a, 0.09, 'bandpass', i % 2 ? 1500 : 2300, (i % 2 ? 0.05 : 0.035) * v, i % 2 ? 1000 : 2700, 1.4); } break;
       case 'shout': this.tone(t, 0.42, 300 * r, 0.09 * v, 400 * r, 'sawtooth', 0.7, 0.05); this.hiss(t, 0.4, 'bandpass', 850, 0.1 * v, 1200, 5); this.hiss(t + 0.02, 0.38, 'bandpass', 2300, 0.05 * v, 1900, 6); break;
       case 'whistle': this.tone(t, 0.22, 1500, 0.08, 2100, 'sine', 0.6); this.tone(t + 0.27, 0.3, 2100, 0.08, 1600, 'sine', 0.6); break;
-      case 'hoof': this.tone(t, 0.06, 150 * r, 0.16 * v, 70, 'triangle'); this.hiss(t, 0.05, 'lowpass', 900, 0.16 * v, 300); break;
-      case 'gallop': [0, 0.1, 0.17].forEach((d, i) => { this.tone(t + d, 0.07, (130 + i * 14) * r, (0.17 + i * 0.03) * v, 60, 'triangle'); this.hiss(t + d, 0.05, 'lowpass', 1000, 0.16 * v, 300); }); break;
-      case 'snort': this.hiss(t, 0.5, 'bandpass', 700, 0.16 * v, 380, 1.4); for (let i = 0; i < 9; i++) this.hiss(t + 0.05 + i * 0.042, 0.03, 'lowpass', 520, 0.17 * v * (1 - i * 0.08), 240); break;
-      case 'whinny': for (let i = 0; i < 16; i++) { const k = i / 15, f = (i < 3 ? 620 + i * 190 : 1130 - 640 * k) * r; this.tone(t + i * 0.068, 0.075, f * (i % 2 ? 1.09 : 0.94), 0.075 * v * (1 - k * 0.55), f * 0.95, 'sawtooth', 0.6); this.hiss(t + i * 0.068, 0.05, 'bandpass', f * 1.6, 0.035 * v, f, 3); } break;
       case 'thunder': this.hiss(t, 0.25, 'lowpass', 2400, 0.4 * v, 400); this.hiss(t + 0.1, 3.4, 'lowpass', 260, 0.75 * v, 45); break;
       case 'friend': [392, 494, 587, 784, 988].forEach((f, i) => this.pluck(t + i * 0.17, f, 0.12)); break;
       case 'place': [294, 440, 587].forEach((f, i) => this.pluck(t + i * 0.26, f, 0.08)); break;
