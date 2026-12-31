@@ -4,7 +4,7 @@ import { World, type Command } from '../sim/sim.ts';
 
 export type Send = (text: string) => void;
 /** The version of what page and host say to each other. Raise it with every change to messages, rules or land that an older copy cannot follow. */
-export const TALK = 26;
+export const TALK = 27;
 /** Why two versions cannot play together, as the guest sees it, or null when they can. A page from before versions knows only 'gone'. */
 export const apart = (guest: unknown, host: unknown): 'old' | 'new' | 'gone' | null => (guest === host ? null : typeof guest !== 'number' ? 'gone' : typeof host !== 'number' || guest > host ? 'new' : 'old');
 export const TICK_MS = 100;

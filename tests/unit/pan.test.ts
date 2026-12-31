@@ -2,13 +2,13 @@
 import { beforeEach, expect, it } from 'vitest';
 import { ready } from '../../src/client/book.ts';
 import { add, count, make } from '../../src/sim/bag.ts';
-import { COOK, ITEMS } from '../../src/sim/data.ts';
+import { COOK, DISHES, ITEMS } from '../../src/sim/data.ts';
 import { BREWS, MIXES } from '../../src/sim/mix.ts';
 import { type Obj, World, type Player } from '../../src/sim/sim.ts';
 
 let w: World, p: Player, fire: Obj; const run = (s: number) => { for (let t = 0; t < s; t += 0.05) w.tick(0.05); }, lift = (q: Player) => { w.act(q.id, { c: 'obj', id: fire.id, how: 'lift' }); run(COOK.lift + 0.1); };
 const pack = (k: string, n: number, ...more: string[]) => { p.bag.fill(null); for (const [q, m] of Object.entries(BREWS[k]!.r.in)) add(p.bag, make(q, m * n, w.hour)); for (const q of more) add(p.bag, make(q, 1, w.hour)); }, cook = (k: string, n = 1) => { w.act(p.id, { c: 'craft', k, n } as never); run(COOK.lay + 0.1); };
-beforeEach(() => { w = new World(7, 'easy', () => 0.5); w.nextEvent = 1e9; p = w.join('a', 'a'); fire = w.put({ k: 'fire', x: p.x + 1, z: p.z, ry: 0, fuel: 9, lit: true, snug: true }); });
+beforeEach(() => { w = new World(7, 'easy', () => 0.5); w.nextEvent = 1e9; p = w.join('a', 'a'); p.dishes = Object.keys(DISHES); fire = w.put({ k: 'fire', x: p.x + 1, z: p.z, ry: 0, fuel: 9, lit: true, snug: true }); });
 
 it('test_nothing_is_fried_without_a_pan_and_the_page_knows_it', () => {
   const r = BREWS.fries!.r, page = () => ready({ v: { me: p }, near: () => true } as never, { in: r.in, r }); pack('fries', 1); expect(page()).toBe(false); cook('fries'); expect(fire.pans).toBeUndefined(); expect(count(p.bag, 'potato')).toBe(3);

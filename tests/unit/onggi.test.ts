@@ -1,7 +1,7 @@
 // The Korean kitchen: jars of fired clay, what ripens in them, kimjang and stews of chili.
 import { beforeEach, expect, it } from 'vitest';
 import { add, count, make } from '../../src/sim/bag.ts';
-import { BUILDS, CROPS, FERMENT, ITEMS, JAR, RECIPES, SOAKS, STORE, WORTH } from '../../src/sim/data.ts';
+import { BUILDS, CROPS, DISHES, FERMENT, ITEMS, JAR, RECIPES, SOAKS, STORE, WORTH } from '../../src/sim/data.ts';
 import { ferment, pace, soaked } from '../../src/sim/ferment.ts';
 import { weatherAt } from '../../src/sim/weather.ts';
 import { BREWS } from '../../src/sim/mix.ts';
@@ -12,7 +12,7 @@ const craft = (out: string) => { const i = RECIPES.findIndex((r) => r.out === ou
 const jar = (k = 'onggi2', v?: string): Obj => w.put({ k, x: p.x, z: p.z + 1, ry: 0, bag: Array(BUILDS[k]!.box!).fill(null), by: p.id, ...(v ? { v } : {}) });
 /** Hours until what lies first in the jar turns, or what is left of `cap`. */
 const until = (o: Obj, air: number, cap = 2000) => { const k = o.bag![0]!.k; let h = 0; for (; h < cap && o.bag![0]!.k === k; h += 0.25) { w.hour += 0.25; ferment(w, o, 0.25, air); } return h; };
-beforeEach(() => { w = new World(7, 'easy', () => 0.5); w.nextEvent = 1e9; w.mobs.clear(); p = w.join('a', '하나'); });
+beforeEach(() => { w = new World(7, 'easy', () => 0.5); w.nextEvent = 1e9; w.mobs.clear(); p = w.join('a', '하나'); p.dishes = Object.keys(DISHES); });
 
 it('test_a_jar_is_coiled_of_clay_and_fired_only_at_a_kiln', () => {
   expect(craft('coil')).toBe(1); expect(craft('jar1')).toBe(0); w.put({ k: 'kiln', x: p.x + 1, z: p.z, ry: 0 }); for (const k of ['jar1', 'jar2', 'jar3']) expect(craft(k), k).toBe(1);
