@@ -2,7 +2,7 @@
 // The page of the rider and the server move it by the same rule. Rules in design/gdd/pony.md.
 import { count, make, take, weight, type Bag } from './bag.ts';
 import { crew, place } from './canoe.ts';
-import { MOBS, PEN, PONY, STOCK } from './data.ts';
+import { MOBS, PEN, PONY, SPAWN, STOCK } from './data.ts';
 import { deepAt } from './deep.ts';
 import { noted } from './dex.ts';
 import { CABIN, CAVE, FIELDS, SIZE, type Land } from './land.ts';
@@ -88,9 +88,13 @@ function bolt(w: World, m: MobAt): number | null {
 }
 /** Which way one that knows people goes when nobody leads it and it is in no pen: null for its own idle grazing. */
 export const loose = (w: World, m: MobAt): number | null => (crew(w, m.id).length ? 0 : m.tame!.by || m.tame!.pen !== undefined ? null : bolt(w, m));
+/** The reeds nearest to a place. */
+const reeds = (p: Spot) => FIELDS.reduce((b, c) => (Math.hypot(c[0] - p.x, c[1] - p.z) < Math.hypot(b[0] - p.x, b[1] - p.z) ? c : b));
+/** The reeds where each coat lives: one to a field, dealt out anew on every island. */
+export const ranges = (seed: number): Map<string, (typeof FIELDS)[number]> => { const at = FIELDS.map((f, i) => [hash(seed, i, 131), f] as const).sort((a, b) => a[0] - b[0]); return new Map(Object.keys(STOCK).filter(steed).map((k, i) => [k, at[i % at.length]![1]])); };
 /** Which way a wild one goes. It lets those near who creep or stand still, and keeps to its reeds. Returns its pace. */
 export function roam(w: World, m: MobAt): number {
-  const d = MOBS[m.k]!, fled = bolt(w, m); if (fled !== null) return fled; const [fx, fz] = FIELDS[0]!, calm = lerp(1, PONY.won, (m.trust?.n ?? 0) / PONY.feeds);
+  const d = MOBS[m.k]!, fled = bolt(w, m); if (fled !== null) return fled; const [fx, fz] = reeds(m), calm = lerp(1, PONY.won, (m.trust?.n ?? 0) / PONY.feeds);
   for (const p of w.here()) { const fast = p.pose === 'run' || p.pose === 'gallop', far = (fast ? PONY.shy.run : p.pose === 'walk' || p.pose === 'trot' ? PONY.shy.walk : 0) * calm; if (dist(p, m) >= far) continue; const a = Math.atan2(m.x - p.x, m.z - p.z) + (w.rand() - 0.5) * 0.6; if (m.mode !== 'run') w.emit(null, { e: 'snd', k: 'whinny', x: m.x, z: m.z }); m.tx = m.x + Math.sin(a) * 32; m.tz = m.z + Math.cos(a) * 32; m.mode = 'run'; m.next = w.clock + 3.5; return d.run; }
   if (w.clock > m.next) {
     if (m.mode === 'idle' && w.rand() < 0.6) { const home = w.land.fieldAt(m.x, m.z) > 0.25; let at: Spot | null = null; for (let i = 0; i < 6 && home && !at; i++) { const a = w.rand() * 6.283, l = 4 + w.rand() * 10, q = { x: m.x + Math.sin(a) * l, z: m.z + Math.cos(a) * l }; if (w.land.fieldAt(q.x, q.z) > 0.25) at = q; }
@@ -99,10 +103,10 @@ export function roam(w: World, m: MobAt): number {
   }
   return m.mode === 'run' ? d.run : m.mode === 'walk' ? d.walk : 0;
 }
-/** Puts one of each coat into the reeds that is nowhere on the island yet, out of everybody's sight. */
+/** Puts one of each coat that is nowhere on the island yet into its reeds, out of everybody's sight. One that nobody has fed and that was driven far from its reeds is back there once nobody looks. */
 export function flock(w: World) {
-  const have = new Set([...w.mobs.values()].map((m) => m.k)), [fx, fz, fr] = FIELDS[0]!;
-  for (const k of Object.keys(STOCK).filter((q) => steed(q) && !have.has(q))) { const r = rng(hash(w.seed, Math.floor(w.hour * 4), k.length, 97)); for (let i = 0; i < 200; i++) { const a = r() * 6.283, l = Math.sqrt(r()) * fr * 0.7, x = fx + Math.sin(a) * l, z = fz + Math.cos(a) * l; if (w.land.fieldAt(x, z) < 0.4 || w.land.slope(x, z) > 0.4 || w.land.propsNear(x, z, 1.8).length || w.land.lakeAt(x, z, 3) || w.here().some((p) => dist(p, { x, z }) < 45)) continue; w.addMob(k, x, z); break; } }
+  const all = [...w.mobs.values()];
+  for (const [k, home] of ranges(w.seed)) { const [fx, fz, fr] = home, one = all.find((m) => m.k === k); if (one && (one.tame || one.trust || dist(one, { x: fx, z: fz }) < fr * 1.5 || w.here().some((p) => dist(p, one) < SPAWN.near))) continue; const r = rng(hash(w.seed, Math.floor(w.hour * 4), k.length, 97)); for (let i = 0; i < 200; i++) { const a = r() * 6.283, l = Math.sqrt(r()) * fr * 0.7, x = fx + Math.sin(a) * l, z = fz + Math.cos(a) * l; if (w.land.fieldAt(x, z) < 0.4 || w.land.slope(x, z) > 0.4 || w.land.propsNear(x, z, 1.8).length || w.land.lakeAt(x, z, 3) || w.here().some((p) => dist(p, { x, z }) < SPAWN.near)) continue; if (one) w.mobs.delete(one.id); w.addMob(k, x, z); break; } }
 }
 /** What `dt` seconds do to the wind of every pony that knows people; its baskets go where it goes. */
 export function pant(w: World, dt: number) {

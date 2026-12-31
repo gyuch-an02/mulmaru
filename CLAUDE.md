@@ -142,6 +142,7 @@ The user asked for these on 2026-12-27.
 - A pony carries one rider (the user corrected two to a pony): each friend has their own, and it stands while its rider aims.
 - The picture sheet of things (`photograph` in `wares.ts`) must have a cell for each name: past the last one, another thing's picture is shown.
 - A horse's barrel is half its height, or it looks fat, and a painted glint gives the eye life. What it wears is cut to its skin by rays (`tack.ts`), so it fits every coat.
+- A person's place reaches the server in bursts: whoever follows them flickers between sitting and running where a unit test with even steps sees nothing. Ride or walk it in the real game.
 
 ## Look After Every Change
 
