@@ -1,8 +1,8 @@
 // Getting better at things, luck, and what has been achieved. Rules in design/gdd/events-and-luck.md.
-import { BULKY, SPLIT, CARRY, DEED, DEEDS, DIFFICULTY, FIGHT, HURTS, ITEMS, HUNT, KNOW, LUCK, PERKS, RAW, RECIPES, SKILL, SKILLS, type Buff, type Part, type Recipe, type Skill } from './data.ts';
-import { lore, teaches as opens } from './reading.ts';
+import { BOOK, DISHES, BULKY, SPLIT, CARRY, DEED, DEEDS, DIFFICULTY, FIGHT, HURTS, ITEMS, HUNT, KNOW, LUCK, PERKS, RAW, RECIPES, SKILL, SKILLS, type Buff, type Part, type Recipe, type Skill } from './data.ts';
+import { bookOf, lore, readOf, teaches as opens } from './reading.ts';
 import { weight, type Bag, type Stack } from './bag.ts';
-import { BREWS } from './mix.ts';
+import { base, BREWS } from './mix.ts';
 import type { Player, World } from './sim.ts';
 import { extra, share, type Made } from './person.ts';
 import { clamp } from './rng.ts';
@@ -32,6 +32,12 @@ export function luck(p: { bag: Bag; made?: Made }, diff: string) { let l = DIFFI
 type Hand = { bag: Bag; skill: Partial<Record<Skill, number>> };
 /** Chance that a try fails. `hard` is 1 for a thing of common difficulty. */
 export const slip = (p: Hand, k: Skill, diff: string, hard = 1) => { const c = SKILL.fail[k] * hard * (1 - SKILL.ease * level(p, k)) * DIFFICULTY[diff]!.fail; return c > 0 ? clamp(c - luck(p, diff) * SKILL.lucky, 0, 0.9) : 0; };
+/** The book on cooking that helps at this level, if there is one. */
+export const cookbook = (l: number) => { const i = BOOK.upTo.findIndex((n) => l < n); return i < 0 ? undefined : bookOf('cook', i + 1); };
+/** The level of cooking someone reaches: their own, and one more with the book of that level read out or a better cook beside them. */
+export function reach(p: { skill: Partial<Record<Skill, number>>; pages: Record<string, number> }, beside: Parameters<typeof level>[0][]) { const l = level(p, 'cook'), k = cookbook(l); return l + (beside.some((q) => level(q, 'cook') > l) || (k && readOf(p, k) >= 1) ? 1 : 0); }
+/** The level of cooking still missing for a dish: 0 when it can be made. */
+export const lacksLevel = (k: string, reached: number, dishes: readonly string[]) => { const n = DISHES[base(k)] ?? 0; return n > reached && !dishes.includes(base(k)) ? n : 0; };
 /** The skill a recipe needs. */
 export const skillFor = (r: Recipe): Skill => ((r.at === 'fire' && r.group !== 'basic') || r.shared ? 'cook' : 'craft');
 /** Chance that a recipe goes wrong. Water always boils and nobody fails at dressing a wound. */

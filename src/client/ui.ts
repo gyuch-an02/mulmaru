@@ -9,9 +9,9 @@ import { mirror, type Model } from './mirror.ts';
 import type { Dex } from '../sim/dex.ts';
 import { partOf, count, inside, weight, type Bag, type Stack, topUp } from '../sim/bag.ts';
 import { unfired } from '../sim/sites.ts';
-import { bondsOf, BREWS } from '../sim/mix.ts';
+import { base, bondsOf, BREWS } from '../sim/mix.ts';
 import { lasts, readOf } from '../sim/reading.ts';
-import { standsAs, FISH, BODY, BONDS, BOOK, BUILDS, COOK, DEEDS, DIFFICULTY, EVENTS, HOTBAR, ITEMS, MOBS, PARTS, PERKS, PONY, RECIPES, SKILLS, STORE, type Recipe, type Skill, type Slot, KNOW, SIP } from '../sim/data.ts';
+import { DISHES, standsAs, FISH, BODY, BONDS, BOOK, BUILDS, COOK, DEEDS, DIFFICULTY, EVENTS, HOTBAR, ITEMS, MOBS, PARTS, PERKS, PONY, RECIPES, SKILLS, STORE, type Recipe, type Skill, type Slot, KNOW, SIP } from '../sim/data.ts';
 import type { Command, World } from '../sim/sim.ts';
 import { atOnce, rests } from '../sim/hearth.ts';
 import { burden, carry, knows, scent, teaches } from '../sim/skills.ts';
@@ -22,7 +22,7 @@ import { BACK, desktop, myKey } from '../net/link.ts';
 import type { Mix } from './audio.ts';
 import { LEVELS, nextLevel, type LevelId } from './quality.ts';
 import { Wheel } from './wheel.ts';
-import { ripeness, another, content, dogPage, draw, head, HOLD, hours, TIDY, makings, matePage, most, ready, soundness, spare, hearthPage, GROUPS, PAGES, FINE, marks, gains, type Day, type Hearth, type Leaf, type PageId } from './book.ts';
+import { mated, ripeness, another, content, dogPage, draw, head, HOLD, hours, TIDY, makings, matePage, most, ready, soundness, spare, hearthPage, GROUPS, PAGES, FINE, marks, gains, type Day, type Hearth, type Leaf, type PageId } from './book.ts';
 import type { Made } from '../sim/person.ts';
 import { choose } from './who.ts';
 import { brushed, compass, dial, icon, lifeline, thing, vane, vessel } from './icons.ts';
@@ -33,6 +33,8 @@ import { esc, filling, josa } from './words.ts';
 export type View = ReturnType<World['view']>;
 /** What each slip of the hand did. */
 const FAIL: Record<string, [string, string]> = { wood: ['axe', '나무가 쪼개져 절반만 얻었습니다'], mine: ['pick', '돌이 부서져 절반만 얻었습니다'], forage: ['hand', '서두르다 뭉개져 일부만 얻었습니다'], skin: ['knife', '칼이 빗나가 절반만 얻었습니다'], cook: ['fire', '음식을 태웠습니다'], craft: ['x', '만들지 못했습니다. 재료 일부를 잃었습니다'], fix: ['x', '고치지 못했습니다. 재료를 잃었습니다'], fish: ['rod', '줄이 풀려 물고기를 놓쳤습니다'], farm: ['seed_b', '씨앗이 상해 심지 못했습니다'], hit: ['spear', '빗맞았습니다'] };
+/** What each level of cooking opens. */
+const OPENS = ['국, 죽, 꼬치, 깍두기, 동치미를', '빵, 스튜, 볶음, 튀김, 배추김치를', '탕, 조림, 치즈, 된장, 고추장을'];
 /** What the pictures at the bottom left mean. */
 const STAT: Record<string, [string, string]> = {
   wind: ['바람', '화살표가 바람이 부는 방향. 바람을 안고 다가가면 짐승이 늦게 알아챔.'], reek: ['고기 냄새', '날고기와 생가죽 냄새가 먼 맹수를 부름. 굽거나 내려놓으면 해결.'],
@@ -110,7 +112,7 @@ export class Ui {
   /** One short line with a picture, for things that went wrong or changed. */
   /** One line about what just happened. A thing one can carry shows its photograph, all else the brush. */
   say(ic: string, text: string, bad = false) { this.note.replaceChildren($(`<div class="${bad ? 'bad' : ''}">${ITEMS[ic] || ic.startsWith('beast_') ? thing(ic) : icon(ic)}<span>${esc(text)}</span></div>`)); }
-  no(why: string, k?: string) { if (why === 'part') this.say('tower', `등대를 켜려면 ${PARTS[k!]}부터 찾아야 합니다`, true); else if (why === 'tool') this.say(TOOLICON[k!] ?? k!, NEED[k!] ?? '도구가 필요합니다', true); else if (why === 'item') this.say(k!, `${josa(ITEMS[k!]?.name ?? '재료', '이가')} 더 필요합니다`, true); else if (why === 'near') this.say(AT[k!]!, NEAR[k!]!, true); else { const n = NO[why]; if (n) this.say(n[0], n[1], true); } }
+  no(why: string, k?: string) { if (why === 'part') this.say('tower', `등대를 켜려면 ${PARTS[k!]}부터 찾아야 합니다`, true); else if (why === 'tool') this.say(TOOLICON[k!] ?? k!, NEED[k!] ?? '도구가 필요합니다', true); else if (why === 'item') this.say(k!, `${josa(ITEMS[k!]?.name ?? '재료', '이가')} 더 필요합니다`, true); else if (why === 'skill') this.say(k!, `요리 ${DISHES[base(k!)]}단계가 되어야 만들 수 있습니다`, true); else if (why === 'near') this.say(AT[k!]!, NEAR[k!]!, true); else { const n = NO[why]; if (n) this.say(n[0], n[1], true); } }
   /** A try that went wrong. */
   fail(k: string) { const n = FAIL[k]; if (n) this.say(n[0], n[1], true); }
   hurt(k: string) { this.say(k, HURT[k]!, true); } cured(k: string) { this.say('hp', CURE[k]!); }
@@ -135,7 +137,7 @@ export class Ui {
   happening(k: string) { const e = EVENTS[k]; if (e) this.say(e.icon, e.say, !!e.bad); }
   /** A larger note for a skill gained or a deed done. */
   proud(ic: string, over: string, text: string) { const e = $(`<div>${FISH[ic] || ic.startsWith('beast_') ? thing(ic) : icon(ic)}<p><small>${esc(over)}</small>${esc(text)}</p></div>`); this.cheer.append(e); setTimeout(() => e.remove(), 5200); }
-  skill(k: Skill, l: number) { this.proud(SKILLICON[k], `${SKILLS[k]} ${l}단계`, k === 'bow' ? '활이 더 잘 맞습니다' : k === 'gun' ? '더 잘 맞고 빨리 장전합니다' : '실패가 줄고 손이 빨라집니다'); }
+  skill(k: Skill, l: number) { this.proud(SKILLICON[k], `${SKILLS[k]} ${l}단계`, k === 'bow' ? '활이 더 잘 맞습니다' : k === 'gun' ? '더 잘 맞고 빨리 장전합니다' : k === 'cook' && OPENS[l - 1] ? `${OPENS[l - 1]} 만들 수 있습니다` : '실패가 줄고 손이 빨라집니다'); }
   deed(k: string) { this.proud(DEEDS[k]!.icon, DEEDS[k]!.name, '더 많이 들고 숨이 길어집니다'); }
   learned(k: string) { this.proud(PERKS[k]!.icon, PERKS[k]!.name, PERKS[k]!.tell); }
   buff(k: string) { this.say(k, BUFF[k]!); }
@@ -234,7 +236,7 @@ export class Ui {
   private times = 1;
   /** The creatures known on this island (`sim/dex.ts`), and the one looked at in the book. */
   dex: Dex = {}; private beast = ''; private trims = false;
-  private get on(): Leaf { return { v: this.v!, hour: this.h.hour(), diff: this.diff, page: this.face, cat: this.cat, group: this.face === 'build' ? this.site : this.tab, pick: this.pickKey, times: this.times, perk: this.perk, spot: this.spot, known: this.known, near: (at) => this.h.near(at), doll: this.h.doll(), picture: (day) => this.h.picture(day), why: this.why(), air: this.h.air(), days: this.days, dayAt: this.dayAt, part: this.part, mixed: this.mixed, seat: this.seat, tried: this.tried, dex: this.dex, beast: this.beast, trims: this.trims }; }
+  private get on(): Leaf { return { v: this.v!, hour: this.h.hour(), diff: this.diff, page: this.face, cat: this.cat, group: this.face === 'build' ? this.site : this.tab, pick: this.pickKey, times: this.times, perk: this.perk, spot: this.spot, known: this.known, near: (at) => this.h.near(at), doll: this.h.doll(), picture: (day) => this.h.picture(day), why: this.why(), air: this.h.air(), days: this.days, dayAt: this.dayAt, part: this.part, mixed: this.mixed, seat: this.seat, tried: this.tried, dex: this.dex, beast: this.beast, trims: this.trims, coop: !!this.h.room() }; }
   private why(): string { const m = this.v!.me, out: string[] = []; if (m.feels < 9) out.push(m.wet > 0.3 ? '젖어서 체온 하락 중' : m.fire ? '불 가까이 있어도 추움' : '찬 바람. 불이나 따뜻한 옷 필요'); else if (m.fire && m.body.warm < 95) out.push('불 옆에서 체온 회복 중'); if (m.feels > 31) out.push('더위로 갈증 증가'); if (m.body.food < 25) out.push('배고픔'); if (m.body.water < 25) out.push('목마름'); if (m.body.rest < 20) out.push('휴식 필요'); if (m.wounds.infect || m.wounds.poison || m.wounds.bleed) out.push('치료하지 않으면 악화'); return out.slice(0, 2).join('. '); }
   /** A redraw between press and release would swallow the click. */
   private pressing = false;
@@ -244,7 +246,7 @@ export class Ui {
     if (this.naming) return; if (sheet) { const key = JSON.stringify([m.bag, plot && [plot, this.lot, this.seat, m.logs, innerWidth, innerHeight], wires && [wires, this.wire, innerWidth, innerHeight], this.pup && Math.round(v.dog.full * 30), this.heap?.of(), this.trade, [...this.give], [...this.want], this.box?.bag, this.box?.name, this.nap, near && [near.hp, near.body4, near.wounds, near.hurts, near.bound, near.bond], this.part, fire && Object.values(fire).map((q) => (typeof q === 'number' ? Math.round(q * 50) : q))]); if (!force && (this.pressing || key === this.shown)) return; this.shown = key; if (wires) this.panel.innerHTML = ropePage(v, wires, this.wire!, innerWidth, innerHeight, Number(getComputedStyle(this.panel).zoom) || 1); else if (plot) this.panel.innerHTML = yardPage(v, plot, this.seat, this.lot!.to, this.known, innerWidth, innerHeight, Number(getComputedStyle(this.panel).zoom) || 1); else if (near) this.panel.innerHTML = matePage(v, near, this.part); else if (fire) this.panel.innerHTML = hearthPage(v, fire); else if (this.pup) this.panel.innerHTML = dogPage(v); else if (this.heap) this.panel.innerHTML = `<div class="hearth heap"><div><h4>${this.heap.title}<span>${this.heap.note}</span></h4><div class="fuels">${this.heap.of().map(([k, note]) => `<div><button data-heap="${k}">${thing(k)}<span>${ITEMS[k]!.name} ${count(m.bag, k)}</span><b>${note}</b></button></div>`).join('')}</div></div></div>`; else if (this.trade) this.tradeDraw(); else if (this.nap) this.napDraw(); else this.boxDraw(); return; }
     const back = m.wear.back?.k ?? ''; if (back !== this.worn) { this.worn = back; delete this.mixed.pack; } let l = this.on; if (this.face === 'make' || this.face === 'build') { const list = makings(l); if (!list.some((x) => x.key === this.pickKey)) this.pickKey = (list.find((x) => ready(l, x)) ?? list[0])?.key ?? ''; const x = list.find((q) => q.key === this.pickKey); if (x?.mix && !this.mixed[x.mix]) this.mixed[x.mix] = [...BREWS[x.r!.out]!.parts]; if (x?.of && !this.mixed[x.k]) this.mixed[x.k] = [...x.of]; this.times = x ? clamp(this.times, 1, Math.max(1, Math.min(x.r?.onto ? 1 : most(l, x.in), x.r && rests(x.r) ? atOnce(x.r) : 99))) : 1; l = this.on; } if (this.face === 'bag' && this.spot.src === 'wear') { this.spot = { ...this.spot, src: 'bag' }; l = this.on; } if (this.face === 'bag' && !m.bag[this.spot.i]) { const i = m.bag.findIndex(Boolean); if (i >= 0) { this.spot = { ...this.spot, i }; l = this.on; } }
     // What wears away bit by bit is rounded, or the page would be drawn anew every moment.
-    const list = this.face === 'make' || this.face === 'build' ? makings(l).map((x) => (ready(l, x) ? 1 : 0)).join('') : '', key = JSON.stringify([m.bag.map((s) => s && [s.k, s.n, s.q, s.w, s.v, Math.round(soundness(s, l.hour) * 100)]), m.sel, m.wear, m.skill, m.perks, m.deeds, this.face === 'self' ? [m.body, m.wounds, m.wet, m.feels, l.why, l.air, m.hurts, m.bound, this.part] : 0, this.face, this.cat, this.tab, this.site, this.pickKey, this.times, this.perk, this.spot, this.mixed, this.seat, this.tried.size, list, l.doll], (k, q) => (typeof q === 'number' && k !== 'i' ? Math.round(q * 50) / 50 : q)); if (!force && (this.pressing || key === this.shown)) return; this.shown = key;
+    const list = this.face === 'make' || this.face === 'build' ? makings(l).map((x) => (ready(l, x) ? 1 : 0)).join('') : '', key = JSON.stringify([m.bag.map((s) => s && [s.k, s.n, s.q, s.w, s.v, Math.round(soundness(s, l.hour) * 100)]), m.sel, m.wear, m.skill, m.perks, m.deeds, m.cooks, m.dishes.length, this.face === 'make' && mated(this.v!), this.face === 'self' ? [m.body, m.wounds, m.wet, m.feels, l.why, l.air, m.hurts, m.bound, this.part] : 0, this.face, this.cat, this.tab, this.site, this.pickKey, this.times, this.perk, this.spot, this.mixed, this.seat, this.tried.size, list, l.doll], (k, q) => (typeof q === 'number' && k !== 'i' ? Math.round(q * 50) / 50 : q)); if (!force && (this.pressing || key === this.shown)) return; this.shown = key;
     const keep = this.panel.querySelector('.plans')?.scrollTop ?? 0; this.panel.innerHTML = draw(l); const plans = this.panel.querySelector('.plans'); if (plans) plans.scrollTop = keep;
   }
   /** A name is being written on the box, so the sheet must not be drawn anew. */

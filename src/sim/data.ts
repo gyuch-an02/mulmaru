@@ -828,6 +828,8 @@ export const SKILL = { xp: [15, 45, 100, 190, 320], faster: 0.07, more: 0.08,
   /** Luck takes this share of itself off a failure; `waste` is the share of the materials a failure costs. */
   lucky: 0.3, waste: 0.5, /** seconds of work at which a recipe is of common difficulty, and its limits */ hard: { craft: 8, cook: 21, least: 0.3, most: 1.5, fix: 0.6 },
   /** how far an unpractised arrow strays, in radians */ sway: 0.13, /** a glancing blow */ glance: 0.45, /** plants and shells that a clumsy hand crushes */ frail: ['berry', 'herb', 'mushroom', 'nest', 'shell', 'clay'] };
+/** The level of cooking a dish wants, by its plain name; what is not here anybody can make. A dish made once stays known. */
+export const DISHES: Record<string, number> = { soup: 1, porridge: 1, skewer: 1, napa_s: 1, jeot_r: 1, kkak_r: 1, dong_r: 1, stew: 2, bread: 2, saute: 2, fries: 2, kimchi_r: 2, meju_r: 2, hotpot: 3, braise: 3, cheese: 3, jang_r: 3, gochu_r: 3 };
 /** Tricks that come by themselves with practice, in five groups. `need` is a skill and its level, or `all` for the levels of every skill together. */
 export interface Perk { name: string; tell: string; icon: string; line: number; need: [Skill | 'all', number] }
 export const LINES = ['불과 밥', '사냥', '손', '들과 바다', '몸'];
