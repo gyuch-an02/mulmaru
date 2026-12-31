@@ -25,7 +25,7 @@ import { floats, helmOf, paddle, seatAt, stride } from '../sim/canoe.ts';
 import { SEATED, saddleAt, speedOf, steed, trot } from '../sim/pony.ts';
 import { ROW } from './gfx/actors.ts';
 import type { Mix, Sound } from './audio.ts';
-import { sideOf } from './ear.ts';
+import { sideOf, threat } from './ear.ts';
 import { moodOf } from './music.ts';
 import { fodder } from '../sim/stock.ts';
 import { bulky, canPull, refuses } from '../sim/together.ts';
@@ -202,13 +202,13 @@ export class Game {
       case 'ship': this.taleShown(); ui.say('ferry', '배가 왔습니다. 등대 아래 바닷가에서 작은 배에 오르십시오'); sound.play('horn', far(e.x, e.z, 700) * 0.6, side(e.x, e.z)); return;
       case 'stay': this.taleShown(); ui.say('ferry', '배가 돌아갔습니다. 10일 뒤에 다시 옵니다'); sound.play('horn', 0.3); return;
       case 'leave': if (e.id === this.id) { for (const o of [...things.objs.values()]) if (o.k === 'tale' && o.v === 'ship') things.objs.delete(o.id); things.dirty = true; this.film_(new HomeFilm(this.scene, sound, Number(e.days), () => this.quit())); } else ui.say('ferry', `${this.nameOf(e.id)}님이 배를 타고 떠났습니다`); return;
-      case 'growl': sound.play('growl', far(e.x, e.z), side(e.x, e.z)); if (e.to === this.id) { this.foeId = Number(e.id); this.foeUntil = this.t + 7; } this.pings.push({ x: Number(e.x), z: Number(e.z), until: this.t + FIGHT.warn, who: MOBS[String(e.by)]!.name, icon: 'danger' }); return;
-      case 'charge': sound.play('growl', far(e.x, e.z), side(e.x, e.z)); return;
+      case 'growl': sound.play(threat(String(e.by)), far(e.x, e.z), side(e.x, e.z)); if (e.to === this.id) { this.foeId = Number(e.id); this.foeUntil = this.t + 7; } this.pings.push({ x: Number(e.x), z: Number(e.z), until: this.t + FIGHT.warn, who: MOBS[String(e.by)]!.name, icon: 'danger' }); return;
+      case 'charge': sound.play(threat(String(e.by)), far(e.x, e.z), side(e.x, e.z)); return;
       case 'dazed': sound.play('struck', far(e.x, e.z)); return;
       case 'bite': if (e.id === this.id) { this.stage.shake = 1; sound.play('bite'); if (typeof e.push === 'number') this.shove = { x: Math.sin(e.push) * SHOVE.speed, z: Math.cos(e.push) * SHOVE.speed, until: this.t + SHOVE.secs }; } else { const p = things.posOf(String(e.id)); if (p) sound.play('bite', far(p.x, p.z)); } return;
       case 'swing': { const snd = e.k === 'round' ? 'shot' : e.bow ? 'bow' : 'swing'; if (e.id !== this.id) { if (e.k !== 'round') things.swingOf(String(e.id), !!e.bow); const p = things.posOf(String(e.id)); if (p) sound.play(snd, far(p.x, p.z, e.k === 'round' ? 260 : 60), side(p.x, p.z)); } else { sound.play(snd); if (this.blow) this.blow.heavy = !!e.heavy; } } if (e.k === 'round') { things.fire(Number(e.x), Number(e.z), Number(e.ry), Number(e.far), Number(e.rise) || 0); if (e.id === this.id) { things.hero.kick = 1; this.aim.kick = AIM.kick; this.stage.shake = Math.max(this.stage.shake, 0.5); } else things.kickOf(String(e.id)); } else if (e.k === 'stone') things.hurl(Number(e.x), Number(e.z), Number(e.ry), Number(e.far)); else if (e.bow) things.shoot(Number(e.x), Number(e.z), Number(e.ry), Number(e.far), Number(e.rise) || 0, e.flame === true); return;
       case 'struck': { things.strike(Number(e.x), Number(e.z)); const mine = e.by === this.id, id = Number(e.id); if (mine) { this.foeId = id; this.foeUntil = this.t + 7; } if (mine && this.blow) { this.blow.on.push({ id, crit: !!e.crit, v: far(e.x, e.z) }); things.brace(id, 0.25); return; } if (e.k) { things.pierce(id, String(e.k), Number(e.x), Number(e.z), Number(e.ry), !!e.crit); if (e.k !== 'stone') sound.play('pierce', far(e.x, e.z), side(e.x, e.z)); } sound.play(e.crit ? 'crit' : 'struck', far(e.x, e.z), side(e.x, e.z)); if (mine) this.met(id, 'shot', !!e.crit); return; }
-      case 'ready': this.foeId = Number(e.id); this.foeUntil = this.t + 7; sound.play(['wolf', 'bear', 'white_wolf', 'old_bear', 'boar'].includes(String(e.by)) ? 'growl' : 'swing', 0, ((m) => (m ? side(m[2], m[3]) : 0))(this.view?.mobs.find((q) => q[0] === Number(e.id)))); return;
+      case 'ready': this.foeId = Number(e.id); this.foeUntil = this.t + 7; sound.play(threat(String(e.by)) || 'swing', 0, ((m) => (m ? side(m[2], m[3]) : 0))(this.view?.mobs.find((q) => q[0] === Number(e.id)))); return;
       case 'roll': if (e.id !== this.id) { things.rollOf(String(e.id)); const p = things.posOf(String(e.id)); if (p) sound.play('roll', far(p.x, p.z)); } return;
       case 'dodged': sound.play('swing'); this.stage.shake = Math.max(this.stage.shake, 0.15); return;
       case 'blood': things.bleed(Number(e.x), Number(e.z), this.t); return;
@@ -595,7 +595,7 @@ export class Game {
     this.sound.air({ shore, brook: Math.max(brook, run), wind: w.wind * land.climate(x, z).wind, rain: w.rain, day: daylight(this.hour), fire, region: this.region, under: v.me.roof, fog: w.fog, mood: moodOf({ danger: this.hunted(), storm: w.kind === 'storm', hour: this.hour }), sides: { shore: seaSide, brook: run > brook ? runSide : brookSide, fire: fireSide }, ...(deepAt(x, z) ? { shore: 0, wind: 0.12, rain: 0, day: 0, deep: true, ...this.hearMine(x, z) } : {}) }, this.t);
     if (w.kind === 'storm' && (this.thunder -= dt) < 0) { this.thunder = 9 + Math.random() * 22; this.stage.zap(); setTimeout(() => this.sound.play('thunder', Math.random() * 0.5, Math.random() * 1.4 - 0.7), 400 + Math.random() * 2200); }
     if (v.me.body.hp < 25 && !v.me.down && (this.beatAt -= dt) < 0) { this.beatAt = 1.1; this.sound.play('beat'); }
-    /* a goat or a hen nearby is heard now and then, by day */ if (Math.random() < dt / 7 && daylight(this.hour) > 0.3) { const l = v.mobs.filter((q) => STOCK[q[1]] && (!steed(q[1]) || Math.random() < 0.3) && Math.hypot(q[2] - x, q[3] - z) < 26), m = l[Math.floor(Math.random() * l.length)]; if (m) this.sound.play(steed(m[1]) ? 'snort' : m[1] === 'hen' ? 'cluck' : 'bleat', 0.25 + Math.hypot(m[2] - x, m[3] - z) / 40, this.side(m[2], m[3])); }
+    /* a goat or a hen nearby is heard now and then, by day */ if (Math.random() < dt / 7 && daylight(this.hour) > 0.3) { const l = v.mobs.filter((q) => STOCK[q[1]] && (!steed(q[1]) || Math.random() < 0.3) && Math.hypot(q[2] - x, q[3] - z) < 26), m = l[Math.floor(Math.random() * l.length)]; if (m) this.sound.play(steed(m[1]) ? (Math.random() < 0.4 ? 'nicker' : 'snort') : m[1] === 'hen' ? 'cluck' : 'bleat', 0.25 + Math.hypot(m[2] - x, m[3] - z) / 40, this.side(m[2], m[3])); }
     if (Math.random() < dt / 9) { const m = v.mobs.find((q) => q[1] === 'wolf'); if (m) { const d = Math.hypot(m[2] - x, m[3] - z); this.sound.play(d < 30 ? 'growl' : daylight(this.hour) < 0.5 ? 'howl' : '', clamp(d / 180, 0, 0.8), this.side(m[2], m[3])); } }
   }
   /** The water in the wheel's trough, and the wind of the lowest level. */
