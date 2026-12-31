@@ -4,7 +4,7 @@ import { helmOf } from '../../src/sim/canoe.ts';
 import { FIELDS, SIZE } from '../../src/sim/land.ts';
 import { MOVE, PEN, PONY, STOCK } from '../../src/sim/data.ts';
 import { rng } from '../../src/sim/rng.ts';
-import { flock, kit, saddleAt, speedOf, steed, trot, type Mount } from '../../src/sim/pony.ts';
+import { flock, kit, ranges, saddleAt, speedOf, steed, trot, type Mount } from '../../src/sim/pony.ts';
 import { World, type MobAt, type Obj, type Player } from '../../src/sim/sim.ts';
 
 let w: World, p: Player, q: Player, m: MobAt;
@@ -15,7 +15,17 @@ const tame = (saddle = true, k = 'pony') => { const b = w.addMob(k, p.x + 1.2, p
 beforeEach(() => { w = new World(7, 'easy', rng(3)); p = w.join('a', '가람'); q = w.join('b', '노을'); const f = open(); p.x = q.x = f.x; p.z = f.z; q.z = f.z + 1; w.nextEvent = 1e9; w.mobs.clear(); w.lairs = { 'wild:nanny': 1e9, 'wild:hen': 1e9 }; m = tame(); w.drain(); });
 
 describe('the wild ones', () => {
-  it('one_of_each_coat_lives_in_the_reeds_and_never_a_second', () => { w.mobs.clear(); p.x = q.x = 900; flock(w); const l = [...w.mobs.values()], kinds = Object.keys(STOCK).filter(steed); expect(l.map((b) => b.k).sort()).toEqual([...kinds].sort()); expect(kinds.length).toBe(4); for (const b of l) expect(Math.hypot(b.x - FIELDS[0]![0], b.z - FIELDS[0]![1])).toBeLessThan(FIELDS[0]![2]); flock(w); expect(w.mobs.size).toBe(4); });
+  it('one_of_each_coat_lives_in_the_reeds_and_never_a_second', () => { w.mobs.clear(); p.x = q.x = 900; flock(w); const l = [...w.mobs.values()], kinds = Object.keys(STOCK).filter(steed); expect(l.map((b) => b.k).sort()).toEqual([...kinds].sort()); expect(kinds.length).toBe(4); flock(w); expect(w.mobs.size).toBe(4); });
+  const inside = (b: MobAt, f: (typeof FIELDS)[number]) => Math.hypot(b.x - f[0], b.z - f[1]) < f[2];
+  it('each_field_of_reeds_has_one_and_islands_differ', () => {
+    const dealt = new Set<string>(); for (let s = 1; s <= 12; s++) { const v = new World(s * 977, 'easy', rng(3)); v.mobs.clear(); flock(v); const l = [...v.mobs.values()].filter((b) => steed(b.k)); expect(l.length).toBe(4); for (const f of FIELDS) expect(l.filter((b) => inside(b, f)).length).toBe(1); for (const b of l) expect(inside(b, ranges(v.seed).get(b.k)!)).toBe(true); dealt.add(l.map((b) => b.k + FIELDS.findIndex((f) => inside(b, f))).sort().join()); }
+    expect(dealt.size).toBeGreaterThan(4);
+  });
+  it('an_older_herd_parts_but_fed_tame_and_seen_ones_stay', () => {
+    w.mobs.clear(); p.x = q.x = 900; const [x, z] = FIELDS[0]!, away = [...ranges(w.seed)].filter(([, f]) => f !== FIELDS[0]).map(([k]) => k), [a, b, c] = away.map((k) => w.addMob(k, x, z)) as [MobAt, MobAt, MobAt]; b.trust = { n: 1, at: 0 }; c.tame = { x, z, milk: 0, hair: 0, egg: 0, dung: 0 };
+    p.x = x + 80; p.z = z; flock(w); expect(w.mobs.get(a.id)).toBe(a); p.x = 900; flock(w); expect(w.mobs.has(a.id)).toBe(false); expect(w.mobs.get(b.id)).toBe(b); expect(w.mobs.get(c.id)).toBe(c); expect(w.mobs.size).toBe(4); const now = [...w.mobs.values()].find((m) => m.k === a.k)!; expect(inside(now, ranges(w.seed).get(a.k)!)).toBe(true);
+    now.x += 400; flock(w); expect(inside([...w.mobs.values()].find((m) => m.k === a.k)!, ranges(w.seed).get(a.k)!)).toBe(true);
+  });
   it('runs_from_whoever_walks_up_and_lets_near_who_creeps', () => { m.tame = undefined; m.x = p.x + 6; q.x += 300; p.pose = 'sneak'; secs(2); expect(m.mode).not.toBe('run'); p.pose = 'walk'; m.x = p.x + 6; m.z = p.z; secs(0.3); expect(m.mode).toBe('run'); });
   it('is_won_over_with_three_feedings_over_two_days', () => {
     m.tame = undefined; p.pose = 'sneak'; give('fibre'); act('feed', 'fibre'); expect(why()).toContain('treat'); give('apple', 5); const near = () => { m.x = p.x + 1; m.z = p.z; };
@@ -32,6 +42,14 @@ describe('riding', () => {
   it('one_shoots_from_its_back_but_swings_nothing', () => { act('ride'); p.bag.fill(null); p.bag[0] = make('bow', 1, 0); p.bag[1] = make('arrow', 5, 0); p.bag[2] = make('axe', 1, 0); p.sel = 0; w.act(p.id, { c: 'hit', ry: 0, hold: 1 }); expect(count(p.bag, 'arrow')).toBe(4); secs(2); p.sel = 2; w.drain(); w.act(p.id, { c: 'hit', ry: 0, hold: 1 }); expect(why()).toContain('mounted'); });
   it('nobody_gathers_or_builds_from_its_back', () => { act('ride'); w.drain(); w.act(p.id, { c: 'build', k: 'fire', x: p.x + 1, z: p.z, ry: 0 }); expect(why()).toContain('mounted'); });
   it('gets_off_at_its_side_and_it_stays_there', () => { act('ride'); w.act(p.id, { c: 'alight' }); expect(p.ride).toBeNull(); expect(Math.hypot(p.x - m.x, p.z - m.z)).toBeGreaterThan(0.7); secs(20); expect(Math.hypot(p.x - m.x, p.z - m.z)).toBeLessThan(12); });
+  it('the_dog_keeps_at_its_heels', () => {
+    const g = w.dog; g.friend = p.id; g.full = 30; g.find = 1e9; g.x = p.x - 2; g.z = p.z; act('ride'); let x = m.x; const z = m.z; w.land.at = () => 5; w.land.propsNear = () => []; w.land.fieldAt = () => 0;
+    const run = (v: number, n: number) => { const l: number[] = []; for (let t = 0; t < n; t += 0.05) { x += v * 0.05; w.act(p.id, { c: 'move', x, z, ry: Math.PI / 2, pose: 'gallop', way: 1 }); w.tick(0.05); l.push(Math.hypot(g.x - m.x, g.z - m.z)); } return l; };
+    const fast = run(PONY.gallop, 8).slice(80); expect(m.x).toBeCloseTo(x, 3); expect(Math.max(...fast)).toBeLessThan(4.2); expect(Math.min(...fast)).toBeGreaterThan(2.6);
+    for (let i = 0; i < 6; i++) { run(PONY.trot, 0.5); expect(g.mode).not.toBe('sit'); }
+    /* the rider's word comes in bursts over the wire */ for (let i = 0; i < 20; i++) { w.tick(0.05); w.tick(0.05); expect(g.mode).not.toBe('sit'); x += PONY.trot * 0.1; w.act(p.id, { c: 'move', x, z, ry: Math.PI / 2, pose: 'trot', way: 1 }); } g.x -= 15; expect(run(PONY.gallop, 8).at(-1)).toBeLessThan(4.2);
+    run(PONY.trot, 1); w.act(p.id, { c: 'move', x, z, ry: Math.PI / 2, pose: 'mount', way: 1 }); secs(2); expect(g.mode).toBe('sit'); expect(Math.hypot(g.x - m.x, g.z - m.z)).toBeGreaterThan(1.8);
+  });
   it('refuses_a_leap', () => { act('ride'); const x = m.x; w.act(p.id, { c: 'move', x: x + 50, z: m.z, ry: 0, pose: 'gallop', way: 0 }); expect(m.x).toBe(x); });
   it('comes_out_of_its_pen_with_a_rider', () => { const o = w.put({ k: 'pen', x: p.x, z: p.z + 6, ry: 0, n: 0, feed: 0 }); m.tame!.pen = o.id; m.x = o.x; m.z = o.z; p.z += 4; act('ride'); expect(p.ride).toBeTruthy(); expect(m.tame!.pen).toBeUndefined(); expect(Math.hypot(m.x - o.x, m.z - o.z)).toBeGreaterThan(PEN.r); });
   it('does_not_go_aboard_a_canoe', () => { w.act(p.id, { c: 'beast', id: m.id, how: 'lead' }); give('rope'); act('lead'); expect(m.tame!.by).toBe(p.id); const s = w.land.shore[0]!, a = Math.atan2(s.x, s.z); let d = 0; while (w.land.depth(s.x + Math.sin(a) * d, s.z + Math.cos(a) * d, w.sea) < 1) d++; const o = w.put({ k: 'canoe', x: s.x + Math.sin(a) * d, z: s.z + Math.cos(a) * d, ry: a, bag: Array(8).fill(null) }); p.x = o.x + 1; p.z = o.z; w.drain(); w.act(p.id, { c: 'obj', id: o.id, how: 'ride' }); expect(p.ride ?? null).toBeNull(); expect(why()).toContain('toobig'); });

@@ -1,19 +1,24 @@
 // Jars of fired clay: food keeps in them, and what was salted ripens. Rules in design/gdd/items-and-crafting.md.
 import { add, fits, make } from './bag.ts';
-import { FERMENT, ITEMS, JAR } from './data.ts';
+import { FERMENT, ITEMS, JAR, SOAKS } from './data.ts';
 import { clamp } from './rng.ts';
 import { into } from './walk.ts';
-import { weatherAt, type Weather } from './weather.ts';
+import type { Weather } from './weather.ts';
 import type { Obj, Player, World } from './sim.ts';
 
 /** How fast things ripen in a jar at this temperature of the air: the ground keeps a buried one cool and even. */
 export const pace = (buried: boolean, air: number) => (buried ? JAR.deep : clamp(JAR.base + air * JAR.each, JAR.least, JAR.most));
 /** The terrace of stone under a jar, or nothing. */
 export function shelf(objs: Iterable<Obj>, at: { x: number; z: number }): Obj | undefined { for (const o of objs) if (o.k === 'jangdok') { const q = into(o, at); if (Math.abs(q.x) <= JAR.shelf[0]! && Math.abs(q.z) <= JAR.shelf[1]!) return o; } return undefined; }
+/** Counts the hours of rain on something that lies open, and tells whether it is wet by now. Those near hear of the first drop. */
+export function soaked(w: World, o: Obj, rain: boolean, h: number, why: string): boolean {
+  if (!rain) { if (o.damp) { o.damp = undefined; w.changed(o); } return false; }
+  if (!o.damp) for (const p of w.players.values()) if (p.on && Math.hypot(p.x - o.x, p.z - o.z) < 60) w.no(p, why);
+  const was = o.damp ?? 0; o.damp = Math.min(SOAKS, was + h); if (o.damp !== was) w.changed(o); return o.damp >= SOAKS;
+}
 /** What `h` hours do to what lies in a jar. Under an open lid the sun helps sauces along, and rain spoils everything. */
 export function ferment(w: World, o: Obj, h: number, air: number, sky: Weather = w.sky) {
-  if (!o.bag?.some(Boolean)) return; const buried = o.v === 'buried', open = !!o.on && !buried, roof = open && !!w.roofAt(o.x, o.z), rain = open && !roof && sky.rain > JAR.wet, sun = open && w.sunny(o), dais = !buried && !!shelf(w.objs.values(), o); let any = false;
-  if (rain && weatherAt(w.seed, w.hour - h).rain <= JAR.wet) for (const p of w.players.values()) if (p.on && Math.hypot(p.x - o.x, p.z - o.z) < 60) w.no(p, 'lid');
+  if (!o.bag?.some(Boolean)) return; const buried = o.v === 'buried', open = !!o.on && !buried, roof = open && !!w.roofAt(o.x, o.z), rain = soaked(w, o, open && !roof && sky.rain > JAR.wet, h, 'lid'), sun = open && w.sunny(o), dais = !buried && !!shelf(w.objs.values(), o); let any = false;
   o.bag.forEach((s, i) => {
     if (!s || (s.t !== undefined && s.t <= w.hour)) return; const f = FERMENT[s.k]; if (rain && s.t !== undefined) { s.t -= h * (JAR.rain - 1); any = true; return; }
     if (!f) { if (s.t !== undefined && !open) { s.t += h * (1 - JAR.ages[buried ? 'buried' : 'stands']); any = true; } return; }
