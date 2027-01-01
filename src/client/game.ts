@@ -1,6 +1,6 @@
 // One session on the island: turns keys into commands, snapshots into pictures and events into sound.
 import type { Look } from '../sim/look.ts';
-import { shelf } from '../sim/ferment.ts';
+import { shelf, slot } from '../sim/ferment.ts';
 import { pick, type Reached } from './pick.ts';
 import { called, heated, looks, SITES as SITED, worth } from '../sim/sites.ts';
 import { short, type Standing } from './sitepage.ts';
@@ -48,7 +48,7 @@ import { Journal, SKETCH, stand } from './journal.ts';
 const NOTED = 9;
 import { keepTotals, totals } from './who.ts';
 import { Footing } from '../sim/route.ts';
-import { SCRAMBLE, STEEP, barred, byDoor, crack, walk, outOf } from '../sim/walk.ts';
+import { joined, SCRAMBLE, STEEP, barred, byDoor, crack, walk, outOf } from '../sim/walk.ts';
 import { deepAt } from '../sim/deep.ts';
 import { gateNear, shut, stale, toward, wind } from '../sim/mine.ts';
 /** The faint light of each deep cave. */
@@ -170,7 +170,7 @@ export class Game {
     if (e.e === 'hello') return this.hello(e); if (!this.scene) return; const { things, ground } = this.scene;
     switch (e.e) {
       case 'view': return this.see(e as unknown as View);
-      case 'obj': { const o = e.o as Obj; /* The bag left behind waits until the eye has left the fallen. */ if (this.grave && o.v === 'lost') { this.left.push(o); return; } /* So does the body of a beast until the weapon has met it. */ if (o.k === 'corpse' && !things.objs.has(o.id) && things.falls(o.x, o.z)) { this.fallen.push(o); return; } const was = things.objs.get(o.id); if (o.lit && was && !was.lit) sound.play('ignite', far(o.x, o.z), side(o.x, o.z)); if (!was) ground.stale = true; if (was && o.k === 'gate' && !!was.on !== !!o.on) sound.play('wood', far(o.x, o.z), side(o.x, o.z)); /* one trough leads to the next while there is wood */ if (!was && o.k === 'trough' && o.by === this.id && !ui.busy && !short(this.view!, BUILDS.trough!.in)) this.build = { k: 'trough', ry: 0, ok: false, x: o.x, z: o.z }; if (!was && o.by === this.id && BUILDS[o.k] && !['fire', 'spikes', 'hut', 'trough'].includes(o.k)) this.note(BEDS[o.k] ? 5 : 3, `${josa(called(o.k, o.of), '을를')} 만들었습니다`, 0.6); things.objs.set(o.id, o); things.dirty = true; if (ui.box?.id === o.id && o.bag) { ui.box.bag = o.bag; ui.box.name = o.name; } return; }
+      case 'obj': { const o = e.o as Obj; /* The bag left behind waits until the eye has left the fallen. */ if (this.grave && o.v === 'lost') { this.left.push(o); return; } /* So does the body of a beast until the weapon has met it. */ if (o.k === 'corpse' && !things.objs.has(o.id) && things.falls(o.x, o.z)) { this.fallen.push(o); return; } const was = things.objs.get(o.id); if (o.lit && was && !was.lit) sound.play('ignite', far(o.x, o.z), side(o.x, o.z)); if (!was) ground.stale = true; if (was && o.k === 'gate' && !!was.on !== !!o.on) sound.play('wood', far(o.x, o.z), side(o.x, o.z)); /* one trough leads to the next while there is wood */ if (!was && (o.k === 'trough' || o.k === 'doldam') && o.by === this.id && !ui.busy && !short(this.view!, BUILDS[o.k]!.in)) this.build = { k: o.k, ry: o.k === 'trough' ? 0 : o.ry, ok: false, x: o.x, z: o.z }; if (!was && o.by === this.id && BUILDS[o.k] && !['fire', 'spikes', 'hut', 'trough', 'doldam'].includes(o.k)) this.note(BEDS[o.k] ? 5 : 3, `${josa(called(o.k, o.of), '을를')} 만들었습니다`, 0.6); things.objs.set(o.id, o); things.dirty = true; if (ui.box?.id === o.id && o.bag) { ui.box.bag = o.bag; ui.box.name = o.name; } return; }
       case 'gone': this.fallen = this.fallen.filter((o) => o.id !== e.id); things.objs.delete(Number(e.id)); things.dirty = true; if (ui.box?.id === e.id) { ui.box = null; ui.toggle(false); } return;
       case 'cut': { const id = String(e.id), at = this.scene.land.prop(id.replace(/h$/, '')); ground.gone.add(id); ground.dirty = true; if (at && !id.endsWith('h') && PROPS[at.kind]!.tool?.kind === 'axe') { sound.play('fall', far(at.x, at.z), side(at.x, at.z)); ground.topple(id, at, this.me); setTimeout(() => { this.stage.shake = Math.max(this.stage.shake, 0.35 * (1 - far(at.x, at.z, 25))); }, FALL.down); } return; }
       case 'grow': ground.gone.delete(String(e.id)); ground.dirty = true; return;
@@ -381,6 +381,7 @@ export class Game {
       else if (o.k === 'hole') { y = 0.5; const t = this.has('dig'); if (o.on) A.push(act('E', 'razor', '뽑기', how('pull'))); else if (!n) { if (o.v === 'clam') A.push(act('E', 'salt', '소금 뿌리기', how('salt'), !count(bag, 'salt'))); A.push(act(o.v === 'clam' ? 'F' : 'E', t ? 'shovel' : 'hand', t ? '파내기' : '손으로 파내기', how('dig'))); } }
       else if (o.k === 'mound') { y = 0.9; A.push(act('E', this.has('dig') ? 'shovel' : 'hand', this.has('dig') ? '파내기' : '손으로 파내기', how('dig'))); } else if (o.k === 'shot') { y = 0.6; A.push(act('E', o.v!, '줍기', how('take'))); }
       else if (o.k === 'signal') { A.push(act('E', 'signal', o.lit ? '타오르는 봉화' : (o.due ?? 0) > this.hour ? '다 탄 봉화' : '봉화 올리기', how('light'), !!o.lit || (o.due ?? 0) > this.hour || !this.has('fire') || !(o.v === 'set' || count(bag, 'resin')))); if (!o.lit) A.push(o.v === 'set' ? act('F', 'rope', '줄 당길 채비 끝남', () => {}, true) : act('F', 'resin', '줄 당길 채비. 송진과 부싯돌', how('load'), Object.entries(BEACON.load).some(([k, q]) => count(bag, k) < q))); }
+      else if (o.k === 'jangdok') { const k = bag.find((s) => s && standsAs(s.k))?.k; if (k) A.push(act('E', k, '옹기 올리기', how('set'), !slot(things.objs.values(), o, standsAs(k)!))); }
       else if (o.k === 'bench' || o.k === 'kiln' || o.k === 'furnace') A.push(act('E', o.k, '만들기', () => this.ui.toggle(true, o.k !== 'bench' ? 'basic' : 'tool')));
       if ((o.k === 'snare' || o.k === 'trap' || o.k === 'rack') && (o.tie || targets(things.objs.values(), o).length)) A.push(act('Z', 'rope', o.tie ? '줄 살펴보기' : '줄 묶기', () => this.ui.ropes(o.id)));
       if (BUILDS[o.k]?.roof) A.push(act('F', 'bench', '손보기', () => this.ui.yard(o.id)));
@@ -435,7 +436,7 @@ export class Game {
   /** A shelter in reach as the sheet needs it, with its parts found on the screen. */
   /** Stooping, by choice or under the low roof of a snow shelter. */
   private get low() { return this.sneak || this.scene.things.stoops(this.me.x, this.me.z); }
-  private site(id: number): Standing | null { const o = this.scene.things.objs.get(id), m = this.view!.me; if (!o || !BUILDS[o.k]?.roof || !SITED[o.k] || m.down || Math.hypot(o.x - this.me.x, o.z - this.me.z) > REACH + 2.5) return null; const y = this.scene.land.at(o.x, o.z); return { k: o.k, of: o.of, at: SITED[o.k]!.seats.map(({ at: [x, h, z] = [0, 0, 0] }) => { const q = outOf(o, x, z), [a, b] = this.screen(q.x, y + h, q.z); return [Math.round(a / 3) * 3, Math.round(b / 3) * 3]; }), room: o.k !== 'leanto' || World.prototype.canGrow.call(this.ground, o) }; }
+  private site(id: number): Standing | null { const o = this.scene.things.objs.get(id), m = this.view!.me; if (!o || !BUILDS[o.k]?.roof || !SITED[o.k] || m.down || Math.hypot(o.x - this.me.x, o.z - this.me.z) > REACH + 2.5) return null; const y = this.scene.land.at(o.x, o.z); return { k: o.k, of: o.of, at: SITED[o.k]!.seats.map(({ apart, at: [x, h, z] = [0, 0, 0] }) => { const q = (apart && [...this.scene.things.objs.values()].find((y) => y.beside === o.id)) || outOf(o, x, z), [a, b] = this.screen(q.x, y + h, q.z); return [Math.round(a / 3) * 3, Math.round(b / 3) * 3]; }), room: o.k !== 'leanto' || World.prototype.canGrow.call(this.ground, o) }; }
   /** The world as far as the page knows it, for the rules that say where things may stand. */
   private get ground() { return { land: this.scene.land, objs: this.scene.things.objs, gone: this.scene.ground.gone } as unknown as World; }
   /** A barrel, a beam or a fence with what its rope could lead to, for the sheet. */
@@ -570,6 +571,8 @@ export class Game {
   private plan() { const b = this.build!, m = this.me, p = this.point(); this.scene.things.ways.ghost(null); if (p) { const d = Math.hypot(p.x - m.x, p.z - m.z), r = clamp(d, 1.2, 6.5) / Math.max(d, 0.01); b.x = m.x + (p.x - m.x) * r; b.z = m.z + (p.z - m.z) * r; } const { things } = this.scene, objs = things.objs;
     if (b.k === 'trough') { const l = sources(objs.values(), b); if (!b.pin || !objs.has(b.from!)) { b.pin = false; b.from = l[0]?.id; } const { bar, put } = trough(this.ground, objs.get(b.from!), b); b.bar = bar; b.ok = !bar; things.preview(null); things.ways.ghost(put, b.ok); return; }
     if (b.k === 'gate') { const { bar, put } = sluice(this.ground, b); b.bar = bar; b.ok = !bar; if (put) things.preview('gate', put.x, put.z, put.ry, b.ok, put.y[0]); else things.preview(null); return; }
+    /* close to a terrace a jar finds its own place on it */ if (BUILDS[b.k]!.jar) { const near = [...objs.values()].filter((o) => o.k === 'jangdok' && Math.hypot(o.x - b.x, o.z - b.z) < 1.8)[0], at = near && slot(objs.values(), near, b.k); if (at) Object.assign(b, at); }
+    if (b.k === 'doldam') Object.assign(b, joined(objs.values(), b));
     b.bar = World.prototype.barred.call(this.ground, b.k, b.x, b.z); b.ok = !b.bar; const dais = BUILDS[b.k]!.jar && shelf(objs.values(), b); this.scene.things.preview(looks(b.k, b.of), b.x, b.z, b.ry, b.ok, ...(dais ? [this.scene.land.at(dais.x, dais.z) + JAR.shelf[2]!] : b.k === 'canoe' ? [this.scene.land.at(b.x, b.z) + Math.max(0.02, this.scene.land.depth(b.x, b.z, seaAt(this.hour)) - 0.09)] : [])); }
   private work(b: NonNullable<Game['busy']>, t: number) { const n = b.secs <= 0.7 ? 1 : Math.floor((t - b.at) / 0.97 + 0.35); if (n <= b.beat) return; b.beat = n; const s: Record<string, string> = {
       wind: 'metal', turn: 'metal', ride: 'wood', feed: 'eat', chop: 'chop', mine: 'mine', dig: n % 2 || !this.has('dig') ? 'dig' : 'toss', sow: 'sow', pour: 'pour', read: n % (b.k ? 9 : 3) ? '' : 'page',
