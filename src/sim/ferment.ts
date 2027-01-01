@@ -1,8 +1,8 @@
 // Jars of fired clay: food keeps in them, and what was salted ripens. Rules in design/gdd/items-and-crafting.md.
 import { add, fits, make } from './bag.ts';
-import { FERMENT, ITEMS, JAR, SOAKS } from './data.ts';
+import { BUILDS, FERMENT, ITEMS, JAR, SOAKS } from './data.ts';
 import { clamp } from './rng.ts';
-import { into } from './walk.ts';
+import { into, outOf } from './walk.ts';
 import type { Weather } from './weather.ts';
 import type { Obj, Player, World } from './sim.ts';
 
@@ -10,6 +10,11 @@ import type { Obj, Player, World } from './sim.ts';
 export const pace = (buried: boolean, air: number) => (buried ? JAR.deep : clamp(JAR.base + air * JAR.each, JAR.least, JAR.most));
 /** The terrace of stone under a jar, or nothing. */
 export function shelf(objs: Iterable<Obj>, at: { x: number; z: number }): Obj | undefined { for (const o of objs) if (o.k === 'jangdok') { const q = into(o, at); if (Math.abs(q.x) <= JAR.shelf[0]! && Math.abs(q.z) <= JAR.shelf[1]!) return o; } return undefined; }
+/** The first free spot for a jar `k` on the terrace `d`: large ones at the back, small ones in front of them. */
+export function slot(objs: Iterable<Obj>, d: Obj, k: string): { x: number; z: number; ry: number } | null {
+  const r = BUILDS[k]!.r, [w, h] = JAR.shelf as [number, number, number], on = [...objs].filter((o) => BUILDS[o.k]?.jar && Math.hypot(o.x - d.x, o.z - d.z) < 3), /* its foot is half as wide as its belly, and only the foot has to be on the stone */ f = r / 2, rows = r > 0.4 ? [f - h, h - f] : r > 0.3 ? [f - h, 0, h - f] : [h - f, 0, f - h];
+  for (const z of rows) for (let x = f - w; x <= w - f + 0.001; x += 0.05) { const q = outOf(d, x, z); if (on.every((o) => Math.hypot(o.x - q.x, o.z - q.z) >= r + BUILDS[o.k]!.r + 0.01)) return { x: q.x, z: q.z, ry: d.ry }; } return null;
+}
 /** Counts the hours of rain on something that lies open, and tells whether it is wet by now. Those near hear of the first drop. */
 export function soaked(w: World, o: Obj, rain: boolean, h: number, why: string): boolean {
   if (!rain) { if (o.damp) { o.damp = undefined; w.changed(o); } return false; }

@@ -1,6 +1,6 @@
 // Where feet may go: trunks, boulders and walls push back, steep ground and the edge of the world refuse.
 // People, the dog and the beasts all walk by this one rule.
-import { BUILDS, PEN, PROPS } from './data.ts';
+import { BUILDS, DOLDAM, PEN, PROPS } from './data.ts';
 import { CABIN, CAVE, SIZE, type Land } from './land.ts';
 import type { Obj } from './sim.ts';
 import { clamp } from './rng.ts';
@@ -31,6 +31,12 @@ export type Solid = [ax: number, az: number, bx: number, bz: number, r: number];
 export const outOf = (o: Placed, x: number, z: number): Spot => { const c = Math.cos(o.ry), s = Math.sin(o.ry); return { x: o.x + x * c + z * s, z: o.z - x * s + z * c }; };
 /** The other way round: where a point is in a thing's own metres. */
 export const into = (o: Placed, p: Spot): Spot => { const c = Math.cos(o.ry), s = Math.sin(o.ry), x = p.x - o.x, z = p.z - o.z; return { x: x * c - z * s, z: x * s + z * c }; };
+/** How the next length of a dry-stone wall lies when it is laid at `p`: from the nearest free end of a wall towards that spot, or nothing when no end is near. */
+export function joined(objs: Iterable<Obj>, p: Spot): Placed | null {
+  const ends = [...objs].filter((o) => o.k === 'doldam' && Math.hypot(o.x - p.x, o.z - p.z) < 5).flatMap((o) => [-1, 1].map((s) => outOf(o, s * DOLDAM.long / 2, 0))), far = (q: Spot) => Math.hypot(q.x - p.x, q.z - p.z);
+  const e = ends.filter((q) => far(q) < DOLDAM.joins && far(q) > 0.15 && ends.filter((r) => Math.hypot(r.x - q.x, r.z - q.z) < 0.2).length < 2).sort((a, b) => far(a) - far(b))[0]; if (!e) return null;
+  const u = (p.x - e.x) / far(e), v = (p.z - e.z) / far(e); return { x: e.x + u * DOLDAM.long / 2, z: e.z + v * DOLDAM.long / 2, ry: Math.atan2(-v, u) };
+}
 /** Four walls with a doorway on the front. */
 const room = (w: number, d: number, door: number, r: number): Solid[] => [[-w, d, -w, -d, r], [-w, -d, w, -d, r], [w, -d, w, d, r], [-w, d, -door - r, d, r], [door + r, d, w, d, r]];
 const HOUSE = room(CABIN.w, CABIN.d, CABIN.door, WALL), LODGE = room(HUT.w, HUT.d, CABIN.door, WALL), HULL: Solid[] = [[-8, 0, -5, 0, 1.7], [-5, 0, 4.5, 0, 2.3], [4.5, 0, 8, 0, 1.4]];
@@ -38,6 +44,7 @@ const HOUSE = room(CABIN.w, CABIN.d, CABIN.door, WALL), LODGE = room(HUT.w, HUT.
 const HOMES: Record<string, Solid[]> = { hut: LODGE, burrow: [[-0.8, -1.2, -0.8, 1, 0.18], [-0.8, -1.2, 0.8, -1.2, 0.18], [0.8, -1.2, 0.8, 1, 0.18]] };
 /** The solid parts of each thing, in its own metres, after the shapes in client/gfx/models.ts. */
 const SHAPES: Record<string, Solid[]> = {
+  doldam: [[-DOLDAM.long / 2, 0, DOLDAM.long / 2, 0, 0.24]],
   jangdok: [[-0.6, 0, 0.6, 0, 0.55]],
   cabin: HOUSE, ...HOMES, wreck: HULL, icewreck: HULL, tower: [[0, 0, 0, 0, 3]],
   cave: room(CAVE.w + 0.5, CAVE.d + 0.5, CAVE.door, 0.85),
