@@ -129,7 +129,7 @@ def fringe(H,K,rng,edge,much=1.,hang=True,close=0,swell=None):
         # `across` -1..1: 0 the middle of the brow, 1 along the edge of the face. At each height it lies at that share of the way from the middle to the hairline, so the hairs fan out of the spot and never cross
         s=np.sign(across) or 1.; q=abs(across); q_=q; t=np.linspace(0,1,J); el0=EE[0]+np.radians((rng.uniform(5,11) if not close else rng.uniform(2,19))-9*q); el1=np.radians(np.interp(q,[0,.25,.5,.75,1],[-12,-8,-8,-16,-30]))-long; el=el0+(el1-el0)*t**1.05; q=q if top is None else top+(q-top)*np.linspace(0,1,J)**.62; drift=rng.normal(0,.030)*t**1.5+rng.normal(0,.018)*np.sin(np.pi*t); az=np.interp(-el,-EE,AE)*np.maximum(q*(1.02+.10*np.sin(np.pi*t)*(1-q))+drift,-.2); az=np.where(el<EE[-1],AE[-1]*q*1.02,az); az=gaussian_filter(np.r_[az,2*az[-1]-az[-2:-6:-1]],1.3,mode='nearest')[:J]; d=H.way(-az*s,el); h=np.interp(t,[0,.10,.3,.55,.8,1],[-.001,.0040,.0100,.0110,.0070,.0030])*(1-.6*q_)+lift+.0012+(.0065*S(.40,0,t) if close else 0); h=h if top is None or not close else (swell(d)*.92+.0014+lift)*S(-.01,.15,t)*(1-.45*S(.6,1.,t)); P=H.at(d,h)
         if hang>0:   # leaves the head and hangs
-            e=P[-1]; m=max(4,int(hang/.012)); y=np.linspace(0,1,m+1)[1:,None]; way=unit(P[-1]-P[-2]); Q=e+np.c_[s*(.017*y**1.6-.004*np.sin(np.pi*y)),-hang*y,-.016*y+.013*y**2]; P=np.r_[P,Q]; P=np.stack([gaussian_filter(P[:,k],1.2,mode='nearest') for k in range(3)],1); d=np.r_[d,np.repeat(d[-1:],m,0)]
+            e=P[-1]; m=max(4,int(hang/.012)); y=np.linspace(0,1,m+1)[1:,None]; way=unit(P[-1]-P[-2]); Q=e+np.c_[s*(.017*y**1.6+.0045*np.sin(np.pi*y*1.25)*(1+rng.uniform(-.6,.6))),-hang*y,-.016*y+.013*y**2+.006*np.sin(np.pi*y*rng.uniform(1.,1.7))]; P=np.r_[P,Q]; P=np.stack([gaussian_filter(P[:,k],1.2,mode='nearest') for k in range(3)],1); d=np.r_[d,np.repeat(d[-1:],m,0)]
         J2=len(P); v=np.linspace(0,1,J2); d=np.r_[H.out(d[:J]),d[J:]]; K.lay(P,d,wide*np.interp(v,[0,.15,.7,1],[.75,1,.85,.45]),kind,(0,1),flip=rng.random()<.5,brow=np.stack([np.full(J2,across),v],1))
     if close:   # hair parted in the middle falls straight from the parting to the temple and hides the corners of the forehead
         for s in(-1,1):
@@ -151,7 +151,7 @@ def fringe(H,K,rng,edge,much=1.,hang=True,close=0,swell=None):
         for q in np.linspace(.6,1.0,10): lock(s*(q+rng.uniform(-.03,.03)),rng.uniform(-.1,.1),'wisp',rng.uniform(.005,.008),.003)
         # the locks that hang before the ear: a few hairs held together, bending in under the cheekbone and out again
         if not hang: continue
-        for a_,kind,w_,hang_ in((.97,'loose2',.0032,.100),(1.0,'loose2',.0026,.085),(.93,'loose2',.0026,.060),(1.02,'few',.0030,.045),(.95,'wisp',.0045,.105),(.99,'wisp',.0040,.080)): lock(s*(a_+rng.uniform(-.01,.01)),0.,kind,w_,.002,hang=hang_*rng.uniform(.92,1.08))
+        for a_,kind,w_,hang_ in((.97,'few',.0034,.100),(1.0,'few',.0030,.085),(.985,'loose2',.0020,.070),(.93,'few',.0028,.060),(1.02,'few',.0030,.045),(.95,'wisp',.0050,.110),(.99,'wisp',.0050,.090),(.91,'wisp',.0040,.075)): lock(s*(a_+rng.uniform(-.01,.01)),0.,kind,w_,.002,hang=hang_*rng.uniform(.92,1.08))
 def tail(H,K,rng,A,neck,X):
     """The tail: out of the band, up and over, then straight down, a bundle of cards round one line."""
     P0=H.at(unit(TIE-H.O)[None],np.array([.011]))[0]; ax=unit(np.array([0,.62,-.78])); B=A[(A[:,2]<.02)&(np.abs(A[:,0])<.05)]; ys=np.arange(P0[1]+.02,neck-.17,-.01); deep=np.array([B[np.abs(B[:,1]-y)<.012][:,2].min() if (np.abs(B[:,1]-y)<.012).any() else np.nan for y in ys]); rest=np.nanmin(deep[ys<neck+.03])-.012; back=X[(X[:,1]>1.55)][:,2].min()
@@ -224,13 +224,13 @@ def parted(name,H,K,rng,A,neck,X,D,F,c,off,line,edge,swell,burn):
                 a=line(np.array([rng.uniform(burn*1.25,.5)]))[0]; t=np.linspace(0,1,8); d=unit((1-t)[:,None]*a+t[:,None]*g); P=H.at(d,.001+.003*S(0,.4,t)); k=S(.5,1.,t)[:,None]; P=P*(1-k)+(knot+(P-knot)*.4)*k; put(P,H.out(d),loose() if i%2 else 'few',.006,(0,.8),side)
             plait(K,rng,A,knot,neck,side)
     else:
-        bob=name=='f_bob'; low=1.4880 if bob else neck-.158
+        bob=name=='f_bob'; low=1.4770 if bob else neck-.158
         a0=np.radians(50 if bob else 112)
         def strand(w,kind,lift,side,t0=0.,wide=.008,tip=0.):
             al=a0+(np.pi-a0)*w; r=mid(np.array([p0+(p1-p0)*w**.85]),.002)[0]; r=r if w<.97 else unit(r*np.array([2.,1,1])); e_=np.radians(-4 if bob else -14); g=H.way(-al,e_); k=np.exp(-(w/(.20 if bob else .52))**(2. if bob else 1.6)); side_=np.array([-.72*(1-.8*w),.06,-.10*w if bob else -.22*S(0,.3,w)]); c0=unit(r+side_); c3=unit(g+np.array([-.12*(1-w),.55,-.10*w])) if bob else unit(g*.55+r*.25+np.array([-.45,.10,-.05])*(1-.75*w)); e0=unit(edge(.34 if bob else .62)+np.array([-.02,.02,0])); e3=H.way(-np.radians(46.),np.radians(16.)) if bob else unit(over+np.array([-.06,-.02,-.10])); J1=14; t=np.linspace(t0,1,J1); e0,e3=(e0,e3) if bob else sweep(r,g); d=cube(r,c0*(1-k)+e0*k,c3*(1-k)+e3*k,g,t); _,el=H.polar(d)
             body_=(.0160 if bob else .0015)*S(np.radians(68),np.radians(8),el)*(.55+.45*S(0,.18,w) if bob else 1.); h=(swell(d)*(1.1 if bob else .9)+body_+lift)*(.84+.16*S(0,.16,t-t0*.9)); P=H.at(d,h); o=H.out(d); e=P[-1]; J2=9 if bob else 15; y=np.linspace(e[1],low+tip,J2+1)[1:]; s_=(e[1]-y)/(e[1]-low)
             if bob:   # a shell round the jaw that turns in at its hem
-                b=np.arctan2(-e[0],e[2]-zc); b=b+np.radians(np.interp(s_,[0,.55,.8,1],[0,17,14,2]))*(1-S(0,.35,w)); rr=np.hypot(e[0],e[2]-zc); rr=rr*np.interp(s_,[0,.35,.6,.85,1],[1,1.055,1.050,.95,.80]); rr=np.maximum(rr,(reach(b,y)+.004+lift)*S(1.05,.8,s_)); G=np.c_[-np.sin(b)*rr,y,zc+np.cos(b)*rr]; oo=np.c_[-np.sin(b)*np.ones_like(y),.25*-S(.6,1.,s_),np.cos(b)*np.ones_like(y)]
+                b=np.arctan2(-e[0],e[2]-zc); b=b+np.radians(np.interp(s_,[0,.55,.8,1],[0,17,14,2]))*(1-S(0,.35,w)); rr=np.hypot(e[0],e[2]-zc); rr=rr*np.interp(s_,[0,.35,.6,.85,1],[1,1.085,1.100,1.00,.80]); rr=np.maximum(rr,(reach(b,y)+.004+lift)*S(1.05,.8,s_)); G=np.c_[-np.sin(b)*rr,y,zc+np.cos(b)*rr]; oo=np.c_[-np.sin(b)*np.ones_like(y),.25*-S(.6,1.,s_),np.cos(b)*np.ones_like(y)]
             else:   # straight down, over the collar and the back
                 x=-.095*(1-w)**.8; xx=e[0]+(x-e[0])*S(0,.35,s_); zb=np.array([A[(np.abs(A[:,1]-v)<.012)&(np.abs(A[:,0]-q)<.014)][:,2].min() if ((np.abs(A[:,1]-v)<.012)&(np.abs(A[:,0]-q)<.014)).any() else np.nan for q,v in zip(xx,y)]); zb=np.where(np.isnan(zb),e[2],zb)-.017-lift; z_=np.minimum(e[2]-.010*s_,np.minimum.accumulate(gaussian_filter(zb,1.)*S(.02,.3,s_)+e[2]*(1-S(.02,.3,s_)))); G=np.c_[xx,y,z_]; oo=np.c_[xx*6*(1-S(.1,.6,s_)*.6),0*y,-np.ones_like(y)]
             if bob: q=np.arctan2(-P[:,0],P[:,2]-zc); rr=np.hypot(P[:,0],P[:,2]-zc); m=np.maximum(1,(reach(q,P[:,1])+.005+max(0,lift))/np.maximum(rr,1e-3)); m=np.where(P[:,1]<1.645,m,1.)[:,None]; P=np.c_[P[:,:1]*m,P[:,1:2],zc+(P[:,2:]-zc)*m]
@@ -241,14 +241,18 @@ def parted(name,H,K,rng,A,neck,X,D,F,c,off,line,edge,swell,burn):
             for i in range(10): strand(rng.uniform(.02,1),'wisp',.005+rng.uniform(0,.002),side,tip=rng.uniform(-.006,.01),wide=.006)
     for side in(1,-1):   # single hairs that stand off at the parting
         for i in range(9): r=mid(np.array([p0+np.radians(rng.uniform(2,75))]))[0]; t=np.linspace(0,1,7); d=unit(r+t[:,None]*(np.array([-.55,-.02,rng.uniform(-.10,.22)])*rng.uniform(.6,1.))); P=H.at(d,swell(d)*.9+.0012+.0042*np.sin(np.pi*t*.9)**.8*rng.uniform(.5,1.)); put(P,H.out(d),'wisp',.005,(0,1),side)
-    if name!='f_bob':   # from the hairline at the temple straight back over the ear, under what falls from the parting
-        g=unit(np.array([-.0520,1.5560,-.0060])-O) if name=='f_twins' else H.way(-np.radians(116.),np.radians(-14.))
+    if name!='f_bob':   # under what falls from the parting: along the edge of the face and over the ear, the same way as the hair above it
+        kn=np.array([-.0520,1.5560,-.0060]); g=unit(kn-O) if name=='f_twins' else H.way(-np.radians(116.),np.radians(-14.))
         for side in(1,-1):
-            for lift,n,kind in((.0002,20,full),(.0012,18,full),(.0022,8,loose)):
+            for lift,n,kind,t0 in((.0002,10,full,.16),(.0010,16,full,.06),(.0018,15,full,.02),(.0024,4,loose,.02)):
                 for i in range(n):
-                    p=.16+.84*(i+rng.random())/n; r=edge(p); up=unit(over+(1-p)*np.array([-.02,.42,-.02])); t=np.linspace(0,1,15); d=cube(r,unit(r*.55+up*.45+np.array([0,.10*(1-p),0])),unit(up*.72+g*.28+np.array([-.10,0,-.12])),g,t); h=.0008+(swell(d)*.34+lift)*S(0,.25,t); P=H.at(d,h); o=H.out(d)
-                    if name=='f_twins': k=S(.72,1.,t)[:,None]; kn=np.array([-.0520,1.5560,-.0060]); P=P*(1-k)+(kn+(P-kn)*.35)*k
-                    put(P,o,kind(),.0078*np.interp(t,[0,.7,1],[1,1,.6]),(0,.7),side)
+                    w=(i+rng.random())/n; r=mid(np.array([p0+np.radians(4+46*w)]))[0]; e0,e3=sweep(r,g,.40+.34*rng.random()*(1-w)+.06*w,.93); up=np.array([-.02,.05,-.16])*w; t=np.linspace(t0+rng.uniform(0,.06),1,13); d=cube(r,e0+up,e3+up*1.2,g,t); h=.0008+(swell(d)*(.40+.35*w)+lift)*S(0,.16,t); P=H.at(d,h); o=H.out(d)
+                    if name=='f_twins': k=S(.72,1.,t)[:,None]; P=P*(1-k)+(kn+(P-kn)*.35)*k
+                    put(P,o,kind(),.0088*np.interp(t,[0,.7,1],[1,1,.6]),(0,.7),side)
+            for i in range(14):   # and out of the hairline itself just over the ear
+                p=.66+.38*(i+rng.random())/14; r=edge(p); t=np.linspace(0,1,10); d=unit((1-t)[:,None]**2*r+2*(t*(1-t))[:,None]*unit(over*.8+r*.2+np.array([-.08,.10*(1.1-p),-.06]))+(t*t)[:,None]*g); P=H.at(d,.0006+(swell(d)*.34+.0004)*S(0,.25,t)); o=H.out(d)
+                if name=='f_twins': k=S(.72,1.,t)[:,None]; P=P*(1-k)+(kn+(P-kn)*.35)*k
+                put(P,o,full(),.0085*np.interp(t,[0,.7,1],[1,1,.6]),(0,.7),side)
     fringe(H,K,rng,edge,Q['much'],Q['hang'],Q['close'],swell); done(name,K,X,D,c,off,neck,H,A)
 def plait(K,rng,A,knot,neck,side):
     """Three strands laid over each other, from behind the ear over the shoulder onto the chest, tied near the end."""

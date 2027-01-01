@@ -18,7 +18,7 @@ const q = new URLSearchParams(location.search), S = +(q.get('size') ?? 640);
     (p as any).face?.(s); 
     const mid = p.headAt() + (s.up ?? 0.09), far = s.far ?? 0.9, cam = new THREE.PerspectiveCamera(2 * Math.atan((s.half ?? 0.16) / far) * 180 / Math.PI, 1, 0.05, 20); cam.position.set(s.side ?? 0, mid + (s.high ?? 0), far); cam.lookAt(s.side ?? 0, mid, 0);
     const L = s.light ?? 'day'; G.room.value = L === 'room' ? 1 : 0; sun.intensity = L === 'grey' ? 1.2 : 4.3; hemi.intensity = L === 'grey' ? 2.1 : 1.8; sun.position.set(L === 'side' ? 3 : 1.6, mid + 1.6, 2.2); sun.target.position.set(0, mid, 0);
-    if (L === 'flat') { sun.intensity = 1.5; sun.position.set(0.25, mid + 0.5, 3); hemi.intensity = 3.0; }
+    if (L === 'flat') { sun.intensity = 2.0; sun.position.set(0.25, mid + 0.5, 3); hemi.intensity = 4.0; }
     if (L === 'room') { sun.intensity = 1.7; sun.position.set(-0.7, 2.6, 6); hemi.intensity = 2.9; }
     const pipe = new THREE.RenderPipeline(r); let g: any = T.pass(scene, cam, { samples: 4 }).getTextureNode().rgb; const l = T.luminance(g);
     if (L !== 'room' && L !== 'flat') { g = T.mix(T.vec3(l), g, 1.06).max(0).mul(T.mix(T.color('#c9d8f4'), T.color('#ffedd2'), T.smoothstep(0.02, 0.6, l))); g = g.div(0.18).pow(1.13).mul(0.18); }

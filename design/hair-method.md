@@ -41,3 +41,16 @@ where hair is seen, takes off what is narrower than two faces, closes small hole
 Hair over the brow (`FRINGED`), a parting (`PARTED`) and shaved sides, which fade out by themselves, are left alone.
 Where no picture showed the hair the carving left spots of one tone on the crown: `grain` lays the hair beside them
 over them. The game looks down on people, so look at every style from above as well as from the six sides.
+
+
+## Hair laid in cards (`tools/hero/groom.py`)
+
+The five see-through styles (`f_ponytail`, `f_bun`, `f_twins`, `f_bob`, `f_long`) are no longer carved by `comb.py`. They are laid as games lay hair:
+a dark scalp, dense strips that cover it, looser ones, a soft hairline and single hairs that stand off. Every strip follows a curve on the sphere of
+directions round the head, so none sinks into the skull. Run `python tools/hero/groom.py <names>` (4 s each); `comb.py` skips these styles.
+
+- The fringe comes out of the dark of the roots: strips of the kind `veil` end at every length and are only ever drawn soft. Short closed strips there looked like saw teeth.
+- What lies under the curtain runs the same way as the hair above it (`sweep`): combed straight back it showed as a band of its own.
+- Sliders (`STRANDS` in `look.ts`): `fringe`, `sheer`, `flat` and `grow` are shapes in the `.bin`; more volume and shorter hair are reckoned in `maned` (`hero.ts`) for every style.
+- Limit: 30,000 triangles a style (`tests/unit/hero.test.ts`).
+- Compare enlarged, reference beside ours, front, 3/4 and side, before calling it done: flaws that a small picture hides are plain at 500 px a head.
