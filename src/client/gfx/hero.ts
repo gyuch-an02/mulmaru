@@ -178,7 +178,7 @@ function cloth(name: string, o: Outfit, soft = false): THREE.Material {
   if (part === 'boots' && base(o.feet ?? '') === 'jipsin' || part === 'boots' && madeOf(o.feet ?? '')?.[0] === 'fibre') c = T.uniform(new THREE.Color('#bfa77c')).mul(T.luminance(t.rgb).mul(1.2).add(0.62).min(1)).mul(T.smoothstep(0.42, 0.5, h.sub(T.positionGeometry.z.mul(0.35)).mul(34).fract().sub(0.5).abs()).mul(T.smoothstep(0.1, 0.12, h)).mul(0.35).oneMinus()); /* cotton socks and strips wound up the shin */
   const wear = l.weathered ?? 0;
   if (part === 'skin') {
-    if (sleeved(o)) { const x = T.positionGeometry.x.abs(); const bare = x.lessThan(0.06).or(h.lessThan(0.96)).or(h.greaterThan(1.512)); m.maskNode = short(o) ? bare.or(past(T.positionGeometry).greaterThan(SLEEVE - 0.03)) : bare; } /* under long sleeves nothing of the shoulders and arms may show through */
+    if (sleeved(o)) { const x = T.positionGeometry.x.abs(); const bare = x.lessThan(0.06).or(h.lessThan(0.96)).or(h.greaterThan(1.512)); m.maskNode = short(o) ? bare.or(past(T.positionGeometry, T.normalGeometry).greaterThan(SLEEVE - 0.03)) : bare; } /* under long sleeves nothing of the shoulders and arms may show through */
     if (wear) c = c.mul(T.vec3(1 - wear * 0.045, 1 - wear * 0.085, 1 - wear * 0.11));
   }
   if (l.tips && part.startsWith('hair_')) {

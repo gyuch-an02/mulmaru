@@ -187,7 +187,7 @@ export const ITEMS: Record<string, Item> = {
   milk: { name: '염소젖', kg: 0.6, stack: 10, keeps: 36, eat: { food: 14, water: 24, back: 'bottle' } },
   cheese: { name: '치즈', kg: 0.3, stack: 20, keeps: 1600, eat: { food: 26, buff: ['fed', 5] } },
   seed_c: { name: '양배추 씨앗', kg: 0.01, stack: 50 },
-  seed_f: { name: '아마 씨앗', kg: 0.01, stack: 50 },
+  seed_f: { name: '삼씨', kg: 0.01, stack: 50 },
   seed_a: { name: '사과 씨앗', kg: 0.01, stack: 50 },
   // The Korean kitchen: what goes into a jar and what comes out of it (`FERMENT`)
   chili: { name: '고추', kg: 0.02, stack: 50, keeps: 700, eat: { food: 1, water: -4, warm: 3 } },
@@ -645,7 +645,7 @@ export const SWAPS: Swap[] = [
   { of: 'reed', to: 'naeng', one: 5, in: ['coast', 'forest', 'fallow'], high: 3, flat: 0.35 }, { of: 'reed', to: 'dallae', one: 8, in: ['coast', 'forest', 'fallow'], high: 3, flat: 0.35 }, { of: 'herb', to: 'dallae', one: 8, in: ['coast', 'forest', 'fallow'], high: 3, flat: 0.35 },
 ];
 /** The road between two rows of ginkgos: how long it is, how far each row stands from its middle and the trees from each other; how far from the first landing it may lie; the steepest ground it takes. Metres. */
-export const AVENUE = { long: 98, side: 4.1, every: 7, from: 70, to: 460, steep: 0.24, clear: 30 };
+export const AVENUE = { long: 98, side: 4.7, every: 7, from: 70, to: 460, steep: 0.24, clear: 30 };
 /** Streams run from beside these lakes and from these heights down to the sea; metres. `fall` is the climb a stream gathers before it drops over a ledge. */
 export const RIVERS = { lakes: [9, 4, 5], heights: [[470, -330], [-60, -400], [-420, -210]] as [number, number][], from: 2.4, to: 5.2, grows: 700, deep: 1.5, below: 0.7, fall: 3.6, clear: 34, shortest: 160 };
 /** Ledges of bare rock: height of one, how steep the riser is, and how much of each region is cut this way. */

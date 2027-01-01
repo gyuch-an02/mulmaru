@@ -1,7 +1,7 @@
 // The land as seen: painted ground, water, and everything that grows, streamed around the player.
 import { TILLED } from '../../sim/data.ts';
 import { LEVELS, type LevelId } from '../quality.ts';
-import { BUILDS, DEEP, PROPS } from '../../sim/data.ts';
+import { AVENUE, BUILDS, DEEP, PROPS } from '../../sim/data.ts';
 import { deepAt, LEVELS as MINE_LEVELS } from '../../sim/deep.ts';
 import { anchorage } from '../../sim/story.ts';
 import { CHUNK, PAD, POOL, SIZE, type Bend, type Lake, type Land, type PropAt } from '../../sim/land.ts';
@@ -10,7 +10,7 @@ import { inSeason } from '../../sim/weather.ts';
 import { MODELS } from './models.ts';
 import { basin } from './works.ts';
 import { Prints, TRACK } from './prints.ts';
-import { Crowd, foliage, G, paint, painted, setSnow, T, THREE, vec, type Copy, cells, fractal, noise } from './shape.ts';
+import { Crowd, fanSheet, foliage, G, paint, painted, setSnow, T, THREE, vec, type Copy, cells, fractal, noise } from './shape.ts';
 import { hueOf, strewn, SKIN, wrap } from './surface.ts';
 import { spline, type Stage } from './stage.ts';
 
@@ -96,7 +96,10 @@ export class Ground {
     const snow = this.lying(soil.a), white = T.smoothstep(0.12, 0.42, snow.add(y.sub(45).div(140).max(0).mul(snow)).add(big.mul(0.12)).sub(0.22)).mul(T.smoothstep(0.62, 0.8, up.add(mid.mul(0.07)))).mul(T.smoothstep(0.5, 1.6, y)).toVar(); c = T.mix(c, T.mix(T.color('#dfe9f4'), T.color('#f8fbfe'), mid.mul(0.5).add(0.5)), white);
     // Photographed surfaces over those colours, laid in the same order as the colours are.
     const at = p.xz.div(GRAIN.ground), drift = big.mul(5).add(mid.mul(3)).add(40).toVar(), lay = (k: number, size = 1) => strewn(k, at.mul(size), drift), green = T.mix(lay(SKIN.moss).mul(T.vec4(1, 0.55, 1, 1)), lay(SKIN.litter, 0.9), T.smoothstep(-0.2, 0.25, big.add(mid.mul(0.5)))); let look = T.mix(lay(SKIN.soil), green, lush); look = T.mix(look, lay(SKIN.sand), beach); look = T.mix(look, lay(SKIN.snow, 0.7), white);
-    /* The layers of a cliff rise and fall, and from afar larger ones take over, or the same rows would be seen again and again. */ const bent = p.add(T.vec3(mid, big.mul(3), mid)).div(GRAIN.cliff), near = wrap(SKIN.cliff, bent, T.normalWorldGeometry, false), wide = wrap(SKIN.cliff, bent.mul(0.23), T.normalWorldGeometry, false), away = T.smoothstep(0.01, 0.06, p.fwidth().length()).mul(0.65).add(0.2), wall = { s: T.mix(near.s, wide.s, away), tilt: T.mix(near.tilt, wide.tilt, away) }, bare = steep.mul(white.oneMinus()).toVar(), seen = T.mix(look, wall.s.mul(T.vec4(1, 0.3, 1, 1)), bare).toVar(), tilt = T.mix(T.vec3(look.z, 0, look.w.negate()), wall.tilt, bare).mul(T.mix(T.float(GRAIN.deep), T.float(GRAIN.snow), white)); c = c.mul(hueOf(seen, T.mix(T.float(1), T.float(0.35), white)));
+    /* The layers of a cliff rise and fall, and from afar larger ones take over, or the same rows would be seen again and again. */ const fanTile = (q: any) => T.texture(fanSheet()[1], q); const bent = p.add(T.vec3(mid, big.mul(3), mid)).div(GRAIN.cliff), near = wrap(SKIN.cliff, bent, T.normalWorldGeometry, false), wide = wrap(SKIN.cliff, bent.mul(0.23), T.normalWorldGeometry, false), away = T.smoothstep(0.01, 0.06, p.fwidth().length()).mul(0.65).add(0.2), wall = { s: T.mix(near.s, wide.s, away), tilt: T.mix(near.tilt, wide.tilt, away) }, bare = steep.mul(white.oneMinus()).toVar(), seen = T.mix(look, wall.s.mul(T.vec4(1, 0.3, 1, 1)), bare).toVar(), tilt = T.mix(T.vec3(look.z, 0, look.w.negate()), wall.tilt, bare).mul(T.mix(T.float(GRAIN.deep), T.float(GRAIN.snow), white)); c = c.mul(hueOf(seen, T.mix(T.float(1), T.float(0.35), white)));
+    if (this.land.avenue) { /* in autumn the ginkgos lay their leaves over the road between them */
+      const A = this.land.avenue, q = p.xz.sub(T.vec2(A.x, A.z)), t = q.x.mul(A.dx).add(q.y.mul(A.dz)), o = q.x.mul(A.dz).sub(q.y.mul(A.dx)).abs(), near = T.smoothstep(AVENUE.long / 2 + 5, AVENUE.long / 2 - 3, t.abs()).mul(T.smoothstep(AVENUE.side + 5, AVENUE.side - 1, o)).toVar(), a = fanTile(p.xz.div(1.45)), b = fanTile(T.vec2(p.x.mul(0.8).sub(p.z.mul(0.6)), p.x.mul(0.6).add(p.z.mul(0.8))).div(1.13).add(0.37)), top = T.step(0.42, a.a), leaf = T.mix(b.r, a.r, top), some = T.step(0.42, a.a.max(b.a)), thick = near.mul(G.lie).mul(1.5).add(mid.mul(0.55)).add(big.mul(0.3)).sub(0.28), on = T.smoothstep(0, 0.35, thick).mul(T.mix(some, T.float(1), T.smoothstep(0.5, 1.1, thick).mul(0.35))).mul(near.mul(G.lie).greaterThan(0.01).select(1, 0)).toVar();
+      c = T.mix(c, T.color('#e2ae06').mul(leaf.mul(1.3).add(0.1)).mul(mid.mul(0.12).add(1)), on.mul(0.94)); }
     c = c.mul(fine.mul(0.075).add(1)); const wet = T.smoothstep(G.sea.add(0.55), G.sea.add(0.08), y.add(mid.mul(0.12))).toVar(); c = c.mul(T.mix(T.float(1), T.float(0.66), wet.max(G.wet.mul(0.6).mul(white.oneMinus()))));
     // Feet press it down: earth and wet sand darken in the print, snow turns blue in the shade of its walls and stands up around it.
     const foot = this.prints.read(p), takes = T.smoothstep(0.76, 0.88, up).mul(T.smoothstep(0.2, 0.08, p.fwidth().length())).toVar(), trod = foot.press.mul(takes).toVar(), heap = foot.rim.mul(takes); c = c.mul(T.mix(trod.mul(0.42).oneMinus().add(heap.mul(0.1)), T.float(1), white)); c = T.mix(c, c.mul(T.vec3(0.5, 0.62, 0.82)), trod.mul(white)).mul(heap.mul(white).mul(0.05).add(1));

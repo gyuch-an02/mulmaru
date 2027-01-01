@@ -23,11 +23,11 @@ export function garb(o: Worn): Set<string> {
 }
 
 /** Summer jackets end below the elbow with the sleeve turned up once: metres past the elbow along the forearm, and how wide the turn is. */
-const SHORT = { elbow: [0.374, 1.243, 0.018], along: [0.508, -0.485, 0.711], ends: 0.085, turn: 0.05 } as const, THIN = new Set(['sambe', 'mosi']);
+const SHORT = { elbow: [0.235, 1.114, -0.023], along: [0.128, -0.973, 0.188], ends: 0.095, turn: 0.045 } as const, THIN = new Set(['sambe', 'mosi']);
 /** Whether what is worn leaves the forearms bare. */
 export const short = (o: Worn) => garb(o).has('jeogori') && THIN.has(partsOf(o.under)?.[0] ?? '');
-/** How far a spot of the body as it was cut lies past the elbow, metres; below zero on all that is not a forearm. */
-export const past = (p: any): any => T.vec3(p.x.abs(), p.y, p.z).sub(T.vec3(...SHORT.elbow)).dot(T.vec3(...SHORT.along)).mul(T.step(0.33, p.x.abs()));
+/** How far a spot of the body as it was cut lies past the elbow, metres; 0 on all that is not a forearm. The side of the jacket beside it faces the arm, the sleeve faces away from it. */
+export const past = (p: any, n: any): any => { const q = T.vec3(p.x.abs(), p.y, p.z).sub(T.vec3(...SHORT.elbow)).toVar(), go = q.dot(T.vec3(...SHORT.along)).toVar(), out = q.sub(T.vec3(...SHORT.along).mul(go)).toVar(); const r = out.length().toVar(); return go.mul(T.step(r, 0.1)).mul(T.step(r, 0.04).max(T.step(r.mul(-0.4), out.dot(T.vec3(n.x.mul(p.x.sign()), n.y, n.z))))); };
 /** Where the short sleeve ends. */
 export const SLEEVE = SHORT.ends;
 
@@ -58,13 +58,13 @@ export function garbMat(part: string, o: Worn, wear: number, patch?: string): TH
   const d = dyeOf(part, o), kind = d.kind, key = `${part}|${kind}|${d.cols}|${d.quilt}|${wear}|${patch}`, had = mats.get(key); if (had) return had;
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.95, side: THREE.DoubleSide }), at = T.uv(), u = at.x.toVar(), v = at.y.oneMinus().toVar(), tens = v.div(10).floor().toVar(), w = v.sub(tens.mul(10)).sub(5).toVar(), is = (k: number) => T.step(k - 0.5, tens).mul(T.step(tens, k + 0.5)); m.shadowSide = THREE.BackSide;
   const p = T.positionGeometry.toVarying('vCut'), n = T.normalGeometry.toVarying('vCutN'), rnd = (x: any) => T.sin(x.mul(127.1).add(3.7)).mul(4375.85).fract(), cols = d.cols.map((c) => T.uniform(new THREE.Color(c))), seen = (pitch: number, x: any) => T.smoothstep(pitch * 0.6, pitch * 0.2, x.fwidth());
-  const fold = noise(p.mul(T.vec3(9, 3.2, 9))).mul(0.16).add(noise(p.mul(31)).mul(0.1)).add(1); let c: any = cols[0]!.mul(fold), h: any = T.float(0);
-  if (kind) { const fine = kind === 1 ? 3.5 : 1 /* home-spun cotton, not matting */, s = grained(p.mul(fine), n, kind, T.vec3(0, 1, 0)); c = c.mul(s.c); h = s.h.div(fine).mul(is(0)); m.roughnessNode = s.r; }
+  const fold = noise(p.mul(T.vec3(9, 3.2, 9))).mul(0.16).add(noise(p.mul(31)).mul(WEAVES.has(d.cols[0]) ? 0.03 : 0.1)).add(1); let c: any = cols[0]!.mul(fold), h: any = T.float(0);
+  const thin = WEAVES.has(d.cols[0]); if (kind && !thin) { const fine = kind === 1 ? 3.5 : 1 /* home-spun cotton, not matting */, s = grained(p.mul(fine), n, kind, T.vec3(0, 1, 0)); c = c.mul(s.c); h = s.h.div(fine).mul(is(0)); m.roughnessNode = s.r; }
   if (d.quilt) { /* cotton between two cloths, sewn through in close upright lines */
     const g = u.div(0.024).fract().sub(0.5).abs().mul(2), near = seen(0.024, u), seam = T.smoothstep(0.7, 1, g).mul(near), pucker = T.sin(w.mul(700)).mul(0.5).add(0.5); c = c.mul(seam.mul(pucker.mul(0.22).add(0.3)).oneMinus()); h = h.add(g.mul(g).oneMinus().mul(0.0034).mul(near).mul(is(0))).add(pucker.mul(seam).mul(0.0006).mul(is(0)));
   }
-  if (WEAVES.has(d.cols[0])) { /* thread by thread, some thicker than others */ const a = noise(T.vec3(u.mul(520), v.mul(11), 1)).mul(seen(0.004, u)), b = noise(T.vec3(u.mul(11), v.mul(520), 7)).mul(seen(0.004, v)); c = c.mul(a.add(b).mul(0.24).add(1)); h = h.add(a.add(b).mul(0.0004)); }
-  if (part === 'jeogori' && short(o)) { const q = past(T.positionGeometry), band = T.smoothstep(SHORT.ends - SHORT.turn - 0.004, SHORT.ends - SHORT.turn + 0.002, q); m.maskNode = q.lessThan(SHORT.ends); m.positionNode = T.positionLocal.add(T.normalLocal.mul(band.mul(0.0055))); c = c.mul(T.smoothstep(0.007, 0, q.sub(SHORT.ends - SHORT.turn).abs()).mul(0.5).oneMinus()).mul(band.mul(0.06).add(1)); }
+  if (thin) { /* thread by thread, some thicker than others */ const a = noise(T.vec3(u.mul(520), v.mul(11), 1)).mul(seen(0.004, u)), b = noise(T.vec3(u.mul(11), v.mul(520), 7)).mul(seen(0.004, v)); c = c.mul(a.add(b).mul(0.24).add(1)); h = h.add(a.add(b).mul(0.00015)); }
+  if (part === 'jeogori' && short(o)) { const q = past(T.positionGeometry, T.normalGeometry), band = T.smoothstep(SHORT.ends - SHORT.turn - 0.004, SHORT.ends - SHORT.turn + 0.002, q); m.maskNode = q.lessThan(SHORT.ends); m.positionNode = T.positionLocal.add(T.normalLocal.mul(band.mul(0.0055))); c = c.mul(T.smoothstep(0.007, 0, q.sub(SHORT.ends - SHORT.turn).abs()).mul(0.5).oneMinus()).mul(band.mul(0.06).add(1)); }
   if (part === 'palm_hat' && !kind) { const ray = u.mul(132), strip = rnd(ray.floor()), edge = T.smoothstep(0.6, 1, ray.fract().sub(0.5).abs().mul(2)).mul(T.smoothstep(0.7, 0.2, ray.fwidth())), ring = T.smoothstep(0.72, 1, w.mul(58).add(ray.floor().mod(2).mul(0.5)).fract().sub(0.5).abs().mul(2)).mul(seen(0.017, w)); c = c.mul(strip.mul(0.34).add(0.8)).mul(edge.mul(0.42).add(ring.mul(0.24)).oneMinus()); h = h.sub(edge.mul(0.0012)); }
   const hair = noise(p.mul(T.vec3(330, 130, 330))).mul(0.55).add(noise(p.mul(70)).mul(0.35)), twist = T.sin(w.mul(520).add(u.mul(900))).mul(0.5).add(0.5), near = seen(0.012, w);
   c = T.mix(c, cols[1]!.mul(fold), is(1)); c = T.mix(c, cols[2]!.mul(fold), is(2)); c = T.mix(c, cols[3]!.mul(hair.add(0.92)), is(3)); c = T.mix(c, cols[4]!.mul(twist.mul(0.55).mul(near).add(0.62)), is(4)); h = h.add(hair.mul(0.004).mul(is(3))).add(twist.mul(0.0012).mul(near).mul(is(4)));

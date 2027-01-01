@@ -5,7 +5,7 @@ import { Build, THREE, vec, type V3 } from './shape.ts';
 
 const TAU = Math.PI * 2, OLD = '#5f4a36', CORD = '#b9a06a', FINGER = [0.25, 1, 0.7, 0], BROAD = [0.35, 0.95, 1, 0.62, 0];
 /** Colours of the thread and the cloth of each plant. */
-export const WOVEN = { sambe: '#b8975a', mosi: '#ded8c6' } as const;
+export const WOVEN = { sambe: '#c69d60', mosi: '#ece0c4' } as const;
 const wood = (x: number, y: number, z: number) => 0.82 + 0.13 * Math.sin(y * 60 + Math.sin(x * 5) * 2 + z * 21) + 0.1 * Math.sin(z * 47 + x * 31);
 
 /** A clump of hemp, `h` metres high: straight stalks with leaves like spread fingers. `t`: 0 sprouting to 1 ripe. */

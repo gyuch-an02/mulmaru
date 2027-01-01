@@ -385,8 +385,8 @@ export class Game {
       else if (o.k === 'mound') { y = 0.9; A.push(act('E', this.has('dig') ? 'shovel' : 'hand', this.has('dig') ? '파내기' : '손으로 파내기', how('dig'))); } else if (o.k === 'shot') { y = 0.6; A.push(act('E', o.v!, '줍기', how('take'))); }
       else if (o.k === 'signal') { A.push(act('E', 'signal', o.lit ? '타오르는 봉화' : (o.due ?? 0) > this.hour ? '다 탄 봉화' : '봉화 올리기', how('light'), !!o.lit || (o.due ?? 0) > this.hour || !this.has('fire') || !(o.v === 'set' || count(bag, 'resin')))); if (!o.lit) A.push(o.v === 'set' ? act('F', 'rope', '줄 당길 채비 끝남', () => {}, true) : act('F', 'resin', '줄 당길 채비. 송진과 부싯돌', how('load'), Object.entries(BEACON.load).some(([k, q]) => count(bag, k) < q))); }
       else if (o.k === 'jangdok') { const k = bag.find((s) => s && standsAs(s.k))?.k; if (k) A.push(act('E', k, '옹기 올리기', how('set'), !slot(things.objs.values(), o, standsAs(k)!))); }
-      else if (o.k === 'mortar' || o.k === 'press') A.push(act('E', o.k, o.k === 'mortar' ? '찧기' : '기름 짜기', () => this.ui.toggle(true, 'food')));
-      else if (o.k === 'mulle' || o.k === 'beteul') A.push(act('E', o.k, o.k === 'mulle' ? '실 잣기' : '베 짜기', () => this.ui.toggle(true, 'basic')));
+      else if (o.k === 'mortar' || o.k === 'press') A.push(act('E', o.k, o.k === 'mortar' ? '찧기' : '기름 짜기', () => this.ui.toggle(true, 'food', o.k)));
+      else if (o.k === 'mulle' || o.k === 'beteul') A.push(act('E', o.k, o.k === 'mulle' ? '실 잣기' : '베 짜기', () => this.ui.toggle(true, 'basic', o.k)));
       else if (o.k === 'bench' || o.k === 'kiln' || o.k === 'furnace') A.push(act('E', o.k, '만들기', () => this.ui.toggle(true, o.k !== 'bench' ? 'basic' : 'tool')));
       if ((o.k === 'snare' || o.k === 'trap' || o.k === 'rack') && (o.tie || targets(things.objs.values(), o).length)) A.push(act('Z', 'rope', o.tie ? '줄 살펴보기' : '줄 묶기', () => this.ui.ropes(o.id)));
       if (BUILDS[o.k]?.roof) A.push(act('F', 'bench', '손보기', () => this.ui.yard(o.id)));
