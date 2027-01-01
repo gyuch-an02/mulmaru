@@ -1,6 +1,6 @@
 // The island: height, regions, lakes, ruins and everything that grows. A pure function of the seed, so the
 // server and every player build the same land and only changes to it travel over the network.
-import { DEEP, LANDING, LAY, LEDGES, MAX_WOODS, MINE, PERSIMMON, PROPS, PROP_TRIES, REGIONS, RELIEF, RIVERS, SIGHT, STANDS, ISLES, type Isle, type Stand } from './data.ts';
+import { AVENUE, DEEP, LANDING, LAY, LEDGES, MAX_WOODS, MINE, PERSIMMON, SWAPS, PROPS, PROP_TRIES, REGIONS, RELIEF, RIVERS, SIGHT, STANDS, ISLES, type Isle, type Stand } from './data.ts';
 import { clamp, hash, lerp, noise2, rng, step } from './rng.ts';
 import { deepAt, DEEPS, floorAt, LEVELS, lodes } from './deep.ts';
 
@@ -46,7 +46,7 @@ export class Land {
     this.seed = seed; this.lay = lay;
     this.nz = noise2(hash(seed, 1)); this.warp = noise2(hash(seed, 2));
     for (let j = 0; j < this.n; j++) for (let i = 0; i < this.n; i++) { const [y, r] = this.raw(i * CELL - this.half, j * CELL - this.half); this.h[j * this.n + i] = y; this.region[j * this.n + i] = r; }
-    this.addLakes(); this.addPlaces(); if (lay > 1) this.addRivers(); if (lay > 2) this.openPits(); for (const l of this.lakes) this.settle(l); this.lakes = this.lakes.filter((l) => l.y - this.at(l.x, l.z) > 0.6); this.findShore(); this.widen();
+    this.addLakes(); this.addPlaces(); if (lay > 1) this.addRivers(); if (lay > 2) this.openPits(); for (const l of this.lakes) this.settle(l); this.lakes = this.lakes.filter((l) => l.y - this.at(l.x, l.z) > 0.6); this.findShore(); this.widen(); this.avenue = this.layAvenue();
   }
   /** Lets a lake find its level: water runs out over the lowest place in its bank, and lies only where it can be reached from the middle. */
   private settle(l: Lake) {
@@ -220,16 +220,33 @@ export class Land {
   private grove(x: number, z: number) { const p = this.places.find((q) => q.id === 'fisher')!; return z < p.z + 12 && Math.hypot(p.x - x, (p.z - z) * 0.8) < 62; }
   /** The kind of woodland here. */
   standAt(x: number, z: number, id: string): Stand | null { if (this.lay < 3) return null; const v = this.nz.fbm(x * 0.0085 + 520, z * 0.0085, 3); return STANDS.find((s) => s.in === id && v < s.upTo) ?? null; }
+  /** The middle of the ginkgo road and the way it runs, or null where the land leaves no room for it. */
+  avenue: { x: number; z: number; dx: number; dz: number } | null = null;
+  /** The levellest open stretch in the country behind the landing. */
+  private layAvenue(): Land['avenue'] {
+    if (this.lay < 2) return null; const A = AVENUE, half = A.long / 2; let best = 1e9, out: Land['avenue'] = null;
+    for (let r = A.from; r <= A.to; r += 26) for (let i = 0; i < 20; i++) { const a = i * 0.314, x = this.start.x + Math.cos(a) * r, z = this.start.z + Math.sin(a) * r, y = this.at(x, z); if (y < 3.2 || y > 55 || this.regionAt(x, z).id !== 'coast' && this.regionAt(x, z).id !== 'forest') continue;
+      for (let j = 0; j < 6; j++) { const dx = Math.cos(j * 0.5236), dz = Math.sin(j * 0.5236); let cost = r / 260; for (let t = -half; t <= half && cost < best; t += 7) { const p = x + dx * t, q = z + dz * t, s = this.slope(p, q), id = this.regionAt(p, q).id; cost += s > A.steep || this.at(p, q) < 2.8 || (id !== 'coast' && id !== 'forest') || this.lakeAt(p, q, 9) || this.grove(p, q) || this.fieldAt(p, q) > 0.3 || [this.start, ...this.places].some((o) => Math.hypot(o.x - p, o.z - q) < A.clear) ? 1e9 : s; } if (cost < best) { best = cost; out = { x, z, dx, dz }; } } }
+    return out;
+  }
+  /** How far from the middle of the ginkgo road a spot lies, or far more beyond its ends. */
+  roadAt(x: number, z: number) { const a = this.avenue; if (!a) return 1e9; const t = (x - a.x) * a.dx + (z - a.z) * a.dz; return Math.abs(t) > AVENUE.long / 2 + 3 ? 1e9 : Math.abs((x - a.x) * a.dz - (z - a.z) * a.dx); }
+  /** Every ginkgo of the road. */
+  avenueTrees(): PropAt[] {
+    const v = this.avenue; if (!v) return []; const out: PropAt[] = [], n = Math.floor(AVENUE.long / AVENUE.every); for (let i = 0; i <= n; i++) for (const s of [-1, 1]) { const q = rng(hash(this.seed, i, s, 91)), t = (i - n / 2) * AVENUE.every + (q() - 0.5), o = s * (AVENUE.side + (q() - 0.5) * 0.5), x = v.x + v.dx * t + v.dz * o, z = v.z + v.dz * t - v.dx * o; out.push({ id: `${Math.floor(x / CHUNK)}_${Math.floor(z / CHUNK)}_g${i * 2 + (s > 0 ? 1 : 0)}`, kind: 'ginkgo', x, y: this.at(x, z), z, ry: q() * 6.283, s: 0.9 + q() * 0.22 }); } return out;
+  }
   /** What grows or lies in one chunk. */
   props(cx: number, cz: number): PropAt[] { if (this.base) return this.base.props(cx, cz);
     const key = `${cx}_${cz}`, had = this.chunks.get(key); if (had) return had; const out: PropAt[] = [], r = rng(hash(this.seed, cx, cz, 77)), taken: [number, number, number][] = [];
+    for (const t of this.avenueTrees()) if (Math.floor(t.x / CHUNK) === cx && Math.floor(t.z / CHUNK) === cz) { out.push(t); taken.push([t.x, t.z, 2]); }
     for (let i = 0; i < PROP_TRIES + MAX_WOODS; i++) {
       const x = (cx + r()) * CHUNK, z = (cz + r()) * CHUNK, pick = r(), ry = r() * 6.283, s = 0.8 + r() * 0.45, y = this.at(x, z); if (y < 0.55 || deepAt(x, z)) continue;
       const dark = this.grove(x, z), g = dark ? REGIONS.find((q) => q.id === 'forest')! : this.regionAt(x, z), stand = dark ? null : this.standAt(x, z, g.id), extra = i - PROP_TRIES; if (extra >= (stand ? stand.woods : g.woods ?? 0)) continue; const slope = this.slope(x, z), dens = this.nz.fbm(x * 0.017 + 90, z * 0.017, 3); let kind = '', acc = 0; for (const [k, p] of Object.entries(stand?.props ?? g.props)) { const tree = PROPS[k]!.r > 0 && PROPS[k]!.r < 0.6; acc += p * (tree ? clamp(1 + dens * 2.2, 0.1, 1.5) : 1); if (pick < acc) { kind = k; break; } }
       if (y < 1.7 && kind !== 'mangrove' && kind !== 'reed' && kind !== 'clay' && kind !== 'moss') { const q = pick * 7 % 1; kind = q < 0.12 ? 'shell' : q < 0.2 ? 'weed' : q < 0.25 ? 'stones' : q < 0.31 ? 'sticks' : q < 0.39 ? 'drift' : q < 0.44 && g.temp > 0 ? 'moss' : q < 0.48 ? 'nest' : ''; }
-      if (!kind || !PROPS[kind]) continue; const def = PROPS[kind]!; if (extra >= 0 && (!def.r || def.r > 0.6)) continue; const rad = def.r > 0.6 ? 2 : def.r ? 1.7 : 0.8; if (def.r && def.r < 0.6 && (slope > 0.85 || y > 78)) continue; if (this.lakeAt(x, z, 1.5)) continue; if (def.r && this.fieldAt(x, z) > 0.35 && i % 9) continue;
+      if (!kind || !PROPS[kind]) continue; const def = PROPS[kind]!; if (extra >= 0 && (!def.r || def.r > 0.6)) continue; const rad = def.r > 0.6 ? 2 : def.r ? 1.7 : 0.8; if (def.r && def.r < 0.6 && (slope > 0.85 || y > 78)) continue; if (this.lakeAt(x, z, 1.5)) continue; if (this.roadAt(x, z) < (def.r ? AVENUE.side + 4 : AVENUE.side)) continue; if (def.r && this.fieldAt(x, z) > 0.35 && i % 9) continue;
       if (this.places.some((p) => Math.hypot(p.x - x, p.z - z) < (p.kind === 'wreck' || p.kind === 'icewreck' ? 12.5 : 7.5)) || (this.lay > 2 && def.r && def.r < 0.6 && Math.hypot(this.start.x - x, this.start.z - z) < LANDING) || taken.some(([a, b, c]) => Math.hypot(a - x, b - z) < rad + c)) continue;
       if (this.lay > 2 && PERSIMMON[kind] && g.id !== 'forest' && hash(this.seed, cx * 64 + i, cz, 311) % PERSIMMON[kind]! === 0) kind = 'persimmon';
+      for (const [n, q] of SWAPS.entries()) if (q.of === kind && q.in.includes(g.id) && y >= (q.high ?? 0) && slope >= (q.steep ?? 0) && slope <= (q.flat ?? 9) && hash(this.seed, cx * 64 + i, cz, 320 + n) % q.one === 0) { kind = q.to; break; }
       taken.push([x, z, rad]); out.push({ id: `${key}_${i}`, kind, x, y, z, ry, s: stand && def.r && def.r < 0.6 ? s * stand.size : s });
     }
     // Stones the stream has washed bare lie along both its banks, thickest under a fall.

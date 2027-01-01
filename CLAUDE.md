@@ -152,6 +152,7 @@ The user asked for these on 2026-12-27.
 - A material that reads a picture needs one for each part (`BLANK` in `hero.ts`), or the shader stops.
 - A chain of small bones (hair in `sway.ts`) moves with the body first and is pushed out of it only on the last small step: reckoned in the world, or against where the body was, a runner's hair folds up to the face. Long hair slides over the back and does not fly off it (the user's word): a limit put on a place at every picture must leave small moves alone, or it pulls everything back to rest.
 - A fringe is one smooth sheet with single hairs drawn on it (`hairs` in `comb.py`): separate locks looked like a comb, the reference picture itself like a mass. Every hair starts at the parting, all end at one length with soft tips (alpha under .5, drawn by the soft pass) and a haze between: ends at every height are a saw, and fewer hairs look bald. Measure how far it stands off the skin before changing its volume by eye.
+- Spots on a body in a shader are measured from the shipped `hero.glb` (arms hang down there), not from the body it was cut on: short sleeves did nothing until then. Corners of one card that wrap around must share one height, or it is drawn out into a long streak.
 
 ## Look After Every Change
 

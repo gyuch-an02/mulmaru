@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { add, count, make, type Bag } from '../../src/sim/bag.ts';
-import { CROPS, EVENTS, ITEMS, RECIPES, SECONDS_PER_HOUR, SKILL, WORTH } from '../../src/sim/data.ts';
+import { CROPS, EVENTS, ITEMS, RECIPES, SEASON, SECONDS_PER_HOUR, SKILL, WORTH } from '../../src/sim/data.ts';
 import { fate, happen } from '../../src/sim/events.ts';
 import { rng } from '../../src/sim/rng.ts';
 import { World, type Player } from '../../src/sim/sim.ts';
@@ -36,6 +36,7 @@ describe('happenings', () => {
 });
 
 describe('farm', () => {
+  beforeEach(() => { w.hour = 29 * 24 + 7.5; /* dry days of midsummer */ });
   it('a_watered_plot_ripens_and_a_dry_one_waits', () => { const o = place('plot', { n: 0, wet: 0 }); w.put({ k: 'scarecrow', x: o.x + 3, z: o.z, ry: 0 }); give('potato', 3); w.act(p.id, { c: 'obj', id: o.id, how: 'sow', k: 'potato' }); run(4); expect(o.v).toBe('potato'); o.wet = 0; hours(3); expect(o.n).toBeLessThan(0.02); give('water_d', 4); for (let i = 0; i < 3; i++) { w.act(p.id, { c: 'obj', id: o.id, how: 'water' }); run(2); } /* one bottle is enough: the wet soil takes no second one until it is nearly dry */ expect(count(p.bag, 'water_d')).toBe(3); expect(o.wet).toBeGreaterThan(20); expect(o.wet).toBeLessThanOrEqual(24); hours(20); expect(o.n).toBeGreaterThan(0.25); o.wet = 5; w.act(p.id, { c: 'obj', id: o.id, how: 'water' }); run(2); expect(count(p.bag, 'water_d')).toBe(2); expect(o.n).toBeGreaterThan(0.25); for (let i = 0; i < 12 && o.n! < 1; i++) { o.wet = 30; hours(6); } expect(o.n).toBe(1); const had = count(p.bag, 'potato'); w.act(p.id, { c: 'obj', id: o.id, how: 'reap' }); run(4); expect(count(p.bag, 'potato')).toBeGreaterThan(had + 3); expect(o.v).toBeUndefined(); }, 20000);
   it('every_crop_gives_its_own_seed_back_or_makes_it', () => { for (const c of Object.values(CROPS)) expect(/* a tree stands on */ !!c.again || c.gives.some((g) => g[0] === c.seed) || RECIPES.some((r) => r.out === c.seed)).toBe(true); });
 });
@@ -58,10 +59,15 @@ describe('trade', () => {
 });
 
 describe('winter', () => {
+  it('the_seasons_follow_one_another_and_winter_is_when_the_cold_is', async () => {
+    const { seasonAt, winter } = await import('../../src/sim/weather.ts'), seen: string[] = [];
+    for (let h = 1; h < SEASON.year * 24 * 2; h += 6) { const s = seasonAt(h); if (seen.at(-1) !== s.k) seen.push(s.k); expect(s.left).toBeGreaterThan(0); expect(s.k === 'winter').toBe(winter(h) > 1e-9); expect(seasonAt(h + s.left * 24 + 0.01).k).not.toBe(s.k); }
+    expect(seen).toEqual(['winter', 'spring', 'summer', 'autumn', 'winter', 'spring', 'summer', 'autumn', 'winter']);
+  });
   it('comes_and_goes_with_the_year_and_slows_growth', async () => {
-    const { winter, winterFrom, airTemp, weatherAt } = await import('../../src/sim/weather.ts'), { SEASON } = await import('../../src/sim/data.ts'), D = 24, calm = weatherAt(7, 0);
-    expect(winter(0)).toBe(0); expect(winter((SEASON.year / 2) * D)).toBeCloseTo(1); expect(winter(SEASON.year * D)).toBe(0); expect(winter((SEASON.year * 1.5) * D)).toBeCloseTo(1);
-    const s = w.land.start, at = (day: number) => airTemp(w.land, calm, s.x, s.z, day * D + 14); expect(at(0) - at(SEASON.year / 2)).toBeCloseTo(SEASON.cold, 0);
+    const { winter, winterFrom, airTemp, weatherAt } = await import('../../src/sim/weather.ts'), D = 24, calm = weatherAt(7, 0);
+    expect(winter(0)).toBeCloseTo(SEASON.first); expect(winter((SEASON.year / 2) * D)).toBe(0); expect(winter(SEASON.year * D)).toBeCloseTo(1); expect(winter((SEASON.year * 1.5) * D)).toBe(0);
+    const s = w.land.start, at = (day: number) => airTemp(w.land, calm, s.x, s.z, day * D + 14); expect(at(SEASON.year / 2) - at(SEASON.year)).toBeCloseTo(SEASON.cold + SEASON.heat, -1); expect(at(0)).toBeGreaterThan(at(SEASON.year)); /* a season is about four hours of play when the nights are slept */ expect((SEASON.year / 4) * (16 * 60 + (8 * 60 * 60) / 30 / 60) / 3600).toBeCloseTo(3.8, 0);
     const from = Math.floor(winterFrom()); expect(winter(from * D)).toBe(0); expect(winter((from + 1) * D)).toBeGreaterThan(0); w.hour = from * D + 1; w.drain(); let told = ''; for (let i = 0; i < 6 * D * 4 && !told; i++) { w.hour = from * D + i * 0.25 - 0.0005; w.tick(0.1); told = String(w.drain().find((o) => o.ev.e === 'season')?.ev.k ?? ''); } expect(told).toBe('winter');
   });
 });

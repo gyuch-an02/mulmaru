@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { add, count, make, move, type Bag } from '../../src/sim/bag.ts';
-import { BUILDS, CROPS, DIFFICULTY, DRYING, FERMENT, FINDS, FISH, FISHING, ITEMS, LOOT, MOBS, PROPS, RECIPES, REGIONS, SECONDS_PER_HOUR, STOCK } from '../../src/sim/data.ts';
+import { BUILDS, CROPS, DIFFICULTY, DRYING, FERMENT, FINDS, FISH, FISHING, ITEMS, LOOT, MOBS, PROPS, RECIPES, REGIONS, SEASON, SECONDS_PER_HOUR, STOCK, SWAPS } from '../../src/sim/data.ts';
 import { CELLS, Land } from '../../src/sim/land.ts';
 import { rng } from '../../src/sim/rng.ts';
 import { pace, pack, unpack, World, type Player } from '../../src/sim/sim.ts';
@@ -20,11 +20,11 @@ describe('data', () => {
     expect(used.filter((k) => !ITEMS[k])).toEqual([]);
   });
   it('everything_can_be_made_starting_from_bare_hands', () => {
-    const have = new Set<string>(['charcoal', 'water_d', 'water_s', 'shirt', 'trousers']), kinds = new Set<string>(), built = new Set<string>(), grow = new Set(REGIONS.flatMap((g) => Object.keys(g.props)).concat('persimmon', 'shell', 'weed', 'nest', 'quartz'));
+    const have = new Set<string>(['charcoal', 'water_d', 'water_s', 'shirt', 'trousers']), kinds = new Set<string>(), built = new Set<string>(), grow = new Set(REGIONS.flatMap((g) => Object.keys(g.props)).concat(SWAPS.map((q) => q.to), 'persimmon', 'shell', 'weed', 'nest', 'quartz'));
     for (const t of Object.keys(LOOT)) if (!['cabin', 'tower', 'mine'].includes(t)) LOOT[t]!.of.forEach((o) => have.add(o[0]));
     for (let i = 0; i < 12; i++) {
       for (const k of have) { const t = ITEMS[k]!.tool; if (t) kinds.add(t.kind); }
-      for (const k of grow) { const q = PROPS[k]!; q.hand?.gives.forEach((y) => have.add(y[0])); if (q.tool && kinds.has(q.tool.kind)) q.tool.gives.forEach((y) => have.add(y[0])); }
+      for (const k of grow) { const q = PROPS[k]!; [...(q.hand?.gives ?? []), ...(q.hand?.bears?.gives ?? [])].forEach((y) => have.add(y[0])); if (q.finer) have.add(q.finer[0]); if (q.tool && kinds.has(q.tool.kind)) q.tool.gives.forEach((y) => have.add(y[0])); }
       if (kinds.has('spear')) Object.values(MOBS).forEach((m) => m.gives.forEach((y) => have.add(y[0])));
       for (const [k, b] of Object.entries(BUILDS)) if (Object.keys(b.in).every((q) => have.has(q))) built.add(k);
       if (built.has('pen')) Object.values(STOCK).forEach((s) => { if (s.milk) have.add('milk'); if (s.hair) have.add('hair'); });
@@ -96,7 +96,7 @@ describe('world', () => {
 describe('things over time', () => {
   const burnt = (hour: number) => { w.hour = hour; const id = w.nextId; place('fire', { fuel: 3, lit: true }); hours(0.5); return 3 - w.objs.get(id)!.fuel!; };
   it('rain_eats_an_open_fire', () => { const dry = burnt(12); expect(weatherAt(SEED, 62).rain).toBeGreaterThan(0.3); expect(burnt(62)).toBeGreaterThan(dry * 1.8); });
-  it('what_was_taken_grows_back', () => { const s = w.land.propsNear(0, 300, 200).find((q) => q.kind === 'sticks')!; p.x = s.x; p.z = s.z; w.act(p.id, { c: 'prop', id: s.id }); run(2); expect(w.gone.has(s.id)).toBe(true); w.hour += PROPS.sticks!.regrow + 0.1; run(1); hours(0.3); expect(w.gone.has(s.id)).toBe(false); });
+  it('what_was_taken_grows_back', () => { const s = w.land.propsNear(0, 300, 200).find((q) => q.kind === 'sticks')!; p.x = s.x; p.z = s.z; w.act(p.id, { c: 'prop', id: s.id }); run(2); expect(w.gone.has(s.id)).toBe(true); w.hour += PROPS.sticks!.regrow * (1 + SEASON.regrow) + 0.1; /* it is winter */ run(1); hours(0.3); expect(w.gone.has(s.id)).toBe(false); });
   it('clothes_are_mended_on_the_body_with_what_they_are_made_of', () => { w.rand = () => 0.99; p.wear.body = { ...make('raincoat', 1, 0), d: 0.3 }; give('cloth'); w.act(p.id, { c: 'fix', slot: 'body' }); run(4); expect(p.wear.body.d).toBeCloseTo(0.3, 1); give('sail'); w.act(p.id, { c: 'fix', slot: 'body' }); run(4); expect(p.wear.body.d).toBeCloseTo(0.75, 1); expect([count(p.bag, 'sail'), count(p.bag, 'cloth')]).toEqual([0, 1]); });
   it('a_worn_tool_is_mended_with_its_material', () => { give('axe'); give('stone', 2); const i = p.bag.findIndex((s) => s?.k === 'axe'); p.bag[i]!.d = 0.3; w.act(p.id, { c: 'fix', i }); run(4); expect(p.bag[i]!.d).toBeCloseTo(0.75, 1); expect(count(p.bag, 'stone')).toBe(1); });
   it('spoiled_food_feeds_half', () => { p.body.food = 20; give('meat_c'); const i = p.bag.findIndex((s) => s?.k === 'meat_c'); p.bag[i]!.t = w.hour - 1; w.act(p.id, { c: 'use', i }); run(4); expect(p.body.food - 20).toBeLessThan(ITEMS.meat_c!.eat!.food! * 0.55); expect(count(p.bag, 'meat_c')).toBe(0); });

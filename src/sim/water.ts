@@ -4,7 +4,7 @@
 // Rules in design/gdd/waterways-and-ropes.md.
 import { count, make, pour, room, take, type Stack } from './bag.ts';
 import { deepAt } from './deep.ts';
-import { BEACON, BUILDS, CANOE, FARM, PEN, PROPS, ROPES, WAY } from './data.ts';
+import { BEACON, BUILDS, CANOE, FARM, PEN, PROPS, ROPES, soil, TILLED, WAY } from './data.ts';
 import type { Land } from './land.ts';
 import type { Command, Obj, Player, World } from './sim.ts';
 import { worth } from './sites.ts';
@@ -38,7 +38,7 @@ export function trough({ land, objs, gone }: Ground, from: Obj | undefined, to: 
   /* a rise on the way is crossed by keeping as high as the water allows */ if (low()) put.y[1] = Math.max(put.y[1], ya - WAY.fall * len); const no = (bar: string) => ({ bar, put }); if (len < WAY.short) return no('short'); if (low()) return no('uphill');
   for (let i = 0; i <= n; i++) { const q = at(i / n); if (deepAt(q.x, q.z)) return no('cave'); if (land.depth(q.x, q.z, 0) > 0.02) return no('shore'); if (ya + (put.y[1] - ya) * i / n - land.at(q.x, q.z) > WAY.legs) return no('steep'); }
   const line = { ...put, id: 0, k: 'trough' } as Obj; if (land.propsNear(put.x, put.z, len / 2 + 2).some((q) => { const r = PROPS[q.kind]!.r * q.s; return r > 0 && !gone.has(q.id) && passes(line, q) < r + 0.15; })) return no('trees');
-  for (const q of objs.values()) { if (q === from || q.k === 'trough' || q.k === 'gate') continue; const b2 = BUILDS[q.k]; if (b2 && passes(line, q) < (q.k === 'plot' ? 0.5 : q.k === 'hut' ? 2.6 : b2.roof ? 1.5 : b2.r + 0.15)) return no('crowd'); } return { bar: null, put };
+  for (const q of objs.values()) { if (q === from || q.k === 'trough' || q.k === 'gate') continue; const b2 = BUILDS[q.k]; if (b2 && passes(line, q) < (TILLED.has(q.k) ? 0.5 : q.k === 'hut' ? 2.6 : b2.roof ? 1.5 : b2.r + 0.15)) return no('crowd'); } return { bar: null, put };
 }
 /** A gate goes on the upper end of the trough nearest to a spot. */
 export function sluice({ objs }: Ground, to: Spot): { bar: string | null; put: (Pick<Obj, 'x' | 'z' | 'ry'> & { at: number; y: [number, number] }) | null } {
@@ -53,21 +53,21 @@ export const gateOf = (objs: Objs, o: Obj): Obj | undefined => { for (const q of
 const feeds = (a: Obj, b: Obj) => a !== b && (a.k === 'tank' ? far(a, ends(b)[0]) < WAY.rim + 0.15 : a.k === 'trough' && far(ends(a)[1], ends(b)[0]) < 0.15);
 /** Every trough the water of a barrel reaches, as far as `open` lets it through. */
 export function course(objs: Objs, tank: Obj, open: (o: Obj) => boolean = () => true): Obj[] { const all = [...objs].filter((o) => o.k === 'trough'), out: Obj[] = [], line = [tank]; for (let at = line.shift(); at; at = line.shift()) for (const o of all) if (!out.includes(o) && feeds(at, o) && open(o)) { out.push(o); line.push(o); } return out; }
-const growing = (o: Obj) => o.k === 'plot' && !!o.v && (o.n ?? 0) < 1;
+const growing = (o: Obj) => TILLED.has(o.k) && !!o.v && (o.n ?? 0) < 1;
 const beside = (objs: Objs, way: Obj[]) => [...objs].filter((o) => growing(o) && way.some((t) => passes(t, o) < WAY.wets));
 /** Pens whose basin a trough runs past. */
 const pens = (objs: Objs, way: Obj[]) => [...objs].filter((o) => o.k === 'pen' && way.some((t) => passes(t, o) < PEN.r + PEN.spill));
 /** Catchers that stand beside a barrel and high enough to run into it. */
 export const fills = (land: Land, objs: Objs, tank: Obj): Obj[] => [...objs].filter((o) => o.k === 'catcher' && far(o, tank) < WAY.near && land.at(o.x, o.z) + WAY.spout >= land.at(tank.x, tank.z) + WAY.top);
 /** Bottles a day a barrel gives now, for its plots and for what drips from its troughs, and how many days it lasts. */
-export function budget(objs: Objs, tank: Obj): { plots: number; drips: number; days: number; pens: number } { const l = [...objs], way = course(l, tank), plots = beside(l, way).length * 24 / FARM.perWater, drinks = pens(l, way).reduce((s, o) => s + (o.drinks ?? 0), 0), drips = way.filter((o) => o.on).length * WAY.drips, all = plots + drinks + drips; return { plots, drips, pens: drinks, days: all ? (tank.n ?? 0) / all : Infinity }; }
+export function budget(objs: Objs, tank: Obj): { plots: number; drips: number; days: number; pens: number } { const l = [...objs], way = course(l, tank), plots = beside(l, way).reduce((s, o) => s + 24 / soil(o).perWater, 0), drinks = pens(l, way).reduce((s, o) => s + (o.drinks ?? 0), 0), drips = way.filter((o) => o.on).length * WAY.drips, all = plots + drinks + drips; return { plots, drips, pens: drinks, days: all ? (tank.n ?? 0) / all : Infinity }; }
 /** Lets the water run for `h` hours. */
 export function run(w: World, h: number) {
   const objs = [...w.objs.values()], wet = new Set<Obj>(), pass = (o: Obj) => (o.hp ?? 1) > 0 && !iced(w, o) && gateOf(objs, o)?.on !== false;
   for (const t of objs) if (t.k === 'tank') {
     const was = t.n ?? 0; let n = was; for (const c of fills(w.land, objs, t)) { const q = Math.min(Math.floor(c.n ?? 0), Math.floor(WAY.holds - n)); if (q > 0) { n += q; c.n! -= q; w.changed(c); } }
     if (n >= 0.1) { const way = course(objs, t, pass); for (const o of way) { wet.add(o); n = Math.max(0, n - WAY.drips * h / 24); const before = o.hp ?? 1; o.hp = Math.max(0, before - h / (WAY.lasts * 24)); if (!o.hp || Math.ceil(o.hp * 4) !== Math.ceil(before * 4)) w.changed(o); }
-      for (const o of beside(objs, way)) if (n >= 1 && (o.wet ?? 0) <= FARM.holds - FARM.perWater) { n--; o.wet = (o.wet ?? 0) + FARM.perWater; o.dry = false; w.changed(o); }
+      for (const o of beside(objs, way)) if (n >= 1 && (o.wet ?? 0) <= soil(o).holds - soil(o).perWater) { n--; o.wet = (o.wet ?? 0) + soil(o).perWater; o.dry = false; w.changed(o); }
       for (const o of pens(objs, way)) { const q = Math.min(Math.floor(n), Math.floor(PEN.water - (o.n ?? 0))); if (q > 0) { n -= q; o.n = (o.n ?? 0) + q; w.changed(o); } } }
     if (n < 0.1) { n = 0; t.v = undefined; } t.n = n; if (Math.floor(n * 4) !== Math.floor(was * 4)) w.changed(t);
   }

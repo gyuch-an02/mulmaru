@@ -1,5 +1,5 @@
 // Getting better at things, luck, and what has been achieved. Rules in design/gdd/events-and-luck.md.
-import { BOOK, DISHES, BULKY, SPLIT, CARRY, DEED, DEEDS, DIFFICULTY, FIGHT, HURTS, ITEMS, HUNT, KNOW, LUCK, PERKS, RAW, RECIPES, SKILL, SKILLS, type Buff, type Part, type Recipe, type Skill } from './data.ts';
+import { DRINK, BOOK, DISHES, BULKY, SPLIT, CARRY, DEED, DEEDS, DIFFICULTY, FIGHT, HURTS, ITEMS, HUNT, KNOW, LUCK, PERKS, RAW, RECIPES, SKILL, SKILLS, type Buff, type Part, type Recipe, type Skill } from './data.ts';
 import { bookOf, lore, readOf, teaches as opens } from './reading.ts';
 import { weight, type Bag, type Stack } from './bag.ts';
 import { base, BREWS } from './mix.ts';
@@ -74,8 +74,8 @@ export const breathOf = (p: Hurt) => 1 - HURTS.off.breath * at(p, 'body');
 export const strideOf = (p: Hurt) => 1 - HURTS.off.pace * at(p, 'legR', 'legL');
 export const wearyOf = (p: Hurt) => 1 + HURTS.off.tire * at(p, 'head');
 /** The angle, in radians, within which a shot goes: narrower for a practised hand that holds still and takes its time. The page draws the same. */
-export function spread(p: { skill: Partial<Record<Skill, number>>; made?: Made; wear?: Record<string, Stack | null> } & Hurt, kind: 'bow' | 'gun' | 'stone', hold: number, moving = false, G: { sway: number; held: number; moving: number } = FIGHT.gun) {
-  const k: Skill = kind === 'stone' ? 'hunt' : kind, calm = 1 - SKILL.ease * level(p, k), own = share(p, 'sway') * Object.values(p.wear ?? {}).reduce((s, w) => s - (w ? ITEMS[w.k]!.wear?.grip ?? 0 : 0), 1) * (1 + HURTS.off.sway * at(p, 'armR', 'armL') / 2);
+export function spread(p: { skill: Partial<Record<Skill, number>>; made?: Made; drunk?: number; wear?: Record<string, Stack | null> } & Hurt, kind: 'bow' | 'gun' | 'stone', hold: number, moving = false, G: { sway: number; held: number; moving: number } = FIGHT.gun) {
+  const k: Skill = kind === 'stone' ? 'hunt' : kind, calm = 1 - SKILL.ease * level(p, k), own = (1 + DRINK.sway * (p.drunk ?? 0)) * share(p, 'sway') * Object.values(p.wear ?? {}).reduce((s, w) => s - (w ? ITEMS[w.k]!.wear?.grip ?? 0 : 0), 1) * (1 + HURTS.off.sway * at(p, 'armR', 'armL') / 2);
   return own * (kind === 'gun' ? G.sway * (0.25 + 0.75 * calm) * (1 - G.held * hold) * (moving ? G.moving : 1) : kind === 'bow' ? 0.16 * (1 - hold) + SKILL.sway * calm : SKILL.sway * calm);
 }
 /** Whether a book still has something to teach. */

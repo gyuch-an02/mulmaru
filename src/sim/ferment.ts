@@ -2,6 +2,7 @@
 import { add, fits, make } from './bag.ts';
 import { BUILDS, FERMENT, ITEMS, JAR, SOAKS } from './data.ts';
 import { clamp } from './rng.ts';
+import { deed } from './skills.ts';
 import { into, outOf } from './walk.ts';
 import type { Weather } from './weather.ts';
 import type { Obj, Player, World } from './sim.ts';
@@ -29,7 +30,7 @@ export function ferment(w: World, o: Obj, h: number, air: number, sky: Weather =
     if (!f) { if (s.t !== undefined && !open) { s.t += h * (1 - JAR.ages[buried ? 'buried' : 'stands']); any = true; } return; }
     any = true; if (s.t !== undefined) s.t += h; s.r = Math.min(1, (s.r ?? 0) + h * pace(buried, air) * (f.sun ? (sun ? JAR.sun : 1) * (dais ? JAR.dais : 1) : 1) / f.hours); if (s.r < 1) return;
     /* what drips off is poured into a place of its own, and waits for one */ const n = f.half ? Math.floor(s.n / 2) : 0; if (n) { const rest = make(f.half!, n, w.hour); if (!fits(o.bag!.map((q) => q && { ...q }), [rest], w.hour)) return; add(o.bag!, rest, w.hour); }
-    o.bag![i] = make(f.to, s.n - n, w.hour);
+    o.bag![i] = make(f.to, s.n - n, w.hour); if (f.to === 'makgeolli') { const p = w.players.get(o.by ?? ''); if (p) deed(w, p, 'brew'); }
   });
   if (any) w.changed(o);
 }
