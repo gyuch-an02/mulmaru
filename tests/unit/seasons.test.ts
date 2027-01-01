@@ -12,7 +12,7 @@ const world = (day: number, hour = 14) => { const w = new World(7, 'normal', rng
 /** Half an hour of play with nothing but the cold to fear. */
 const wait = (w: World, hours: number, each: () => void = () => {}) => { const end = w.hour + hours; while (w.hour < end) { w.mobs.clear(); w.tick(0.5); each(); } };
 
-it('test_a_story_begins_in_deep_winter_and_spring_comes_within_four_days', () => { const s = seasonAt(new World(7, 'normal', rng(3)).hour); expect(s.k).toBe('winter'); expect(s.left).toBeLessThan(4); });
+it('test_a_story_begins_in_deep_winter_and_spring_comes_within_a_week', () => { const s = seasonAt(new World(7, 'normal', rng(3)).hour); expect(s.k).toBe('winter'); expect(s.left).toBeLessThan(7); });
 it('test_the_first_night_kills_without_a_fire_and_not_beside_one_under_a_roof', () => {
   const night = (camp: boolean) => { const { w, p } = world(0, 18); if (camp) { w.put({ k: 'fire', x: p.x + 1.2, z: p.z, ry: 0, lit: true, fuel: 24 }); w.put({ k: 'leanto', x: p.x, z: p.z, ry: 0 }); } wait(w, 13, () => Object.assign(p.body, { food: 60, water: 60, rest: 60 })); return p.body; };
   expect(night(false).warm).toBeLessThan(5); expect(night(true).warm).toBeGreaterThan(80);
@@ -25,7 +25,7 @@ it('test_every_island_has_its_road_of_ginkgos_on_dry_open_ground', () => {
   for (const seed of [7, 4, 99]) { const l = landOf(seed), t = l.avenueTrees(); expect(t.length).toBe(2 * (Math.floor(AVENUE.long / AVENUE.every) + 1)); for (const q of t) { expect(l.at(q.x, q.z)).toBeGreaterThan(2); expect(l.lakeAt(q.x, q.z, 2)).toBeFalsy(); expect(l.prop(q.id)?.kind).toBe('ginkgo'); } const a = l.avenue!; for (let i = -6; i <= 6; i++) expect(l.propsNear(a.x + a.dx * i * 7, a.z + a.dz * i * 7, 3).filter((q) => PROPS[q.kind]!.r > 0)).toEqual([]); }
 });
 it('test_a_ginkgo_drops_its_nuts_in_autumn_only_and_an_old_camp_on_the_road_stays_clear', () => {
-  for (const [day, k] of [[22.5, 'eunhaeng'], [10, 'stick']] as const) { const { w, p, run } = world(Math.floor(day)), t = w.land.avenueTrees()[3]!; p.x = t.x + 1.2; p.z = t.z; w.act(p.id, { c: 'prop', id: t.id }); run(4); expect(count(p.bag, k)).toBeGreaterThan(0); if (k === 'stick') expect(count(p.bag, 'eunhaeng')).toBe(0); }
+  for (const [day, k] of [[SEASON.year * 0.75, 'eunhaeng'], [SEASON.year / 3, 'stick']] as const) { const { w, p, run } = world(Math.floor(day)), t = w.land.avenueTrees()[3]!; p.x = t.x + 1.2; p.z = t.z; w.act(p.id, { c: 'prop', id: t.id }); run(4); expect(count(p.bag, k)).toBeGreaterThan(0); if (k === 'stick') expect(count(p.bag, 'eunhaeng')).toBe(0); }
   const { w } = world(3), t = w.land.avenueTrees()[3]!; w.put({ k: 'box', x: t.x + 1, z: t.z, ry: 0 }); const again = World.load(w.save(), rng(3)); expect(again.gone.has(t.id)).toBe(true); expect(again.gone.has(w.land.avenueTrees()[20]!.id)).toBe(false);
 });
 it('test_thread_is_spun_at_the_wheel_and_cloth_woven_at_the_loom', () => {
@@ -34,6 +34,6 @@ it('test_thread_is_spun_at_the_wheel_and_cloth_woven_at_the_loom', () => {
   for (const k of ['samsil', 'mosisil', 'sambe', 'mosi', 'mosip', 'eunhaeng', 'eunhaeng_c']) expect(ITEMS[k], k).toBeTruthy(); expect(BUILDS.mulle && BUILDS.beteul).toBeTruthy();
 });
 it('test_summer_lies_heavy_on_the_warmly_dressed_and_lightly_on_ramie', () => {
-  const hot = (top: string, legs: string) => { const { w, p } = world(SEASON.year / 2); w.sky.cloud = 0; w.sky.wind = 0; p.wet = 0; p.wear = { ...p.wear, under: make(top, 1, 0), legs: make(legs, 1, 0) }; wait(w, 0.1); return p.heat!; };
+  const hot = (top: string, legs: string) => { const { w, p } = world(30); /* a dry day of high summer */ w.sky.cloud = 0; w.sky.wind = 0; p.wet = 0; p.wear = { ...p.wear, under: make(top, 1, 0), legs: make(legs, 1, 0) }; wait(w, 0.1); return p.heat!; };
   const thick = hot('sweater', nameOf('hide_trousers', ['fur', '0', 'gut'])), thin = hot(nameOf('sweater', ['mosi', '0', 'gut']), nameOf('hide_trousers', ['mosi', '0', 'gut'])); expect(thick).toBeGreaterThan(HEAT.shows); expect(thin).toBeLessThan(HEAT.shows);
 });

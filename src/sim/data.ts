@@ -773,11 +773,11 @@ export const LOOT: Record<string, { rolls: [number, number]; of: [string, number
   tower: { rolls: [3, 5], of: [['fat', 4, 1, 3], ['scrap', 4, 1, 3], ['lantern', 1, 1, 1], ['can', 3, 1, 2], ['coat', 0.7, 1, 1], ['rope', 3, 1, 2], ['round', 0.8, 1, 2], ['coffee', 2, 1, 3], ['biscuit', 2, 1, 3], ['bullet', 1.2, 3, 6], ['pistol', 0.3, 1, 1]] },
   mine: { rolls: [3, 5], of: [['coal', 5, 2, 5], ['ore', 4, 1, 3], ['iron_pick', 0.5, 1, 1], ['scrap', 4, 1, 3], ['iron', 1.5, 1, 1]] },
 };
-/** The year in days: a season is 7.5 of them, near two hours of play when the nights are slept through. Winter is deepest at the turn of
+/** The year in days: a season is 14 of them, near four hours of play when the nights are slept through. Winter is deepest at the turn of
  *  the year, where every story begins, and the higher `mild` the shorter it lasts: at 0 half the year, at 0.707 a quarter. `cold` is what it
  *  takes off the air at its worst and `first` the share of that in the first one; `heat` is what high summer adds while the sun stands above
  *  `high`. `regrow` is how much longer things take to grow back in winter, `warn` how many days ahead a newcomer is told. */
-export const SEASON = { year: 30, mild: Math.SQRT1_2, warn: 3, cold: 18, first: 0.65, heat: 7, high: 0.4, regrow: 1.2, falls: 0.35 };
+export const SEASON = { year: 56, mild: Math.SQRT1_2, warn: 3, cold: 18, first: 0.65, heat: 7, high: 0.4, regrow: 1.2, falls: 0.35 };
 export const TIDE = { height: 0.8, period: 12.4, washPerTide: 26, washAfterStorm: 30, washStays: 26,
   /** The great tide, in hours: the day it first comes and how often, how long it is at its full either side of its lowest water and from when on it fades; how low and how high the sea then goes. */
   great: { first: 132, every: 144, full: 8, fades: 30, low: 2.6, high: 1.45, /** hours before the lowest water when people hear of it, when the sea has drawn back, and after it when it rises */ warns: 24, out: 3, back: 2.4, /** when the cargo is thrown up */ throws: 16, /** what lies on the bare bottom, and between which heights */ lays: 34, from: -2.2, to: -0.7 },
