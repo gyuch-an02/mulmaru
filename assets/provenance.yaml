@@ -13,10 +13,23 @@
 - path: assets/models/hero.glb
   origin: cc0
   tool: "tools/hero/make.sh (Blender 4.5.10, MPFB 2.0.18); beard, wear, pack, hats and pose are ours"
-  source: {vendor: "MakeHuman community", product: "MakeHuman system assets (bodies, faces, ten hairs, brows, skins), shoes01 (culturalibre_hero_boots_2), bodyparts05 (rehmanpolanski_beard_viking, rehmanpolanski_moustache_viking, culturalibre_faun_beard)", url: "https://static.makehumancommunity.org/assets/assetpacks.html"}
+  source: {vendor: "MakeHuman community", product: "MakeHuman system assets (bodies, faces, brows, skins), shoes01 (culturalibre_hero_boots_2)", url: "https://static.makehumancommunity.org/assets/assetpacks.html"}
   licence: {id: CC0-1.0}
   date: 2026-12-27
   ships: true
+- path: assets/models/hair/    # 24 haircuts and 4 beards (whiskers.py), .bin and .webp each
+  origin: ai
+  tool: "cut by our code (tools/hero/wig.py, comb.py) out of our own AI pictures of invented people (tools/hero/cuts/, Codex CLI image generation)"
+  model: "claude-opus-5-6 wrote the code"
+  date: 2027-01-01
+  ships: true
+- path: tools/hero/faces/    # the two faces the body is shaped after: our own AI pictures of invented people, and heads of the GNM model fitted to them (*.npz)
+  origin: ai
+  tool: "Codex CLI image generation; heads fitted by our code"
+  source: {vendor: "Google", product: "GNM head model", url: "https://github.com/google/GNM"}
+  licence: {id: Apache-2.0}
+  date: 2027-01-01
+  ships: false
 - path: assets/models/beasts/    # dog wolf deer bear boar goat rabbit seal croc crab white_wolf old_bear old_croc fox nanny hen pony pony_chestnut pony_black pony_pied, .glb each
   origin: ai
   tool: "tools/beasts/make.sh (Blender 4.5.10): bodies sculpted by our code; coats painted from design/concepts/4-animals.png, our own AI picture; seal, croc, crab and pony painted by code alone"

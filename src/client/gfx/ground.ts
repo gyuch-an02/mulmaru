@@ -29,7 +29,7 @@ export const LOOK: Look[] = [
 /** Reeds: how many of the places are filled, how tall they stand, and the room in metres they leave around what can be picked up. */
 const FIELD = { thick: 0.72, tall: 0.85, clear: 1.5, reed: 0.9, seen: 70 };
 export const FALL = { down: 1200, lie: 900, sink: 900, angle: 1.5 };
-const TN = SIZE / 8, TREES = new Set(['pine', 'birch', 'apple', 'palm', 'mangrove', 'dead']);
+const TN = SIZE / 8, TREES = new Set(['pine', 'birch', 'apple', 'persimmon', 'palm', 'mangrove', 'dead']);
 
 /** Long storm waves as [height, x, z, speed]; the ship rides the same ones the sea is drawn with. */
 const SWELL: [number, number, number, number][] = [[1, 0.085, 0.03, 1.05], [0.7, -0.035, 0.12, 1.3], [0.32, 0.16, 0.1, 1.9]];

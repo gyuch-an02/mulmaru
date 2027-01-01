@@ -1,3 +1,4 @@
+import { sleeve } from '../../src/client/gfx/garb.ts';
 import { STUFF } from '../../src/client/gfx/shape.ts';
 // Things made of materials one picks: numbers, discovery, saving, and everything that reads a thing by its name.
 import { beforeEach, expect, it } from 'vitest';
@@ -22,7 +23,7 @@ it('test_every_mixture_is_a_whole_item_of_its_own', () => {
 });
 /** Each material in each seat once; clothes on the body need the model and are looked at in the game. */
 const each = Object.entries(MIXES).flatMap(([m, M]) => M.seats.flatMap((s, i) => Object.keys(s.of).map((q) => { const p = M.seats.map((t) => (t.free ? '0' : Object.keys(t.of)[0]!)); p[i] = q; return nameOf(m, p); })));
-it('test_every_material_has_a_shape', () => { for (const k of each) { const slot = ITEMS[k]!.wear?.slot; if (slot && slot !== 'hands' && slot !== 'back') continue; const n = (BREWS[k]!.mix === 'pack' ? fittingsOn(k)?.geo() ?? shapeOf('frame') : shapeOf(k)).attributes.position!.count; expect(n, k).toBeGreaterThan(50); } });
+it('test_every_material_has_a_shape', () => { for (const k of each) { const slot = ITEMS[k]!.wear?.slot; if (slot && (slot !== 'hands' || sleeve(k)) && slot !== 'back') continue; const n = (BREWS[k]!.mix === 'pack' ? fittingsOn(k)?.geo() ?? shapeOf('frame') : shapeOf(k)).attributes.position!.count; expect(n, k).toBeGreaterThan(50); } });
 it('test_plain_things_keep_their_names_and_numbers', () => { expect(nameOf('axe', ['stone', 'stick', 'rope'])).toBe('axe'); expect(nameOf('axe', ['iron', 'stick', 'leather'])).toBe('iron_axe'); expect(nameOf('bow', ['stick', '0', 'gut', '0'])).toBe('bow'); expect(ITEMS.axe!.tool).toMatchObject({ hurt: 14, uses: 70 }); expect(Object.keys(ITEMS).some((k) => k.includes('-'))).toBe(false); for (const [m, M] of Object.entries(MIXES)) for (const k of [m, ...Object.keys(M.plain)]) expect(BREWS[k], k).toBeTruthy(); });
 it('test_sharp_glass_cuts_better_and_breaks_sooner', () => { const t = (k: string) => ITEMS[k]!.tool!, a = t('axe-obsidian-stick-rope'); expect(a.hurt).toBe(28); expect(a.uses).toBeLessThan(t('axe').uses); expect(t('axe-obsidian-bone-leather').uses).toBeGreaterThan(a.uses); expect(t('iron_axe-iron-bone-leather').uses).toBeGreaterThan(t('iron_axe').uses); });
 it('test_making_one_tells_everybody_once_and_is_saved', () => {
@@ -41,7 +42,7 @@ it('test_what_reads_a_thing_by_name_knows_mixtures', () => {
   const b = [make('soup-water-fish-potato-0', 1, 0), make('stick', 3, 0), make('axe-flint-bone-gut', 1, 0), null]; sort(b, 0); expect(b[0]!.k).toBe('stick'); expect(b[3]).toBeNull();
 });
 it('test_every_recipe_that_picks_its_materials_is_in_the_list', () => { for (const r of RECIPES) if (r.mix) expect(BREWS[r.out]?.mix).toBe(r.mix); });
-it('test_plain_recipes_ask_for_what_their_seats_say', () => { for (const [m, M] of Object.entries(MIXES)) for (const [k, parts] of Object.entries(M.plain)) { if (k === 'knapsack') continue; /* found, never made */ const r = RECIPES.find((q) => q.out === k)!, want: Record<string, number> = { ...M.with }; parts.split('-').forEach((q, i) => { const b = M.seats[i]!.of[q]; if (b) want[q] = (want[q] ?? 0) + b.n; }); expect(r.in, k).toEqual(want); expect(r.mix, k).toBe(m); } });
+it('test_plain_recipes_ask_for_what_their_seats_say', () => { for (const [m, M] of Object.entries(MIXES)) for (const [k, parts] of Object.entries(M.plain)) { if (k === 'knapsack') continue; /* found, never made */ const r = RECIPES.find((q) => q.out === k)!, want: Record<string, number> = parts.split('-').some((q, i) => M.seats[i]!.of[q]?.bare) ? {} : { ...M.with }; parts.split('-').forEach((q, i) => { const b = M.seats[i]!.of[q]; if (b) want[q] = (want[q] ?? 0) + b.n; }); expect(r.in, k).toEqual(want); expect(r.mix, k).toBe(m); } });
 it('test_each_kind_of_tool_has_its_own_rule', () => {
   const t = (k: string) => ITEMS[k]!.tool!; expect(t('pick-stone-plank-rope').more).toBe(0.25); expect(t('spear-flint-plank-rope-nails')).toMatchObject({ reach: 0.7, bleed: 22 }); expect(t('knife-obsidian-stick-fibre').more).toBe(0.3); expect(t('club-log-stone-rope').stun).toBeCloseTo(1.3); expect(t('shovel-iron-stick-rope').cut).toBe(2); expect(t('rod-stick-gut-bone-feather')).toMatchObject({ wait: 0.78, hold: 0.7 }); expect(t('torch-stick-sail-fat').burn).toBeCloseTo(3.6);
   expect(ITEMS['arrow-stick-obsidian-feather-0']).toMatchObject({ tip: 14, lasts: 2 }); expect(nock([make('arrow', 5, 0), make('arrow-stick-obsidian-feather-0', 1, 0), null])).toBe('arrow-stick-obsidian-feather-0');

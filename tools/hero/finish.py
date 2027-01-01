@@ -2,6 +2,7 @@ import sys; OUT=sys.argv[sys.argv.index('--')+1]; sys.path.insert(0,OUT)
 import bpy, bmesh, math, os, importlib, numpy as np
 from mathutils import Vector, Matrix, Quaternion
 from collections import defaultdict
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from fit import lay,across
 O=bpy.data.objects; body=O['Human']; rig=[o for o in O if o.type=='ARMATURE'][0]; suit=O['male_casualsuit01']; boots=O['culturalibre_hero_boots_2']
 rng=np.random.default_rng(7)
 # ---------- helpers
@@ -15,10 +16,12 @@ def noise(n,cells,seed):  # smooth value noise that wraps
     r=np.random.default_rng(seed); g=r.random((cells,cells)); x=np.arange(n)/n*cells; i=x.astype(int); f=x-i; f=f*f*(3-2*f); j=(i+1)%cells
     a=g[np.ix_(i,i)]*(1-f)[None]+g[np.ix_(i,j)]*f[None]; b=g[np.ix_(j,i)]*(1-f)[None]+g[np.ix_(j,j)]*f[None]; return a*(1-f)[:,None]+b*f[:,None]
 def cloud(n,c,seed): return sum(noise(n,c*2**k,seed+k)*.5**k for k in range(4))/1.875
-def raster(me,polys,n,P):  # position of the surface at every texel
+def raster(me,polys,n,P,fold=None):  # position of the surface at every texel; `fold` is the shape whose shorter diagonal folds each four-cornered face, as in export.py, or lines and lips come out torn
     uv=me.uv_layers.active.data; out=np.full((n,n,3),np.nan,np.float32)
     for p in polys:
-        L=list(p.loop_indices); 
+        L=list(p.loop_indices)
+        if fold is not None and len(L)==4:
+            if across([fold[me.loops[l].vertex_index] for l in L]): L=L[1:]+L[:1]
         for t in range(1,len(L)-1):
             T=[L[0],L[t],L[t+1]]; q=np.array([uv[l].uv[:] for l in T])*n; V=np.array([P[me.loops[l].vertex_index] for l in T])
             x0,y0=np.maximum(np.floor(q.min(0)).astype(int)-1,0); x1,y1=np.minimum(np.ceil(q.max(0)).astype(int)+2,n)
@@ -48,7 +51,8 @@ mixk=body.shape_key_add(name='mix',from_mix=True); P=np.array([k.co[:] for k in 
 grp=lambda o,n:[v.index for v in o.data.vertices if any(o.vertex_groups[g.group].name==n and g.weight>.5 for g in v.groups)]
 lips=P[grp(body,'lips')]; ears=P[grp(body,'ears')]; scalp=P[grp(body,'scalp')]
 nose=np.array([0,-.1736,1.6451]); chin=np.array([0,-.1456,1.5856]); ly=lips[:,1].min(); lz=(lips[:,2].min(),lips[:,2].max()); lx=lips[:,0].max(); ey=ears[:,1].min(); ez=ears[:,2].mean(); print('LIPS',lips.min(0),lips.max(0),'EARS',ears.min(0),ears.max(0))
-n=2048; src=[x.image for x in body.data.materials[0].node_tree.nodes if x.type=='TEX_IMAGE'][0]; A=pix(src).copy(); inbody=set(grp(body,'body')); W=raster(body.data,[p for p in body.data.polygons if p.vertices[0] in inbody],n,P); x,y,z=np.abs(W[...,0]),W[...,1],W[...,2]; ok=~np.isnan(x); x,y,z=[np.nan_to_num(q,nan=9.) for q in (x,y,z)]
+SKINS=os.path.join(importlib.import_module('bl_ext.user_default.mpfb.services.locationservice').LocationService.get_user_data(),'skins'); young=lambda s:pix(bpy.data.images.load(f'{SKINS}/young_asian_{s}/young_lightskinned_{s}_diffuse3.png')).copy()   # both skins are of young Asians: the first man's was a middle-aged European's
+n=2048; A=young('male'); inbody=set(grp(body,'body')); W=raster(body.data,[p for p in body.data.polygons if p.vertices[0] in inbody],n,P); x,y,z=np.abs(W[...,0]),W[...,1],W[...,2]; ok=~np.isnan(x); x,y,z=[np.nan_to_num(q,nan=9.) for q in (x,y,z)]
 f=np.clip((y-ey)/(ly-ey),0,1.1)   # 0 at the ear, 1 at the lips
 top=np.interp(f,[0,.12,.35,.62,.8,1],[ez+.005,ez-.012,lz[0]+.012,lz[0]+.008,lz[1]+.006,lz[1]+.0135]); top=np.where(x<.007,top-.002,top)
 bot=np.interp(f,[0,.3,.7,1],[chin[2]+.02,chin[2]-.001,chin[2]-.022,chin[2]-.012]); edge=(cloud(n,48,3)-.5)*.02
@@ -57,10 +61,15 @@ m=S(-.008,.013,top+edge*1.4-z)*S(-.016,.02,z-bot+edge)*side*(y<ey+.02)*(z>1.5)*(
 lipd=np.sqrt((x/(lx*.95))**2+((z-(lz[0]+lz[1])/2)/((lz[1]-lz[0])*.46))**2); m*=S(.92,1.12,lipd); m*=1-.45*S(.012,0,np.abs(z-(lz[0]-.006)))*S(.02,.028,x)
 hair=noise(n,700,5)*.6+noise(n,380,9)*.4; dens=np.clip(m*1.15*(.55+.45*S(.1,.6,f)),0,1); strand=S(.75-dens*.7,.95-dens*.55,hair); cover=np.clip(dens*.42+strand*dens*.42,0,.84)[...,None]
 beard=lin('#3d2c21')*(.7+.75*hair[...,None])
-L=A[...,:3]; L[:]=L*np.array([.93,.86,.80]); blot=cloud(n,14,21)[...,None]; L*=.9+.2*blot; sun=S(1.62,1.7,z)[...,None]*S(-.09,-.15,y)[...,None]; L[:]=L*(1-sun*np.array([.02,.09,.11])); grime=S(.55,.8,cloud(n,22,31))[...,None]*.22; L[:]=L*(1-grime)+lin('#4a3626')*grime
+L=A[...,:3]; L[:]=L*np.array([.97,.93,.89]); blot=cloud(n,14,21)[...,None]; L*=.95+.1*blot; sun=S(1.62,1.7,z)[...,None]*S(-.09,-.15,y)[...,None]; L[:]=L*(1-sun*np.array([.01,.04,.05])); grime=S(.55,.8,cloud(n,22,31))[...,None]*.08; L[:]=L*(1-grime)+lin('#4a3626')*grime
 A[...,3]=1-.5*cover[...,0]   # the beard is laid on in the game, where it can be left off or coloured
-scm=np.zeros(1); skin=image('skin',A,1024)
-d_=os.path.join(importlib.import_module('bl_ext.user_default.mpfb.services.locationservice').LocationService.get_user_data(),'skins/middleage_asian_female/middleage_lightskinned_female_diffuse2.png'); F_=pix(bpy.data.images.load(d_)).copy(); L=F_[...,:3]; L[:]=L*np.array([.96,.9,.85]); L*=.93+.14*blot; L[:]=L*(1-sun*np.array([.02,.07,.08])); L[:]=L*(1-grime*.7)+lin('#4a3626')*grime*.7; F_[...,3]=1; skinf=image('skin_f',F_,1024)
+D_=np.load(OUT+'/shapes.npz'); polys=[p for p in body.data.polygons if p.vertices[0] in inbody]
+def face(A,sex):   # the skin of the pictured face, laid on the shape that was fitted to it
+    Q=P+D_['d_asian']+(D_['d_female']+D_['d_asian_f'] if sex=='f' else 0); N=np.zeros_like(Q)
+    for p in polys: v=list(p.vertices); N[v]+=np.cross(Q[v[1]]-Q[v[0]],Q[v[2]]-Q[v[0]])
+    N/=np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-9); im=bpy.data.images.load(os.path.join(os.path.dirname(os.path.abspath(__file__)),'faces',sex+'.png')); lay(A,raster(body.data,polys,n,Q,P+D_['d_asian']),np.nan_to_num(raster(body.data,polys,n,N,P+D_['d_asian'])),Q,body,sex,pix(im)[::-1,:,:3])
+scm=np.zeros(1); face(A,'m'); skin=image('skin',A,2048)
+F_=young('female'); L=F_[...,:3]; L[:]=L*np.array([.98,.94,.9]); L*=.97+.06*blot; L[:]=L*(1-sun*np.array([.01,.04,.05])); L[:]=L*(1-grime*.7)+lin('#4a3626')*grime*.7; F_[...,3]=1; face(F_,'f'); skinf=image('skin_f',F_,2048)
 fm=bpy.data.meshes.new('skin_f'); fm.from_pydata([(0,0,1.6),(.001,0,1.6),(0,0,1.601)],[],[(0,1,2)]); fm.uv_layers.new(); fo=O.new('skin_f',fm); bpy.context.scene.collection.objects.link(fo)   # only carries the picture
 # ---------- the suit: shirt and trousers apart
 me=suit.data; Q=np.array([v.co[:] for v in me.vertices]); isl=island(me); shirt=set()
@@ -121,11 +130,9 @@ for k_ in ('short03','bob01','bob02','braid01'):
     for v in O[k_].data.vertices:
         t=float(S(fy+.075,fy+.035,np.float64(v.co.y))*S(.088,.06,np.float64(abs(v.co.x))))
         if v.co.z<bz+.012 and t>0: v.co.z+=((bz+.012-(bz+.012-v.co.z)*.12)-v.co.z)*t
-O['short02'].name='hair'; O['eyebrow009'].name='brows'; O['eyebrow001'].name='brows_f'; O['eyelashes01'].name='lashes'; O['high-poly'].name='eyes'; boots.name='boots'; body.name='skin'
+O['short02'].name='hair'; [O.remove(O[k]) for k in ('eyebrow009','eyebrow001','eyelashes01')]; O['high-poly'].name='eyes'; boots.name='boots'; body.name='skin'
 HAIRS=[o.name for o in O if o.name in ('short01','short03','short04','bob01','bob02','long01','ponytail01','braid01','afro01')]
 for k in HAIRS: O[k].name='hair_'+k
-for k,q in (('rehmanpolanski_beard_viking','beard_full'),('rehmanpolanski_moustache_viking','beard_lip'),('culturalibre_faun_beard','beard_chin')): O[k].name=q
-BEARDS=['beard_full','beard_lip','beard_chin']
 SETS=dict(skin=(skin,None,.62),skin_f=(skinf,None,.62),top=(sh,nor,.92),legs=(tr,nor,.94),boots=(boot,None,.7),coat=(COAT,N5,.95),inner=(INN,None,.95))
 def mat(ob,img,nrm,rough,alpha=False):
     m=bpy.data.materials.new(ob.name); m.use_nodes=True; t=m.node_tree; b=t.nodes['Principled BSDF']; b.inputs['Roughness'].default_value=rough; i=t.nodes.new('ShaderNodeTexImage'); i.image=img; t.links.new(i.outputs[0],b.inputs['Base Color'])
@@ -133,9 +140,9 @@ def mat(ob,img,nrm,rough,alpha=False):
     if nrm: q=t.nodes.new('ShaderNodeTexImage'); q.image=nrm; k=t.nodes.new('ShaderNodeNormalMap'); k.inputs[0].default_value=1.4; t.links.new(q.outputs[0],k.inputs[1]); t.links.new(k.outputs[0],b.inputs['Normal'])
     ob.data.materials.clear(); ob.data.materials.append(m)
 for k,v in SETS.items(): mat(O[k],*v)
-for k,r,tint in (('hair',.75,None),('brows',.9,None),('brows_f',.9,None),('lashes',.9,None),('eyes',.25,None),*(('hair_'+q,.75,None) for q in HAIRS),*((q,.85,None) for q in BEARDS)):
+for k,r,tint in (('hair',.75,None),('eyes',.25,None),*(('hair_'+q,.75,None) for q in HAIRS)):
     im=[x.image for x in O[k].data.materials[0].node_tree.nodes if x.type=='TEX_IMAGE'][0]; a=pix(im).copy(); s=min(1024,im.size[0]); 
-    if k.startswith(('hair','beard','brows')): g_=a[...,:3].mean(-1,keepdims=True); on=a[...,3]>.5; m_=np.median(g_[on]); a[...,:3]=np.clip(.5*(g_/m_)**(.45 if 'braid' in k else .75),.04,1)
+    if k.startswith(('hair','beard')): g_=a[...,:3].mean(-1,keepdims=True); on=a[...,3]>.5; m_=np.median(g_[on]); a[...,:3]=np.clip(.5*(g_/m_)**(.45 if 'braid' in k else .75),.04,1)
     if k=='eyes': a[...,:3]*=.86
     mat(O[k],image(k,a,s),None,r,k!='eyes')
 ey=O['eyes']; ea=pix([x.image for x in ey.data.materials[0].node_tree.nodes if x.type=='TEX_IMAGE'][0]); h,w=ea.shape[:2]; bm=bmesh.new(); bm.from_mesh(ey.data); u=bm.loops.layers.uv.active

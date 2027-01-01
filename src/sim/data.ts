@@ -37,7 +37,7 @@ export interface Item {
   about?: string;
   /** Hours it burns in a fire. */
   fuel?: number;
-  wear?: { slot: Slot; warm: number; dry: number; fix: string; /** share of a blow it stops */ guard?: number; /** extra kilograms carried */ carry?: number; /** share of their weight that bulky goods (`BULKY`) keep on it */ bulk?: number; /** share of the strain of a load too heavy it takes away */ ease?: number; /** how much less animals notice you */ quiet?: number; /** share added to the pace on land */ speed?: number; /** added to the steepest rise a metre that feet still take (`STEEP`) */ climb?: number; /** how much less a shot strays */ grip?: number; /** how many times as long it lasts */ tough?: number };
+  wear?: { slot: Slot; warm: number; dry: number; fix: string; /** share of a blow it stops */ guard?: number; /** share added to the pace on snow */ snow?: number; /** extra kilograms carried */ carry?: number; /** share of their weight that bulky goods (`BULKY`) keep on it */ bulk?: number; /** share of the strain of a load too heavy it takes away */ ease?: number; /** how much less animals notice you */ quiet?: number; /** share added to the pace on land */ speed?: number; /** added to the steepest rise a metre that feet still take (`STEEP`) */ climb?: number; /** how much less a shot strays */ grip?: number; /** how many times as long it lasts */ tough?: number };
   /** The skill a book teaches. */
   book?: Skill; /** its volume from 1 to 3, the first when left out */ vol?: number;
   /** Carried luck. */
@@ -134,6 +134,9 @@ export const ITEMS: Record<string, Item> = {
   hanji: { name: '한지', kg: 0.1, stack: 20 },
   iron: { name: '쇳덩이', kg: 0.8, stack: 20 },
   hide: { name: '생가죽', kg: 1.2, stack: 20 },
+  persimmon: { name: '풋감', kg: 0.12, stack: 20, keeps: 300, eat: { food: 3, water: 2 } },
+  gal_r: { name: '감물 먹인 천', kg: 0.3, stack: 20 },
+  gal: { name: '갈천', kg: 0.12, stack: 20 },
   leather: { name: '말린 가죽', kg: 0.8, stack: 20 },
   fur: { name: '두꺼운 모피', kg: 1.6, stack: 20 },
   gut: { name: '힘줄', kg: 0.05, stack: 20 },
@@ -282,23 +285,26 @@ export const ITEMS: Record<string, Item> = {
   saddle: { name: '안장', kg: 5, stack: 1 },
   panniers: { name: '짐바구니', kg: 2.5, stack: 1 },
   frame: { name: '지게', kg: 1.5, stack: 1, wear: { slot: 'back', warm: 0, dry: 0, fix: 'rope', carry: 8, bulk: 0.5, speed: -0.06 } },
-  palm_hat: { name: '야자 모자', kg: 0.2, stack: 1, wear: { slot: 'head', warm: 0.5, dry: 0.25, fix: 'fibre' } },
+  palm_hat: { name: '삿갓', kg: 0.2, stack: 1, wear: { slot: 'head', warm: 0.5, dry: 0.25, fix: 'fibre' } },
   wool_hat: { name: '털모자', kg: 0.2, stack: 1, wear: { slot: 'head', warm: 2.5, dry: 0, fix: 'cloth' } },
-  fur_hat: { name: '모피 모자', kg: 0.5, stack: 1, wear: { slot: 'head', warm: 4.5, dry: 0.15, fix: 'leather' } },
+  fur_hat: { name: '남바위', kg: 0.5, stack: 1, wear: { slot: 'head', warm: 4.5, dry: 0.15, fix: 'leather' } },
   shirt: { name: '낡은 셔츠', kg: 0.3, stack: 1, wear: { slot: 'body', warm: 1.5, dry: 0, fix: 'cloth' } },
-  sweater: { name: '털실 스웨터', kg: 0.6, stack: 1, wear: { slot: 'under', warm: 3.5, dry: 0, fix: 'cloth' } },
-  hide_vest: { name: '가죽 조끼', kg: 1, stack: 1, wear: { slot: 'under', warm: 4, dry: 0, fix: 'leather', guard: 0.08 } },
-  wraps: { name: '천 손싸개', kg: 0.1, stack: 1, wear: { slot: 'hands', warm: 1, dry: 0, fix: 'cloth' } },
-  mitts: { name: '모피 장갑', kg: 0.3, stack: 1, wear: { slot: 'hands', warm: 3, dry: 0.1, fix: 'leather' } },
+  sweater: { name: '무명 저고리', kg: 0.6, stack: 1, wear: { slot: 'under', warm: 3.5, dry: 0, fix: 'cloth' } },
+  hide_vest: { name: '가죽 배자', kg: 1, stack: 1, wear: { slot: 'under', warm: 4, dry: 0, fix: 'leather', guard: 0.08 } },
+  wraps: { name: '천 토시', kg: 0.1, stack: 1, wear: { slot: 'hands', warm: 1, dry: 0, fix: 'cloth' } },
+  mitts: { name: '털토시', kg: 0.3, stack: 1, wear: { slot: 'hands', warm: 3, dry: 0.1, fix: 'leather' } },
+  dorongi: { name: '도롱이', kg: 1, stack: 1, wear: { slot: 'body', warm: 2.5, dry: 0.5, fix: 'fibre', tough: 0.8 } },
   raincoat: { name: '돛천 비옷', kg: 1.1, stack: 1, wear: { slot: 'body', warm: 3.5, dry: 0.65, fix: 'sail' } },
-  coat: { name: '어부 외투', kg: 1.8, stack: 1, wear: { slot: 'body', warm: 7, dry: 0.3, fix: 'cloth', guard: 0.06 } },
-  fur_coat: { name: '모피 외투', kg: 3, stack: 1, wear: { slot: 'body', warm: 13, dry: 0.3, fix: 'leather', guard: 0.15 } },
+  coat: { name: '누비 두루마기', kg: 1.8, stack: 1, wear: { slot: 'body', warm: 7, dry: 0.3, fix: 'cloth', guard: 0.06 } },
+  fur_coat: { name: '모피 두루마기', kg: 3, stack: 1, wear: { slot: 'body', warm: 13, dry: 0.3, fix: 'leather', guard: 0.15 } },
   scale_vest: { name: '비늘 갑옷', kg: 4, stack: 1, wear: { slot: 'body', warm: 6, dry: 0.4, fix: 'leather', guard: 0.4 }, rare: true },
-  white_cloak: { name: '흰 늑대 망토', kg: 2.6, stack: 1, wear: { slot: 'body', warm: 16, dry: 0.45, fix: 'fur', guard: 0.2, quiet: 0.3 }, rare: true },
+  white_cloak: { name: '흰 늑대 두루마기', kg: 2.6, stack: 1, wear: { slot: 'body', warm: 16, dry: 0.45, fix: 'fur', guard: 0.2, quiet: 0.3 }, rare: true },
   trousers: { name: '낡은 바지', kg: 0.5, stack: 1, wear: { slot: 'legs', warm: 1.5, dry: 0, fix: 'cloth' } },
   hide_trousers: { name: '가죽 바지', kg: 1.3, stack: 1, wear: { slot: 'legs', warm: 6, dry: 0.25, fix: 'leather', guard: 0.1 } },
   boots: { name: '낡은 장화', kg: 0.9, stack: 1, wear: { slot: 'feet', warm: 2, dry: 0.15, speed: 0.03, fix: 'leather' } },
   fur_boots: { name: '모피 장화', kg: 1.2, stack: 1, wear: { slot: 'feet', warm: 5, dry: 0.25, speed: 0.05, fix: 'leather' } },
+  jipsin: { name: '짚신', kg: 0.3, stack: 1, wear: { slot: 'feet', warm: 0.3, dry: 0, speed: 0.04, quiet: 0.08, fix: 'fibre', tough: 0.5 } },
+  seolpi: { name: '설피', kg: 1.3, stack: 1, wear: { slot: 'feet', warm: 2, dry: 0.15, snow: 0.18, fix: 'leather' } },
 };
 
 /** What a frame on the back is made for: it keeps only a share (`bulk`) of its weight there. */
@@ -424,6 +430,10 @@ export const RECIPES: Recipe[] = [
   { out: 'splint', in: { stick: 2, cloth: 1 }, secs: 3, group: 'care' },
   { out: 'tea', mix: 'tea', in: { herb: 2, water: 1 }, secs: 15, at: 'fire', group: 'care' },
   { out: 'palm_hat', mix: 'palm_hat', in: { fibre: 12 }, secs: 5, group: 'wear' },
+  { out: 'gal_r', in: { cloth: 1, persimmon: 2 }, secs: 3, group: 'basic' },
+  { out: 'dorongi', mix: 'coat', in: { fibre: 24, rope: 1 }, secs: 9, group: 'wear' },
+  { out: 'jipsin', mix: 'fur_boots', in: { fibre: 14 }, secs: 6, group: 'wear' },
+  { out: 'seolpi', mix: 'fur_boots', in: { leather: 2, stick: 6, gut: 2 }, secs: 8, group: 'wear' },
   { out: 'pack', mix: 'pack', in: { cloth: 4, rope: 2 }, secs: 8, group: 'wear' },
   { out: 'frame', mix: 'frame', in: { stick: 6, rope: 3, cloth: 2 }, secs: 8, group: 'wear' },
   { out: 'wool_hat', mix: 'palm_hat', in: { cloth: 3 }, secs: 5, group: 'wear' },
@@ -519,7 +529,7 @@ export const SOAKS = 1.5;
 export const RACK = { wet: 0.1, covered: 0.5 };
 /** A beacon: hours it burns and until it can burn again, metres beasts keep from it, and what makes it ready for a rope. */
 export const BEACON = { burns: 5, again: 40, keeps: 16, load: { resin: 1, flint: 1 } as Record<string, number> };
-export const DRYING: Record<string, { to: string; hours: number }> = { hide: { to: 'leather', hours: 20 }, meat: { to: 'jerky', hours: 14 }, fish: { to: 'fish_d', hours: 12 }, meju_r: { to: 'meju', hours: 36 } };
+export const DRYING: Record<string, { to: string; hours: number }> = { hide: { to: 'leather', hours: 20 }, meat: { to: 'jerky', hours: 14 }, fish: { to: 'fish_d', hours: 12 }, gal_r: { to: 'gal', hours: 10 }, meju_r: { to: 'meju', hours: 36 } };
 
 /** Growing or lying things. `hand` needs nothing; `tool` needs a tool and takes the whole thing away. */
 type Yield = [item: string, min: number, max: number, chance?: number];
@@ -546,6 +556,7 @@ export const PROPS: Record<string, Prop> = {
   clay: { name: '찰흙', r: 0, regrow: 120, hand: { secs: 2.6, gives: [['clay', 2, 4]] } },
   shell: { name: '조개', r: 0, regrow: 40, hand: { secs: 1, gives: [['shell', 1, 3], ['seaweed', 0, 1], ['pearl', 1, 1, 0.02]] } },
   weed: { name: '밀려온 미역', r: 0, regrow: 30, hand: { secs: 1, gives: [['seaweed', 2, 4]] } },
+  persimmon: { name: '감나무', r: 0.3, regrow: 160, hand: { secs: 2.4, gives: [['persimmon', 4, 7]] }, tool: { kind: 'axe', secs: 6, gives: [['log', 1, 2], ['stick', 3, 5]] } },
   apple: { name: '사과나무', r: 0.3, regrow: 160, hand: { secs: 2.4, gives: [['apple', 3, 5], ['seed_a', 1, 1, 0.35]] }, tool: { kind: 'axe', secs: 6, gives: [['log', 1, 2], ['stick', 3, 5]] } },
   cabbage: { name: '묵은 밭의 양배추', r: 0, regrow: 120, hand: { secs: 1.6, gives: [['cabbage', 1, 1], ['seed_c', 1, 2, 0.6], ['seed_n', 1, 2, 0.35], ['seed_r', 1, 2, 0.35], ['seed_h', 1, 2, 0.25], ['soy', 2, 4, 0.35]] } },
   flax: { name: '아마', r: 0, regrow: 100, hand: { secs: 1.6, gives: [['flax', 2, 4], ['seed_f', 1, 2, 0.5]] } },
@@ -563,6 +574,8 @@ export interface Region {
 export const LANDING = 27;
 /** How the land is laid for new islands. Saved ones keep the number they were made with, so their ground never moves. */
 export const LAY = 3;
+/** One in so many of these trees is a persimmon: it stands where the other tree did, so no saved camp finds a new tree in its way. */
+export const PERSIMMON: Record<string, number> = { birch: 12, apple: 3 };
 /** Streams run from beside these lakes and from these heights down to the sea; metres. `fall` is the climb a stream gathers before it drops over a ledge. */
 export const RIVERS = { lakes: [9, 4, 5], heights: [[470, -330], [-60, -400], [-420, -210]] as [number, number][], from: 2.4, to: 5.2, grows: 700, deep: 1.5, below: 0.7, fall: 3.6, clear: 34, shortest: 160 };
 /** Ledges of bare rock: height of one, how steep the riser is, and how much of each region is cut this way. */
@@ -922,7 +935,7 @@ export const WORTH: Record<string, number> = {
   cloth: 3, sail: 9, nails: 0.6, scrap: 3, rope: 1.5, plank: 1.5, iron: 12, hide: 4, leather: 8, fur: 12, gut: 2, bone: 1, fat: 3,
   razor: 1, razor_c: 1.6, octopus: 5, octopus_c: 7, berry: 0.4, mushroom: 0.6, mushroom_c: 1, coconut: 2, seaweed: 0.3, egg: 1.2, egg_c: 2, crab: 1.5, crab_c: 3, fish: 2.5, fish_c: 4, meat: 3, meat_c: 5, jerky: 4, fish_d: 3.5, can: 6, soup: 8, skewer: 6, sancho: 1, fries: 9, saute: 9, hotpot: 9, braise: 9, pan: 28, pot: 52, snapper: 8, snapper_c: 11,
   chili: 0.8, napa: 3, radish: 2, seed_h: 1.5, seed_n: 1.2, seed_r: 1, napa_s: 4, jeot_r: 3.5, jeot: 8, kimchi_r: 4, kimchi: 9, kimchi_o: 12, kkak_r: 3, kkak: 7, dong_r: 4, dong: 8, soy: 0.4, meju_r: 4, meju: 7, jang_r: 4, doen: 9, gan: 9, gochu_r: 6, gochu: 13, coil: 4, jar1: 10, jar2: 18, jar3: 34,
-  cabbage: 3, apple: 1, flax: 0.8, hair: 1, milk: 6, cheese: 14, seed_c: 1, seed_f: 1, seed_a: 4, potato: 1, potato_c: 2, barley: 0.6, bread: 4, pumpkin: 5, porridge: 8, stew: 12, pine_tea: 5, bottle: 3, waterskin: 14, saddle: 34, panniers: 12, jerrycan: 20, water_s: 3, water_d: 3, water: 4,
+  cabbage: 3, persimmon: 0.6, gal_r: 4, gal: 6, dorongi: 9, jipsin: 4, seolpi: 24, apple: 1, flax: 0.8, hair: 1, milk: 6, cheese: 14, seed_c: 1, seed_f: 1, seed_a: 4, potato: 1, potato_c: 2, barley: 0.6, bread: 4, pumpkin: 5, porridge: 8, stew: 12, pine_tea: 5, bottle: 3, waterskin: 14, saddle: 34, panniers: 12, jerrycan: 20, water_s: 3, water_d: 3, water: 4,
   herb: 1.5, moss: 0.8, bandage: 2, dressing: 4, splint: 4, tea: 7, knife: 3, axe: 4, pick: 4, spear: 4, bow: 10, arrow: 1, iron_arrow: 3, rifle: 95, round: 9, bk_fire: 14, bk_forage: 14, bk_hunt: 14, bk_fish: 14, bk_cook: 14, bk_craft: 14, bk_farm: 14, bk_gun: 18, bk_fire2: 30, bk_fire3: 60, bk_forage2: 30, bk_forage3: 60, bk_hunt2: 30, bk_hunt3: 60, bk_fish2: 30, bk_fish3: 60, bk_cook2: 30, bk_cook3: 60, bk_craft2: 30, bk_craft3: 60, bk_farm2: 30, bk_farm3: 60, bk_gun2: 36, bk_gun3: 70, club: 3, shovel: 4, bait: 0.4, rod: 5, drill: 2, striker: 9, lighter: 16, torch: 2.5, lantern: 20,
   iron_knife: 24, iron_axe: 34, iron_pick: 42, iron_spear: 36, glass_spear: 16, star_axe: 130, star_spear: 130, pack: 8, frame: 14, palm_hat: 3, wool_hat: 9, fur_hat: 24, shirt: 2, sweater: 12, hide_vest: 26, wraps: 4, mitts: 18, raincoat: 24, coat: 40, fur_coat: 75, scale_vest: 130, white_cloak: 140, trousers: 2, hide_trousers: 32, boots: 10, fur_boots: 36,
 };

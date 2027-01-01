@@ -46,7 +46,7 @@ describe('petting the dog', () => {
   });
 });
 describe('a haircut', () => {
-  it('goes_only_shorter_grows_on_from_there_and_is_kept', () => { p.look = { ...p.look, hair: 'bob02', natural: true }; p.sel = 0; p.bag[0] = make('knife', 1, 0); const cut = (hair: string) => { w.act(p.id, { c: 'trim', i: 0, hair }); for (let i = 0; i < 60; i++) w.tick(0.1); }; cut('long01'); expect(w.lookOf(p).hair).toBe('bob02'); cut('short04'); expect(w.lookOf(p).hair).toBe('short04'); w.hour += 7 * 24; expect(w.lookOf(p).hair).toBe('short01'); expect([...World.load(w.save()).players.values()][0]!.trimmed?.hair).toBe('short04'); });
+  it('goes_only_shorter_grows_on_from_there_and_is_kept', () => { p.look = { ...p.look, sex: 'm', hair: 'm_wolf', natural: true }; p.sel = 0; p.bag[0] = make('knife', 1, 0); const cut = (hair: string) => { w.act(p.id, { c: 'trim', i: 0, hair }); for (let i = 0; i < 60; i++) w.tick(0.1); }; cut('m_long'); expect(w.lookOf(p).hair).toBe('m_wolf'); cut('f_pixie'); expect(w.lookOf(p).hair).toBe('m_wolf'); cut('m_buzz'); expect(w.lookOf(p).hair).toBe('m_buzz'); w.hour += 7 * 24; expect(w.lookOf(p).hair).toBe('m_sports'); expect([...World.load(w.save()).players.values()][0]!.trimmed?.hair).toBe('m_buzz'); });
 });
 describe('a shoal at the beach', () => {
   it('lies_in_deep_water_leaves_fish_on_the_sand_and_only_feeds_rods_near_it', () => {
