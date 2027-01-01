@@ -5,6 +5,7 @@ import { hooked, netted, noted, readDex, sighted, type Dex } from './dex.ts';
 import { islandLook, looks, trims, type Look } from './look.ts';
 import { add, count, damp, decant, fill, fits, has, inside, is, joins, make, move, nock, ORDERS, pour, quiver, room, sort, spend, spill, take, weight, type Bag, type Stack, topped, topUp } from './bag.ts';
 import { DRINK, HEAT, TILLED, standsAs, DOLDAM, DISHES, PONY, STOCK, STORE, SNOW, ASIDE, BEACON, BEDS, BODY, BUILDS, DEEP, DIFFICULTY, DOG, DRIP, gunOf, DRYING, FIGHT, FINDS, FIRE, FISH, FISHING, FUME, HOTBAR, HUNT, HURTS, SHOAL, ITEMS, JOIN, KNOW, LAY, LAIR, LAIRS, LOOT, LOG, LUCK, MINE, SLACK, MOBS, MOVE, ONDOL, NEW_KIT, PARTS_OF_BODY, PROPS, RACK, RAW, REACH, RECIPES, RESORT, SEASON, SECONDS_PER_HOUR, SIGHT, SKILL, SLOTS, SPAWN, SPLIT, STEEPEST, STILL, TIDE, TOGETHER, TRADER, WEARS, MEAL, type Buff, type Item, type Part, type Recipe, type Skill, type Slot, type ToolKind, WATER, SIP, SHAVE } from './data.ts';
+import { brooding, thunder } from './bolts.ts';
 import { shoalAt, type Shoal, fate, happen, letter } from './events.ts';
 import { alight, clefts, flaming, kindled, wane, work } from './finds.ts';
 import { able, bring, carried, fallen, guards, lead, mouthful, nosed, rouse, seek, wounded, type Fetch, type Trail } from './dog.ts';
@@ -74,7 +75,7 @@ const BOXES = new Set(['box', 'canoe', 'panniers', 'cache', 'pack', 'corpse', 'w
 export class World {
   land: Land; seed: number; diff: string; hour = 7.5; players = new Map<string, Player>(); objs = new Map<number, Obj>(); mobs = new Map<number, MobAt>();
   /** Harvested props: the hour they return. `h` marks one picked by hand, which still stands. */
-  gone = new Map<string, number>(); seen: Uint8Array = new Uint8Array(CELLS * CELLS); marks: Mark[] = []; dog: DogAt; nextId = 1; tide = 0; stormed = false; rate = 1;
+  gone = new Map<string, number>(); seen: Uint8Array = new Uint8Array(CELLS * CELLS); marks: Mark[] = []; dog: DogAt; nextId = 1; tide = 0; stormed = false; storm = brooding(); rate = 1;
   /** Mixtures somebody here has made: until then nobody knows what they come to. */
   tried: string[] = []; /** the creatures of the island, known by all on it together (`dex.ts`) */ dex: Dex = {};
   nextEvent = 7.5 + 6; lastEvent = ''; shoal: Shoal | null = null; lairs: Record<string, number> = {}; trader: Trader = noTrader(); swaps: Swap[] = []; shots: Shot[] = []; tale: Tale = newTale(); /** what each two people have done together */ bonds: Record<string, Bond> = {};
@@ -548,7 +549,7 @@ export class World {
     this.clock += dt; const here = this.here(), awake = here.filter((p) => !p.down); this.rate = awake.length ? pass(this, BODY.sleepRate) : 1;
     const h = (dt / SECONDS_PER_HOUR) * this.rate, w = this.sky, before = Math.floor(this.hour / 0.25); this.hour += h; for (const p of here) this.live(p, h, dt, w); checkHolds(this); keepSeats(this); pant(this, dt); keepWatch(this, h);
     const n = tideIndex(this.hour); if (w.kind === 'storm') this.stormed = true; if (n !== this.tide) { this.tide = n; this.wash(TIDE.washPerTide + (this.stormed ? TIDE.washAfterStorm : 0)); this.stormed = false; this.blossoms(); }
-    this.burn(h, w); flow(this, dt, h); if (Math.floor(this.hour / 0.25) !== before) this.slow(w); this.sinceSight += dt; if (this.sinceSight > 0.4) { this.sinceSight = 0; here.forEach((p) => this.sight(p)); } fate(this); ferry(this); voyage(this); checkSwaps(this); this.fly(dt); rise(this); this.herd(dt, here); this.dogLives(dt, h, here); this.sinceSpawn += dt; if (this.sinceSpawn > SPAWN.everySecs) { this.sinceSpawn = 0; this.spawn(here); }
+    this.burn(h, w); flow(this, dt, h); if (Math.floor(this.hour / 0.25) !== before) this.slow(w); this.sinceSight += dt; if (this.sinceSight > 0.4) { this.sinceSight = 0; here.forEach((p) => this.sight(p)); } fate(this); thunder(this); ferry(this); voyage(this); checkSwaps(this); this.fly(dt); rise(this); this.herd(dt, here); this.dogLives(dt, h, here); this.sinceSpawn += dt; if (this.sinceSpawn > SPAWN.everySecs) { this.sinceSpawn = 0; this.spawn(here); }
   }
   /** What the clothes of `p` give: degrees, and the share of rain and wind they keep off. */
   private clad(p: Player) { let warm = 0, dry = 0, cool = 0; for (const s of Object.values(p.wear)) if (s) { const k = 0.4 + 0.6 * (s.d ?? 1); warm += ITEMS[s.k]!.wear!.warm * k * better(s); dry += ITEMS[s.k]!.wear!.dry * k; cool += ITEMS[s.k]!.wear!.cool ?? 0; } return { warm, dry, cool }; }

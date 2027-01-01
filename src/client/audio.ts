@@ -12,7 +12,7 @@ export type Mix = Record<Part, number>;
 /** How loud a cry is, which all lie equally loud in the file. */
 const CRY: Record<string, number> = { cluck: 0.45, bleat: 0.6, bark: 1, yip: 0.4, growl: 1.1, bear: 1.5, boar: 1, croc: 1.4, howl: 0.8, deer: 0.6, gull: 0.3, frog: 0.35, whinny: 0.8, nicker: 0.45, snort: 0.4, hoof: 0.45, gallop: 0.6 };
 /** Sounds of the island itself; everything else counts as effects. */
-const NATURE = new Set(['gull', 'deer', 'bird', 'cricket', 'frog', 'thunder']);
+const NATURE = new Set(['gull', 'deer', 'bird', 'cricket', 'frog', 'thunder', 'bolt']);
 /** Where sounds are let in: straight, and into the echo. */
 interface Way { dry: AudioNode; wet: AudioNode }
 
@@ -191,6 +191,8 @@ export class Sound {
       case 'roar': for (const [d, l, f, q] of [[0, 1.5, 92, 1], [1.62, 0.5, 78, 0.55]] as const) { this.tone(t + d, l, f, 0.34 * v * q, f * 0.55, 'sawtooth', 0.8, 0.18); this.tone(t + d + 0.03, l * 0.9, f * 1.52, 0.16 * v * q, f * 0.8, 'sawtooth', 0.8, 0.2); this.hiss(t + d, l, 'bandpass', 420, 0.5 * v * q, 190, 1.2); this.hiss(t + d + 0.1, l * 0.7, 'bandpass', 1150, 0.13 * v * q, 600, 2); } break;
       case 'snake': this.hiss(t, 1.1, 'highpass', 3800, 0.16 * v, 5200, 0.8); this.hiss(t + 0.15, 0.7, 'bandpass', 6500, 0.09 * v, 4800, 1.5); break;
       case 'crane': for (const [d, l] of [[0, 0.5], [0.62, 0.34], [1.02, 0.3]] as const) for (let i = 0; i < l / 0.035; i++) this.tone(t + d + i * 0.035, 0.036, (i % 2 ? 690 : 655) * r * (1 + 0.12 * Math.sin(i / (l / 0.035) * Math.PI)), 0.05 * v, 640 * r, 'sawtooth', 0.55); break;
+      /* lightning close by: a whip crack that tears, then the roll */
+      case 'bolt': this.hiss(t, 0.07, 'highpass', 2600, 1.1 * v, 5200, 0.7, 0.001); for (let i = 0; i < 9; i++) this.hiss(t + 0.05 + i * 0.045 + Math.random() * 0.03, 0.05, 'bandpass', 900 + Math.random() * 2600, (0.6 - i * 0.05) * v, 500, 1.2, 0.001); this.hiss(t + 0.03, 0.9, 'lowpass', 900, 1.1 * v, 90); this.hiss(t + 0.3, 4.2, 'lowpass', 300, 0.85 * v, 40); this.tone(t, 0.5, 70, 0.6 * v, 32, 'triangle'); break;
       case 'thunder': this.hiss(t, 0.25, 'lowpass', 2400, 0.4 * v, 400); this.hiss(t + 0.1, 3.4, 'lowpass', 260, 0.75 * v, 45); break;
       case 'friend': [392, 494, 587, 784, 988].forEach((f, i) => this.pluck(t + i * 0.17, f, 0.12)); break;
       case 'place': [294, 440, 587].forEach((f, i) => this.pluck(t + i * 0.26, f, 0.08)); break;
