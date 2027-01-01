@@ -1,6 +1,6 @@
 // Making one's own person before a new island: body, face, hair, beard and shirt, with the person standing on the beach beside
 // the choices. Rules in design/gdd/people.md.
-import { islandLook, TROUSERS, TIPS, FABRIC, anyone, BEARDS, CUTS, DYES, FACES, FEATURES, IRISES, looks, SEATS, SHIRTS, SKINS, TALL, type Look } from '../sim/look.ts';
+import { islandLook, TROUSERS, TIPS, FABRIC, anyone, BEARDS, CUTS, DYES, FACES, FEATURES, STRANDS, strandsOf, IRISES, looks, SEATS, SHIRTS, SKINS, TALL, type Look } from '../sim/look.ts';
 import { icon } from './icons.ts';
 
 /** The person in the scene behind the choices. */
@@ -36,7 +36,7 @@ export function mirror(el: HTMLElement, model: Model, done: (l: Look) => void, b
     body: () => `<h4>성별</h4><div class="two">${([['f', '여자'], ['m', '남자']] as const).map(([k, n]) => `<button data-sex="${k}" class="${l.sex === k ? 'on' : ''}" aria-pressed="${l.sex === k}">${n}</button>`).join('')}</div><h4>체형</h4>${slide('tall', '키', '', '', l.tall, TALL.min, TALL.max, 1, 'cm')}${slide('heavy', '몸집', '마름', '통통함', l.heavy)}${slide('strong', '근육', '적음', '많음', l.strong)}${dots('skin', '피부색', SKINS.map((s) => s[0]), l.skin)}`,
     face: () => `${heads('face', FACES.map((f, i) => [String(i), `얼굴 ${i + 1}`, looks({ ...l, face: f }).face === l.face || JSON.stringify(looks({ ...l, face: f }).face) === JSON.stringify(l.face), looks({ ...l, face: f, tall: TALL.m, heavy: 0, strong: 0, beard: 'none' })]))}${dots('eyes', '눈 색', IRISES.map((s) => s[0]), l.eyes)}
       <details><summary>세부 조정</summary>${FEATURES.map((f) => `<h4>${f.part}</h4>${f.list.map(([k, n, lo, hi]) => slide(k, n, lo, hi, l.face[k] ?? 0)).join('')}`).join('')}</details>`,
-    hair: () => `${cutHeads(l)}${dots('dye', '머리색', DYES, l.dye)}${dots('tips', '끝머리 색', TIPS, l.tips)}`,
+    hair: () => `${cutHeads(l)}${strandsOf(l.hair).map(([k, n, lo, hi]) => slide(k, n, lo, hi, l.strand?.[k] ?? 0)).join('')}${dots('dye', '머리색', DYES, l.dye)}${dots('tips', '끝머리 색', TIPS, l.tips)}`,
     beard: () => heads('beard', BEARDS.map((b) => [b, BEARD[b]!, l.beard === b, looks({ ...l, beard: b, tall: TALL.m, heavy: 0, strong: 0 })])),
     wear: () => `${dots('shirt', '셔츠 색', SHIRTS.map((s) => s[0]), l.shirt)}${dots('pants', '바지 색', FABRIC.concat(TROUSERS.slice(1).map(t => t[0])), l.legs ? FABRIC.length + l.legs - 1 : l.pants)}${dots('boots', '운동화 색', FABRIC, l.boots)}`,
   };
@@ -45,7 +45,7 @@ export function mirror(el: HTMLElement, model: Model, done: (l: Look) => void, b
     if (expanded && el.querySelector('details')) el.querySelector('details')!.open = true; el.querySelector('.page')!.scrollTop = at; if (focus) el.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true }); show(); { const mine = ++round; void develop(el, model.shot, () => mine === round); }
   };
   const leave = () => { round++; el.onclick = el.oninput = el.onpointerdown = el.onpointermove = el.onwheel = null; };
-  el.oninput = (e) => { const t = e.target as HTMLInputElement, k = t.dataset.slide; if (!k) return; const v = Number(t.value); l = looks(k === 'tall' || k === 'heavy' || k === 'strong' ? { ...l, [k]: v } : { ...l, face: { ...l.face, [k]: v } }); const o = t.parentElement!.querySelector('output'); if (o) o.textContent = `${v}cm`; show(); };
+  el.oninput = (e) => { const t = e.target as HTMLInputElement, k = t.dataset.slide; if (!k) return; const v = Number(t.value); l = looks(k === 'tall' || k === 'heavy' || k === 'strong' ? { ...l, [k]: v } : STRANDS.some(([s]) => s === k) ? { ...l, strand: { ...l.strand, [k]: v } } : { ...l, face: { ...l.face, [k]: v } }); const o = t.parentElement!.querySelector('output'); if (o) o.textContent = `${v}cm`; show(); };
   el.onpointerdown = (e) => { const s = (e.target as HTMLElement).closest('.stand'); if (s && !(e.target as HTMLElement).closest('.future')) s.setPointerCapture(e.pointerId); };
   el.onpointermove = (e) => { if (e.buttons & 1 && (e.target as HTMLElement).closest('.stand')) { turn += e.movementX * 0.011; show(); } };
   el.onwheel = (e) => { if ((e.target as HTMLElement).closest('.stand')) { near = e.deltaY < 0; show(); } };

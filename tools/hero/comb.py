@@ -531,6 +531,7 @@ def chains(name,V,E,X,c,off,neck,run=None):
         for a,(kk,ww) in enumerate(((k,1-f),(np.minimum(k+1,JOINTS-1),f))): B[:,q*2+a]=np.where(kk==0,0,1+o[:,q]*(JOINTS-1)+kk-1); W[:,q*2+a]=w2[:,q]*ww
     R=np.floor(W*255).astype(int); R[np.arange(len(V)),W.argmax(1)]+=255-R.sum(1)
     return [[[*map(lambda v:round(float(v),4),p),round(float(S(neck+.03,neck-.06,p[1:2])[0]),3)] for p in J] for J,_ in L],B.astype('u1'),R.astype('u1')
+EXTRA={}
 MORE={}   # what groom.py adds to the head of the file
 def pack(name,V,T,uv,out,X,D,neck,free=None):
     """Writes the numbers of one style."""
@@ -548,6 +549,9 @@ def pack(name,V,T,uv,out,X,D,neck,free=None):
     for k,q in M.items():
         q=q[at]; on=np.nonzero(np.abs(q).max(1)>(1e-5 if k in WORN[s] else 8e-4))[0]
         if len(on): b=2 if k in WORN[s] else 1; st=np.abs(q).max()/(32767 if b==2 else 127); rows.append([k,st,put(np.frombuffer(on.astype('<u2').tobytes()+(q[on]/st).round().astype('<i2' if b==2 else 'i1').tobytes(),np.uint8)),len(on),b])
+    for k,q in EXTRA.items():   # shapes of the hair itself, for its sliders
+        q=q[at]; on=np.nonzero(np.abs(q).max(1)>5e-5)[0]
+        if len(on): st=np.abs(q).max()/32767; rows.append([k,st,put(np.frombuffer(on.astype('<u2').tobytes()+(q[on]/st).round().astype('<i2').tobytes(),np.uint8)),len(on),2])
     head['shapes']=rows; js=json.dumps(head,separators=(',',':')).encode(); js+=b' '*(-(len(js)+4)%4); open(f'assets/models/hair/{name}.bin','wb').write(struct.pack('<I',len(js))+js+bytes(buf)); print('COMB',name,'corners',len(W),'faces',len(T),'picture',out.shape[1],'x',out.shape[0],'kB',(len(js)+len(buf))//1024,os.path.getsize(f'assets/models/hair/{name}.webp')//1024,flush=True)
 if __name__=='__main__':
     B=read('skin','top')

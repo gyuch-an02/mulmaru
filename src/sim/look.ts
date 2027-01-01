@@ -3,7 +3,7 @@ import { GROWTH } from './data.ts';
 import { clamp } from './rng.ts';
 
 /** Everything that is chosen. `tall` is in centimetres; `heavy`, `strong` and the face run from -1 to 1; colours are places in the lists below. */
-export interface Look { tips: number; pants: number; boots: number; natural: boolean; weathered?: number; sex: 'm' | 'f'; tall: number; heavy: number; strong: number; skin: number; hair: string; dye: number; beard: string; eyes: number; shirt: number; legs: number; pack: number; face: Record<string, number> }
+export interface Look { tips: number; pants: number; boots: number; natural: boolean; weathered?: number; sex: 'm' | 'f'; tall: number; heavy: number; strong: number; skin: number; hair: string; dye: number; beard: string; eyes: number; shirt: number; legs: number; pack: number; face: Record<string, number>; /** sliders of the hair (`STRANDS`), from -1 to 1 */ strand?: Record<string, number> }
 export const TALL = { min: 150, max: 200, m: 176, f: 164 };
 /** Sliders of the face by part: key, name, what it is at the low end and at the high end. */
 export const FEATURES: { part: string; list: [key: string, name: string, low: string, high: string][] }[] = [
@@ -13,6 +13,13 @@ export const FEATURES: { part: string; list: [key: string, name: string, low: st
   { part: '코', list: [['nose', '코 너비', '좁음', '넓음'], ['bridge', '코 높이', '낮음', '높음'], ['long', '코 길이', '짧음', '긺'], ['wing', '콧볼 폭', '좁음', '넓음'], ['tip', '코끝 방향', '내려감', '올라감']] },
   { part: '입', list: [['mouth', '입 너비', '좁음', '넓음'], ['lips', '입술 두께', '얇음', '도톰함'], ['upper', '윗입술', '얇음', '도톰함'], ['lower', '아랫입술', '얇음', '도톰함'], ['curl', '입꼬리', '내려감', '올라감'], ['philtrum', '인중 길이', '짧음', '긺']] },
 ];
+/** Sliders of the hair, in the same form. Only hair laid in cards (`GROOMED`) has a fringe of its own; only hair that hangs has a length. */
+export const STRANDS: [key: string, name: string, low: string, high: string][] = [['fringe', '앞머리 길이', '짧음', '긺'], ['sheer', '앞머리 숱', '적음', '많음'], ['lift', '뿌리 볼륨', '차분함', '풍성함'], ['fall', '머리 길이', '짧음', '긺']];
+/** Styles made by `tools/hero/groom.py`. */
+export const GROOMED = ['f_ponytail', 'f_bun', 'f_twins', 'f_bob', 'f_long'];
+const HANGS = ['f_ponytail', 'f_twins', 'f_bob', 'f_long', 'f_hush', 'f_wave', 'f_blunt', 'm_long', 'm_wolf'];
+/** The sliders that do something on this style. */
+export const strandsOf = (hair: string) => STRANDS.filter(([k]) => hair !== 'none' && (k === 'fall' ? HANGS.includes(hair) : k === 'lift' || GROOMED.includes(hair)));
 const EDGES = FEATURES.flatMap((f) => f.list.map(([k]) => k));
 /** What a face is built on, from 0 to 1; only whole faces set these. */
 const ROOTS = ['asian', 'african'];
@@ -62,12 +69,13 @@ const num = (v: unknown, lo: number, hi: number, or: number) => (typeof v === 'n
 export function looks(raw: unknown, seat = 0): Look {
   const d = SEATS[seat % SEATS.length]!; if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ...d, face: { ...d.face } }; const q = raw as Record<string, unknown>, one = (v: unknown, of: string[], or: string) => (typeof v === 'string' && of.includes(v) ? v : or), at = (v: unknown, of: unknown[], or: number) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < of.length ? (v as number) : or);
   const f = (q.face && typeof q.face === 'object' ? q.face : {}) as Record<string, unknown>, face: Record<string, number> = {}; for (const k of [...EDGES, ...ROOTS]) if (Object.hasOwn(f, k)) { const v = num(f[k], ROOTS.includes(k) ? 0 : -1, 1, 0); if (v || k === 'asian') face[k] = v; }
-  const sex = q.sex === 'f' ? 'f' : q.sex === 'm' ? 'm' : d.sex; return { tips: at(q.tips, TIPS, 0), pants: at(q.pants, FABRIC, d.pants), boots: at(q.boots, FABRIC, 0), natural: q.natural !== false, sex, tall: Math.round(num(q.tall, TALL.min, TALL.max, TALL[sex])), heavy: num(q.heavy, -1, 1, 0), strong: num(q.strong, -1, 1, 0), skin: at(q.skin, SKINS, d.skin), hair: styled(q.hair, sex, d.hair), dye: at(q.dye, DYES, d.dye), beard: one(q.beard, BEARDS, d.beard), eyes: at(q.eyes, IRISES, d.eyes), shirt: at(q.shirt, SHIRTS, d.shirt), legs: at(q.legs, TROUSERS, d.legs), pack: at(q.pack, PACKS, d.pack), face };
+  const s = (q.strand && typeof q.strand === 'object' ? q.strand : {}) as Record<string, unknown>, strand: Record<string, number> = {}; for (const [k] of STRANDS) if (Object.hasOwn(s, k)) { const v = num(s[k], -1, 1, 0); if (v) strand[k] = v; }
+  const sex = q.sex === 'f' ? 'f' : q.sex === 'm' ? 'm' : d.sex; return { tips: at(q.tips, TIPS, 0), pants: at(q.pants, FABRIC, d.pants), boots: at(q.boots, FABRIC, 0), natural: q.natural !== false, sex, tall: Math.round(num(q.tall, TALL.min, TALL.max, TALL[sex])), heavy: num(q.heavy, -1, 1, 0), strong: num(q.strong, -1, 1, 0), skin: at(q.skin, SKINS, d.skin), hair: styled(q.hair, sex, d.hair), dye: at(q.dye, DYES, d.dye), beard: one(q.beard, BEARDS, d.beard), eyes: at(q.eyes, IRISES, d.eyes), shirt: at(q.shirt, SHIRTS, d.shirt), legs: at(q.legs, TROUSERS, d.legs), pack: at(q.pack, PACKS, d.pack), face, ...(Object.keys(strand).length ? { strand } : {}) };
 }
 /** Anybody at all. `rand` gives numbers from 0 to 1. */
 export function anyone(rand: () => number): Look {
   const pick = (n: number) => Math.floor(rand() * n), soft = () => (rand() + rand() - 1) * 0.8, sex = rand() < 0.5 ? 'm' : 'f', whole = FACES[pick(FACES.length)]!, face: Record<string, number> = { ...whole }, dark = (whole.african ?? 0) > 0.3; for (const k of EDGES) face[k] = (face[k] ?? 0) + soft() * 0.6;
-  return looks({ sex, tall: TALL[sex] + Math.round(soft() * 16), heavy: soft(), strong: soft(), skin: dark ? 4 + pick(4) : pick(5), hair: (h => h[pick(h.length)]!)(cutsOf(sex).filter((h) => h !== 'none')), dye: dark ? pick(2) : pick(DYES.length), beard: sex === 'f' ? 'none' : BEARDS[pick(BEARDS.length)], eyes: dark ? pick(2) : pick(IRISES.length), shirt: pick(SHIRTS.length), legs: pick(TROUSERS.length), pack: pick(PACKS.length), face });
+  return looks({ sex, tall: TALL[sex] + Math.round(soft() * 16), heavy: soft(), strong: soft(), skin: dark ? 4 + pick(4) : pick(5), hair: (h => h[pick(h.length)]!)(cutsOf(sex).filter((h) => h !== 'none')), dye: dark ? pick(2) : pick(DYES.length), beard: sex === 'f' ? 'none' : BEARDS[pick(BEARDS.length)], eyes: dark ? pick(2) : pick(IRISES.length), shirt: pick(SHIRTS.length), legs: pick(TROUSERS.length), pack: pick(PACKS.length), face, strand: Object.fromEntries(STRANDS.map(([k]) => [k, soft() * 0.7])) });
 }
 /** How far a face slider takes its sculpted shape at its end, where the whole way would fold the skin. */
 const REACH: Record<string, number> = { chin: 0.6, african: 0.3 };
@@ -75,7 +83,7 @@ const REACH: Record<string, number> = { chin: 0.6, african: 0.3 };
 const LOW: Record<string, number> = { chin: 0.45, nose: 0.55, bridge: 0.5, long: 0.5, mouth: 0.6, lips: 0.7, fat: 0.6, jaw: 0.7 };
 /** How far each sculpted shape of the model is taken for a look. The skin is painted for the fitted face (`asian`), so every face starts from that one: on any other, mouth and nostrils lie beside their picture. */
 export function shapesOf(l: Look): Record<string, number> {
-  const up = (v: number) => Math.max(0, v); return { ...Object.fromEntries(Object.entries(l.face).map(([k, v]) => [k, v * ((v < 0 ? LOW : REACH)[k] ?? 1)])), asian: 1, female: l.sex === 'f' ? 1 : 0, smile: 0.8 + (l.face.curl ?? 0) * (l.face.curl! < 0 ? 1.3 : 0.9), lid: (l as any).lid ?? 0, gaze: (l as any).gaze ?? 0, asian_f: l.sex === 'f' ? 1 : 0, heavy: up(l.heavy), thin: up(-l.heavy), strong: up(l.strong), weak: up(-l.strong), young: 0, age: 0, tilt: 0, eyeSlope: l.face.tilt ?? 0 };
+  const up = (v: number) => Math.max(0, v); return { ...l.strand, flat: up(-(l.strand?.lift ?? 0)), grow: up(l.strand?.fall ?? 0), ...Object.fromEntries(Object.entries(l.face).map(([k, v]) => [k, v * ((v < 0 ? LOW : REACH)[k] ?? 1)])), asian: 1, female: l.sex === 'f' ? 1 : 0, smile: 0.8 + (l.face.curl ?? 0) * (l.face.curl! < 0 ? 1.3 : 0.9), lid: (l as any).lid ?? 0, gaze: (l as any).gaze ?? 0, asian_f: l.sex === 'f' ? 1 : 0, heavy: up(l.heavy), thin: up(-l.heavy), strong: up(l.strong), weak: up(-l.strong), young: 0, age: 0, tilt: 0, eyeSlope: l.face.tilt ?? 0 };
 }
 
 /** Always derive from the saved original. No extra growth after rejoining. */

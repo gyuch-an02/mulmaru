@@ -49,7 +49,7 @@ function worn(part: string, o: Outfit): boolean {
 
 /** One way a piece can move: its name, metres to a step, where it is in the packed numbers, how many corners, bytes to a number. */
 type Shape = [name: string, step: number, at: number, n: number, bytes: number];
-interface Part { geo: THREE.BufferGeometry; map: THREE.Texture; normal: THREE.Texture | null; rough: number; shapes: Shape[]; /** the numbers its shapes are in, when not those of the body */ packed?: ArrayBuffer; /** corners in the same place share a number, so a seam stays closed */ weld?: Uint32Array; /** the locks of long hair */ locks?: Joint[][] | undefined; /** how many of the last locks are the fringe */ brow?: number | undefined; /** laid in cards by `tools/hero/groom.py`: the picture runs along each hair */ cards?: boolean; /** how much each corner of the hair goes with the chest */ chest?: Float32Array }
+interface Part { /** hair of the head, which has sliders of its own */ mane?: boolean; geo: THREE.BufferGeometry; map: THREE.Texture; normal: THREE.Texture | null; rough: number; shapes: Shape[]; /** the numbers its shapes are in, when not those of the body */ packed?: ArrayBuffer; /** corners in the same place share a number, so a seam stays closed */ weld?: Uint32Array; /** the locks of long hair */ locks?: Joint[][] | undefined; /** how many of the last locks are the fringe */ brow?: number | undefined; /** laid in cards by `tools/hero/groom.py`: the picture runs along each hair */ cards?: boolean; /** how much each corner of the hair goes with the chest */ chest?: Float32Array }
 const parts = new Map<string, Part>(); let packed: ArrayBuffer, joints: Record<string, Record<string, V3>> = {}, defs: BoneDef[] = [], herSkin: THREE.Texture;
 const mats = new Map<string, THREE.Material>();
 
@@ -69,7 +69,7 @@ function comb(hair: string) {
   if (q.locks) { /* long hair goes with the small bones of its locks, which come after those of the body */ const B = new Uint8Array(buf, at0 + q.bones!, q.n * 4), R = new Uint8Array(buf, at0 + q.weights!, q.n * 4), at = bone('head'); for (let i = 0; i < q.n * 4; i++) { I[i] = B[i] ? defs.length + B[i]! - 1 : at; W[i] = R[i]! / 255; } }
   const weld = welded(geo), N = smooth(geo.attributes.position!.array as Float32Array, geo.index!.array, weld), out = new Float32Array(N.length); for (let i = 0; i < weld.length; i++) for (let k = 0; k < 3; k++) out[i * 3 + k] = N[weld[i]! * 3 + k]!;
   if (q.cards) { /* which way each hair runs: the way its picture runs down */ const P = geo.attributes.position!.array, U = geo.attributes.uv!.array, I3 = geo.index!.array, Y = new Float32Array(q.n * 4); for (let f = 0; f < I3.length; f += 3) { const [a, b, c] = [I3[f]!, I3[f + 1]!, I3[f + 2]!], u1 = U[b * 2]! - U[a * 2]!, u2 = U[c * 2]! - U[a * 2]!, v1 = U[b * 2 + 1]! - U[a * 2 + 1]!, v2 = U[c * 2 + 1]! - U[a * 2 + 1]!, det = Math.sign(u1 * v2 - u2 * v1); for (const i of [a, b, c]) for (let k = 0; k < 3; k++) Y[i * 4 + k] = Y[i * 4 + k]! + (u1 * (P[c * 3 + k]! - P[a * 3 + k]!) - u2 * (P[b * 3 + k]! - P[a * 3 + k]!)) * det; } for (let i = 0; i < q.n; i++) { const l = Math.hypot(Y[i * 4]!, Y[i * 4 + 1]!, Y[i * 4 + 2]!) || 1; for (let k = 0; k < 3; k++) Y[i * 4 + k] = Y[i * 4 + k]! / l; Y[i * 4 + 3] = 1; } geo.setAttribute('tangent', new THREE.BufferAttribute(Y, 4)); }
-  geo.setAttribute('normal', new THREE.BufferAttribute(out, 3)); parts.set(name, { geo, map: h.map, normal: null, rough: 1, weld, packed: buf, locks: q.locks, brow: q.brow, cards: !!q.cards, chest, shapes: q.shapes.map(([k, step, at, n, bytes]) => [k, step, at + at0, n, bytes]) });
+  geo.setAttribute('normal', new THREE.BufferAttribute(out, 3)); parts.set(name, { geo, map: h.map, normal: null, rough: 1, weld, packed: buf, locks: q.locks, brow: q.brow, cards: !!q.cards, mane: name.startsWith('hair_'), chest, shapes: q.shapes.map(([k, step, at, n, bytes]) => [k, step, at + at0, n, bytes]) });
 }
 /** Fetches the model; everything else here needs it. */
 export async function loadHero(): Promise<void> {
@@ -148,11 +148,21 @@ function lidded(P: Float32Array, k: number, her: boolean) {
     const dx = x - bx, dy = ny - by, dz = z - bz, d = Math.hypot(dx, dy, dz); if (w > 0 && d < r + 0.004) { const want = Math.max(d, Math.min(r + 0.0004, d + 0.003 * w * 2)), q = Math.sqrt(Math.max(1e-9, want * want - dx * dx - dy * dy)); P[i + 2] = z + (bz + q - z) * Math.min(1, w * 1.5) * (bz + q > z ? 1 : 0); }
   }
 }
+/** What the sliders of the hair do to every style: how far the crown stands off the skull at the low and at the high end (metres), from where down hair counts as hanging, and how much of that is taken off or let grow. */
+const MANE = { middle: [0, 1.612, 0.047], low: 0.002, high: 0.012, from: 1.55, cut: 0.32, grow: 0.15 } as const;
+/** Gives the hair more or less room at the roots and lets what hangs be shorter or longer. */
+/* Styles of `groom.py` bring their own shapes `flat` and `grow` for the two ends that would sink into the skin or the coat. */
+function maned(P: Float32Array, lift: number, fall: number) {
+  const [, my, mz] = MANE.middle; for (let i = 0; i < P.length; i += 3) {
+    const x = P[i]!, y = P[i + 1]!, z = P[i + 2]!; if (lift && y > 1.6) { const dy = y - my, dz = z - mz, l = Math.hypot(x, dy, dz) || 1, k = lift * (lift < 0 ? MANE.low : MANE.high) * rise(1.6, 1.68, y) / l; P[i] = x + x * k; P[i + 1] = y + dy * k; P[i + 2] = z + dz * k; }
+    if (fall && y < MANE.from) { const d = (MANE.from - y) * fall * (fall < 0 ? MANE.cut : MANE.grow); P[i + 1] = y - d; if (d > 0 && z < 0) P[i + 2] = P[i + 2]! - d * 0.7; }
+  }
+}
 function shaped(p: Part, by: Record<string, number>, hat = Infinity, puff = 0): THREE.BufferGeometry {
   const on = p.shapes.filter(([k]) => by[k]); const slope = by.eyeSlope ?? 0;
   const face = p === parts.get('skin') || p === parts.get('lashes') || [...parts].some(([k, v]) => v === p && k.startsWith('beard_'));
   const eyePart = slope && (p === parts.get('skin') || p === parts.get('eyes') || p === parts.get('lashes'));
-  if (!eyePart && !on.length && hat === Infinity && !puff) return p.geo; const g = p.geo, was = g.attributes.position!.array as Float32Array, P = Float32Array.from(was), weld = (p.weld ??= welded(g));
+  const own = p.mane && (by.lift || by.fall), made = (k: string) => p.shapes.some(([q]) => q === k); if (!eyePart && !on.length && !own && hat === Infinity && !puff) return p.geo; const g = p.geo, was = g.attributes.position!.array as Float32Array, P = Float32Array.from(was), weld = (p.weld ??= welded(g));
   for (const [k, step, at, n, bytes] of on) { const w = by[k]! * step, I = new Uint16Array(p.packed ?? packed, at, n), D = bytes === 2 ? new Int16Array(p.packed ?? packed, at + n * 2, n * 3) : new Int8Array(p.packed ?? packed, at + n * 2, n * 3); for (let i = 0; i < n; i++) { const q = I[i]! * 3; P[q] = P[q]! + D[i * 3]! * w; P[q + 1] = P[q + 1]! + D[i * 3 + 1]! * w; P[q + 2] = P[q + 2]! + D[i * 3 + 2]! * w; } }
   if (eyePart) for (let i = 0; i < P.length; i += 3) {
     // Rotate both lids and the eye together, fading into the bridge and temples.
@@ -163,6 +173,7 @@ function shaped(p: Part, by: Record<string, number>, hat = Infinity, puff = 0): 
     P[i] = P[i]! + Math.sign(was[i]!) * (dx * (Math.cos(a) - 1) - dy * Math.sin(a));
     P[i + 1] = P[i + 1]! + dx * Math.sin(a) + dy * (Math.cos(a) - 1);
   }
+  if (own) maned(P, made('flat') ? Math.max(0, by.lift ?? 0) : by.lift ?? 0, made('grow') ? Math.min(0, by.fall ?? 0) : by.fall ?? 0);
   if (face && by.female && by.asian) hers(P, spotOf(LIP, by));
   if (face) refined(P, by, spotOf(LIP, by));
   if (face && by.smile) smiling(P, by.smile, spotOf(LIP, by));
@@ -183,7 +194,7 @@ const CROWN = 1.722;
 const NAMBAWI = 1.41;
 
 /** The light on hair laid in cards: how far each hair's own tone moves it, how narrow the two streaks are, how strong, and how much of the brown is taken out. */
-const CARD = { shift: 0.16, sharp: 90, broad: 14, streak: 0.012, glow: 0.10, cool: 0.45, top: 0.36 };
+const CARD = { shift: 0.16, sharp: 90, broad: 14, streak: 0.012, glow: 0.10, cool: 0.45, top: 0.5 };
 /** What brings the middle grey of the hair pictures back to one. */
 const GREY = 4.6;
 const BEARD: Record<string, number> = { stubble: 0.45, short: 0.75, full: 0.5, lip: 0.3, chin: 0.45 };
