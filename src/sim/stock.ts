@@ -1,9 +1,10 @@
 // Goats and hens: won over with food, led home, and kept in a pen, where they give for as long as there is feed and water.
 // They never die of want, they only stop giving. Rules in design/gdd/livestock.md.
 import { count, make, pour, take, water } from './bag.ts';
-import { CANOE, ISLES, ITEMS, MOBS, PEN, SPAWN, STOCK } from './data.ts';
+import { CANOE, ITEMS, MOBS, PEN, SPAWN, STOCK } from './data.ts';
 import { deepAt } from './deep.ts';
 import { noted } from './dex.ts';
+import { hauntOf } from './fallow.ts';
 import { flock, groom, loose, steed } from './pony.ts';
 import { hash, lerp, rng } from './rng.ts';
 import type { Command, MobAt, Obj, Player, World } from './sim.ts';
@@ -53,11 +54,11 @@ export function ward(w: World, m: MobAt): number | null {
 
 /** Keeps wild goats and hens on their isle: all of them at first, and later one by one in the place of those led away. */
 export function stray(w: World) {
-  flock(w); const farm = w.land.places.find((q) => q.id === 'farm'), isle = ISLES.find((q) => q.id === 'fallow')!; if (!farm) return;
+  flock(w); const farm = w.land.places.find((q) => q.id === 'farm'), isle = w.land.isles.find((q) => q.id === 'fallow')!; if (!farm) return;
   for (const [k, S] of Object.entries(STOCK)) {
     if (S.steed) continue;
     const key = `wild:${k}`, first = w.lairs[key] === undefined, now = [...w.mobs.values()].filter((m) => m.k === k && !m.tame).length; if (now >= S.wild) continue; if (!first && w.hour < w.lairs[key]!) continue;
-    const r = rng(hash(w.seed, Math.floor(w.hour * 4), k.length, 71)); let left = first ? S.wild - now : 1; for (let i = 0; i < 200 && left; i++) { const a = r() * 6.283, l = 12 + r() * 62, x = farm.x + Math.sin(a) * l, z = farm.z + Math.cos(a) * l; if (Math.hypot(x - isle.x, z - isle.z) > isle.r || w.land.at(x, z) < 2.2 || w.land.slope(x, z) > 0.5 || w.land.propsNear(x, z, 1.6).length || (!first && w.here().some((p) => dist(p, { x, z }) < 40))) continue; w.addMob(k, x, z); left--; }
+    const r = rng(hash(w.seed, Math.floor(w.hour * 4), k.length, 71)), at = hauntOf(w.land.lay, k); let left = first ? S.wild - now : 1; for (let i = 0; i < 200 && left; i++) { const a = r() * 6.283, l = at ? r() * at.r : 12 + r() * 62, x = (at ? isle.x + at.x : farm.x) + Math.sin(a) * l, z = (at ? isle.z + at.z : farm.z) + Math.cos(a) * l; if (Math.hypot(x - isle.x, z - isle.z) > isle.r || w.land.at(x, z) < 2.2 || w.land.slope(x, z) > 0.5 || w.land.propsNear(x, z, 1.6).length || (!first && w.here().some((p) => dist(p, { x, z }) < 40))) continue; w.addMob(k, x, z); left--; }
     w.lairs[key] = w.hour + PEN.again;
   }
 }

@@ -5,7 +5,7 @@ import { crew, place } from './canoe.ts';
 import { MOBS, PEN, PONY, SPAWN, STOCK } from './data.ts';
 import { deepAt } from './deep.ts';
 import { noted } from './dex.ts';
-import { CABIN, CAVE, FIELDS, SIZE, type Land } from './land.ts';
+import { CAVE, FIELDS, roomOf, SIZE, type Land } from './land.ts';
 import { clamp, hash, lerp, rng } from './rng.ts';
 import type { Command, MobAt, Obj, Player, World } from './sim.ts';
 import { practise } from './skills.ts';
@@ -40,7 +40,7 @@ export const speedOf = (run: boolean, kg: number) => (run ? PONY.gallop : PONY.t
 /** Whether a place lies in a house or a cave, where no pony goes. */
 function indoors(land: Land, objs: Iterable<Obj>, p: Spot): boolean {
   const lies = (o: Spot & { ry: number }, a: number, b: number) => { const q = into(o, p); return Math.abs(q.x) < a && Math.abs(q.z) < b; };
-  for (const q of land.places) if ((q.kind === 'cabin' && lies(q, CABIN.w, CABIN.d)) || (q.kind === 'cave' && lies(q, CAVE.w + 0.5, CAVE.d + 0.5))) return true;
+  for (const q of land.places) if ((roomOf(q.kind) && lies(q, roomOf(q.kind)!.w, roomOf(q.kind)!.d)) || (q.kind === 'cave' && lies(q, CAVE.w + 0.5, CAVE.d + 0.5))) return true;
   for (const o of objs) if (o.k === 'hut' && lies(o, HUT.w, HUT.d)) return true; return false;
 }
 /** Rides for `dt` seconds towards `to`, a way to go, or lets it stand. It turns first and goes as far as it looks that way. Returns why it stopped, if something held it. */

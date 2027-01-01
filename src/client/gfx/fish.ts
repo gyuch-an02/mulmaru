@@ -64,6 +64,7 @@ export const LOOK: Record<string, Fish> = {
   mullet: { back: '#4a5860', side: '#a8b0ae', belly: '#e9e6dc', fin: '#8a938f', deep: 0.82, long: 1.18, fins: 0.8, mark: ['rims', '#76817f'] },
   parrotfish: { back: '#1c6f86', side: '#2f9aa0', belly: '#7cc0a8', fin: '#d07a6a', deep: 1.32, thick: 1.1, mark: ['rims', '#c9747a'] },
   barracuda: { back: '#465560', side: '#b3bdc0', belly: '#efeee8', fin: '#59656b', deep: 0.6, long: 1.6, fins: 0.7, mark: ['bands', '#38444c'] },
+  jogi: { back: '#7d7656', side: '#cfa83e', belly: '#eba51c', fin: '#c99a3c', deep: 0.92, long: 1.08, fins: 0.75, thick: 0.95 },
   herring: { back: '#2f5668', side: '#bccacd', belly: '#f1f0ea', fin: '#a9b4b2', deep: 0.92, long: 1.08, fins: 0.62, thick: 0.8 },
   cod: { back: '#6d6242', side: '#9d9068', belly: '#e6e0cd', fin: '#7f7453', deep: 1.02, long: 1.2, fins: 0.95, thick: 1.2, mark: ['spots', '#4d4429'], whisk: 1 },
   yellowtail: { back: '#2b4d62', side: '#b4c0c2', belly: '#efece2', fin: '#c2a23f', deep: 0.98, long: 1.25, fins: 0.75, mark: ['stripe', '#cfa93c'] },

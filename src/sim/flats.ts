@@ -7,11 +7,12 @@ import { lerp } from './rng.ts';
 import type { Obj, Player, World } from './sim.ts';
 import { luck, practise } from './skills.ts';
 import { seaAt } from './weather.ts';
+import { VILLAGE } from './village.ts';
 
 const F = FLATS;
 /** The spot straight out from a point of the shore where the bottom is `low` high, unless it lies too far out or is steeper than `steep`. */
-export function bottom(land: Land, s: { x: number; z: number }, low: number, steep: number): { x: number; z: number } | null {
-  const a = Math.atan2(s.x, s.z); let r = 0; while (r < 110 && land.at(s.x + Math.sin(a) * r, s.z + Math.cos(a) * r) > low) r += 1.5;
+export function bottom(land: Land, s: { x: number; z: number; /** minus the way out to sea */ ry: number }, low: number, steep: number): { x: number; z: number } | null {
+  const a = Math.PI / 2 + s.ry; let r = 0; while (r < 110 && land.at(s.x + Math.sin(a) * r, s.z + Math.cos(a) * r) > low) r += 1.5; /* a stride too far on a steep edge is taken back bit by bit */ for (let i = 0; i < 6 && r > 0.25 && land.at(s.x + Math.sin(a) * r, s.z + Math.cos(a) * r) < low - 0.03; i++) r -= 0.25;
   const x = s.x + Math.sin(a) * r, z = s.z + Math.cos(a) * r; return r >= 110 || Math.abs(x) > SIZE / 2 - 24 || Math.abs(z) > SIZE / 2 - 24 || land.slope(x, z) > steep ? null : { x, z };
 }
 /** Every quarter of an hour: what the sea covers again is gone, and where it has just drawn back holes open in the mud and crabs come out. */
@@ -19,9 +20,10 @@ export function ebb(w: World, h: number) {
   const sea = w.sea, was = seaAt(w.hour - h); for (const o of [...w.objs.values()]) if (o.k === 'hole' && w.land.at(o.x, o.z) < sea - 0.12 && sea > was) w.remove(o.id);
   if (sea > was) for (const m of w.mobs.values()) if (m.k === 'crab' && w.land.depth(m.x, m.z, sea) > 1) w.mobs.delete(m.id);
   const f = F.falls.findLast((q) => was > q[0] && sea <= q[0]), here = w.here(), l = f && w.land.shore.filter((s) => here.some((p) => Math.hypot(p.x - s.x, p.z - s.z) < F.near)); if (!f || !l?.length) return;
-  const at: { x: number; z: number }[] = []; for (let i = 0; i < f[3] * 4 && at.length < f[3]; i++) {
+  /* the wide flat of the village isle holds more than a beach */ const v = w.land.village, many = f[3] + (v && here.some((p) => Math.hypot(p.x - v.isle.x, p.z - v.isle.z) < v.isle.r + VILLAGE.near) ? VILLAGE.more : 0);
+  const at: { x: number; z: number }[] = []; for (let i = 0; i < many * 4 && at.length < many; i++) {
     const c = bottom(w.land, l[Math.floor(w.rand() * l.length)]!, lerp(f[1], f[2], w.rand()), F.steep); if (!c || at.some((q) => Math.hypot(q.x - c.x, q.z - c.z) < F.apart)) continue; at.push(c);
-    const one = w.rand() < F.octo, n = one ? 1 : F.beds[0] + Math.floor(w.rand() * (F.beds[1] - F.beds[0] + 1)); for (let j = 0; j < n; j++) { const a = j * 2.4 + w.rand(), d = one ? 0 : F.r * Math.sqrt((j + 0.3) / n); w.put({ k: 'hole', v: one ? 'octo' : 'clam', x: c.x + Math.cos(a) * d, z: c.z + Math.sin(a) * d, ry: w.rand() * 6.28 }); }
+    const one = w.rand() < F.octo, n = one ? 1 : F.beds[0] + Math.floor(w.rand() * (F.beds[1] - F.beds[0] + 1)); for (let j = 0; j < n; j++) { const a = j * 2.4 + w.rand(), d = one ? 0 : F.r * Math.sqrt((j + 0.3) / n); const x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d, y = w.land.at(x, z); /* only within the band this fall lays bare: deeper ones stay under water, higher ones outlast the flood */ if (y >= f[1] - F.off && y <= f[2] + F.off) w.put({ k: 'hole', v: one ? 'octo' : 'clam', x, z, ry: w.rand() * 6.28 }); }
     if (!here.some((p) => Math.hypot(p.x - c.x, p.z - c.z) < F.shy)) for (let j = 0; j < F.crabs; j++) w.addMob('crab', c.x + 2, c.z + j);
   }
 }

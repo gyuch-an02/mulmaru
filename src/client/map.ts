@@ -8,7 +8,7 @@ import { brushed } from './icons.ts';
 import { settle, type Spot, type Tag } from './labels.ts';
 
 const RING = '<svg viewBox="0 0 100 100" fill="none" stroke="#b8402b" stroke-linecap="round"><path d="M58 7Q22 2 11 33T25 86Q58 104 84 78T79 17Q62 4 40 9" stroke-width="5.5"/><path d="M84 78Q99 48 79 17" stroke-width="3"/></svg>';
-const VIEW = 1600, N = SIZE / 2, M = SIZE / N, FINE = 3, INK = '#3d2c1f', TINT: Record<string, string> = { coast: '#d3bf83', palm: '#e0cb8e', marsh: '#9ea277', forest: '#96a068', ridge: '#c59c78', summit: '#dcd8cc', ice: '#d4dee0', reef: '#cdbf98', fallow: '#b9ac68' };
+const VIEW = 1600, N = SIZE / 2, M = SIZE / N, FINE = 3, INK = '#3d2c1f', TINT: Record<string, string> = { coast: '#d3bf83', palm: '#e0cb8e', marsh: '#9ea277', forest: '#96a068', ridge: '#c59c78', summit: '#dcd8cc', ice: '#d4dee0', reef: '#cdbf98', fallow: '#b9ac68', village: '#c4b27c', resort: '#cdbf86', camellia: '#a3ab6e', crag: '#c6b795' };
 /** The small map: metres from its middle to its rim, how much wider than the circle it is painted, its size in pixels, and what shows at the rim when it is farther away. */
 const MINI = { reach: 95, spare: 1.5, px: 640, far: ['dog', 'person', 'help', 'ferry', 'lost', 'treasure', 'house', 'canoe', 'pony'] };
 export interface Dot { x: number; z: number; icon: string; name?: string; ry?: number; big?: boolean; /** on the large map only */ large?: boolean }
@@ -45,9 +45,11 @@ export class Chart {
       if (land.fieldAt(x, z) > 0.4) { g.strokeStyle = '#a0722a'; for (const o of [-4, 0, 4]) line(2.4, a + o * 0.6, b, a + o * 1.5, b - s); }
       else if (id === 'forest' && pick < 34) { g.fillStyle = '#6d7b48'; g.strokeStyle = '#3d3a24'; g.beginPath(); g.moveTo(a - s * 0.55, b); g.lineTo(a, b - s * 1.7); g.lineTo(a + s * 0.55, b); g.closePath(); g.fill(); line(1.8, a - s * 0.55, b, a, b - s * 1.7); line(3.6, a, b - s * 1.7, a + s * 0.55, b); }
       else if ((id === 'summit' || id === 'ridge') && pick < 11) { const t = s * (1.6 + (h & 7) * 0.13); g.strokeStyle = INK; g.fillStyle = id === 'summit' ? '#e9e6dc' : '#cfa985'; g.beginPath(); g.moveTo(a - t, b); g.lineTo(a, b - t * 1.5); g.lineTo(a + t, b); g.closePath(); g.fill(); g.globalAlpha = 0.55; g.fillStyle = INK; g.beginPath(); g.moveTo(a, b - t * 1.5); g.lineTo(a + t, b); g.lineTo(a + t * 0.12, b); g.lineTo(a + t * 0.24, b - t * 0.6); g.closePath(); g.fill(); g.globalAlpha = 1; line(2.4, a - t, b, a - t * 0.4, b - t * 0.75, a, b - t * 1.5); line(5.2, a, b - t * 1.5, a + t * 0.35, b - t * 0.85, a + t, b); line(2.6, a + t * 0.05, b - t * 1.1, a + t * 0.2, b - t * 0.55); }
+      else if (id === 'marsh' && land.lay >= 4 && pick < 11) { g.strokeStyle = '#4d5138'; line(2.6, a, b, a, b - s * 0.7); for (const o of [-1, -0.5, 0.5, 1]) { line(2, a, b - s * 0.7, a + o * s * 0.55, b - s); line(2, a + o * s * 0.55, b - s, a + o * s * 0.75, b - s * 0.25); } }
       else if (id === 'marsh' && pick < 14) { g.strokeStyle = '#4d5138'; line(2.6, a - s, b, a + s, b); for (const o of [-5, 0, 5]) line(2.4, a + o, b - 3, a + o * 1.5, b - s); }
       else if (id === 'fallow' && pick < 9) { g.strokeStyle = '#5d4a2c'; line(3, a, b, a, b - s * 0.8); g.fillStyle = '#8a8a48'; g.beginPath(); g.arc(a, b - s * 1.25, s * 0.6, 0, 7); g.fill(); line(1.8, a - s * 0.6, b - s * 1.2, a - s * 0.3, b - s * 1.75, a + s * 0.3, b - s * 1.8, a + s * 0.6, b - s * 1.2); }
-      else if (id === 'palm' && pick < 9) { g.strokeStyle = '#5d4a2c'; line(3.2, a, b, a + 3, b - s * 1.5); for (const o of [-1.1, -0.6, 0.6, 1.1]) line(2.6, a + 3, b - s * 1.5, a + 3 + o * s * 0.5, b - s * 1.8, a + 3 + o * s, b - s * 1.25); }
+      else if (id === 'camellia' && pick < 16) { g.fillStyle = pick % 4 ? '#5f6f3d' : '#a5402f'; g.beginPath(); g.ellipse(a, b - s * 0.7, s * 0.7, s * 0.62, 0, 0, 7); g.fill(); g.strokeStyle = '#3d3a24'; line(1.8, a - s * 0.7, b - s * 0.6, a - s * 0.35, b - s * 1.2, a + s * 0.3, b - s * 1.28, a + s * 0.68, b - s * 0.7); line(3, a, b - s * 0.1, a, b + s * 0.15); }
+      else if (id === 'palm' && land.lay < 4 && pick < 9) { g.strokeStyle = '#5d4a2c'; line(3.2, a, b, a + 3, b - s * 1.5); for (const o of [-1.1, -0.6, 0.6, 1.1]) line(2.6, a + 3, b - s * 1.5, a + 3 + o * s * 0.5, b - s * 1.8, a + 3 + o * s, b - s * 1.25); }
     } }
     return c;
   }

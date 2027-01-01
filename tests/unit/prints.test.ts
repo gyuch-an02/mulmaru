@@ -5,7 +5,7 @@ import { outline, pressed, TRACK, Trail, TREADS, type Walker } from '../../src/c
 const soft = (on: 0 | 1 | 2) => () => on, stroll = (t: Trail, kind: string, on: 0 | 1 | 2, metres = 10) => { for (let i = 0; i <= metres * 20; i++) t.walk([{ id: 'a', kind, x: 0, z: i / 20, ry: 0 }], soft(on)); };
 
 describe('footprints', () => {
-  it('every_beast_has_feet_of_its_own', () => { for (const k of Object.keys(MOBS)) expect(TREADS[k], k).toBeDefined(); });
+  it('every_beast_has_feet_of_its_own_but_a_snake', () => { for (const k of Object.keys(MOBS)) if (k === 'snake' || k === 'imugi') expect(TREADS[k], k).toBeUndefined(); else expect(TREADS[k], k).toBeDefined(); });
   it('a_boot_is_pressed_in_at_heel_and_toe_with_a_raised_edge_and_flat_ground_around', () => {
     expect(pressed('boot', 0, 0.15)[0]).toBeGreaterThan(0.6); expect(pressed('boot', 0, -0.25)[0]).toBeGreaterThan(0.6); expect(pressed('boot', 0.45, 0)).toEqual([0, expect.closeTo(0, 3)]);
     let v = 0; while (outline('boot', 0, v) < 0.03) v += 0.005; expect(pressed('boot', 0, v)[1]).toBeGreaterThan(0.6);

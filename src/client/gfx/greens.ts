@@ -46,7 +46,7 @@ export function ginsengTop(b: Build, [x, y, z]: V3, s = 1, hands = 4, ripe = 1) 
 const sam = (seed: number): Build => { const b = new Build(seed); b.limb([[0, -0.3, 0], [0, 0.04, 0]], 0.011, 0.01, '#8d9a58', { sides: 6, seg: 1 }); return ginsengTop(b, [0, 0.03, 0], 1.5, 4); };
 const plant = (f: (b: Build, p: V3, s?: number) => Build, s: number, n = 1) => (seed: number): Build => { const b = new Build(seed), r = b.r; for (let i = 0; i < n; i++) { const a = i * 2.2 + r(), d = i ? 0.2 + r() * 0.12 : 0; f(b, [Math.cos(a) * d, 0, Math.sin(a) * d], s * (i ? 0.72 + r() * 0.2 : 1)); } return b; };
 /** What stands on the island, by the name of its kind. */
-export const WILD = { naeng: plant(naeng, 1.25, 4), dallae: plant(dallae, 1.15, 2), herb: plant(ssuk, 1.35, 3), deodeok: plant(deodeok, 1), sam };
+export const WILD = { naeng: plant(naeng, 1.25, 4), dallae: plant(dallae, 1.15, 2), herb: plant(ssuk, 1.35, 3), deodeok: plant(deodeok, 1), sam, naeng_w: plant(naeng, 1.25, 4), dallae_w: plant(dallae, 1.15, 2) };
 
 /** A root from its neck down: rings, a body that parts into legs, and hairs at the ends. `age` lengthens the neck and the hairs. */
 function root(b: Build, col: string, hair: string, { w = 0.17, L = 1.1, legs = 2, age = 0, top = 0.1 } = {}) {

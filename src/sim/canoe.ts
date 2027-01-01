@@ -1,5 +1,6 @@
 // A canoe for two: it glides by its paddles, stops where the bottom is too near, and is dragged over land like a trunk.
 // The page of whoever steers and the server move it by the same rule. Rules in design/gdd/canoe.md.
+import { shut } from './tideland.ts';
 import { deepAt } from './deep.ts';
 import { CANOE, MOVE, STOCK } from './data.ts';
 import { clamp } from './rng.ts';
@@ -33,7 +34,7 @@ export const floats = (land: Land, o: Spot, sea: number) => land.depth(o.x, o.z,
 export function paddle(land: Land, objs: Iterable<Obj>, gone: { has(id: string): boolean }, h: Hull, to: Spot | null, top: number, sea: number, dt: number): void {
   let turn = 0, want = 0; if (to) { const off = Math.atan2(Math.sin(Math.atan2(to.x, to.z) - h.ry), Math.cos(Math.atan2(to.x, to.z) - h.ry)), c = Math.cos(off); turn = clamp(off * 2.5, -CANOE.turn, CANOE.turn) * dt; want = top * (c > 0 ? c : c * CANOE.back); }
   h.v += (want - h.v) * Math.min(1, dt * (to ? CANOE.gains : CANOE.slows)); if (!to && Math.abs(h.v) < 0.05) h.v = 0; if (!turn && !h.v) return;
-  const near = solids(land, objs, gone, h.x, h.z, 4), hits = (q: Spot & { ry: number }) => HOLD.filter((l) => touches(near, outOf(q, 0, l), CANOE.beam)).length, was = Math.min(CANOE.draft, under(land, h, sea)), hit = hits(h), edge = SIZE / 2 - 40;
+  const near = [...solids(land, objs, gone, h.x, h.z, 4), ...shut(land, sea)], hits = (q: Spot & { ry: number }) => HOLD.filter((l) => touches(near, outOf(q, 0, l), CANOE.beam)).length, was = Math.min(CANOE.draft, under(land, h, sea)), hit = hits(h), edge = SIZE / 2 - 40;
   const go = (ry: number, v: number) => { const q = { x: clamp(h.x + Math.sin(ry) * v * dt, -edge, edge), z: clamp(h.z + Math.cos(ry) * v * dt, -edge, edge), ry }; /* the caves lie hidden off the corners of the sea */ if (HOLD.some((l) => { const e = outOf(q, 0, l); return deepAt(e.x, e.z); }) || under(land, q, sea) < was - 1e-6 || hits(q) > hit) return false; Object.assign(h, q); return true; };
   if (go(h.ry + turn, h.v) || (turn && go(h.ry, h.v))) return; h.v = 0; if (turn) go(h.ry + turn, 0);
 }

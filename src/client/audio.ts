@@ -187,6 +187,10 @@ export class Sound {
       case 'pant': for (let i = 0; i < 8; i++) { const a = t + i * 0.17; this.hiss(a, 0.09, 'bandpass', i % 2 ? 1500 : 2300, (i % 2 ? 0.05 : 0.035) * v, i % 2 ? 1000 : 2700, 1.4); } break;
       case 'shout': this.tone(t, 0.42, 300 * r, 0.09 * v, 400 * r, 'sawtooth', 0.7, 0.05); this.hiss(t, 0.4, 'bandpass', 850, 0.1 * v, 1200, 5); this.hiss(t + 0.02, 0.38, 'bandpass', 2300, 0.05 * v, 1900, 6); break;
       case 'whistle': this.tone(t, 0.22, 1500, 0.08, 2100, 'sine', 0.6); this.tone(t + 0.27, 0.3, 2100, 0.08, 1600, 'sine', 0.6); break;
+      /* a big cat: a swell of low breath with a torn edge, falling off, then a grunt */
+      case 'roar': for (const [d, l, f, q] of [[0, 1.5, 92, 1], [1.62, 0.5, 78, 0.55]] as const) { this.tone(t + d, l, f, 0.34 * v * q, f * 0.55, 'sawtooth', 0.8, 0.18); this.tone(t + d + 0.03, l * 0.9, f * 1.52, 0.16 * v * q, f * 0.8, 'sawtooth', 0.8, 0.2); this.hiss(t + d, l, 'bandpass', 420, 0.5 * v * q, 190, 1.2); this.hiss(t + d + 0.1, l * 0.7, 'bandpass', 1150, 0.13 * v * q, 600, 2); } break;
+      case 'snake': this.hiss(t, 1.1, 'highpass', 3800, 0.16 * v, 5200, 0.8); this.hiss(t + 0.15, 0.7, 'bandpass', 6500, 0.09 * v, 4800, 1.5); break;
+      case 'crane': for (const [d, l] of [[0, 0.5], [0.62, 0.34], [1.02, 0.3]] as const) for (let i = 0; i < l / 0.035; i++) this.tone(t + d + i * 0.035, 0.036, (i % 2 ? 690 : 655) * r * (1 + 0.12 * Math.sin(i / (l / 0.035) * Math.PI)), 0.05 * v, 640 * r, 'sawtooth', 0.55); break;
       case 'thunder': this.hiss(t, 0.25, 'lowpass', 2400, 0.4 * v, 400); this.hiss(t + 0.1, 3.4, 'lowpass', 260, 0.75 * v, 45); break;
       case 'friend': [392, 494, 587, 784, 988].forEach((f, i) => this.pluck(t + i * 0.17, f, 0.12)); break;
       case 'place': [294, 440, 587].forEach((f, i) => this.pluck(t + i * 0.26, f, 0.08)); break;

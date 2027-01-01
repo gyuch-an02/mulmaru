@@ -1,0 +1,13 @@
+// The small table a meal is laid on, and the bowls that stand on it.
+import { Build, THREE, type V3 } from './shape.ts';
+
+const WOOD = '#6e4229', DARK = '#4a2a1a', TAU = Math.PI * 2, TOP = 0.56;
+const lathe = (b: Build, l: [number, number][], col: string, sides: number, p: V3 = [0, 0, 0]) => b.add(new THREE.LatheGeometry(l.map(([x, y]) => new THREE.Vector2(x, y)), sides), col, { p, vary: 0.06, shade: (x, _, z) => 0.9 + 0.1 * Math.sin(x * 38 + Math.sin(z * 7) * 2) });
+/** A round table of twelve sides on dog's legs. */
+const soban = (): Build => { const b = new Build(3); lathe(b, [[0, TOP - 0.06], [0.9, TOP - 0.06], [1.02, TOP - 0.03], [1.06, TOP + 0.07], [1.02, TOP + 0.075], [0.98, TOP], [0, TOP]], WOOD, 12); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + 0.785, at = (r: number, y: number): V3 => [Math.cos(a) * r, y, Math.sin(a) * r], n = (i + 1) / 4 * TAU + 0.785; b.limb([at(0.7, TOP - 0.05), at(0.86, 0.36), at(0.7, 0.14), at(0.76, 0.02)], 0.075, 0.05, DARK, { sides: 8, seg: 12 }); b.limb([at(0.72, 0.16), [Math.cos(n) * 0.72, 0.16, Math.sin(n) * 0.72]], 0.028, 0.028, DARK, { sides: 6, seg: 1 }); } return b; };
+/** The table with its rice, side dishes and broth, and a spoon and chopsticks. `shape` gives the look of each thing. */
+export function laid([, a, b, soup]: string[], shape: (k: string) => THREE.BufferGeometry): Build {
+  const t = soban(), set = (k: string, x: number, z: number, s: number, dish = false) => { const g = shape(k).clone(); g.computeBoundingBox(); const q = g.boundingBox!; g.translate(-(q.min.x + q.max.x) / 2, -q.min.y, -(q.min.z + q.max.z) / 2); const wide = Math.max(q.max.x - q.min.x, q.max.z - q.min.z), m = s * (dish ? 0.78 : 1) / wide; if (dish) lathe(t, [[0, TOP], [s * 0.3, TOP], [s * 0.54, TOP + 0.045], [s * 0.5, TOP + 0.05], [s * 0.3, TOP + 0.02], [0, TOP + 0.02]], '#cfc6b0', 32, [x, 0, z]); g.scale(m, m, m).translate(x, TOP + (dish ? 0.03 : 0.005), z); t.whole(g); }, flat = (k: string) => ['fish_c', 'egg_c', 'octopus_c', 'gulbi'].includes(k), l = [a!, b!].filter((q) => q !== '0');
+  const back = soup === '0' ? 0.3 : 0.38; set('bap', soup === '0' ? 0 : -0.4, back, 0.74); if (soup !== '0') set(soup!, 0.38, 0.38, 0.7); l.forEach((k, i) => set(k, l.length > 1 ? (i ? 0.42 : -0.42) : 0, -0.38, flat(k) ? 0.78 : 0.68, flat(k)));
+  const x = soup === '0' ? 0.5 : 0.8; t.limb([[x, TOP + 0.03, 0.42], [x, TOP + 0.03, 0.02]], 0.014, 0.018, '#b98f3e', { sides: 6, seg: 1 }); t.ball(0.07, '#c49a45', { p: [x, TOP + 0.035, -0.03], s: [0.8, 0.25, 1.15] }); for (const d of [0.09, 0.125]) t.limb([[x + d * 0.8, TOP + 0.03, 0.42], [x + d * 0.8, TOP + 0.03, -0.1]], 0.013, 0.009, '#b98f3e', { sides: 5, seg: 1 }); return t;
+}

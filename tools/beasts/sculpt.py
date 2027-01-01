@@ -137,7 +137,10 @@ def normals(p): e = .0042; g = np.stack([sample(F, p + np.eye(3)[d] * e) - sampl
 near_i = np.clip(np.round((HP - lo) / CELL).astype(int), 0, N - 1); lab = LAB[tuple(near_i.T)]; HW = np.eye(len(IDS))[lab]; HW = soften(HW, int(1.6 * (A.get('soft', 12 * K) / CELL) ** 2))
 for n in IDS:
     if n.endswith('R'): HW[:, IDS[n]] = 0
-HW /= HW.sum(1, keepdims=True); HN = normals(HP); HN = unit(soften(HN, 2))
+HW /= HW.sum(1, keepdims=True)
+if A.get('ears'):  # only what stands up turns with the ear, or the crown between the two is folded into a ridge
+    e = A['ears'][0]; B, T_ = spot(e['base']), spot(e['tip']); k = step(.05, .4, (HP - B) @ (T_ - B) / ((T_ - B) @ (T_ - B))) * step(.3, .7, np.abs(HP[:, 0]) / B[0]); lost = HW[:, IDS['earL']] * (1 - k); HW[:, IDS['earL']] -= lost; HW[:, IDS['head']] += lost
+HN = normals(HP); HN = unit(soften(HN, 2))
 def fur_len(p, w):
     q = A['fur']; L = sum(w[:, i] * q.get(b, q.get(b[:-1], q.get(b[:2], 0))) for b, i in IDS.items()); X, Y, O = pic(p)
     for x, y, rx, ry, l, *o in A.get('tufts', []): L = lerp(L, l, step(1.25, .7, np.hypot((X - x) / rx, (Y - y) / ry)) * (step(o[0] - 4, o[0], O) if o else 1))
@@ -159,6 +162,7 @@ bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); 
 me = ob.data; P = np.array([v.co for v in me.vertices]); T = np.array([p.vertices[:] for p in me.polygons]); UV = np.array([l.uv for l in me.uv_layers[0].data]).reshape(-1, 3, 2) * .955 + .001
 P[np.abs(P[:, 0]) < CELL * .6, 0] = 0
 kd = KDTree(len(HP)); [kd.insert(p, i) for i, p in enumerate(HP2)]; kd.balance(); nn = np.array([kd.find(p)[1] for p in P]); W = HW[nn]; NR = HN[nn].copy(); NR[P[:, 0] == 0, 0] = 0; NR = unit(NR)
+if A.get('rows'): P, NR, W, UV, T = A['rows'](IDS)  # a body made of rings, which keeps its cuts where it has to bend
 
 # ---------- paint
 def load(path):
@@ -179,14 +183,27 @@ def blur(a, s):
     return a
 SHEET = None
 if A.get('sheet'):
-    x0, y0, x1, y1 = A['sheet']; whole = load(os.path.join(HERE, '../../design/concepts/4-animals.png')); crop = whole[y0:y1, x0:x1]; H, Wd = crop.shape[:2]; ok = np.zeros((H * 2, Wd * 2), np.float32); X, Y, _ = pic(HP[HT])  # the animal's own outline in the picture
+    x0, y0, x1, y1 = A['sheet']; whole = load(os.path.join(HERE, '../../design/concepts/' + A.get('of', '4-animals.png'))); crop = whole[y0:y1, x0:x1]; H, Wd = crop.shape[:2]; ok = np.zeros((H * 2, Wd * 2), np.float32); X, Y, _ = pic(HP[HT])  # the animal's own outline in the picture
     X, Y = (X - x0) * 2, (Y - y0) * 2; c = np.stack([X, Y], -1)
     for a, b in ((1/3, 1/3), (.7, .15), (.15, .7), (.15, .15)): q = c[:, 0] * a + c[:, 1] * b + c[:, 2] * (1 - a - b); i = np.round(q).astype(int); g = (i[:, 0] >= 0) & (i[:, 0] < Wd * 2) & (i[:, 1] >= 0) & (i[:, 1] < H * 2); ok[i[g, 1], i[g, 0]] = 1
-    ok = shrink((blur(ok, 1.2) > .3).astype(np.float32)[..., None])[..., 0]; ok = (blur(ok, A.get('inset', 1.6)) > .96).astype(np.float32)
+    ok = shrink((blur(ok, A.get('thick', 1.2)) > A.get('least', .3)).astype(np.float32)[..., None])[..., 0]; ok = (blur(ok, A.get('inset', 1.6)) > .96).astype(np.float32)
     for bx in A.get('skip', []): ok[int(bx[1] - y0):int(bx[3] - y0), int(bx[0] - x0):int(bx[2] - x0)] = 0
     # strips of plain backdrop inside the outline are not coat
     ring = blur((1 - blur(ok, 6) > .5).astype(np.float32), 2) > .5; bg = np.stack([np.interp(np.arange(H), np.nonzero(ring.any(1))[0], np.array([np.median(crop[r][ring[r]][:, c]) for r in np.nonzero(ring.any(1))[0]])) for c in range(3)], 1); far = np.abs(crop - bg[:, None]).max(-1); edge = blur(ok, A.get('fringe', 3)) < A.get('rim', .97); ok = ok * ~((far < A.get('key', .05)) & edge)
     SHEET = spread(crop, ok); SOFT = blur(SHEET, 5)
+def plain(of, skip=None):
+    """A picture of one animal before a plain backdrop, its colours drawn out over the backdrop."""
+    a = load(os.path.join(HERE, '../../design/concepts/' + of)); like = np.abs(a - a[:30, :30].mean((0, 1))).max(-1) < .1; air = np.zeros_like(like); air[0] = air[:, 0] = air[:, -1] = 1; was = -1
+    while air.sum() != was:
+        was = air.sum()
+        for _ in range(8): air = air | (like & (np.roll(air, 1, 0) | np.roll(air, -1, 0) | np.roll(air, 1, 1) | np.roll(air, -1, 1)))
+    ok = (blur(1 - air.astype(np.float32), 4) > .97).astype(np.float32)
+    if skip: x0, y0, x1, y1 = skip; a[y0:y1, x0:x1] = a[y0 - 8:y1 - 8, x1:2 * x1 - x0][:, ::-1]; ok[y0:y1, x0:x1] = 1  # the nose is painted on the body itself: the fur behind it goes on over its place
+    return spread(a, ok)
+# a second picture, of the head from the front: `mid` its middle and the height of the eyes in it, `at` that height on the side picture, `k` units to a pixel
+FACE = plain(A['face']['of']) if A.get('face') else None
+# a third, of the head from the side and larger than on the sheet: `eye` in it is `at` on the sheet, and it fades out over `back`
+PROFILE = plain(A['profile']['of'], A['profile'].get('skip')) if A.get('profile') else None; PROSOFT = None if PROFILE is None else blur(PROFILE, 9)
 def lin(c): return np.where(c <= .04045, c / 12.92, ((np.maximum(c, 0) + .055) / 1.055) ** 2.4)
 def hair(p, f, fine, long, n=9):
     """Noise drawn out along the hair, so it reads as strands; about -1 to 1."""
@@ -199,6 +216,12 @@ def coat(p, n, w):
         for x, y, rx, ry, dx, dy, o in A.get('clone', []): k = step(1.35, .75, np.hypot((X - x) / rx, (Y - y) / ry)) * step(o - 2, o, O); g = k > 0; c[g] = lerp(c[g], bilinear(SHEET, u[g] + dx, v[g] + dy), k[g, None])
         c = c * (1 + strand[:, None] * lerp(A.get('strand', .15), .05, face))
     else: c = np.tile(np.array(A['base'], float), (len(p), 1)) * (1 + strand[:, None] * A.get('strand', .12))
+    if PROFILE is not None:
+        g = A['profile']; u = g['eye'][0] + (X - g['at'][0]) / g['k']; v = g['eye'][1] + (Y - g['at'][1]) / g['k']; k = step(g['back'][1], g['back'][0], X) * step(1010, 930, v); c = lerp(c, lerp(bilinear(PROSOFT, u, v), bilinear(PROFILE, u, v), step(.12, .5, np.abs(n[:, 0]))[:, None]), k[:, None])
+    if FACE is not None:
+        g = A['face']; u = g['mid'][0] - p[:, 0] / K / g['k']; v = g['mid'][1] + (Y - g['at']) / g['k']; on = np.clip(w[:, IDS['head']] + w[:, IDS['earL']] + w[:, IDS['earR']] + .8 * w[:, IDS['neck']], 0, 1); k = on * step(*g.get('turn', (.2, .55)), n[:, 2]) * step(g['back'] + 40, g['back'], X) * step(1020, 960, v) * step(*g.get('tip', (-2, -1)), X) * step(g['wide'] + 60, g['wide'], np.abs(u - g['mid'][0])); c = lerp(c, bilinear(FACE, u, v), k[:, None])
+        if 'crown' in g:  # between the ears the side picture shows an ear: the hair of the brow goes on over the crown instead
+            x0, x1 = g['crown']; k = np.clip(1 - 1.6 * w[:, IDS['earL']] - 1.6 * w[:, IDS['earR']], 0, 1) * step(.4, .7, n[:, 1]) * step(x0 - 8, x0 + 4, X) * step(x1 + 22, x1, X); c = lerp(c, bilinear(FACE, u, 330 - (X - x0) * 2.6), k[:, None])
     dull = np.ones(len(p)); return A['paint'](c, dull, dict(X=X, Y=Y, O=O, x=p[:, 0], y=p[:, 1], z=p[:, 2], n=n, w=lambda b: w[:, IDS[b]], noise=lambda s: noise(p * s), strand=strand))
 SIZE = A.get('size', 1024); tex = np.zeros((SIZE, SIZE, 4), np.float32); hit = np.zeros((SIZE, SIZE), bool); TP, TN, TW, AT = [], [], [], []
 for t, uv in zip(T, UV):
@@ -239,7 +262,7 @@ def lids(s, look, rows=5, seg=20):
     for i in range(rows):
         for q in np.linspace(0, 2 * math.pi, seg + 1):
             u, v = math.cos(q) * w, math.sin(q) * (up if math.sin(q) > 0 else dn) * (1 - .25 * abs(math.cos(q)) ** 3); u, v = u * 1.0, v - sl * u * s * (1 if a[0] * s < 0 else -1) * (-1 if s < 0 else 1); o = math.hypot(u, v); ang = lerp(o, 1.75, (i / (rows - 1)) ** 1.3); d = (a * u + b * v) / max(o, 1e-6); dr = look * math.cos(ang) + d * math.sin(ang); p.append(c + dr * R * (1.03 if i == 0 else 1.13 if i == 1 else 1.12)); n.append(unit(dr - (d * .5 if i == 0 else 0)))
-    p, n = np.array(p), np.array(n); local_ = np.linalg.norm(TP * [s, 1, 1] - c, axis=1) < R * 3.2; Q, U = TP[local_] * [s, 1, 1], AT[local_][:, ::-1]; uv = np.array([(U[((Q - v) ** 2).sum(1).argmin()] + .5) / SIZE for v in p]); uv[:2 * (seg + 1)] = [.98 + .0175, .98]; t = []
+    p, n = np.array(p), np.array(n); local_ = np.linalg.norm(TP * [s, 1, 1] - c, axis=1) < R * 3.2; Q, U = TP[local_] * [s, 1, 1], AT[local_][:, ::-1]; uv = np.array([(U[((Q - v) ** 2).sum(1).argmin()] + .5) / SIZE for v in p]); uv[:A.get('rim', 2) * (seg + 1)] = [.98 + .0175, .98]; t = []
     for i in range(rows - 1):
         for j in range(seg): k = i * (seg + 1) + j; t += [[k, k + seg + 1, k + 1], [k + 1, k + seg + 1, k + seg + 2]]
     return p, n, one('head', len(p)), uv, t
@@ -332,7 +355,7 @@ def glb(path, meshes):
         acc.append(d); return len(acc) - 1
     texs = []
     for name, D, png in meshes:
-        key = np.round(np.c_[D['P'] * 1e4, D['UV'] * 4096, D['N'] * 40], 0).astype(np.int32); _, first, back = np.unique(key, axis=0, return_index=True, return_inverse=True); g = lambda k: D[k][first]; T_ = back.ravel()[np.asarray(D['T'])]; T_ = T_[(T_[:, 0] != T_[:, 1]) & (T_[:, 1] != T_[:, 2]) & (T_[:, 0] != T_[:, 2])]
+        key = np.round(np.c_[D['P'] * 1e4, D['UV'] * 4096, D['N'] * 40, D['W'] * 16], 0).astype(np.int32); _, first, back = np.unique(key, axis=0, return_index=True, return_inverse=True); g = lambda k: D[k][first]; T_ = back.ravel()[np.asarray(D['T'])]; T_ = T_[(T_[:, 0] != T_[:, 1]) & (T_[:, 1] != T_[:, 2]) & (T_[:, 0] != T_[:, 2])]
         w = g('W'); top = np.argsort(-w, 1)[:, :4]; v = np.take_along_axis(w, top, 1); v = np.pad(v, ((0, 0), (0, 4 - v.shape[1]))); top = np.pad(top, ((0, 0), (0, 4 - top.shape[1]))); v = np.floor(v / v.sum(1, keepdims=True) * 255 + .5).astype(int); v[:, 0] += 255 - v.sum(1); top = np.where(v > 0, top, 0); n8 = np.pad(np.round(unit(g('N')) * 127), ((0, 0), (0, 1))).astype(np.int8)
         a = dict(POSITION=attr(g('P').astype(np.float32), 'VEC3', 5126, box=1), TEXCOORD_0=attr(np.round(np.clip(g('UV') * [1, -1] + [0, 1], 0, 1) * 65535).astype(np.uint16), 'VEC2', 5123, 1), JOINTS_0=attr(top.astype(np.uint8), 'VEC4', 5121), WEIGHTS_0=attr(v.astype(np.uint8), 'VEC4', 5121, 1)); d = dict(bufferView=view(n8.tobytes()), componentType=5120, count=len(n8), type='VEC3', normalized=True); views[d['bufferView']]['byteStride'] = 4; acc.append(d); a['NORMAL'] = len(acc) - 1
         if 'C' in D: a['COLOR_0'] = attr(np.pad(np.round(np.clip(g('C'), 0, 1) * 255), ((0, 0), (0, 1)), constant_values=255).astype(np.uint8), 'VEC4', 5121, 1)

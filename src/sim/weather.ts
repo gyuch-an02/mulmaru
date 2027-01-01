@@ -52,6 +52,8 @@ export function seasonAt(hour: number): { k: 'spring' | 'summer' | 'autumn' | 'w
 }
 /** Whether this kind of plant shows above the ground now. */
 export const inSeason = (kind: string, hour: number) => { const s = PROPS[kind]?.season; return !s || s.includes(seasonAt(hour).k); };
+/** What a plant bears now and at no other time of the year, if it does. */
+export const bearing = (kind: string, hour: number) => { const b = PROPS[kind]?.hand?.bears, s = seasonAt(hour); return b && s.k === b.in && s.left <= (b.last ?? Infinity) ? b : undefined; };
 export function airTemp(land: Land, w: Weather, x: number, z: number, hour: number): number {
   const deep = deepAt(x, z); if (deep) return DEEP.air[deep.id] ?? MINE.air[deep.id]!; const c = land.climate(x, z), h = hour % 24, sun = Math.cos(((h - 14.5) / 24) * Math.PI * 2); return c.temp + sun * c.swing + w.chill - winter(hour) * SEASON.cold + summer(hour) * SEASON.heat - clamp((land.at(x, z) - 30) / 100) * 6;
 }
