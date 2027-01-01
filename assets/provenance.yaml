@@ -61,6 +61,12 @@
   licence: {id: CC0-1.0}
   date: 2026-12-30
   ships: true
+- path: assets/fire.webp    # 64 pictures of a wood fire and the way it moves between them
+  origin: code
+  tool: "tools/fire/burn.py (a fluid simulation in 3D), laid on one sheet by tools/fire/pack.py"
+  model: "claude-opus-5-6 wrote the code"
+  date: 2027-01-02
+  ships: true
 - path: assets/voices.webm    # cries of hens, goats, dog, boar, deer, gulls, frogs, horses; recorded by Joseph Sardin
   origin: cc0
   tool: "tools/ui/voices.mjs cuts, levels and packs them; the wolf's growl is a dog's, slowed down"

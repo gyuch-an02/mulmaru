@@ -21,7 +21,7 @@ import { addUp, FEATS } from '../sim/person.ts';
 import { clamp, lerp } from '../sim/rng.ts';
 import { spread } from '../sim/skills.ts';
 import { pace, unpack, World, type Command, type Event, type Mark, type Obj, type Player } from '../sim/sim.ts';
-import { airTemp, bearing, daylight, seaAt, weatherAt, seasonAt, windTo, type Weather } from '../sim/weather.ts';
+import { airTemp, bearing, daylight, seaAt, weatherAt, dampAt, seasonAt, windTo, type Weather } from '../sim/weather.ts';
 import type { Link } from '../net/link.ts';
 import { leaf, missing, next, placeOf } from '../sim/story.ts';
 import { floats, helmOf, paddle, seatAt, stride } from '../sim/canoe.ts';
@@ -95,8 +95,9 @@ export class Scene {
     const { land, stage, ground } = this, w = (this.weather = this.sky ?? weatherAt(this.seed, hour)), h = ((hour % 24) + 24) % 24, low = Math.max(Math.exp(-(((h - 18.6) / 1.2) ** 2)), Math.exp(-(((h - 6.5) / 0.9) ** 2)) * 0.8) * (1 - w.cloud); this.regionI = land.regions.indexOf(land.regionAt(at.x, at.z)); const L = LOOK[this.regionI]!;
     ground.gold.value = Math.max(0.15, low); stage.seeds = land.fieldAt(at.x, at.z) * (0.25 + low * 0.75) * (daylight(hour) > 0.1 ? 1 : 0.2); ground.dog.value.copy(this.things.dog.root.position);
     stage.deep = GLIMMER[deepAt(at.x, at.z)?.id ?? ''] ?? '';
-    stage.white = Math.max(L.snow, G.snow.value * 0.82); stage.sky(hour, w, L.light, airTemp(land, w, at.x, at.z, hour) < 0.5, L.mist, ill, dt); ground.season(hour); ground.update(at.x, at.z, stage.goal, seaAt(hour), far); this.things.hour = hour; this.things.update(t, dt, at.x, at.z, happy); this.trample(dt, at, w); stage.draw(t, dt, at);
+    stage.white = Math.max(L.snow, G.snow.value * 0.82); stage.sky(hour, w, L.light, airTemp(land, w, at.x, at.z, hour) < 0.5, L.mist, ill, dt, this.sky ? undefined : this.damp(hour)); ground.season(hour); ground.update(at.x, at.z, stage.goal, seaAt(hour), far); this.things.hour = hour; this.things.update(t, dt, at.x, at.z, happy); this.trample(dt, at, w); stage.draw(t, dt, at);
   }
+  private damped = { at: NaN, wet: 0, pools: 0 }; /** How wet the land lies, looked up every few minutes of the island. */ private damp(hour: number) { const at = Math.round(hour * 20) / 20; return at === this.damped.at ? this.damped : (this.damped = { at, ...dampAt(this.seed, at) }); }
   /** What takes a footprint: 0 for water, ice, floors and rock, 1 for earth and sand, 2 for snow. */
   soft = (x: number, z: number): 0 | 1 | 2 => { const { land, things } = this; if (things.floor(x, z) !== land.at(x, z) || land.depth(x, z, seaAt(things.hour)) > 0.02) return 0; const s = LOOK[land.regions.indexOf(land.regionAt(x, z))]!.snow; return Math.max(s, s > 0.02 ? G.snow.value * 0.82 : 0) > 0.35 ? 2 : 1; };
   /** Prints left by a beast that is long gone. */

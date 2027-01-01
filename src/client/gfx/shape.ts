@@ -13,9 +13,11 @@ export type V3 = [number, number, number];
 export const vec = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const UP = vec(0, 1, 0), bumps = noise2(5);
 
+/** How much of the sky a wet surface gives back, seen from straight above and how much more along it. */
+export const SHEEN = { flat: 0.03, edge: 0.5 };
 /** Values every material reads; the stage keeps them up to date. */
 export const G = {
-  time: T.uniform(0), wind: T.uniform(0.3), hero: T.uniform(new THREE.Vector3()), eye: T.uniform(new THREE.Vector3()), wet: T.uniform(0), snow: T.uniform(0), night: T.uniform(0), sea: T.uniform(0),
+  time: T.uniform(0), wind: T.uniform(0.3), hero: T.uniform(new THREE.Vector3()), eye: T.uniform(new THREE.Vector3()), /** how wet the land lies, how far its hollows are filled, and how hard it rains now */ wet: T.uniform(0), pools: T.uniform(0), rain: T.uniform(0), /** the light of the sky that lies on wet things */ sky: T.uniform(new THREE.Color('#000')), snow: T.uniform(0), night: T.uniform(0), sea: T.uniform(0),
   /** 1 while a person is photographed for the book. */ room: T.uniform(0), /** 1 while the player is under a roof. */ indoors: T.uniform(0), /** 1 during a scripted scene. */ film: T.uniform(0), /** The year in the leaves: how far they have turned, how many are gone, how thick they lie. */ turned: T.uniform(0), fallen: T.uniform(0), lie: T.uniform(0), /** The way a felled tree goes down. */ fell: T.uniform(new THREE.Vector2(1, 0)),
 };
 
@@ -34,6 +36,8 @@ function noiseBlocks() {
 export const noise = (v: any): any => T.texture3D(noiseBlocks()[0], T.vec3(v).div(WRAP)).level(0).r;
 /** Layers of noise, each half the size and strength of the last. */
 export const fractal = (v: any, n = 3): any => { const p = T.vec3(v); let s = noise(p); for (let i = 1; i < n; i++) s = s.add(noise(p.mul(2 ** i).add(i * 5.3)).mul(0.5 ** i)); return s; };
+/** Rings of raindrops on still water, as the slope they give it: `at` in metres. Two nets of drops, each falling at its own time. */
+export const rings = (at: any): any => [[2.1, 0.9], [3.3, 1.25]].map(([n, v], k) => { const q = at.mul(n).add(k * 17.3), id = q.floor().toVar(), lot = T.fract(T.sin(T.vec3(id.dot(T.vec2(127.1, 311.7)), id.dot(T.vec2(269.5, 183.3)), id.dot(T.vec2(113.5, 271.9)))).mul(43758.5453)).toVar(), age = T.fract(G.time.mul(v).add(lot.z)).toVar(), from = q.fract().sub(lot.xy.mul(0.4).add(0.3)).toVar(), r = from.length().max(0.02), wide = age.mul(0.3); return from.div(r).mul(T.sin(r.sub(wide).mul(55))).mul(T.smoothstep(0.09, 0, r.sub(wide).abs())).mul(age.oneMinus()); }).reduce((a: any, b: any) => a.add(b));
 /** Distance to the nearest scattered point. */
 export const cells = (v: any): any => T.texture3D(noiseBlocks()[1], T.vec3(v).div(WRAP)).level(0).r;
 
@@ -254,7 +258,7 @@ export function paint({ rough = 0.86, metal = 0, glow = 0, cut = false, airy = f
     const hue = T.mix(T.mix(T.color(wild ? LITTER : TURNS[0]), T.color(TURNS[1]), T.step(1.5, sheds).mul(T.step(sheds, 2.5))), T.color(TURNS[2]), T.step(2.5, sheds).mul(T.step(sheds, 3.5))); c = T.mix(c, hue.mul(T.luminance(c).mul(3.5)), onCard.mul(T.step(0.5, sheds)).mul(G.turned.max(T.step(3.5, sheds))).mul(0.95)); }
   if (moss) c = T.mix(c, T.color('#5a6b35').mul(spot.mul(0.3).add(0.9)), T.smoothstep(0.35, 0.8, n.y.add(spot.mul(0.4))).mul(moss));
   if (snow) { const s = T.smoothstep(0.3, 0.62, n.y.add(spot.mul(0.25))).mul(snowAt(P)).mul(snow); c = T.mix(c, T.color('#eaf1f8'), s); }
-  m.colorNode = c.mul(T.mix(T.float(1), T.float(0.72), G.wet.mul(snow ? 1 : 0))); m.roughnessNode = T.mix(T.float(rough), T.float(rough * 0.55), G.wet); if (glow) m.emissiveNode = tone.rgb.mul(glow);
+  m.colorNode = c.mul(T.mix(T.float(1), T.float(0.72), G.wet.mul(snow ? 1 : 0))); m.roughnessNode = T.mix(T.float(rough), T.float(rough * 0.55), G.wet); if (glow) m.emissiveNode = tone.rgb.mul(glow); else if (snow && !leaf) { /* rain leaves a film on what faces the sky */ const see = G.eye.sub(P).normalize(); m.emissiveNode = G.sky.mul(T.smoothstep(0.25, 0.9, face.y)).mul(see.dot(face).max(0).oneMinus().pow(3).mul(SHEEN.edge).add(SHEEN.flat)).mul(G.wet); }
   // What stands before the player opens only while they are inside, to show the room; outdoors it stays whole, but for leaves that would brush the lens.
   // In a grove of bamboo or camellias the leaves close over the path, so there they thin out round the line from the eye to the player; the stems stay.
   if (cut) { const ray = G.hero.sub(G.eye), len = ray.length(), dir = ray.div(len), to = P.sub(G.eye), along = to.dot(dir), off = to.sub(dir.mul(along)).length(), thin = wild || airy ? T.smoothstep(2.2, 4.6, off).add(T.smoothstep(len.sub(0.5), len.add(2), along)).max(airy ? 0 : onCard.mul(T.step(card.y, 0.5)).oneMinus()).max(G.film) : null, whole = G.indoors.oneMinus(), open = T.smoothstep(1.5, 3.4, off.sub(along.sub(len.sub(9)).max(0).mul(0.12))).add(T.smoothstep(len.sub(1.9), len.add(-1.1), along)).add(thin ? whole.mul(thin.min(1)) : whole).min(leaf ? T.smoothstep(1.2, 3, to.length()) : 1); m.maskNode = open.greaterThan(T.interleavedGradientNoise(T.screenCoordinate.xy).mul(0.9).add(0.05)); m.maskShadowNode = T.bool(true); }
