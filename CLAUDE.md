@@ -162,6 +162,7 @@ The user asked for these on 2026-12-27.
 - Look up photographs of the living animal before shaping a part of it, not after the user objects: three sets of snake teeth were guessed, and a living snake shows none. Points that lie on each other but hang on different bones must stay apart in the export (`key` in `sculpt.py`): the lips had grown together.
 - Foam is a net of cells torn by how much of it lies there, never a blurred white band (that looked airbrushed), and its sharp front faces the land. What the sky lays on wet ground is small: a little too much and wet sand turns into dry grey stone.
 - Fire is played from pictures of a burned fluid (`tools/fire`), not from noise on cards: noise looked like a lump or a cartoon. It covers what is behind it (additive light turns pink and white before a bright sky), marks its place in the depth, and gets its colour back after the film (`ablaze`).
+- What one choice adds to a page of the book (a bond, a good) stands in the free room over `.still`, so that the numbers and the button never move. Only `main.ts` loads the game's font: a page of its own for pictures must load it too, or widths and looks are wrong.
 
 ## Look After Every Change
 
