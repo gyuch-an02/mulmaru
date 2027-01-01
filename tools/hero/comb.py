@@ -520,6 +520,7 @@ def chains(name,V,E,X,c,off,neck,run=None):
     R=np.floor(W*255).astype(int); R[np.arange(len(V)),W.argmax(1)]+=255-R.sum(1)
     return [[[*map(lambda v:round(float(v),4),p),round(float(S(neck+.03,neck-.06,p[1:2])[0]),3)] for p in J] for J,_ in L],B.astype('u1'),R.astype('u1')
 EXTRA={}
+COMBED=('f_ponytail','f_bun','f_twins','f_bob','f_long')   # their fringe stands so close on the comb that even the small tilt of the face counts
 MORE={}   # what groom.py adds to the head of the file
 def pack(name,V,T,uv,out,X,D,neck,free=None):
     """Writes the numbers of one style."""
@@ -535,7 +536,7 @@ def pack(name,V,T,uv,out,X,D,neck,free=None):
     def put(a): o=len(buf); buf.extend(a.tobytes()); buf.extend(b'\0'*(-len(buf)%4)); return o
     head=dict(n=len(W),tris=len(T),tall=out.shape[0],wide=out.shape[1]); head['pos']=put(W.astype('<f4')); head['uv']=put(UV.astype('<f4')); head['chest']=put((S(neck+.03,neck-.06,(W+sum(M[k][at] for k in WORN[s]))[:,1])).astype('<f4')); locks=free and free(E); free and head.update(locks=locks[0],bones=put(locks[1][at]),weights=put(locks[2][at]),**(dict(brow=BROW['chains']) if name in SHEER else {}),**MORE); head['index']=put(inv.astype('<u2' if len(W)<65536 else '<u4'))
     for k,q in M.items():
-        q=q[at]; on=np.nonzero(np.abs(q).max(1)>(1e-5 if k in WORN[s] else 8e-4))[0]
+        q=q[at]; on=np.nonzero(np.abs(q).max(1)>(1e-5 if k in WORN[s] or (k=='tilt' and name in COMBED) else 8e-4))[0]
         if len(on): b=2 if k in WORN[s] else 1; st=np.abs(q).max()/(32767 if b==2 else 127); rows.append([k,st,put(np.frombuffer(on.astype('<u2').tobytes()+(q[on]/st).round().astype('<i2' if b==2 else 'i1').tobytes(),np.uint8)),len(on),b])
     for k,q in EXTRA.items():   # shapes of the hair itself, for its sliders
         q=q[at]; on=np.nonzero(np.abs(q).max(1)>5e-5)[0]
