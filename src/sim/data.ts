@@ -886,6 +886,8 @@ export const LOOT: Record<string, { rolls: [number, number]; of: [string, number
  *  takes off the air at its worst and `first` the share of that in the first one; `heat` is what high summer adds while the sun stands above
  *  `high`. `regrow` is how much longer things take to grow back in winter, `warn` how many days ahead a newcomer is told. */
 export const SEASON = { year: 56, mild: Math.SQRT1_2, warn: 3, cold: 18, first: 0.65, heat: 7, high: 0.4, regrow: 1.2, falls: 0.35 };
+/** How the land takes up rain. Water soaks in and runs together at `soak` and `fill` an hour in the heaviest rain, and goes again at `dry` and `drain`, at night and in still air only the share `least` of it. So many hours `back` of the sky are looked at, in steps of `step`. */
+export const DAMP = { soak: 3, fill: 0.9, dry: 0.28, drain: 0.16, least: 0.45, back: 24, step: 0.5 };
 export const TIDE = { height: 0.8, period: 12.4, /** so many points of `Land.shore`, the first ones, share `washPerTide` */ shore: 500, washPerTide: 26, washAfterStorm: 30, washStays: 26,
   /** The great tide, in hours: the day it first comes and how often, how long it is at its full either side of its lowest water and from when on it fades; how low and how high the sea then goes. */
   great: { first: 132, every: 144, full: 8, fades: 30, low: 2.6, high: 1.45, /** hours before the lowest water when people hear of it, when the sea has drawn back, and after it when it rises */ warns: 24, out: 3, back: 2.4, /** when the cargo is thrown up */ throws: 16, /** what lies on the bare bottom, and between which heights */ lays: 34, from: -2.2, to: -0.7 },
