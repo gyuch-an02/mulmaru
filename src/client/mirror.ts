@@ -1,6 +1,6 @@
 // Making one's own person before a new island: body, face, hair, beard and shirt, with the person standing on the beach beside
 // the choices. Rules in design/gdd/people.md.
-import { islandLook, PACKS, TROUSERS, TIPS, FABRIC, anyone, BEARDS, DYES, FACES, FEATURES, HAIRS, IRISES, looks, SEATS, SHIRTS, SKINS, TALL, type Look } from '../sim/look.ts';
+import { islandLook, TROUSERS, TIPS, FABRIC, anyone, BEARDS, DYES, FACES, FEATURES, HAIRS, IRISES, looks, SEATS, SHIRTS, SKINS, TALL, type Look } from '../sim/look.ts';
 import { icon } from './icons.ts';
 
 /** The person in the scene behind the choices. */
@@ -26,7 +26,7 @@ export function mirror(el: HTMLElement, model: Model, done: (l: Look) => void, b
       <details><summary>세부 조정</summary>${FEATURES.map((f) => `<h4>${f.part}</h4>${f.list.map(([k, n, lo, hi]) => slide(k, n, lo, hi, l.face[k] ?? 0)).join('')}`).join('')}</details>`,
     hair: () => `${heads('hair', HAIRS.map((h) => [h, HAIR[h]!, l.hair === h, looks({ ...l, hair: h, tall: TALL.m, heavy: 0, strong: 0 })]))}${dots('dye', '머리색', DYES, l.dye)}${dots('tips', '끝머리 색', TIPS, l.tips)}`,
     beard: () => heads('beard', BEARDS.map((b) => [b, BEARD[b]!, l.beard === b, looks({ ...l, beard: b, tall: TALL.m, heavy: 0, strong: 0 })])),
-    wear: () => `${dots('shirt', '셔츠 색', SHIRTS.map((s) => s[0]), l.shirt)}${dots('pants', '바지 색', FABRIC.concat(TROUSERS.slice(1).map(t => t[0])), l.legs ? FABRIC.length + l.legs - 1 : l.pants)}${dots('boots', '운동화 색', FABRIC, l.boots)}${dots('pack', '배낭 색 (착용 시)', PACKS.map(p => p[0]), l.pack)}`,
+    wear: () => `${dots('shirt', '셔츠 색', SHIRTS.map((s) => s[0]), l.shirt)}${dots('pants', '바지 색', FABRIC.concat(TROUSERS.slice(1).map(t => t[0])), l.legs ? FABRIC.length + l.legs - 1 : l.pants)}${dots('boots', '운동화 색', FABRIC, l.boots)}`,
   };
   /** Takes the missing small pictures one after another; a newer page makes the older one stop. */
   const develop = async () => { const mine = ++round; for (const b of el.querySelectorAll<HTMLElement>('.heads button:not(:has(img))')) { const look = b.dataset.look!, k = Object.keys(b.dataset).find((q) => q !== 'look')!, key = k + look, u = shots.get(key) ?? await model.shot(JSON.parse(look) as Look, k !== 'hair'); shots.set(key, u); if (shots.size > 160) shots.delete(shots.keys().next().value!); if (mine !== round) return; b.innerHTML = `<img src="${u}" alt="">`; } };
@@ -46,7 +46,7 @@ export function mirror(el: HTMLElement, model: Model, done: (l: Look) => void, b
     if (k === 'natural') { l = { ...l, natural: !l.natural }; preview = 0; draw(); return; }
     if (k === 'tab') { tab = v!; near = TABS.find((t) => t[0] === tab)![3]; }
     if (k === 'any') { l = { ...anyone(Math.random), natural: l.natural }; preview = 0; } if (k === 'sex' && v !== l.sex) { other[l.sex] = l; l = other[v as Look['sex']] ?? looks({ ...SEATS[v === 'f' ? 1 : 0]!, skin: l.skin, dye: l.dye, eyes: l.eyes, shirt: l.shirt, legs: l.legs, pack: l.pack, pants: l.pants, boots: l.boots, tips: l.tips, natural: l.natural, heavy: l.heavy, strong: l.strong }); }
-    if (k === 'hair' || k === 'beard') l = looks({ ...l, [k]: v }); if (k === 'face') l = looks({ ...l, face: FACES[Number(v)] }); if (['skin', 'dye', 'eyes', 'shirt', 'tips', 'pants', 'boots', 'pack'].includes(k)) l = looks({ ...l, [k]: Number(v) });
+    if (k === 'hair' || k === 'beard') l = looks({ ...l, [k]: v }); if (k === 'face') l = looks({ ...l, face: FACES[Number(v)] }); if (['skin', 'dye', 'eyes', 'shirt', 'tips', 'pants', 'boots'].includes(k)) l = looks({ ...l, [k]: Number(v) });
     if (k === 'pants') l.legs = Math.max(0, Number(v) - FABRIC.length + 1); if (!l.natural || k === 'hair' || k === 'beard') preview = 0; if (tab === 'beard' && l.sex === 'f') tab = 'hair'; draw(`[data-${k}="${v}"]`);
   }; draw();
 }
