@@ -3,6 +3,7 @@ import { add, fits, make, rarity, type Bag, type Stack } from './bag.ts';
 import { DRYING, FERMENT, RAW, RECIPES, TRADER, WORTH, type Recipe } from './data.ts';
 import { base, BREWS, MIXES } from './mix.ts';
 import { lerp } from './rng.ts';
+import { ripeNow } from './season.ts';
 import type { Command, Player, World } from './sim.ts';
 import { better, deed } from './skills.ts';
 
@@ -27,8 +28,10 @@ function plainly(k: string, above: string[] = []): number {
 }
 /** What one of a thing is worth new: a mixture is worth its plain kind, and what its materials are worth more or less than those of that. */
 export const price = (k: string) => { const plain = plainly(base(k)); if (k === base(k)) return plain; const { mix, r } = BREWS[k]!, from = BREWS[base(k)] ?? /* found, never made */ BREWS[`${base(k)}-${MIXES[mix]!.like![base(k)]}`]!; return Math.max(plain / 2, plain + cost(r) - cost(from.r)); };
+/** Whether he gives more for a food now: a dish somebody made, in its season. What is only picked or caught is plentiful then and keeps its price. */
+export const prized = (k: string, hour: number) => WAYS.has(base(k)) && !RAW.includes(k) && ripeNow(k, hour);
 /** The price of `n` from a stack, in the ferryman's eyes. */
-export const worth = (s: Stack, n: number, hour: number, ask = '') => price(s.k) * n * (s.d === undefined ? 1 : 0.3 + 0.7 * s.d) * better(s) * (s.t !== undefined && hour > s.t ? 0.1 : 1) * (s.k === ask ? TRADER.wants : 1);
+export const worth = (s: Stack, n: number, hour: number, ask = '') => price(s.k) * n * (s.d === undefined ? 1 : 0.3 + 0.7 * s.d) * better(s) * (s.t !== undefined && hour > s.t ? 0.1 : 1) * (s.k === ask ? TRADER.wants : 1) * (prized(s.k, hour) ? TRADER.season : 1);
 /** What the ferryman asks on top of a thing's worth. */
 export const markup = (trust: number, price: number) => Math.max(TRADER.least, (TRADER.price - trust * TRADER.perDeal) * price);
 /** One of a stack in the marks of his book, always whole: what he pays for the first of it. */
