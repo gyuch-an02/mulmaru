@@ -141,8 +141,17 @@ The user asked for these on 2026-12-27.
 - Photographed surfaces (`surface.ts`, packed by `tools/ui/surfaces.py`) give only light, hue and tilt over the colours of the game. One stone or mound that stands out is seen again every few metres: press it down or heal it (`HEAL`), lay the ground with `strewn`, never plain `skin`, or its grid shows, and look from 60 m too.
 - A pony carries one rider (the user corrected two to a pony): each friend has their own, and it stands while its rider aims.
 - The picture sheet of things (`photograph` in `wares.ts`) must have a cell for each name: past the last one, another thing's picture is shown.
+- A Korean face starts from an Asian body, a young Asian skin and nothing of the rugged first face: small shapes laid over a European one fooled only me (the user was angry). Shape heads in a small Blender studio first (seconds each), man and woman apart, then look at the eyes enlarged in the game.
 - A horse's barrel is half its height, or it looks fat, and a painted glint gives the eye life. What it wears is cut to its skin by rays (`tack.ts`), so it fits every coat.
+- Look at hair from the side and bent over in the thickest coat: a plait stood off the back like a stick (`HANG` in `comb.py`) and long hair sank into coats (`PUFF` in `hero.ts`).
 - A person's place reaches the server in bursts: whoever follows them flickers between sitting and running where a unit test with even steps sees nothing. Ride or walk it in the real game.
+- Pictures to work after come from Codex (`design/hair-method.md`), never from Figma: a turnaround of six cells of one and the same head, for a front and a side drawn apart do not agree.
+- A face whose outline lies on its reference is not yet like it: measure named points (corners of eyes and mouth, wings of the nose, cheekbones) from the front, the side and 45 degrees with the camera the sheet was drawn with, and say what is off.
+- The skin is painted for one fitted face: a face shape that does not start from it (`shapesOf`) has mouth and nostrils beside their picture.
+- Hair is carved as one mass from its sheet (`tools/hero/wig.py`), not laid strand by strand. After each new body run `comb.py` for all styles, or the hair sits on the old head.
+- A material that reads a picture needs one for each part (`BLANK` in `hero.ts`), or the shader stops.
+- A chain of small bones (hair in `sway.ts`) moves with the body first and is pushed out of it only on the last small step: reckoned in the world, or against where the body was, a runner's hair folds up to the face. Long hair slides over the back and does not fly off it (the user's word): a limit put on a place at every picture must leave small moves alone, or it pulls everything back to rest.
+- A fringe is one smooth sheet with single hairs drawn on it (`hairs` in `comb.py`): separate locks looked like a comb, the reference picture itself like a mass. Every hair starts at the parting, all end at one length with soft tips (alpha under .5, drawn by the soft pass) and a haze between: ends at every height are a saw, and fewer hairs look bald. Measure how far it stands off the skin before changing its volume by eye.
 
 ## Look After Every Change
 

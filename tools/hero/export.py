@@ -1,6 +1,7 @@
 import sys; OUT=sys.argv[sys.argv.index('--')+1]; GLB=sys.argv[sys.argv.index('--')+2]; sys.path.insert(0,OUT)
-import bpy, bmesh, math, json, numpy as np
+import bpy, bmesh, math, json, os, numpy as np
 from mathutils import Vector, Matrix, Quaternion, noise as mn
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); from fit import across
 O=bpy.data.objects; rig=[o for o in O if o.type=='ARMATURE'][0]; col=bpy.context.scene.collection; K=1/1.06
 dep=bpy.context.evaluated_depsgraph_get()
 # ---------- the pack
@@ -57,30 +58,6 @@ for nm,ob in (('straps','top'),('straps_c','coat')):
         for _ in range(3): P=[P[0]]+[(P[i-1]+P[i]*2+P[i+1])/4 for i in range(1,len(P)-1)]+[P[-1]]
         P=[p+n*.003 for p,n in zip(P,N)]; ribbon(P,N,.05,.009,CAN)
     sew(nm,'spine_03')
-# ---------- loose locks, so the hair is not a helmet
-hr=O['hair']; hme=hr.evaluated_get(dep).to_mesh().copy(); him=[x.image for x in hr.data.materials[0].node_tree.nodes if x.type=='TEX_IMAGE'][0]; hw,hh=him.size; HA=np.empty(hw*hh*4,np.float32); him.pixels.foreach_get(HA); HA=HA.reshape(hh,hw,4); huv=hme.uv_layers.active.data; rr=np.random.default_rng(11)
-from mathutils.bvhtree import BVHTree
-bv=BVHTree.FromPolygons([v.co[:] for v in hme.vertices],[p.vertices[:] for p in hme.polygons]); cr=Vector((.012,.0,1.80)); bm=bmesh.new(); ul=bm.loops.layers.uv.new('UVMap'); made_=0; skin_=O['skin'].evaluated_get(dep)
-fc=[p for p in hme.polygons if p.center.z>1.655 and p.normal.dot(p.center-Vector((0,-.05,1.69)))>0]; rr.shuffle(fc)
-for p in fc:
-    if made_>=150: break
-    uv=huv[p.loop_indices[0]].uv; al=HA[min(hh-1,int(uv[1]*hh)),min(hw-1,int(uv[0]*hw)),3]
-    front=p.center.y<-.09 and p.center.z>1.7
-    if al<.9 or (not front and rr.random()<.45): continue
-    q=p.center.copy(); n=p.normal.copy(); d=(q-cr); d=d-n*d.dot(n); 
-    if d.length<.004: continue
-    d=(d.normalized()+Vector((.45 if front else .2,0,0))+Vector(rr.normal(0,.28,3))).normalized(); ln=rr.uniform(.03,.052)*(1.0 if front else .85); w=rr.uniform(.007,.013); up_=rr.uniform(.002,.007); row=[]; N_=5; pt=q-n*.004
-    for i in range(N_):
-        k=i/(N_-1); s_=d.cross(n).normalized()*w*(1-k**1.6)*.5; c_=pt+n*(up_*math.sin(k*2.2)+.004*k); row.append((bm.verts.new(c_-s_),bm.verts.new(c_+n*.0022*(1-k)),bm.verts.new(c_+s_))); step=pt+d*ln/(N_-1); near=bv.find_nearest(step)
-        if near[0] and (near[0]-step).length<.02: n2=near[1]; n2=n2 if n2.dot(n)>0 else -n2; d=(d-n2*d.dot(n2)).normalized(); n=n2; pt=near[0]+n*.002
-        else: pt=step; d=(d+Vector((0,0,-.25))).normalized()
-    du=rr.uniform(-.01,.01)
-    for a_,b_ in zip(row,row[1:]):
-        for j in (0,1):
-            f=bm.faces.new((a_[j],a_[j+1],b_[j+1],b_[j])); f.normal_update()
-            for l in f.loops: l[ul].uv=(uv[0]+du*.2,uv[1]+(0 if l.vert in a_ else .012))
-    made_+=1
-print('LOCKS',made_); me=bpy.data.meshes.new('l'); bm.to_mesh(me); bm.free(); me.materials.append(hr.data.materials[0]); o=O.new('l',me); col.objects.link(o); bits.append(o); sew('locks','head',0)
 # ---------- hats, turned to the shape of the hair, and a fur collar
 KNIT,FURM,PALM=canvas('knit',(.34,.25,.22)),canvas('furhat',(.33,.25,.18)),canvas('palm',(.6,.51,.32)); LEAT=canvas('hide',(.27,.19,.13)); C0=Vector((-.003,-.055,0))
 def turn(rows,m,ribs=0,rib=0,fuzz=0,seg=72,tip=0):
@@ -98,10 +75,7 @@ def turn(rows,m,ribs=0,rib=0,fuzz=0,seg=72,tip=0):
 B_=(.1,.121,.119)   # half width, front, back of head and hair
 def dome(z0,z1,g,n=9): return [(z0+(z1-z0)*math.sin(t),*( (b+g)*max(.04,math.cos(t))**.62 for b in B_)) for t in np.linspace(0,math.pi/2*.985,n)]
 turn(dome(1.735,1.835,.003),KNIT,24,.014); turn([(1.722,.1,.121,.119),(1.722,.107,.128,.126),(1.735,.112,.133,.131),(1.756,.112,.133,.131),(1.768,.107,.128,.126),(1.77,.09,.1,.1)],KNIT,36,.02); sew('wool_hat','head',.12)
-turn(dome(1.745,1.848,.008),LEAT); turn([(1.722,.1,.121,.119),(1.722,.114,.136,.134),(1.74,.124,.146,.144),(1.77,.124,.146,.144),(1.79,.114,.136,.134),(1.792,.09,.1,.1)],FURM,0,0,.007,120)
-for s in (-1,1): lump((s*.094,-.045,1.675),(.014,.036,.062),FURM,.5,.006)
-sew('fur_hat','head',.14)
-turn([(1.742,.098,.118,.116),(1.72,.17,.2,.2),(1.7,.235,.262,.265),(1.704,.236,.263,.266),(1.728,.17,.2,.2),(1.75,.106,.127,.125)]+dome(1.75,1.86,.004)[1:],PALM,48,.008); turn([(1.752,.107,.128,.126),(1.752,.111,.132,.13),(1.775,.108,.129,.127),(1.775,.09,.1,.1)],LEAT); sew('palm_hat','head',.16)
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'garments.py'),encoding='utf8').read())   # the clothes sewn on the island
 cl=O['collar']; cl.data.materials.clear(); cl.data.materials.append(FURM); bpy.ops.object.select_all(action='DESELECT'); cl.select_set(True); bpy.context.view_layer.objects.active=cl; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.cube_project(cube_size=.14); bpy.ops.object.mode_set(mode='OBJECT')
 # ---------- stand as the game stands: arms down, feet under the hips
 bpy.context.view_layer.objects.active=rig; R=rig.data.bones; PB=rig.pose.bones; up=bpy.context.view_layer.update
@@ -134,7 +108,11 @@ def share(n):
     for a,b in (('upperarm','arm'),('lowerarm','fore'),('thigh','leg'),('calf','shin'),('foot','foot'),('ball','foot')):
         if n.startswith(a): return {b+s:1}
     return {'hand'+s:1}
-LIM={'skin':.62,'hair':1}; HAIRS=[o.name for o in O if o.name.startswith(('hair_','beard_'))]; SH=np.load(OUT+'/shapes.npz'); SHAPES=[k[2:] for k in SH.files if k.startswith('d_')]; kept={}
+# ---------- lashes (hair.py); hair has files of its own (comb.py)
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import hair as HR; k_=O['skin'].shape_key_add(name='mix',from_mix=True) if O['skin'].data.shape_keys else None; HR.grow(O,rig,np.array([v.co[:] for v in (k_ or O['skin']).data] if k_ else [v.co[:] for v in O['skin'].data.vertices]))
+if k_: O['skin'].shape_key_remove(k_)
+LIM={'skin':.62,}; HEAD=.27;   # metres from the crown to below the chin
+SH=np.load(OUT+'/shapes.npz'); SHAPES=[k[2:] for k in SH.files if k.startswith('d_')]; kept={}
 from mathutils.kdtree import KDTree
 def tree(pts):
     t=KDTree(len(pts)); [t.insert(p,i) for i,p in enumerate(pts)]; t.balance(); return t
@@ -174,8 +152,8 @@ for sh in [k[2:] for k in SH.files if k.startswith('j_')]:
 for o in O:   # a body still made of sliders would not hear of its points being moved: settle it first
     if o.type=='MESH' and o.data.shape_keys: k_=o.shape_key_add(name='mix',from_mix=True); c_=np.array([v.co[:] for v in k_.data],np.float32); o.shape_key_clear(); o.data.vertices.foreach_set('co',c_.ravel()); o.data.update()
 names={b.name for b in R}; dep=bpy.context.evaluated_depsgraph_get(); made=[]
-for n in ('skin','eyes','brows','lashes','hair','top','legs','boots','pack','straps','straps_c','locks','coat','inner',*HAIRS,'brows_f','skin_f','wool_hat','fur_hat','palm_hat','collar'):
-    o=O[n]; me=bpy.data.meshes.new_from_object(o.evaluated_get(dep),preserve_all_data_layers=True,depsgraph=dep); q=O.new('g_'+n,me); col.objects.link(q); W=[{} for _ in me.vertices]
+for n in ('skin','eyes','lashes','top','legs','boots','pack','straps','straps_c','coat','inner','skin_f','wool_hat','collar',*GARM):
+    o=O[n]; o.data.attributes.new('own','INT','POINT').data.foreach_set('value',np.arange(len(o.data.vertices),dtype=np.int32)); dep.update(); me=bpy.data.meshes.new_from_object(o.evaluated_get(dep),preserve_all_data_layers=True,depsgraph=dep); q=O.new('g_'+n,me); col.objects.link(q); W=[{} for _ in me.vertices]
     for v in me.vertices:
         for g in v.groups:
             a=o.vertex_groups[g.group].name
@@ -188,18 +166,35 @@ for n in ('skin','eyes','brows','lashes','hair','top','legs','boots','pack','str
         if not w: vg['head' if me.vertices[i].co.z>1.5 else 'chest'].add([i],1,'REPLACE')
     me.transform(Matrix.Scale(K,4)@Matrix.Translation(off)); made.append(q)
     # Every shape of the body moves this piece too: the rest pose is moved, posed again, and the difference kept.
-    raw=get(o.data); own=n=='skin'; base_=get(me); D={}; flat=bend(o,raw,POSES[None]); live=base_/K-np.array(off); tr_=tree(flat); hit=[tr_.find(p) for p in live]; at_=np.array([h[1] for h in hit]); far_=max(h[2] for h in hit); print('GRIP fit',n,round(far_*1000,2),'mm'); assert far_<.004,(n,far_)
+    raw=get(o.data); own=n=='skin'; base_=get(me); D={}; flat=bend(o,raw,POSES[None]); live=base_/K-np.array(off); at_=np.arange(len(live)); far_=np.linalg.norm(flat-live,axis=1).max() if len(flat)==len(live) else 9.
+    mine=np.zeros(len(live),np.int32); me.attributes['own'].data.foreach_get('value',mine); me.attributes.remove(me.attributes['own']); o.data.attributes.remove(o.data.attributes['own'])
+    if own: at_=mine; far_=np.linalg.norm(flat[at_]-live,axis=1).max()   # by its number: the nearest point of the lower lip may belong to the upper one
+    elif far_>.001: tr_=tree(flat); hit=[tr_.find(p) for p in live]; at_=np.array([h[1] for h in hit]); far_=max(h[2] for h in hit)
+    print('GRIP fit',n,round(far_*1000,2),'mm'); assert far_<.004,(n,far_)
     if own: pass
     elif n=='eyes': I_,W_=near(raw,TE,6); src_=IE
-    else: I_,W_=near(raw,TB,24 if n.startswith(('hair','beard','locks','pack','straps','collar')) or n.endswith('_hat') else 10); src_=IB
+    elif n=='lashes': r_=np.array(o['ride']).reshape(-1,3); I_=r_[:,:2].astype(int); W_=np.stack([1-r_[:,2],r_[:,2]],1); src_=np.arange(len(SH['base']))
+    else: I_,W_=near(raw,TB,24 if n.startswith(('beard','pack','straps','collar')) or n in GARM or n.endswith('_hat') else 10); src_=IB
     for sh in ([] if n=='skin_f' else SHAPES):
         dl=SH['d_'+sh]; mv=dl if own else (dl[src_][I_]*W_[...,None]).sum(1)
         if abs(mv).max()<2e-4: continue
         D[sh]=(bend(o,raw+mv,POSES[sh])-flat)[at_]*K
     full=base_
-    if n in LIM and LIM[n]<1: m=q.modifiers.new('d','DECIMATE'); m.ratio=LIM[n]; bpy.context.view_layer.objects.active=q; bpy.ops.object.modifier_apply(modifier='d')
+    if own:   # each four-cornered face is folded as in the picture of the skin (finish.py), and before it is made coarser, for that folds what is left in its own way
+        c_=(SH['base']+SH['d_asian'])[at_]; odd=full+D['asian']; print('TRIS folded otherwise when posed',sum(int(across(c_[list(p.vertices)]))!=int(across(odd[list(p.vertices)])) for p in q.data.polygons if len(p.vertices)==4)); bm=bmesh.new(); bm.from_mesh(q.data); bm.verts.ensure_lookup_table()
+        for f in [f for f in bm.faces if len(f.verts)==4]: v=list(f.verts); k=int(across([c_[x.index] for x in v])); bmesh.utils.face_split(f,v[k],v[k+2])
+        bm.to_mesh(q.data); bm.free(); q.data.update()
+    if n in LIM and LIM[n]<1:
+        # the body is made coarser, the head stays as it was sculpted: a coarser one tore the lips and drew a scar on the cheek
+        z=get(q.data)[:,2]; low=z<z.max()-HEAD;   # the legs under the trousers are cut away, so no share of the height will do: the line once ran under the nose
+        g=q.vertex_groups.new(name='coarse'); g.add(np.nonzero(low)[0].tolist(),1,'REPLACE'); m=q.modifiers.new('d','DECIMATE'); m.vertex_group='coarse'; m.ratio=1-(1-LIM[n])*low.mean(); had=(~low).sum(); q.data.attributes.new('was','INT','POINT').data.foreach_set('value',np.arange(len(z),dtype=np.int32))
+        bpy.context.view_layer.objects.active=q; bpy.ops.object.modifier_apply(modifier='d'); q.vertex_groups.remove(q.vertex_groups['coarse']); z=get(q.data)[:,2]; now=(z>=z.max()-HEAD).sum(); print('TRIS head points',had,'->',now); assert now>=had*.99,(had,now)
     cut=get(me:=q.data)
-    if len(cut)!=len(full): I_,W_=near(cut,tree(full),3); D={k:(v[I_]*W_[...,None]).sum(1) for k,v in D.items()}
+    if len(cut)!=len(full):
+        I_,W_=near(cut,tree(full),3); was=np.zeros(len(cut),np.int32); me.attributes['was'].data.foreach_get('value',was); me.attributes.remove(me.attributes['was']); was=was.clip(0,len(full)-1)
+        same=np.linalg.norm(cut-full[was],axis=1)<1e-6; I_[same]=was[same,None]; W_[same]=[1,0,0]   # a point that stayed moves as it did: shared with its neighbours, the upper lip pulled at the lower one
+        lost=(~same&(cut[:,2]>full[:,2].max()-HEAD+.005)).sum(); print('TRIS points kept',same.sum(),'of',len(cut),'lost on the head',lost); assert not lost,'making the body coarser moved the head: it tears the lips'
+        D={k:(v[I_]*W_[...,None]).sum(1) for k,v in D.items()}
     kept[n]=(q,cut,D)
 for o in list(O):
     if o not in made: O.remove(o)
@@ -209,7 +204,6 @@ q,cut,D=kept['skin']; q.data.calc_loop_triangles(); wraps=[BV_.FromPolygons([Vec
 hid=np.array([any(b.ray_cast(Vector(c-n_*.004),Vector(n_),.07)[0] is not None for b in wraps) for c,n_ in zip(cut,nv)],float); link=np.array([e.vertices[:] for e in q.data.edges])
 for _ in range(2): m_=hid.copy(); np.minimum.at(m_,link[:,0],hid[link[:,1]]); np.minimum.at(m_,link[:,1],hid[link[:,0]]); hid=m_
 cut-=nv*(hid*.012)[:,None]; q.data.vertices.foreach_set('co',cut.astype(np.float32).ravel()); print('GRIP hidden skin',int(hid.sum()),len(hid))
-for n_ in ('brows','brows_f'): q,cut,D=kept[n_]; cut[:,1]-=.0012; q.data.vertices.foreach_set('co',cut.astype(np.float32).ravel())
 for q,cut,D in kept.values():
     if D: q.shape_key_add(name='Basis',from_mix=False)
     for k,v in D.items(): b_=q.shape_key_add(name=k,from_mix=False); b_.data.foreach_set('co',(cut+v).astype(np.float32).ravel()); b_.value=0
@@ -236,9 +230,9 @@ gone=set(); pack_=bytearray(); assert any(m['name']=='skin' and m['primitives'][
 for m in j['meshes']:
     names_=m.get('extras',{}).get('targetNames',[]); m.pop('weights',None); m.pop('extras',None)
     for p in m['primitives']:
-        rows=[]; fine=m['name'].startswith(('skin','eyes','brows','lashes'))
+        rows=[]; fine=m['name'].startswith(('skin','eyes','lashes'))
         for k,t in zip(names_,p.pop('targets',[])):
-            d=read(t['POSITION']); gone.add(t['POSITION']); on=np.nonzero(abs(d).max(1)>(5e-5 if fine else 6e-4))[0]
+            d=read(t['POSITION']); gone.add(t['POSITION']); on=np.nonzero(abs(d).max(1)>(5e-5 if fine else 1.2e-3 if m['name'].startswith('hair_') else 6e-4))[0]
             if not len(on): assert not (m['name']=='skin' and k=='female'); continue
             top=float(abs(d).max()); lim=32767 if fine else 127
             while len(pack_)%2: pack_.append(0)
@@ -268,5 +262,5 @@ def shot(n,az,z,d,lens):
     c.lens=lens; a=math.radians(az); p=Vector((math.sin(a)*d,-math.cos(a)*d,z+.05*d)); co.location=p; co.rotation_euler=(Vector((0,0,z))-p).to_track_quat('-Z','Y').to_euler(); s.render.filepath=f'{OUT}/{n}.png'; bpy.ops.render.render(write_still=True)
 def show(*off):
     for q in made: q.hide_render=q.name in off
-H_=('wool_hat','fur_hat','palm_hat'); C_=('coat','inner','straps_c','collar'); S_=('top','straps')
-show(*H_,*C_); shot('f1',25,1.54,1.5,100); show(*S_,'locks','fur_hat','palm_hat','collar'); shot('f2',25,1.2,3,82); show(*S_,'locks','wool_hat','palm_hat'); shot('f3',25,1.3,2.4,82); show(*S_,'locks','wool_hat','fur_hat','collar'); shot('f4',25,1.3,2.4,82); show(*H_,*C_); shot('e1',25,.86,5,82); shot('e2',150,.86,5,82); shot('e3',25,1.54,1.5,100); shot('e4',-70,.95,1.8,55)
+H_=('wool_hat','fur_hat','palm_hat'); C_=('coat','inner','straps_c','collar',*GARM); S_=('top','straps')
+show(*H_,*C_); shot('f1',25,1.54,1.5,100); shot('e1',25,.86,5,82); shot('e2',150,.86,5,82)

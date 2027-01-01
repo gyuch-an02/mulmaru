@@ -4,7 +4,7 @@ import { World } from '../../src/sim/sim.ts';
 import { rng } from '../../src/sim/rng.ts';
 
 describe('personal appearance over time', () => {
-  const base = looks({ sex: 'm', beard: 'none', hair: 'short03', tips: 4, boots: 5 });
+  const base = looks({ sex: 'm', beard: 'none', hair: 'm_dandy', tips: 4, boots: 5 });
   it('provides ten distinct starting faces and rejects invalid palette indices', () => {
     expect(new Set(FACES.map(face => JSON.stringify(looks({face}).face))).size).toBe(10);
     const bad = looks({ tips: 25, blush: -1, boots: '2', hat: 1.2 });
@@ -13,9 +13,9 @@ describe('personal appearance over time', () => {
   });
   it('grows by elapsed time without changing the saved look', () => {
     expect([0, 2, 5, 12].map(d => islandLook(base, d * 24).beard)).toEqual(['none','stubble','short','full']);
-    expect(islandLook(base, 167).hair).toBe('short03');
-    expect(islandLook(base, 168).hair).toBe('bob01');
-    expect(islandLook(base, 504).hair).toBe('long01');
+    expect(islandLook(base, 167).hair).toBe('m_dandy');
+    expect(islandLook(base, 168).hair).toBe('m_leaf');
+    expect(islandLook(base, 504).hair).toBe('m_long');
     expect(islandLook({...base, natural:false}, 504).hair).toBe(base.hair);
     expect(islandLook({...base, sex:'f'}, 504).beard).toBe('none');
   });

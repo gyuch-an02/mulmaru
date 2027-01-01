@@ -20,7 +20,7 @@ describe('data', () => {
     expect(used.filter((k) => !ITEMS[k])).toEqual([]);
   });
   it('everything_can_be_made_starting_from_bare_hands', () => {
-    const have = new Set<string>(['charcoal', 'water_d', 'water_s', 'shirt', 'trousers']), kinds = new Set<string>(), built = new Set<string>(), grow = new Set(REGIONS.flatMap((g) => Object.keys(g.props)).concat('shell', 'weed', 'nest', 'quartz'));
+    const have = new Set<string>(['charcoal', 'water_d', 'water_s', 'shirt', 'trousers']), kinds = new Set<string>(), built = new Set<string>(), grow = new Set(REGIONS.flatMap((g) => Object.keys(g.props)).concat('persimmon', 'shell', 'weed', 'nest', 'quartz'));
     for (const t of Object.keys(LOOT)) if (!['cabin', 'tower', 'mine'].includes(t)) LOOT[t]!.of.forEach((o) => have.add(o[0]));
     for (let i = 0; i < 12; i++) {
       for (const k of have) { const t = ITEMS[k]!.tool; if (t) kinds.add(t.kind); }

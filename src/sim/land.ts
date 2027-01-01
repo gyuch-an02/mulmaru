@@ -1,6 +1,6 @@
 // The island: height, regions, lakes, ruins and everything that grows. A pure function of the seed, so the
 // server and every player build the same land and only changes to it travel over the network.
-import { DEEP, LANDING, LAY, LEDGES, MAX_WOODS, MINE, PROPS, PROP_TRIES, REGIONS, RELIEF, RIVERS, SIGHT, STANDS, ISLES, type Isle, type Stand } from './data.ts';
+import { DEEP, LANDING, LAY, LEDGES, MAX_WOODS, MINE, PERSIMMON, PROPS, PROP_TRIES, REGIONS, RELIEF, RIVERS, SIGHT, STANDS, ISLES, type Isle, type Stand } from './data.ts';
 import { clamp, hash, lerp, noise2, rng, step } from './rng.ts';
 import { deepAt, DEEPS, floorAt, LEVELS, lodes } from './deep.ts';
 
@@ -229,6 +229,7 @@ export class Land {
       if (y < 1.7 && kind !== 'mangrove' && kind !== 'reed' && kind !== 'clay' && kind !== 'moss') { const q = pick * 7 % 1; kind = q < 0.12 ? 'shell' : q < 0.2 ? 'weed' : q < 0.25 ? 'stones' : q < 0.31 ? 'sticks' : q < 0.39 ? 'drift' : q < 0.44 && g.temp > 0 ? 'moss' : q < 0.48 ? 'nest' : ''; }
       if (!kind || !PROPS[kind]) continue; const def = PROPS[kind]!; if (extra >= 0 && (!def.r || def.r > 0.6)) continue; const rad = def.r > 0.6 ? 2 : def.r ? 1.7 : 0.8; if (def.r && def.r < 0.6 && (slope > 0.85 || y > 78)) continue; if (this.lakeAt(x, z, 1.5)) continue; if (def.r && this.fieldAt(x, z) > 0.35 && i % 9) continue;
       if (this.places.some((p) => Math.hypot(p.x - x, p.z - z) < (p.kind === 'wreck' || p.kind === 'icewreck' ? 12.5 : 7.5)) || (this.lay > 2 && def.r && def.r < 0.6 && Math.hypot(this.start.x - x, this.start.z - z) < LANDING) || taken.some(([a, b, c]) => Math.hypot(a - x, b - z) < rad + c)) continue;
+      if (this.lay > 2 && PERSIMMON[kind] && g.id !== 'forest' && hash(this.seed, cx * 64 + i, cz, 311) % PERSIMMON[kind]! === 0) kind = 'persimmon';
       taken.push([x, z, rad]); out.push({ id: `${key}_${i}`, kind, x, y, z, ry, s: stand && def.r && def.r < 0.6 ? s * stand.size : s });
     }
     // Stones the stream has washed bare lie along both its banks, thickest under a fall.

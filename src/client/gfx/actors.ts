@@ -8,7 +8,9 @@ import { skinMat, type Rig } from './flesh.ts';
 import { creature, GAPE, KINDS, loadBeasts, portrait, skinOf } from './beasts.ts';
 import { PERCH, tack } from './tack.ts';
 import type { Kit } from '../../sim/pony.ts';
-import { clothing, redress, shed, survivor, type Outfit } from './hero.ts';
+import { G } from './shape.ts';
+import { clothing, redress, shed, survivor, swing, type Outfit } from './hero.ts';
+import { LOCK } from './sway.ts';
 import { base, BREWS } from '../../sim/mix.ts';
 import { REACH, tool } from './tools.ts';
 import { cooker, COVERS, fittingsOn, frameOn, shapeOf } from './wares.ts';
@@ -88,6 +90,12 @@ const WASH = ['#f0b45e', '#7fc4cf', '#a8cf7a', '#d99bc4'];
 export class Person implements Actor {
   root = new THREE.Group(); private r!: Rig; private key = ''; /** the look the body was made for */ private body = ''; private frame: THREE.Mesh | null = null; /** How high the hip joint and the ankle are at rest. */ private hip = 0.93; private ankle = 0.1; private item = ''; /** the plain thing it is a kind of */ private plain = ''; private inHand: THREE.Object3D | null = null; private phase = 0; private cur: Record<string, THREE.Euler> = {}; private lift = 0; swing = 0; /** The kick of a shot, 1 just after it. */ kick = 0; /** set to 1 when something hurts */ flinch = 0; light: THREE.Vector3 | null = null; private blend = 0; private go = 0; private stroke = 0; private surge = 0;
   dress(o: Outfit) { const key = `${o.tint}|${o.body}|${o.head}|${o.back}|${o.feet}|${o.legs}|${o.hands}|${o.under}|${o.look ? JSON.stringify(o.look) : ''}`; if (key === this.key) return; this.key = key; const body = `${o.tint}|${JSON.stringify(o.look)}`, same = body === this.body; this.body = body; if (same) redress(this.r, o); else { if (this.r) { this.root.remove(this.r.root); shed(this.r); } this.r = survivor(o); } this.frame?.removeFromParent(); this.frame = null; shade(this.r.root, WASH[o.tint] ?? WASH[0]!); if (o.back && base(o.back) !== 'frame') { const g = fittingsOn(o.back); if (g) { const f = (this.frame = lump(g)); f.scale.setScalar(0.37); f.rotation.y = Math.PI; f.position.set(0, -0.083, -0.206); f.renderOrder = 2; this.r.bones.chest!.add(f); } } if (o.back && base(o.back) === 'frame') { const f = (this.frame = lump(frameOn(o.back))); f.scale.setScalar(0.37); f.rotation.set(-0.06, Math.PI, 0); f.position.set(0, 0.09, base(o.body) === 'shirt' || !o.body ? -0.165 : -0.185); f.renderOrder = 2; this.r.bones.chest!.add(f); } if (same) return; this.root.add(this.r.root); this.r.root.scale.setScalar(1.06 * (o.look?.tall ?? TALL.m) / TALL.m); const y = (n: string): number => { let h = 0; for (let q: THREE.Object3D | null = this.r.bones[n]!; q && (q as THREE.Bone).isBone; q = q.parent) h += q.position.y; return h; }; this.hip = y('legL'); this.ankle = y('footL'); this.item = ''; this.inHand = null; }
+  /** how much of the wind reaches the hair: none in a picture */ breeze = 1;
+  /** Long hair hangs, swings after every step and flies in the wind. */
+  private breathe(t: number, dt: number) {
+    if (!this.r.root.userData.strung) return; const puff = 0.72 + 0.34 * Math.sin(t * 0.9 + this.seed) * Math.sin(t * 0.37) + 0.12 * Math.sin(t * 3.1 + this.seed), v = LOCK.wind * G.wind.value * puff * (1 - G.indoors.value) * this.breeze, turn = Math.sin(t * 1.3 + this.seed) * 0.25, [x, z] = LOCK.way as [number, number];
+    this.root.updateWorldMatrix(true, true); swing(this.r, vec((x - z * turn) * v, 0, (z + x * turn) * v), dt, this.root.position.y + 0.02);
+  }
   /** How high the hips are, standing. */
   get hips() { return this.hip * this.r.root.scale.y; }
   /** How high the base of the skull is above the ground, standing. */
@@ -219,7 +227,7 @@ export class Person implements Actor {
     const k = Math.min(1, dt * quick), fast = Math.min(1, dt * (feet ? Math.max(quick, 12 + 18 * move) : quick)); for (const [n, bone] of Object.entries(b)) { const q = P[n] ?? ZERO, r = (this.cur[n] ??= new THREE.Euler()), j = /leg|shin|foot|hips/.test(n) ? fast : k; r.x = ease(r.x, q[0], j); r.y = ease(r.y, q[1], j); r.z = ease(r.z, q[2], j); bone.rotation.copy(r); }
     this.lift = ease(this.lift, lift, Math.min(1, dt * (warm ? 4 : 16 + run * 45))); this.blend = ease(this.blend, tilt, Math.min(1, dt * 6)); this.surge = ease(this.surge, surge, Math.min(1, dt * 12)); this.r.root.position.z = this.surge; this.r.root.position.y = this.lift + (Math.abs(this.blend) > 0.6 ? 0.1 : 0); b.hips!.rotation.x += this.blend + over;
     if (this.bow) this.bend(this.draw > 0 ? clamp(this.draw * 1.15) * 0.4 : 0);
-    this.fondle(busy === 'pet', t, dt); this.row(oar, dt); if (this.inHand && reins) this.inHand.visible = false; this.rein(reins, hold, dt); this.shovel(dug, dt); this.claw(claw, dt); this.raise(bite, sip, dt); this.leaf(busy === 'read', dt); this.shave(busy === 'shave' ? Math.sin(t * 3.4) : null, dt); this.grip = ease(this.grip, this.inHand ? grip : 0, Math.min(1, dt * 14)); if (this.inHand && this.grip > 0.02) this.reach(at);
+    this.fondle(busy === 'pet', t, dt); this.row(oar, dt); if (this.inHand && reins) this.inHand.visible = false; this.rein(reins, hold, dt); this.shovel(dug, dt); this.claw(claw, dt); this.raise(bite, sip, dt); this.leaf(busy === 'read', dt); this.shave(busy === 'shave' ? Math.sin(t * 3.4) : null, dt); this.grip = ease(this.grip, this.inHand ? grip : 0, Math.min(1, dt * 14)); if (this.inHand && this.grip > 0.02) this.reach(at); this.breathe(t, dt);
   }
   /** The dog, when she is near enough to be touched. */ pal: Manners | null = null; private near = 0; private palms: Record<'L' | 'R', THREE.Vector3> = { L: vec(0, 0, 0), R: vec(0, 0, 0) };
   /** Both hands on the dog: one strokes her head, the other rubs her cheek. */
