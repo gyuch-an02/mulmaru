@@ -6,7 +6,7 @@ import type { Obj } from './sim.ts';
 
 /** What a material does in a building. */
 export interface Stuff {
-  /** How many go in. */ n: number; /** its character in a word or two */ tell: string;
+  /** How many go in. */ n: number; /** what goes in besides */ also?: Record<string, number>; /** its character in a word or two */ tell: string;
   // Added: degrees, share of the wind let in, share of the rain let in, degrees while the hearth burns, bottles held, slots, one more at a time, metres.
   /** hours a heated floor stays warm */ stays?: number;
   warm?: number; draught?: number; leak?: number; heat?: number; holds?: number; slots?: number; more?: number; range?: number;
@@ -14,10 +14,10 @@ export interface Stuff {
   rest?: number; fuel?: number; fills?: number; hours?: number; hurt?: number; uses?: number; secs?: number; /** how fast a canoe goes */ pace?: number;
   /** nothing small slips in, and no beast opens it */ shut?: boolean;
 }
-export interface Place { name: string; /** may be left out */ free?: boolean; of: Record<string, Stuff>; /** where its square lies beside the picture, and the point of the picture it belongs to, in shares */ spot: [number, number, number, number]; /** the same on the building as it stands: right, up, forward, in metres */ at?: [number, number, number] }
+export interface Place { name: string; /** stands beside the building as a thing of its own, and does not change how it looks */ apart?: boolean; /** may be left out */ free?: boolean; of: Record<string, Stuff>; /** where its square lies beside the picture, and the point of the picture it belongs to, in shares */ spot: [number, number, number, number]; /** the same on the building as it stands: right, up, forward, in metres */ at?: [number, number, number] }
 export interface Site { seats: Place[]; /** what it is made of when nobody picks, and what old saves hold */ plain: string[]; /** goes in every time */ with?: Record<string, number>; law: string; /** what it is before any material counts */ base?: Omit<Stuff, 'n' | 'tell'>; call?(p: readonly string[]): string }
 
-const N = [0.5, 0.06, 0.5, 0.3], W = [0.08, 0.46, 0.3, 0.56], E = [0.92, 0.36, 0.7, 0.4], SW = [0.2, 0.86, 0.42, 0.7], SE = [0.8, 0.86, 0.58, 0.66], NW = [0.14, 0.14, 0.38, 0.42] as const;
+const N = [0.5, 0.06, 0.5, 0.3], W = [0.08, 0.46, 0.3, 0.56], E = [0.92, 0.36, 0.7, 0.4], SW = [0.2, 0.86, 0.42, 0.7], SE = [0.8, 0.86, 0.58, 0.66], NW = [0.14, 0.14, 0.38, 0.42], NE = [0.88, 0.1, 0.72, 0.22] as const;
 const spot = (q: readonly number[]) => [...q] as Place['spot'];
 const WALLS: Record<string, string> = { log: '귀틀집', plank: '판잣집', stone: '돌집', clay: '흙집' };
 
@@ -28,13 +28,14 @@ export const SITES: Record<string, Site> = {
       { name: '옆막이', free: true, spot: spot(W), at: [-1.5, 0.7, 0], of: { plank: { n: 6, tell: '금방 세움', warm: 1, draught: -0.25 }, log: { n: 5, tell: '두꺼움', warm: 2, draught: -0.25 }, stone: { n: 12, tell: '바람이 못 뚫음, 차가움', warm: 0.5, draught: -0.35, fuel: 1.15 }, clay: { n: 8, tell: '틈이 없고 포근함', warm: 2.5, draught: -0.3 } } },
       { name: '바닥', free: true, spot: spot(SE), at: [0.4, 0.15, 0.9], of: { plank: { n: 5, tell: '마른 자리', warm: 0.5, rest: 1.08 }, moss: { n: 10, tell: '푹신함', warm: 1, rest: 1.12 }, fur: { n: 3, tell: '아주 푹신함', warm: 2.5, rest: 1.2 }, white_pelt: { n: 1, tell: '가장 포근함', warm: 4, rest: 1.35 } } },
     ], call: () => '기댄 움막' },
-  hut: { law: '벽은 바람을, 지붕은 비를, 문은 여우를 막음', plain: ['fibre', 'log', 'plank', '0', '0'], with: { nails: 12, rope: 4 }, base: { warm: 2, draught: 0.5 },
+  hut: { law: '벽은 바람을, 지붕은 비를, 문은 여우를 막음', plain: ['fibre', 'log', 'plank', '0', '0', '0'], with: { nails: 12, rope: 4 }, base: { warm: 2, draught: 0.5 },
     seats: [
       { name: '지붕', spot: spot(N), at: [0, 2.8, 0.6], of: { fibre: { n: 20, tell: '흔하고 포근함, 비가 조금 샘', warm: 3, leak: 0.06 }, sail: { n: 6, tell: '비가 안 샘, 얇음', warm: 1 }, leather: { n: 12, tell: '비가 안 샘, 따뜻함', warm: 4, draught: -0.05 }, plank: { n: 16, tell: '바람에 안 날아감', warm: 2.5, leak: 0.02, draught: -0.05 } } },
       { name: '벽', spot: spot(W), at: [-1.4, 1.1, 1.8], of: { plank: { n: 18, tell: '금방 세움, 외풍이 듦', warm: 2.5, draught: -0.2, secs: 0.7, stays: -2 }, log: { n: 14, tell: '두꺼움', warm: 4, draught: -0.3 }, stone: { n: 26, tell: '바람이 못 뚫고 불기를 품음, 차가움', warm: 2.5, draught: -0.4, fuel: 1.3, secs: 1.3, stays: 3 }, clay: { n: 22, tell: '틈이 없고 아주 포근함', warm: 5.5, draught: -0.35, secs: 1.2, stays: 2 } } },
       { name: '바닥', free: true, spot: spot(SW), at: [0, 0.1, 2.1], of: { plank: { n: 10, tell: '마른 자리', warm: 1, rest: 1.08 }, moss: { n: 20, tell: '푹신함', warm: 1.5, rest: 1.12 }, fur: { n: 6, tell: '아주 푹신함', warm: 3, rest: 1.2 }, white_pelt: { n: 2, tell: '가장 포근함', warm: 5, rest: 1.35 }, slab: { n: 8, tell: '불이 꺼져도 따뜻함, 데워지면 잠 회복 25% 증가', warm: 0.5, stays: ONDOL.stays } } },
-      { name: '문', free: true, spot: spot(SE), at: [0.75, 1.1, 1.9], of: { plank: { n: 5, tell: '여우가 못 들어옴', warm: 0.5, draught: -0.15, shut: true }, leather: { n: 3, tell: '드리운 가죽', warm: 1, draught: -0.1 }, fur: { n: 2, tell: '드리운 털가죽', warm: 1.5, draught: -0.12 }, scale: { n: 1, tell: '비늘을 덧댄 문, 바람도 못 듦', warm: 1.5, draught: -0.25, shut: true } } },
+      { name: '문', free: true, spot: spot(SE), at: [0.75, 1.1, 1.9], of: { plank: { n: 5, tell: '여우가 못 들어옴', warm: 0.5, draught: -0.15, shut: true }, leather: { n: 3, tell: '드리운 가죽', warm: 1, draught: -0.1 }, fur: { n: 2, tell: '드리운 털가죽', warm: 1.5, draught: -0.12 }, hanji: { n: 4, tell: '창까지 바름, 불빛이 비침, 여우가 들어옴', warm: 1.5, draught: -0.18 }, scale: { n: 1, tell: '비늘을 덧댄 문, 바람도 못 듦', warm: 1.5, draught: -0.25, shut: true } } },
       { name: '화덕', free: true, spot: spot(E), at: [1.7, 2.7, 0.9], of: { stone: { n: 16, tell: '장작이 오래감', fuel: 1.3 }, clay: { n: 12, tell: '불을 피우면 집이 훈훈함', heat: 4 } } },
+      { name: '장독대', free: true, apart: true, spot: spot(NE), at: [3.95, 0.4, 0.3], of: { stone: { n: 12, also: { clay: 3 }, tell: '집 옆에 섬, 옹기의 장이 잘 익음' } } },
     ], call: ([, w]) => WALLS[w!]! },
   burrow: { law: '아무리 추워도 안은 0도. 날이 풀리거나 가까이에 불이 있으면 녹음', plain: ['0'], with: { stick: 8 }, base: { warm: 6, draught: 0.3 },
     seats: [{ name: '깔개', free: true, spot: spot(SE), at: [0, 0.15, 0.4], of: { fibre: { n: 6, tell: '냉기를 막음', warm: 1 }, moss: { n: 5, tell: '푹신함', warm: 1, rest: 1.12 }, fur: { n: 2, tell: '아주 푹신함', warm: 2.5, rest: 1.2 } } }] },
@@ -59,11 +60,14 @@ export const SITES: Record<string, Site> = {
 };
 
 /** What a building is made of; one from before materials were picked is a plain one. */
-export const partsOf = (o: { k: string; of?: readonly string[] }): readonly string[] => o.of ?? SITES[o.k]?.plain ?? [];
+export const partsOf = (o: { k: string; of?: readonly string[] }): readonly string[] => full(o.k, o.of) ?? SITES[o.k]?.plain ?? [];
+/** Older camps know nothing of a place that was added since: it is empty. */
+const full = (k: string, of?: readonly string[]) => { const n = SITES[k]?.seats.length ?? 0; return of && of.length < n ? [...of, ...Array<string>(n - of.length).fill('0')] : of; };
+const shown = (k: string, of: readonly string[]) => of.filter((_, i) => !SITES[k]!.seats[i]?.apart).join('-');
 /** Whether these can be the parts of a `k`: they come from a player's page. */
 export const fits = (k: string, of: unknown): of is string[] => { const S = Object.hasOwn(SITES, k) ? SITES[k]! : null; return !!S && Array.isArray(of) && of.length === S.seats.length && S.seats.every((s, i) => (of[i] === '0' ? !!s.free : typeof of[i] === 'string' && Object.hasOwn(s.of, of[i]))); };
 /** All that goes into a building of these parts. */
-export function needs(k: string, of?: readonly string[]): Record<string, number> { const S = SITES[k]; if (!S) return BUILDS[k]!.in; const all: Record<string, number> = { ...S.with }; S.seats.forEach((s, i) => { const q = (of ?? S.plain)[i]!, m = s.of[q]; if (m) all[q] = (all[q] ?? 0) + m.n; }); return all; }
+export function needs(k: string, of?: readonly string[]): Record<string, number> { const S = SITES[k]; if (!S) return BUILDS[k]!.in; const all: Record<string, number> = { ...S.with }; S.seats.forEach((s, i) => { const q = (of ?? S.plain)[i]!, m = s.of[q]; for (const [l, n] of m ? [[q, m.n] as const, ...Object.entries(m.also ?? {})] : []) all[l] = (all[l] ?? 0) + n; }); return all; }
 
 export type Worth = Required<Omit<Stuff, 'n' | 'tell'>>;
 const MORE = ['warm', 'draught', 'leak', 'heat', 'holds', 'slots', 'more', 'range', 'stays'] as const, TIMES = ['rest', 'fuel', 'fills', 'hours', 'hurt', 'uses', 'secs', 'pace'] as const, known = new Map<string, Worth>();
@@ -77,7 +81,7 @@ export function worth(k: string, of?: readonly string[]): Worth {
 /** The air that counts under the roof of a `k`: packed snow keeps the frost out, and what it is worth itself comes on top. */
 export const airIn = (air: number, k?: string) => (k && BUILDS[k]?.snow ? Math.max(air, SNOW.inside - (SITES[k]?.base?.warm ?? 0)) : air);
 /** The name of what a building looks like, for its shape and its picture: `hut__sail-log-plank-0-0`, or the plain name. */
-export const looks = (k: string, of?: readonly string[]) => (!SITES[k] || !of || of.join() === SITES[k]!.plain.join() ? k : `${k}__${of.join('-')}`);
+export const looks = (k: string, of?: readonly string[]) => (!SITES[k] || !of || shown(k, of) === shown(k, SITES[k]!.plain) ? k : `${k}__${shown(k, of)}`);
 /** Its kind and parts again from that name. */
 export const read = (name: string): [string, readonly string[]] => { const [k, p] = name.split('__'); return [k!, p?.split('-') ?? SITES[k!]?.plain ?? []]; };
 /** What people call a building of these parts. */
@@ -89,9 +93,11 @@ export function swap(k: string, was: readonly string[], to: readonly string[], n
   for (const l of [need, back]) for (const q of Object.keys(l)) if (!l[q]) delete l[q]; return { need, back };
 }
 /** The house a lean-to grows into: its roof, walls and floor go on as they are. Nothing while it has no walls. */
-export const grown = (of: readonly string[]): string[] | null => (of[1] === '0' ? null : [of[0]!, of[1]!, of[2]!, '0', '0']);
+export const grown = (of: readonly string[]): string[] | null => (of[1] === '0' ? null : [of[0]!, of[1]!, of[2]!, '0', '0', '0']);
 /** Where the hearth of a house stands: right and forward of its middle, and how it is turned. */
 export const HEARTH = { x: 1.62, z: 0.95, ry: -Math.PI / 2, seat: 4 };
+/** The terrace for jars of a house: its seat, and where it may stand beside the house, the first that is free. */
+export const YARD = { seat: 5, at: [[3.95, 0.3, Math.PI / 2], [-3.95, 1.7, Math.PI / 2], [0, -3.7, 0]] as [x: number, z: number, ry: number][] };
 /** Where the chimney of a heated floor stands, outside the wall across from the hearth, and how high it is. */
 export const FLUE = { x: -3.02, z: -0.95, y: 2.3 };
 const FLOOR = 2;

@@ -1,6 +1,6 @@
 // Making one's own person before a new island: body, face, hair, beard and shirt, with the person standing on the beach beside
 // the choices. Rules in design/gdd/people.md.
-import { islandLook, PACKS, TROUSERS, TIPS, FABRIC, anyone, BEARDS, CUTS, DYES, FACES, FEATURES, IRISES, looks, SEATS, SHIRTS, SKINS, TALL, type Look } from '../sim/look.ts';
+import { islandLook, TROUSERS, TIPS, FABRIC, anyone, BEARDS, CUTS, DYES, FACES, FEATURES, IRISES, looks, SEATS, SHIRTS, SKINS, TALL, type Look } from '../sim/look.ts';
 import { icon } from './icons.ts';
 
 /** The person in the scene behind the choices. */
@@ -38,7 +38,7 @@ export function mirror(el: HTMLElement, model: Model, done: (l: Look) => void, b
       <details><summary>세부 조정</summary>${FEATURES.map((f) => `<h4>${f.part}</h4>${f.list.map(([k, n, lo, hi]) => slide(k, n, lo, hi, l.face[k] ?? 0)).join('')}`).join('')}</details>`,
     hair: () => `${cutHeads(l)}${dots('dye', '머리색', DYES, l.dye)}${dots('tips', '끝머리 색', TIPS, l.tips)}`,
     beard: () => heads('beard', BEARDS.map((b) => [b, BEARD[b]!, l.beard === b, looks({ ...l, beard: b, tall: TALL.m, heavy: 0, strong: 0 })])),
-    wear: () => `${dots('shirt', '셔츠 색', SHIRTS.map((s) => s[0]), l.shirt)}${dots('pants', '바지 색', FABRIC.concat(TROUSERS.slice(1).map(t => t[0])), l.legs ? FABRIC.length + l.legs - 1 : l.pants)}${dots('boots', '운동화 색', FABRIC, l.boots)}${dots('pack', '배낭 색 (착용 시)', PACKS.map(p => p[0]), l.pack)}`,
+    wear: () => `${dots('shirt', '셔츠 색', SHIRTS.map((s) => s[0]), l.shirt)}${dots('pants', '바지 색', FABRIC.concat(TROUSERS.slice(1).map(t => t[0])), l.legs ? FABRIC.length + l.legs - 1 : l.pants)}${dots('boots', '운동화 색', FABRIC, l.boots)}`,
   };
   const draw = (focus = '') => {
     const at = focus.startsWith('[data-tab') ? 0 : el.querySelector('.page')?.scrollTop ?? 0; const expanded = el.querySelector('details')?.open && !focus.startsWith('[data-tab'); el.innerHTML = `<div class="stand"><div class="future"><div class="future-title">섬에서 달라지는 모습<button data-natural="${Number(!l.natural)}" aria-pressed="${l.natural}">${l.natural ? "켜짐" : "꺼짐"}</button></div>${l.natural ? choices("preview", ["처음", "3일 후", "7일 후", "21일 후"], [0,3,7,21].indexOf(preview)) : ""}<small>${l.natural ? "시간이 흐른 모습을 미리 봅니다. 처음 모습으로 시작합니다." : "처음 꾸민 모습을 유지합니다."}</small></div><p>끌면 돌아가고, 휠로 확대합니다</p></div><aside><header><h2>내 모습</h2><button data-any>${icon('dice')}<span>무작위</span></button></header><nav>${TABS.filter(([k]) => k !== 'beard' || l.sex === 'm').map(([k, n, ic]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}" aria-pressed="${k === tab}">${icon(ic)}<span>${n}</span></button>`).join('')}</nav><div class="page">${PAGE[tab]!()}</div><footer><button data-back class="back">뒤로</button><button data-next>다음</button></footer></aside>`;
@@ -56,7 +56,7 @@ export function mirror(el: HTMLElement, model: Model, done: (l: Look) => void, b
     if (k === 'natural') { l = { ...l, natural: !l.natural }; preview = 0; draw(); return; }
     if (k === 'tab') { tab = v!; near = TABS.find((t) => t[0] === tab)![3]; }
     if (k === 'any') { l = { ...anyone(Math.random), natural: l.natural }; preview = 0; } if (k === 'sex' && v !== l.sex) { other[l.sex] = l; l = other[v as Look['sex']] ?? looks({ ...SEATS[v === 'f' ? 1 : 0]!, skin: l.skin, dye: l.dye, eyes: l.eyes, shirt: l.shirt, legs: l.legs, pack: l.pack, pants: l.pants, boots: l.boots, tips: l.tips, natural: l.natural, heavy: l.heavy, strong: l.strong }); }
-    if (k === 'hair' || k === 'beard') l = looks({ ...l, [k]: v }); if (k === 'face') l = looks({ ...l, face: FACES[Number(v)] }); if (['skin', 'dye', 'eyes', 'shirt', 'tips', 'pants', 'boots', 'pack'].includes(k)) l = looks({ ...l, [k]: Number(v) });
+    if (k === 'hair' || k === 'beard') l = looks({ ...l, [k]: v }); if (k === 'face') l = looks({ ...l, face: FACES[Number(v)] }); if (['skin', 'dye', 'eyes', 'shirt', 'tips', 'pants', 'boots'].includes(k)) l = looks({ ...l, [k]: Number(v) });
     if (k === 'pants') l.legs = Math.max(0, Number(v) - FABRIC.length + 1); if (!l.natural || k === 'hair' || k === 'beard') preview = 0; if (tab === 'beard' && l.sex === 'f') tab = 'hair'; draw(`[data-${k}="${v}"]`);
   }; draw();
 }

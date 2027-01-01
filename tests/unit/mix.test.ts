@@ -3,7 +3,7 @@ import { STUFF } from '../../src/client/gfx/shape.ts';
 // Things made of materials one picks: numbers, discovery, saving, and everything that reads a thing by its name.
 import { beforeEach, expect, it } from 'vitest';
 import { add, alike, count, make, nock, quiver, sort } from '../../src/sim/bag.ts';
-import { ITEMS, MOBS, RECIPES, WORTH } from '../../src/sim/data.ts';
+import { DISHES, ITEMS, MOBS, RECIPES, WORTH } from '../../src/sim/data.ts';
 import { price } from '../../src/sim/trade.ts';
 import { base, bondsOf, BREWS, common, fitted, learned, likes, MIXES, nameOf, treats } from '../../src/sim/mix.ts';
 import { burden, carry, scraps, spread } from '../../src/sim/skills.ts';
@@ -14,7 +14,7 @@ import { pace, World, type Player } from '../../src/sim/sim.ts';
 let w: World, p: Player, news: Record<string, unknown>[];
 const run = (s: number) => { for (let t = 0; t < s; t += 0.05) { w.tick(0.05); news.push(...w.drain().map((o) => o.ev)); } };
 const fill = (need: Record<string, number>, n = 1) => { p.bag.fill(null); for (const [k, q] of Object.entries(need)) add(p.bag, make(k, q * n, w.hour)); };
-beforeEach(() => { news = []; w = new World(7, 'easy', () => 0.5); w.nextEvent = 1e9; p = w.join('a', 'a'); });
+beforeEach(() => { news = []; w = new World(7, 'easy', () => 0.5); w.nextEvent = 1e9; p = w.join('a', 'a'); p.dishes = Object.keys(DISHES); });
 
 it('test_every_mixture_is_a_whole_item_of_its_own', () => {
   expect(Object.keys(BREWS).length).toBeGreaterThan(1000);

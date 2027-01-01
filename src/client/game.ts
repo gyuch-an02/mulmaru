@@ -1,6 +1,6 @@
 // One session on the island: turns keys into commands, snapshots into pictures and events into sound.
 import type { Look } from '../sim/look.ts';
-import { shelf } from '../sim/ferment.ts';
+import { shelf, slot } from '../sim/ferment.ts';
 import { pick, type Reached } from './pick.ts';
 import { called, heated, looks, SITES as SITED, worth } from '../sim/sites.ts';
 import { short, type Standing } from './sitepage.ts';
@@ -25,7 +25,7 @@ import { floats, helmOf, paddle, seatAt, stride } from '../sim/canoe.ts';
 import { SEATED, saddleAt, speedOf, steed, trot } from '../sim/pony.ts';
 import { ROW } from './gfx/actors.ts';
 import type { Mix, Sound } from './audio.ts';
-import { sideOf } from './ear.ts';
+import { sideOf, threat } from './ear.ts';
 import { moodOf } from './music.ts';
 import { fodder } from '../sim/stock.ts';
 import { bulky, canPull, refuses } from '../sim/together.ts';
@@ -48,7 +48,7 @@ import { Journal, SKETCH, stand } from './journal.ts';
 const NOTED = 9;
 import { keepTotals, totals } from './who.ts';
 import { Footing } from '../sim/route.ts';
-import { SCRAMBLE, STEEP, barred, byDoor, crack, walk, outOf } from '../sim/walk.ts';
+import { joined, SCRAMBLE, STEEP, barred, byDoor, crack, walk, outOf } from '../sim/walk.ts';
 import { deepAt } from '../sim/deep.ts';
 import { gateNear, shut, stale, toward, wind } from '../sim/mine.ts';
 /** The faint light of each deep cave. */
@@ -170,7 +170,7 @@ export class Game {
     if (e.e === 'hello') return this.hello(e); if (!this.scene) return; const { things, ground } = this.scene;
     switch (e.e) {
       case 'view': return this.see(e as unknown as View);
-      case 'obj': { const o = e.o as Obj; /* The bag left behind waits until the eye has left the fallen. */ if (this.grave && o.v === 'lost') { this.left.push(o); return; } /* So does the body of a beast until the weapon has met it. */ if (o.k === 'corpse' && !things.objs.has(o.id) && things.falls(o.x, o.z)) { this.fallen.push(o); return; } const was = things.objs.get(o.id); if (o.lit && was && !was.lit) sound.play('ignite', far(o.x, o.z), side(o.x, o.z)); if (!was) ground.stale = true; if (was && o.k === 'gate' && !!was.on !== !!o.on) sound.play('wood', far(o.x, o.z), side(o.x, o.z)); /* one trough leads to the next while there is wood */ if (!was && o.k === 'trough' && o.by === this.id && !ui.busy && !short(this.view!, BUILDS.trough!.in)) this.build = { k: 'trough', ry: 0, ok: false, x: o.x, z: o.z }; if (!was && o.by === this.id && BUILDS[o.k] && !['fire', 'spikes', 'hut', 'trough'].includes(o.k)) this.note(BEDS[o.k] ? 5 : 3, `${josa(called(o.k, o.of), '을를')} 만들었습니다`, 0.6); things.objs.set(o.id, o); things.dirty = true; if (ui.box?.id === o.id && o.bag) { ui.box.bag = o.bag; ui.box.name = o.name; } return; }
+      case 'obj': { const o = e.o as Obj; /* The bag left behind waits until the eye has left the fallen. */ if (this.grave && o.v === 'lost') { this.left.push(o); return; } /* So does the body of a beast until the weapon has met it. */ if (o.k === 'corpse' && !things.objs.has(o.id) && things.falls(o.x, o.z)) { this.fallen.push(o); return; } const was = things.objs.get(o.id); if (o.lit && was && !was.lit) sound.play('ignite', far(o.x, o.z), side(o.x, o.z)); if (!was) ground.stale = true; if (was && o.k === 'gate' && !!was.on !== !!o.on) sound.play('wood', far(o.x, o.z), side(o.x, o.z)); /* one trough leads to the next while there is wood */ if (!was && (o.k === 'trough' || o.k === 'doldam') && o.by === this.id && !ui.busy && !short(this.view!, BUILDS[o.k]!.in)) this.build = { k: o.k, ry: o.k === 'trough' ? 0 : o.ry, ok: false, x: o.x, z: o.z }; if (!was && o.by === this.id && BUILDS[o.k] && !['fire', 'spikes', 'hut', 'trough', 'doldam'].includes(o.k)) this.note(BEDS[o.k] ? 5 : 3, `${josa(called(o.k, o.of), '을를')} 만들었습니다`, 0.6); things.objs.set(o.id, o); things.dirty = true; if (ui.box?.id === o.id && o.bag) { ui.box.bag = o.bag; ui.box.name = o.name; } return; }
       case 'gone': this.fallen = this.fallen.filter((o) => o.id !== e.id); things.objs.delete(Number(e.id)); things.dirty = true; if (ui.box?.id === e.id) { ui.box = null; ui.toggle(false); } return;
       case 'cut': { const id = String(e.id), at = this.scene.land.prop(id.replace(/h$/, '')); ground.gone.add(id); ground.dirty = true; if (at && !id.endsWith('h') && PROPS[at.kind]!.tool?.kind === 'axe') { sound.play('fall', far(at.x, at.z), side(at.x, at.z)); ground.topple(id, at, this.me); setTimeout(() => { this.stage.shake = Math.max(this.stage.shake, 0.35 * (1 - far(at.x, at.z, 25))); }, FALL.down); } return; }
       case 'grow': ground.gone.delete(String(e.id)); ground.dirty = true; return;
@@ -202,13 +202,13 @@ export class Game {
       case 'ship': this.taleShown(); ui.say('ferry', '배가 왔습니다. 등대 아래 바닷가에서 작은 배에 오르십시오'); sound.play('horn', far(e.x, e.z, 700) * 0.6, side(e.x, e.z)); return;
       case 'stay': this.taleShown(); ui.say('ferry', '배가 돌아갔습니다. 10일 뒤에 다시 옵니다'); sound.play('horn', 0.3); return;
       case 'leave': if (e.id === this.id) { for (const o of [...things.objs.values()]) if (o.k === 'tale' && o.v === 'ship') things.objs.delete(o.id); things.dirty = true; this.film_(new HomeFilm(this.scene, sound, Number(e.days), () => this.quit())); } else ui.say('ferry', `${this.nameOf(e.id)}님이 배를 타고 떠났습니다`); return;
-      case 'growl': sound.play('growl', far(e.x, e.z), side(e.x, e.z)); if (e.to === this.id) { this.foeId = Number(e.id); this.foeUntil = this.t + 7; } this.pings.push({ x: Number(e.x), z: Number(e.z), until: this.t + FIGHT.warn, who: MOBS[String(e.by)]!.name, icon: 'danger' }); return;
-      case 'charge': sound.play('growl', far(e.x, e.z), side(e.x, e.z)); return;
+      case 'growl': sound.play(threat(String(e.by)), far(e.x, e.z), side(e.x, e.z)); if (e.to === this.id) { this.foeId = Number(e.id); this.foeUntil = this.t + 7; } this.pings.push({ x: Number(e.x), z: Number(e.z), until: this.t + FIGHT.warn, who: MOBS[String(e.by)]!.name, icon: 'danger' }); return;
+      case 'charge': sound.play(threat(String(e.by)), far(e.x, e.z), side(e.x, e.z)); return;
       case 'dazed': sound.play('struck', far(e.x, e.z)); return;
       case 'bite': if (e.id === this.id) { this.stage.shake = 1; sound.play('bite'); if (typeof e.push === 'number') this.shove = { x: Math.sin(e.push) * SHOVE.speed, z: Math.cos(e.push) * SHOVE.speed, until: this.t + SHOVE.secs }; } else { const p = things.posOf(String(e.id)); if (p) sound.play('bite', far(p.x, p.z)); } return;
       case 'swing': { const snd = e.k === 'round' ? 'shot' : e.bow ? 'bow' : 'swing'; if (e.id !== this.id) { if (e.k !== 'round') things.swingOf(String(e.id), !!e.bow); const p = things.posOf(String(e.id)); if (p) sound.play(snd, far(p.x, p.z, e.k === 'round' ? 260 : 60), side(p.x, p.z)); } else { sound.play(snd); if (this.blow) this.blow.heavy = !!e.heavy; } } if (e.k === 'round') { things.fire(Number(e.x), Number(e.z), Number(e.ry), Number(e.far), Number(e.rise) || 0); if (e.id === this.id) { things.hero.kick = 1; this.aim.kick = AIM.kick; this.stage.shake = Math.max(this.stage.shake, 0.5); } else things.kickOf(String(e.id)); } else if (e.k === 'stone') things.hurl(Number(e.x), Number(e.z), Number(e.ry), Number(e.far)); else if (e.bow) things.shoot(Number(e.x), Number(e.z), Number(e.ry), Number(e.far), Number(e.rise) || 0, e.flame === true); return;
       case 'struck': { things.strike(Number(e.x), Number(e.z)); const mine = e.by === this.id, id = Number(e.id); if (mine) { this.foeId = id; this.foeUntil = this.t + 7; } if (mine && this.blow) { this.blow.on.push({ id, crit: !!e.crit, v: far(e.x, e.z) }); things.brace(id, 0.25); return; } if (e.k) { things.pierce(id, String(e.k), Number(e.x), Number(e.z), Number(e.ry), !!e.crit); if (e.k !== 'stone') sound.play('pierce', far(e.x, e.z), side(e.x, e.z)); } sound.play(e.crit ? 'crit' : 'struck', far(e.x, e.z), side(e.x, e.z)); if (mine) this.met(id, 'shot', !!e.crit); return; }
-      case 'ready': this.foeId = Number(e.id); this.foeUntil = this.t + 7; sound.play(['wolf', 'bear', 'white_wolf', 'old_bear', 'boar'].includes(String(e.by)) ? 'growl' : 'swing', 0, ((m) => (m ? side(m[2], m[3]) : 0))(this.view?.mobs.find((q) => q[0] === Number(e.id)))); return;
+      case 'ready': this.foeId = Number(e.id); this.foeUntil = this.t + 7; sound.play(threat(String(e.by)) || 'swing', 0, ((m) => (m ? side(m[2], m[3]) : 0))(this.view?.mobs.find((q) => q[0] === Number(e.id)))); return;
       case 'roll': if (e.id !== this.id) { things.rollOf(String(e.id)); const p = things.posOf(String(e.id)); if (p) sound.play('roll', far(p.x, p.z)); } return;
       case 'dodged': sound.play('swing'); this.stage.shake = Math.max(this.stage.shake, 0.15); return;
       case 'blood': things.bleed(Number(e.x), Number(e.z), this.t); return;
@@ -381,6 +381,7 @@ export class Game {
       else if (o.k === 'hole') { y = 0.5; const t = this.has('dig'); if (o.on) A.push(act('E', 'razor', '뽑기', how('pull'))); else if (!n) { if (o.v === 'clam') A.push(act('E', 'salt', '소금 뿌리기', how('salt'), !count(bag, 'salt'))); A.push(act(o.v === 'clam' ? 'F' : 'E', t ? 'shovel' : 'hand', t ? '파내기' : '손으로 파내기', how('dig'))); } }
       else if (o.k === 'mound') { y = 0.9; A.push(act('E', this.has('dig') ? 'shovel' : 'hand', this.has('dig') ? '파내기' : '손으로 파내기', how('dig'))); } else if (o.k === 'shot') { y = 0.6; A.push(act('E', o.v!, '줍기', how('take'))); }
       else if (o.k === 'signal') { A.push(act('E', 'signal', o.lit ? '타오르는 봉화' : (o.due ?? 0) > this.hour ? '다 탄 봉화' : '봉화 올리기', how('light'), !!o.lit || (o.due ?? 0) > this.hour || !this.has('fire') || !(o.v === 'set' || count(bag, 'resin')))); if (!o.lit) A.push(o.v === 'set' ? act('F', 'rope', '줄 당길 채비 끝남', () => {}, true) : act('F', 'resin', '줄 당길 채비. 송진과 부싯돌', how('load'), Object.entries(BEACON.load).some(([k, q]) => count(bag, k) < q))); }
+      else if (o.k === 'jangdok') { const k = bag.find((s) => s && standsAs(s.k))?.k; if (k) A.push(act('E', k, '옹기 올리기', how('set'), !slot(things.objs.values(), o, standsAs(k)!))); }
       else if (o.k === 'bench' || o.k === 'kiln' || o.k === 'furnace') A.push(act('E', o.k, '만들기', () => this.ui.toggle(true, o.k !== 'bench' ? 'basic' : 'tool')));
       if ((o.k === 'snare' || o.k === 'trap' || o.k === 'rack') && (o.tie || targets(things.objs.values(), o).length)) A.push(act('Z', 'rope', o.tie ? '줄 살펴보기' : '줄 묶기', () => this.ui.ropes(o.id)));
       if (BUILDS[o.k]?.roof) A.push(act('F', 'bench', '손보기', () => this.ui.yard(o.id)));
@@ -435,7 +436,7 @@ export class Game {
   /** A shelter in reach as the sheet needs it, with its parts found on the screen. */
   /** Stooping, by choice or under the low roof of a snow shelter. */
   private get low() { return this.sneak || this.scene.things.stoops(this.me.x, this.me.z); }
-  private site(id: number): Standing | null { const o = this.scene.things.objs.get(id), m = this.view!.me; if (!o || !BUILDS[o.k]?.roof || !SITED[o.k] || m.down || Math.hypot(o.x - this.me.x, o.z - this.me.z) > REACH + 2.5) return null; const y = this.scene.land.at(o.x, o.z); return { k: o.k, of: o.of, at: SITED[o.k]!.seats.map(({ at: [x, h, z] = [0, 0, 0] }) => { const q = outOf(o, x, z), [a, b] = this.screen(q.x, y + h, q.z); return [Math.round(a / 3) * 3, Math.round(b / 3) * 3]; }), room: o.k !== 'leanto' || World.prototype.canGrow.call(this.ground, o) }; }
+  private site(id: number): Standing | null { const o = this.scene.things.objs.get(id), m = this.view!.me; if (!o || !BUILDS[o.k]?.roof || !SITED[o.k] || m.down || Math.hypot(o.x - this.me.x, o.z - this.me.z) > REACH + 2.5) return null; const y = this.scene.land.at(o.x, o.z); return { k: o.k, of: o.of, at: SITED[o.k]!.seats.map(({ apart, at: [x, h, z] = [0, 0, 0] }) => { const q = (apart && [...this.scene.things.objs.values()].find((y) => y.beside === o.id)) || outOf(o, x, z), [a, b] = this.screen(q.x, y + h, q.z); return [Math.round(a / 3) * 3, Math.round(b / 3) * 3]; }), room: o.k !== 'leanto' || World.prototype.canGrow.call(this.ground, o) }; }
   /** The world as far as the page knows it, for the rules that say where things may stand. */
   private get ground() { return { land: this.scene.land, objs: this.scene.things.objs, gone: this.scene.ground.gone } as unknown as World; }
   /** A barrel, a beam or a fence with what its rope could lead to, for the sheet. */
@@ -570,6 +571,8 @@ export class Game {
   private plan() { const b = this.build!, m = this.me, p = this.point(); this.scene.things.ways.ghost(null); if (p) { const d = Math.hypot(p.x - m.x, p.z - m.z), r = clamp(d, 1.2, 6.5) / Math.max(d, 0.01); b.x = m.x + (p.x - m.x) * r; b.z = m.z + (p.z - m.z) * r; } const { things } = this.scene, objs = things.objs;
     if (b.k === 'trough') { const l = sources(objs.values(), b); if (!b.pin || !objs.has(b.from!)) { b.pin = false; b.from = l[0]?.id; } const { bar, put } = trough(this.ground, objs.get(b.from!), b); b.bar = bar; b.ok = !bar; things.preview(null); things.ways.ghost(put, b.ok); return; }
     if (b.k === 'gate') { const { bar, put } = sluice(this.ground, b); b.bar = bar; b.ok = !bar; if (put) things.preview('gate', put.x, put.z, put.ry, b.ok, put.y[0]); else things.preview(null); return; }
+    /* close to a terrace a jar finds its own place on it */ if (BUILDS[b.k]!.jar) { const near = [...objs.values()].filter((o) => o.k === 'jangdok' && Math.hypot(o.x - b.x, o.z - b.z) < 1.8)[0], at = near && slot(objs.values(), near, b.k); if (at) Object.assign(b, at); }
+    if (b.k === 'doldam') Object.assign(b, joined(objs.values(), b));
     b.bar = World.prototype.barred.call(this.ground, b.k, b.x, b.z); b.ok = !b.bar; const dais = BUILDS[b.k]!.jar && shelf(objs.values(), b); this.scene.things.preview(looks(b.k, b.of), b.x, b.z, b.ry, b.ok, ...(dais ? [this.scene.land.at(dais.x, dais.z) + JAR.shelf[2]!] : b.k === 'canoe' ? [this.scene.land.at(b.x, b.z) + Math.max(0.02, this.scene.land.depth(b.x, b.z, seaAt(this.hour)) - 0.09)] : [])); }
   private work(b: NonNullable<Game['busy']>, t: number) { const n = b.secs <= 0.7 ? 1 : Math.floor((t - b.at) / 0.97 + 0.35); if (n <= b.beat) return; b.beat = n; const s: Record<string, string> = {
       wind: 'metal', turn: 'metal', ride: 'wood', feed: 'eat', chop: 'chop', mine: 'mine', dig: n % 2 || !this.has('dig') ? 'dig' : 'toss', sow: 'sow', pour: 'pour', read: n % (b.k ? 9 : 3) ? '' : 'page',
@@ -595,7 +598,7 @@ export class Game {
     this.sound.air({ shore, brook: Math.max(brook, run), wind: w.wind * land.climate(x, z).wind, rain: w.rain, day: daylight(this.hour), fire, region: this.region, under: v.me.roof, fog: w.fog, mood: moodOf({ danger: this.hunted(), storm: w.kind === 'storm', hour: this.hour }), sides: { shore: seaSide, brook: run > brook ? runSide : brookSide, fire: fireSide }, ...(deepAt(x, z) ? { shore: 0, wind: 0.12, rain: 0, day: 0, deep: true, ...this.hearMine(x, z) } : {}) }, this.t);
     if (w.kind === 'storm' && (this.thunder -= dt) < 0) { this.thunder = 9 + Math.random() * 22; this.stage.zap(); setTimeout(() => this.sound.play('thunder', Math.random() * 0.5, Math.random() * 1.4 - 0.7), 400 + Math.random() * 2200); }
     if (v.me.body.hp < 25 && !v.me.down && (this.beatAt -= dt) < 0) { this.beatAt = 1.1; this.sound.play('beat'); }
-    /* a goat or a hen nearby is heard now and then, by day */ if (Math.random() < dt / 7 && daylight(this.hour) > 0.3) { const l = v.mobs.filter((q) => STOCK[q[1]] && (!steed(q[1]) || Math.random() < 0.3) && Math.hypot(q[2] - x, q[3] - z) < 26), m = l[Math.floor(Math.random() * l.length)]; if (m) this.sound.play(steed(m[1]) ? 'snort' : m[1] === 'hen' ? 'cluck' : 'bleat', 0.25 + Math.hypot(m[2] - x, m[3] - z) / 40, this.side(m[2], m[3])); }
+    /* a goat or a hen nearby is heard now and then, by day */ if (Math.random() < dt / 7 && daylight(this.hour) > 0.3) { const l = v.mobs.filter((q) => STOCK[q[1]] && (!steed(q[1]) || Math.random() < 0.3) && Math.hypot(q[2] - x, q[3] - z) < 26), m = l[Math.floor(Math.random() * l.length)]; if (m) this.sound.play(steed(m[1]) ? (Math.random() < 0.4 ? 'nicker' : 'snort') : m[1] === 'hen' ? 'cluck' : 'bleat', 0.25 + Math.hypot(m[2] - x, m[3] - z) / 40, this.side(m[2], m[3])); }
     if (Math.random() < dt / 9) { const m = v.mobs.find((q) => q[1] === 'wolf'); if (m) { const d = Math.hypot(m[2] - x, m[3] - z); this.sound.play(d < 30 ? 'growl' : daylight(this.hour) < 0.5 ? 'howl' : '', clamp(d / 180, 0, 0.8), this.side(m[2], m[3])); } }
   }
   /** The water in the wheel's trough, and the wind of the lowest level. */
