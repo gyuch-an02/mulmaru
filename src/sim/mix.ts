@@ -5,7 +5,7 @@
 import { BAPSANG } from './bapsang.ts';
 import { GIMBAP } from './gimbap.ts';
 import type { Bag } from './bag.ts';
-import { DOG, GOODS, ITEMS, LASTS, MEAL, RECIPES, REFIT, type Item, type Recipe } from './data.ts';
+import { DOG, GOODS, ITEMS, LASTS, MEAL, PICKLED, RECIPES, REFIT, type Item, type Recipe } from './data.ts';
 
 /** What a material does in a seat. */
 export interface Bit {
@@ -38,7 +38,7 @@ export interface Mix {
 
 const HEADS: Record<string, [string, string]> = { stone: ['돌도끼', ''], flint: ['부싯돌 도끼', '돌보다 날카롭지만 조금 무르다.'], obsidian: ['흑요석 도끼', '잘 들지만 쉽게 깨진다.'], iron: ['쇠도끼', '날이 오래간다.'], star: ['별쇠 도끼', '좀처럼 무뎌지지 않는다.'] };
 const EDGE: Record<string, string> = { stone: '돌', flint: '부싯돌', obsidian: '흑요석', iron: '쇠', star: '별쇠', bone: '뼈', shell: '조개', scrap: '고철', nails: '못', claw: '발톱' }, HAFT: Record<string, string> = { stick: '나뭇가지', bone: '뼈', plank: '널빤지', log: '통나무', boltwood: '벼락나무', baleen: '고래수염', bamboo: '대나무' }, TIE: Record<string, string> = { rope: '밧줄로', gut: '힘줄로', leather: '가죽으로' };
-const MAIN: Record<string, string> = { meat: '고기', fish: '생선', crab: '게', egg: '알', snapper: '참돔', can: '통조림', razor: '맛조개', mussel: '홍합', octopus: '낙지', sora: '소라', seonggye: '성게', meongge: '멍게', muneo: '문어', herb: '쑥', naeng: '냉이', dallae: '달래', deodeok: '더덕', goguma: '고구마', muk: '도토리묵' }, MORE: Record<string, string> = { potato: '감자', mushroom: '버섯', seaweed: '미역', egg: '알', berry: '산딸기', pumpkin: '호박', rice: '쌀', jeonbok: '전복', sora_c: '소라', fish: '생선', crab: '게', meat: '고기', choco: '초콜릿', herb: '쑥', coconut: '코코넛', barley: '보리', moss: '이끼', sancho: '초피', salt: '소금', fat: '기름', cabbage: '양배추', napa: '배추', radish: '무', chili: '고추', kimchi: '김치', doen: '된장', gan: '간장', gochu: '고추장', apple: '사과', cheese: '치즈', juksun_c: '죽순', tofu: '두부' }, FOODS: Record<string, string> = { ...MAIN, ...MORE };
+const MAIN: Record<string, string> = { meat: '고기', fish: '생선', crab: '게', egg: '알', snapper: '참돔', can: '통조림', razor: '맛조개', mussel: '홍합', octopus: '낙지', sora: '소라', seonggye: '성게', meongge: '멍게', muneo: '문어', herb: '쑥', naeng: '냉이', dallae: '달래', deodeok: '더덕', goguma: '고구마', muk: '도토리묵' }, MORE: Record<string, string> = { potato: '감자', mushroom: '버섯', seaweed: '미역', egg: '알', berry: '산딸기', pumpkin: '호박', rice: '쌀', jeonbok: '전복', sora_c: '소라', fish: '생선', crab: '게', meat: '고기', choco: '초콜릿', herb: '쑥', coconut: '코코넛', barley: '보리', moss: '이끼', sancho: '초피', salt: '소금', fat: '기름', cabbage: '양배추', napa: '배추', radish: '무', chili: '고추', kimchi: '김치', doen: '된장', gan: '간장', gochu: '고추장', apple: '사과', cheese: '치즈', juksun_c: '죽순', tofu: '두부', yeol: '열무김치' }, FOODS: Record<string, string> = { ...MAIN, ...MORE };
 /** `word` with the ending its last sound asks for. */
 const eul = (w: string) => `${w}${(w.charCodeAt(w.length - 1) - 0xac00) % 28 ? '을' : '를'}`, listed = (l: (string | undefined)[]) => l.filter((q): q is string => !!q).join(', ');
 /** Ties that several tools share. */
@@ -203,7 +203,7 @@ export const MIXES: Record<string, Mix> = {
     call: ([a, b, c]) => `${c === 'chamgi' ? '고소한 ' : b === 'gochu' ? '매콤한 ' : b === 'gan' ? '간장 ' : b === 'salt' ? '맑은 ' : ''}${FOODS[a!]}무침`, about: ([a, b]) => `${eul(FOODS[a!]!)} ${({ doen: '된장에', gan: '간장에', gochu: '고추장에', salt: '소금만 뿌려' } as Record<string, string>)[b!]} 조물조물 무쳤다. ${a === 'deodeok' ? '방망이로 두드려 결대로 찢었다.' : a === 'naeng' ? '뿌리째 씹으면 흙냄새와 봄 향이 난다.' : a === 'dallae' ? '코끝이 알싸하다.' : a === 'muk' ? '젓가락 사이로 자꾸 미끄러진다.' : a === 'juksun_c' ? '씹을 때마다 사각사각 소리가 난다.' : b === 'gochu' ? '입안이 화끈하게 깨어난다.' : '밥상에 하나면 입맛이 돈다.'}` },
   bibim: { name: '비빔밥', law: '간장에 비비면 얹은 것이, 고추장과 된장에 비비면 장이 효능을 정함', with: { bap: 1 }, plain: { bibim: 'naeng-gochu-0' },
     seats: [
-      { name: '얹을 것', spot: AT.nw, of: { naeng: { n: 2, tell: '봄 향, 몸이 가벼워짐', food: 10 }, dallae: { n: 2, tell: '알싸함', food: 9, warm: 3 }, deodeok: { n: 1, tell: '아삭함, 빠른 회복', food: 14, rest: 3 }, kimchi: { n: 1, tell: '새콤함, 빠른 회복', food: 12, warm: 4 }, radish: { n: 1, tell: '시원함', food: 11, water: 6 }, mushroom: { n: 3, tell: '향긋함', food: 12 }, seonggye: { n: 2, tell: '달고 깊은 바다 맛', food: 17, rest: 8 }, meongge: { n: 2, tell: '쌉싸름한 바다 향, 몸이 가벼워짐', food: 16, water: 4 }, sora_c: { n: 1, tell: '쫄깃하고 고소함', food: 16 } } },
+      { name: '얹을 것', spot: AT.nw, of: { naeng: { n: 2, tell: '봄 향, 몸이 가벼워짐', food: 10 }, dallae: { n: 2, tell: '알싸함', food: 9, warm: 3 }, deodeok: { n: 1, tell: '아삭함, 빠른 회복', food: 14, rest: 3 }, kimchi: { n: 1, tell: '새콤함, 입맛 돋움', food: 12, warm: 4 }, yeol: { n: 1, tell: '아삭하고 시원함, 입맛 돋움', food: 13, water: 12 }, radish: { n: 1, tell: '시원함', food: 11, water: 6 }, mushroom: { n: 3, tell: '향긋함', food: 12 }, seonggye: { n: 2, tell: '달고 깊은 바다 맛', food: 17, rest: 8 }, meongge: { n: 2, tell: '쌉싸름한 바다 향, 몸이 가벼워짐', food: 16, water: 4 }, sora_c: { n: 1, tell: '쫄깃하고 고소함', food: 16 } } },
       { name: '장', spot: AT.ne, of: { gochu: { n: 1, tell: '맵고 달큼함', food: 8, warm: 14, rest: 4 }, doen: { n: 1, tell: '구수함', food: 8, rest: 8 }, gan: { n: 1, tell: '짭짤하고 감칠맛', food: 7, rest: 4 } } },
       { name: '더하기', free: true, spot: [0.5, 0.86, 0.48, 0.5], of: { chamgi: { n: 1, tell: '고소함, 더 배부름', food: 10, rest: 4 }, egg: { n: 1, tell: '부드러움, 더 배부름', food: 12 }, meat: { n: 1, tell: '푸짐함', food: 22 } } },
     ],
@@ -357,7 +357,7 @@ for (const [mix, M] of Object.entries(MIXES)) {
 const alone = (k: string) => (['water', 'salt', 'sancho', 'fat'].includes(k) ? 0 : ITEMS[RECIPES.find((r) => r.at === 'fire' && !r.mix && Object.keys(r.in).length === 1 && r.in[k] === 1)?.out ?? k]?.eat?.food ?? 0);
 // Every dish: the good of its materials, and never less filling than they are one by one.
 for (const [k, { mix, parts, r }] of Object.entries(BREWS)) {
-  if (!LASTS[mix]) continue; const e = ITEMS[k]!.eat!, good = GOODS[[...Object.keys(r.in).filter((q) => !parts.includes(q)), ...parts].reverse().find((q) => GOODS[q]) ?? '']; if (good) e.buff = [good, LASTS[mix] + (parts.includes('salt') ? MEAL.salt : 0)]; else delete e.buff;
+  if (!LASTS[mix]) continue; const e = ITEMS[k]!.eat!, good = GOODS[[...Object.keys(r.in).filter((q) => !parts.includes(q)), ...parts].reverse().find((q) => GOODS[q]) ?? '']; if (good) e.buff = [good, LASTS[mix] + (parts.includes('salt') ? MEAL.salt : 0)]; else delete e.buff; if (parts.some((q) => PICKLED.has(q))) e.zest = MEAL.zestLasts;
   if (mix === 'jerky') continue; const apart = Object.entries(r.in).reduce((s, [q, n]) => s + alone(q) * n, 0), beside = parts.reduce((s, q, i) => s + (alone(q) ? 0 : MIXES[mix]!.seats[i]!.of[q]?.food ?? 0), 0);
   e.food = Math.min(100, Math.max(e.food ?? 0, Math.round((apart * MEAL.fuller) / (r.n ?? 1) + beside)));
 }
