@@ -309,13 +309,6 @@ def fringe(name,V,T,uv,X,F,Q,c,R,off):
     O=np.array([0,chin+.60*tall,zc]); el_=np.radians(np.arange(-70,89,2.)); az_=np.radians(np.arange(-110,111,2.)); EL,AZ=np.meshgrid(el_,az_,indexing='ij'); ray=np.stack([np.sin(AZ)*np.cos(EL),np.sin(EL),np.cos(AZ)*np.cos(EL)],-1)
     def shell(P,at): P=P-O; pr=np.linalg.norm(P,axis=1); nb=cKDTree(P/pr[:,None]).query_ball_point(ray.reshape(-1,3),.06); g=np.array([np.percentile(pr[q],at) if len(q) else np.nan for q in nb]).reshape(EL.shape); ok=np.isfinite(g); fill=gaussian_filter(np.where(ok,g,0),6)/np.maximum(gaussian_filter(ok*1.,6),1e-6) if name in TIEDUP else np.nanmedian(g); return gaussian_filter(np.where(ok,g,fill),1.2)   # where the head has no points (the temple under the cap) its neighbours say how far out it is: the middle value of all stood 2 cm off
     Hn=H[~((np.abs(H[:,0])>.074)&(H[:,1]>1.53)&(H[:,1]<1.63)&(H[:,2]<.05))] if name in TIEDUP else H; out_,skin_=shell(np.r_[Hn,V[u]],92),shell(Hn,70); ball=lambda a,e,m_:map_coordinates(m_,[(np.degrees(e)+70)/2,(np.degrees(a)+110)/2],order=1,mode='nearest')   # how far out the head and the cap reach, seen from inside the head: a height has no meaning on the crown, a direction has
-    if os.environ.get('WHERE'):
-        for nm_,P_ in (('head',Hn),('cap',V[u])):
-            az_=np.degrees(np.arctan2(np.abs(P_[:,0]),P_[:,2]-zc))
-            for d_ in (60,80):
-                m_=np.abs(az_-d_)<6; print(nm_,d_,[(y_,round(float(np.percentile(np.hypot(P_[m_&(np.abs(P_[:,1]-y_)<.008),0],P_[m_&(np.abs(P_[:,1]-y_)<.008),2]-zc),[50,92]).round(3)[1]),3) if (m_&(np.abs(P_[:,1]-y_)<.008)).sum()>3 else None) for y_ in (1.66,1.64,1.62,1.60,1.58)])
-    if os.environ.get('WHERE'):
-        for d_ in (60,80,95): print('BALL',d_,[(e_,round(float(ball(np.radians([d_]),np.radians([e_]),out_)[0]),3),round(float(ball(np.radians([d_]),np.radians([e_]),skin_)[0]),3)) for e_ in (40,30,20,10,0,-10,-20,-30)])
     def fall(a,el0,end,lift,sink,n):
         """One line down the head at the way `a` (from, to): over the cap first, swelling over the forehead, by the skin lower down."""
         e=np.linspace(0,1,n); yy=ball(0*el_+a[1],el_,skin_)*np.sin(el_); el=el0+(np.interp(end*tall-.60*tall,yy,el_)-el0)*e; w=a[0]+(a[1]-a[0])*e**1.2; down=S(.30,.90,e); rr=ball(w,el,out_)*(1-down)+ball(w,el,skin_)*down+np.where(e<.16,np.interp(e,[0,.16],[-.003,.002]),np.interp(e,[.16,.32,.52,.7,.84,1],[.002/lift,.8,1,.8,.35,.05] if name not in SEEN else [.002/lift,1.,.5,.22,.14,.10] if name not in SHEER else [.002/lift/CURL['lift'],*CURL['rise'][1:]])*lift*(CURL['lift'] if name in SHEER else 1))+.002*down+(BANG['out']*S(46,62,np.abs(np.degrees(w)))*down if name in TIEDUP else 0)-sink; r=rr*np.cos(el); y=rr*np.sin(el)
@@ -323,12 +316,9 @@ def fringe(name,V,T,uv,X,F,Q,c,R,off):
         r=gaussian_filter(r,.8*n/16,mode='nearest'); return np.stack([np.sin(w)*r,O[1]+y,zc+np.cos(w)*r],1)
     if name=='f_bob': V,T,uv=sides(V,T,uv,X,zc,c,off)
     edge=min(far+13,80) if name not in SEEN else BANG['wrap'] if name in TIEDUP else 59; N_,M_=22,41; deg=np.linspace(-edge,edge,M_); end=np.interp(np.abs(deg),[0,24,44,60,80],[.515,.50,.42,.40,.45])-LOWER.get(name,0); G=np.stack([fall(np.radians((a_*.9,a_)),np.radians(np.interp(abs(a_),[0,30,80],[70,66,46])),e_,np.interp(abs(a_),[0,25,60],[.021,.019,.006] if name not in SEEN else [.013,.012,.005]),.0045*S(edge-12,edge,abs(a_)),N_) for a_,e_ in zip(deg,end)],1); G=gaussian_filter(G,(.6,1.,0),mode='nearest'); G-=(G-O)/np.linalg.norm(G-O,axis=2,keepdims=True)*(.009*S(.2,.0,np.linspace(0,1,N_)))[:,None,None]   # the roots go in under the cap, or the lifted sheet stands open behind
-    if os.environ.get('WHERE'): print('SHEET',name,'chin',round(chin,3),'tall',round(tall,3),'zc',round(zc,3),[(int(deg[c_]),G[::3,c_].round(3).tolist()) for c_ in (20,30,36,40)])
     if name in KNOT:   # hair drawn back tight stands in a step behind the brow: the first rows lie on it, or one sees daylight between
         C_=V[u]; out=(G-O)/np.linalg.norm(G-O,axis=2,keepdims=True); go=C_[cKDTree(C_).query(G)[1]]-G-out*.007; G=G+S(.36,.1,np.linspace(0,1,N_))[:,None,None]*gaussian_filter(go,(.7,1.5,0),mode='nearest')
     W,Hh=1012,504; part=name not in KNOT; lu,al,bare=hairs(W,Hh,edge,WEARS[name]=='full',part) if name not in SEEN else (*(sheer(W,Hh,SHORTER.get(name,0),THICK.get(name,1),edge,name in TIEDUP) if name in SHEER else seen(name,G,c,R,off,W,Hh)),np.zeros((Hh,W))); deg_,v_=np.meshgrid(np.linspace(-edge,edge,W),np.linspace(0,1,Hh)); comb_=gaussian_filter(np.random.default_rng(3).normal(size=W),1.3); comb_=comb_/np.abs(comb_).max()*.05; al=np.maximum(al,S(.46,.36,v_)*(name in SEEN))*S(.0,.07,v_+comb_*.5)*S(edge,edge-(5 if name in TIEDUP else 16 if name in SEEN else 3),np.abs(deg_))*(1-(name in SEEN and name not in TIEDUP)*S(.50,.64,v_)*S(44,56,np.abs(deg_)))   # beside the eye the drawing shows the ear and its shadow, not hair   # it grows out of the cap
-    if os.environ.get('WHERE'): import PIL.Image as _I; _I.fromarray((np.hstack([al,lu/255])*255).clip(0,255).astype(np.uint8)).save('/tmp/w/al.png')
-    if os.environ.get('WHERE'): print('ALPHA',edge,[(d_,al[::36,int((d_+edge)/(2*edge)*(W-1))].round(2).tolist()) for d_ in (40,60,70,80,95)])
     Q=np.vstack([Q,np.zeros((512,Q.shape[1],4),Q.dtype)]); Q[1028:1028+Hh,4:4+W]=np.dstack([bare*255,bare*255,lu*(1-bare)+150*bare,np.maximum(al,bare)*255]).clip(0,255).round().astype(np.uint8)
     at=lambda i_,j_:np.stack([4+j_*(W-1)/(M_-1),1028+i_*(Hh-1)/(N_-1)],-1); ii,jj=np.meshgrid(np.arange(N_-1),np.arange(M_-1),indexing='ij'); ii,jj=ii.ravel(),jj.ravel(); q=[(ii,jj),(ii+1,jj),(ii+1,jj+1),(ii,jj+1)]; f=np.concatenate([np.stack([a_*M_+b_ for a_,b_ in (q[x] for x in o)],1) for o in((0,1,2),(0,2,3))]); U=np.concatenate([np.stack([at(*q[x]) for x in o],1) for o in((0,1,2),(0,2,3))]); g=G.reshape(-1,3); fn=np.cross(g[f[:,1]]-g[f[:,0]],g[f[:,2]]-g[f[:,0]])
     if (fn*(g[f].mean(1)-O)).sum(1).mean()<0: f,U=f[:,::-1],U[:,::-1]
@@ -432,8 +422,6 @@ def comb(name,skin,top):
     if name=='f_jjok':   # the silver pin through the knot
         k=V[(V[:,2]<np.percentile(V[:,2],3))].mean(0); L,U=rod(k+[-.055,-.004,.022],k+[.058,.010,.022],.0017); T=np.r_[T,U+len(V)]; V=np.r_[V,L]; uv=np.r_[uv,np.full((len(U),3,2),-1.)]
     uv0=uv.copy()
-    if os.environ.get('WHERE'):
-        for y_ in (1.54,1.56,1.58,1.60,1.62,1.64): print('EARS',y_,[(round(z_,2),round(float(X[(np.abs(X[:,1]-y_)<.008)&(np.abs(X[:,2]-z_)<.006)][:,0].max()),3)) for z_ in np.arange(0,.12,.01)])
     pin=uv[:,0,0]<0; Q=Q.copy(); img,u2=crop(Q,uv[~pin],T[~pin]); uv=uv.copy(); uv[~pin]=u2; uv[pin]=[img.shape[1]/2,img.shape[0]-6]
     bare=img[...,:2].min(-1)>40; a=(img[...,3]>220)&~bare; red=img[...,1]>90;   # blue and red at once is the scalp in the parting
     g=img[...,2].astype(float)/255; k=a&~red; f=(.4**2.2/np.mean(g[k]**2.2))**(1/2.2); kr=a&red; fr=(.4**2.2/np.mean(g[kr]**2.2))**(1/2.2) if kr.sum()>40 else f; m=img[...,1:2]/255.; L=np.clip(g*(f*(1-m[...,0])+fr*m[...,0]),0,1); L=np.where(bare,g,L); out=np.dstack([L*255,img[...,1],np.where(bare,img[...,0],0),img[...,3]]).round().astype(np.uint8); out[-11:]=(150,0,255,255)
@@ -555,4 +543,4 @@ def pack(name,V,T,uv,out,X,D,neck,free=None):
     head['shapes']=rows; js=json.dumps(head,separators=(',',':')).encode(); js+=b' '*(-(len(js)+4)%4); open(f'assets/models/hair/{name}.bin','wb').write(struct.pack('<I',len(js))+js+bytes(buf)); print('COMB',name,'corners',len(W),'faces',len(T),'picture',out.shape[1],'x',out.shape[0],'kB',(len(js)+len(buf))//1024,os.path.getsize(f'assets/models/hair/{name}.webp')//1024,flush=True)
 if __name__=='__main__':
     B=read('skin','top')
-    for n in sys.argv[1:] or ['beard_short','beard_lip','beard_chin','beard_full',*sorted(os.path.basename(f)[:-4] for f in glob.glob('.scratch/wigs/[mf]_*.npz'))]: beard(n,B[0]) if n.startswith('beard') else comb(n,*B)
+    for n in sys.argv[1:] or ['beard_short','beard_lip','beard_chin','beard_full',*sorted(os.path.basename(f)[:-4] for f in glob.glob('.scratch/wigs/[mf]_*.npz'))]: beard(n,B[0]) if n.startswith('beard') else print('SKIP',n,'is laid by groom.py') if n in SHEER else comb(n,*B)
