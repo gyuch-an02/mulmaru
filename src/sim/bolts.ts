@@ -25,7 +25,7 @@ export const jolt = (d: number, low: boolean): number => (d > BOLTS.reach ? 0 : 
 
 /** Lets one fall. It harms people only: the dog is never hurt by it, nor is any tame beast. */
 export function fall(w: World, b: Strike) {
-  const hit: string[] = []; for (const p of w.here()) { if (p.down || p.over || deepAt(p.x, p.z) || w.roofAt(p.x, p.z)) continue; const much = jolt(Math.hypot(p.x - b.x, p.z - b.z), p.pose === 'sneak') * w.rule.hurt; if (!much) continue;
+  const hit: string[] = []; for (const p of w.here()) { if (p.down || p.over || /* under water */ p.dive || deepAt(p.x, p.z) || w.roofAt(p.x, p.z)) continue; const much = jolt(Math.hypot(p.x - b.x, p.z - b.z), p.pose === 'sneak') * w.rule.hurt; if (!much) continue;
     hit.push(p.id); if (p.busy) { p.busy = null; w.emit(p.id, { e: 'busy', what: '', secs: 0 }); } /* nobody in good health dies of one */ w.harm(p, p.body.hp > BOLTS.hale ? Math.min(much, p.body.hp - BOLTS.leaves) : much, 'bolt'); }
   let tree = false; if (b.tree && !w.gone.has(b.tree.id)) { tree = true; w.gone.set(b.tree.id, w.hour + PROPS[b.tree.kind]!.regrow); w.emit(null, { e: 'cut', id: b.tree.id }); w.put({ k: 'struck', x: b.x, z: b.z, ry: b.tree.ry, n: FINDS.struck!.times, due: w.hour + FINDS.struck!.stays! }); }
   w.emit(null, { e: 'bolt', x: b.x, z: b.z, hit, tree, secs: BOLTS.numb });
@@ -34,7 +34,7 @@ export function fall(w: World, b: Strike) {
 export function thunder(w: World) {
   const S = w.storm;
   if (w.sky.kind !== 'storm' || w.sky.rain < BOLTS.rain) { S.next = 0; return; } const wait = () => w.clock + lerp(BOLTS.every[0], BOLTS.every[1], w.rand()); if (!S.next) { S.next = wait(); return; } if (w.clock < S.next) return; S.next = wait();
-  const here = w.here().filter((p) => !p.down && !p.over && !deepAt(p.x, p.z)), p = here[Math.floor(w.rand() * here.length)]; if (!p) return; const why = p.asleep ? null : peril(w, p);
+  const here = w.here().filter((p) => !p.down && !p.over && !p.dive && !deepAt(p.x, p.z)), p = here[Math.floor(w.rand() * here.length)]; if (!p) return; const why = p.asleep ? null : peril(w, p);
   if (why && w.clock > (S.last[p.id] ?? -1e9) + BOLTS.again && w.rand() < BOLTS.seeks[why] * w.rule.trouble) {
     const tree = why === 'tree' ? tall(w, p.x, p.z, BOLTS.under)[0] : undefined, at = tree ?? p; S.last[p.id] = w.clock; return fall(w, { x: at.x, z: at.z, tree });
   }
