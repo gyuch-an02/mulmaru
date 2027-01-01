@@ -12,7 +12,7 @@ import { practise } from './skills.ts';
 import { outOf, type Spot } from './walk.ts';
 
 /** What a beast that knows people carries with it. */
-export interface Tame { /** who leads it, or the number of the pen it lives in */ by?: string; pen?: number; /** where it was left */ x: number; z: number; /** hours of good feeding since each thing was last taken */ milk: number; hair: number; egg: number; dung: number; /** the hour a young one is grown */ grown?: number; /** it sits in this canoe */ ride?: number; /** a pony's saddle, the number of its baskets, the wind left in it from 1 to 0, and whether it has run itself out */ saddle?: boolean; load?: number; wind?: number; spent?: boolean }
+export interface Tame { /** who leads it, or the number of the pen it lives in */ by?: string; pen?: number; /** where it was left */ x: number; z: number; /** hours of good feeding since each thing was last taken */ milk: number; hair: number; egg: number; dung: number; /** the hour a young one is grown */ grown?: number; /** it sits in this canoe */ ride?: number; /** a pony's saddle, the number of its baskets, the wind left in it from 1 to 0, and whether it has run itself out */ saddle?: boolean; load?: number; /** the sled it draws */ sled?: number; wind?: number; spent?: boolean }
 const dist = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** The beasts of a pen. */

@@ -1,5 +1,5 @@
 // Sky, tide and air temperature as pure functions of the seed and the hour.
-import { DEEP, MINE, PROPS, SEASON, TIDE } from './data.ts';
+import { BREW, DAMP, DEEP, MINE, PROPS, SEASON, TIDE } from './data.ts';
 import { deepAt } from './deep.ts';
 import type { Land } from './land.ts';
 import { clamp, hash, lerp, rng, step } from './rng.ts';
@@ -21,6 +21,16 @@ export function skyOf(seed: number, spell: number): Sky {
 export function weatherAt(seed: number, hour: number): Weather {
   const s = Math.floor(hour / SPELL), k = step(SPELL - 1.2, SPELL, hour - s * SPELL), a = skyOf(seed, s), b = skyOf(seed, s + 1), A = LOOK[a], B = LOOK[b], m = (f: keyof typeof A) => lerp(A[f], B[f], k);
   return { kind: k > 0.5 ? b : a, cloud: m('cloud'), rain: m('rain'), fog: m('fog'), wind: m('wind'), chill: m('chill') };
+}
+/** How wet the land lies after the sky of the last day, and how far its hollows are filled, both 0 to 1. The same for all who share an island. */
+export function dampAt(seed: number, hour: number, sky: (hour: number) => Weather = (h) => weatherAt(seed, h)): { wet: number; pools: number } {
+  let wet = 0, pools = 0; const first = Math.ceil((hour - DAMP.back) / DAMP.step) * DAMP.step;
+  for (let h = first; h < hour; h += DAMP.step) { const dt = Math.min(DAMP.step, hour - h), w = sky(h), airs = DAMP.least + (1 - DAMP.least) * (daylight(h) * (1 - w.cloud * 0.6) + w.wind) / 2, go = w.rain > 0.02 ? 0 : airs; wet = clamp(wet + (w.rain * DAMP.soak - go * DAMP.dry) * dt); pools = clamp(pools + (w.rain * DAMP.fill - go * DAMP.drain) * dt); }
+  return { wet, pools };
+}
+/** How far dark clouds have gathered, 0 to 1: they come up in the hours before rain and stand over the land while it falls, darker for a storm. Cloud that brings no rain is not among them, so the sky can be read. */
+export function brewAt(seed: number, hour: number, sky: (hour: number) => Weather = (h) => weatherAt(seed, h)): number {
+  let much = 0; for (let l = 0; l <= BREW.lead; l += BREW.step) { const r = sky(hour + l).rain; much = Math.max(much, step(0, 0.3, r) * (0.55 + 0.45 * r) * Math.sqrt(1 - l / BREW.lead)); } return much;
 }
 /** Where the wind blows to, as an angle like a facing. It turns slowly, and faster in a storm's days. */
 export const windTo = (seed: number, hour: number) => (hash(seed, 31) % 628) / 100 + Math.sin(hour / 9 + seed) * 1.1 + Math.sin(hour / 23 + seed * 2) * 1.7;

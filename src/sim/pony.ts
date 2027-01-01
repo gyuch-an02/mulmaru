@@ -2,7 +2,7 @@
 // The page of the rider and the server move it by the same rule. Rules in design/gdd/pony.md.
 import { count, make, take, weight, type Bag } from './bag.ts';
 import { crew, place } from './canoe.ts';
-import { MOBS, PEN, PONY, SPAWN, STOCK } from './data.ts';
+import { MOBS, PEN, PONY, SLED, SPAWN, STOCK } from './data.ts';
 import { deepAt } from './deep.ts';
 import { noted } from './dex.ts';
 import { CAVE, FIELDS, roomOf, SIZE, type Land } from './land.ts';
@@ -10,6 +10,7 @@ import { clamp, hash, lerp, rng } from './rng.ts';
 import type { Command, MobAt, Obj, Player, World } from './sim.ts';
 import { practise } from './skills.ts';
 import { fresh, heads, leave, led } from './stock.ts';
+import { trail } from './together.ts';
 import { HUT, into, outOf, walk, type Spot } from './walk.ts';
 
 /** How far a wild one is won: times it was fed, and the hour of the last. */
@@ -31,12 +32,24 @@ export const saddleAt = (m: Spot & { ry: number }): Spot => outOf(m, 0, PONY.sea
 /** The baskets it carries. */
 const baskets = (w: World, m: MobAt): Obj | undefined => w.objs.get(m.tame?.load ?? -1);
 /** What the page has to know of a pony: how far it is won, whether it would eat now, what it wears, its baskets and what they weigh, the wind left in it, and whether it can gallop. */
-export const kit = (w: World, m: MobAt) => { if (!steed(m.k)) return 0; const t = m.tame, b = baskets(w, m); return { won: t ? PONY.feeds : m.trust?.n ?? 0, full: !!m.trust && w.hour < m.trust.at + PONY.gap, saddle: !!t?.saddle, load: b?.id ?? 0, kg: b ? Math.round(weight(b.bag!)) : 0, wind: Math.round((t?.wind ?? 1) * 100) / 100, spent: !!t?.spent }; };
+export const kit = (w: World, m: MobAt) => { if (!steed(m.k)) return 0; const t = m.tame, b = baskets(w, m); return { won: t ? PONY.feeds : m.trust?.n ?? 0, full: !!m.trust && w.hour < m.trust.at + PONY.gap, saddle: !!t?.saddle, load: b?.id ?? 0, kg: b ? Math.round(weight(b.bag!)) : 0, wind: Math.round((t?.wind ?? 1) * 100) / 100, spent: !!t?.spent, /** the sled it draws, and the kilos on that */ sled: t?.sled ?? 0, drags: Math.round(weight(w.objs.get(t?.sled ?? -1)?.bag ?? [])) }; };
 export type Kit = ReturnType<typeof kit>;
 
 // ---- under the rider -----------------------------------------------------------------------------
-/** Metres a second it goes: at a walk or a gallop, with `kg` in its baskets. */
-export const speedOf = (run: boolean, kg: number) => (run ? PONY.gallop : PONY.trot) * (1 - PONY.laden * clamp(kg / PONY.load));
+/** Metres a second it goes: at a walk or a gallop, with `kg` in its baskets and, where it draws a sled, `drags` kilos on that. Before a sled it does not gallop. */
+export const speedOf = (run: boolean, kg: number, drags?: number) => (run && drags === undefined ? PONY.gallop : PONY.trot) * (1 - PONY.laden * clamp(kg / PONY.load)) * (1 - (drags === undefined ? 0 : SLED.pony.laden * clamp(drags / SLED.load)));
+/** The pony before a sled. */
+export const drawing = (w: World, o: Obj) => [...w.mobs.values()].find((m) => m.tame?.sled === o.id);
+/** Hitches the nearest saddled pony that stands by to a sled, or lets it out of the traces. */
+export function hitch(w: World, p: Player, o: Obj) {
+  const now = drawing(w, o); if (now) { now.tame!.sled = undefined; w.changed(o); w.emit(p.id, { e: 'snd', k: 'pick' }); return; } if (w.here().some((q) => q.holds === `o${o.id}`)) return w.no(p, 'held');
+  const by = [...w.mobs.values()].filter((m) => m.tame && steed(m.k) && dist(m, o) < SLED.pony.reach && m.tame.pen === undefined && (!m.tame.by || m.tame.by === p.id) && !m.tame.sled).sort((a, b) => dist(a, o) - dist(b, o)), m = by.find((q) => q.tame!.saddle); if (!m) return w.no(p, by.length ? 'unsaddled' : 'nopony');
+  if (crew(w, m.id).length) return w.no(p, 'ridden'); m.mode = 'idle'; m.next = w.clock + 6; w.start(p, 'tend', SLED.pony.secs, () => { if (w.objs.get(o.id) !== o || w.mobs.get(m.id) !== m || drawing(w, o) || !m.tame?.saddle || m.tame.sled || m.tame.pen !== undefined || dist(m, o) > SLED.pony.slips || w.here().some((q) => q.holds === `o${o.id}`)) return; m.tame.sled = o.id; w.did(p, 'hitched', 'sled'); });
+}
+/** The sled follows its pony, and the traces slip where it cannot. */
+function drawn(w: World, m: MobAt) { const t = m.tame!, o = w.objs.get(t.sled ?? -1); if (!o || t.pen !== undefined || !t.saddle) { t.sled = undefined; return; } const at = `${m.x},${m.z}`, was = towed.get(m); towed.set(m, { at, x: m.x, z: m.z }); if (!was || was.at === at) return; trail(w, o, m, SLED.pony.rope, Math.hypot(m.x - was.x, m.z - was.z)); if (dist(m, o) < SLED.pony.slips) return; t.sled = undefined; for (const q of [...crew(w, m.id), w.players.get(t.by ?? '')]) if (q) w.no(q, 'slipped'); w.changed(o); }
+/** Where each pony before a sled was at the last look. */
+const towed = new WeakMap<MobAt, Spot & { at: string }>();
 /** Whether a place lies in a house or a cave, where no pony goes. */
 function indoors(land: Land, objs: Iterable<Obj>, p: Spot): boolean {
   const lies = (o: Spot & { ry: number }, a: number, b: number) => { const q = into(o, p); return Math.abs(q.x) < a && Math.abs(q.z) < b; };
@@ -110,8 +123,8 @@ export function flock(w: World) {
 }
 /** What `dt` seconds do to the wind of every pony that knows people; its baskets go where it goes. */
 export function pant(w: World, dt: number) {
-  for (const m of w.mobs.values()) { const t = m.tame; if (!t || !steed(m.k)) continue; const b = baskets(w, m); if (b) { b.x = m.x; b.z = m.z; } else t.load = undefined;
-    const run = m.mode === 'run' && crew(w, m.id).length > 0; t.wind = clamp((t.wind ?? 1) + (run ? -dt / PONY.wind : dt / (m.mode === 'idle' ? PONY.rests.stand : PONY.rests.walk))); if (t.wind <= 0) { t.spent = true; if (run) m.mode = 'walk'; } else if (t.wind >= PONY.again) t.spent = undefined; }
+  for (const m of w.mobs.values()) { const t = m.tame; if (!t || !steed(m.k)) continue; const b = baskets(w, m); if (b) { b.x = m.x; b.z = m.z; } else t.load = undefined; if (t.sled) drawn(w, m);
+    if (m.mode === 'run' && t.sled && crew(w, m.id).length) m.mode = 'walk'; const run = m.mode === 'run' && crew(w, m.id).length > 0; t.wind = clamp((t.wind ?? 1) + (run ? -dt / PONY.wind : dt / (m.mode === 'idle' ? PONY.rests.stand : PONY.rests.walk))); if (t.wind <= 0) { t.spent = true; if (run) m.mode = 'walk'; } else if (t.wind >= PONY.again) t.spent = undefined; }
 }
 
 // ---- one player's hands ----------------------------------------------------------------------------
@@ -126,10 +139,12 @@ export function groom(w: World, p: Player, m: MobAt, how: string, k: string): bo
   if (crew(w, m.id).length) return w.no(p, 'ridden'), true; const b = baskets(w, m);
   if (how === 'saddle' && !t.saddle) { if (!count(p.bag, 'saddle')) return w.no(p, 'item', 'saddle'), true; still(); w.start(p, 'tend', PONY.secs.saddle, () => { if (!here() || t.saddle || !take(p.bag, 'saddle', 1)) return; t.saddle = true; w.did(p, 'saddled', 'saddle'); }); }
   else if (how === 'baskets' && t.saddle && !b) { if (!count(p.bag, 'panniers')) return w.no(p, 'item', 'panniers'), true; still(); w.start(p, 'tend', PONY.secs.baskets, () => { if (!here() || !t.saddle || baskets(w, m) || !take(p.bag, 'panniers', 1)) return; t.load = w.put({ k: 'panniers', x: m.x, z: m.z, ry: 0, by: p.id, bag: Array(PONY.slots).fill(null) as Bag }).id; }); }
-  else if (how === 'strip' && t.saddle) { if (b?.bag!.some(Boolean)) return w.no(p, 'inside'), true; still(); w.start(p, 'tend', PONY.secs.baskets, () => { const q = baskets(w, m); if (!here() || !t.saddle || q?.bag!.some(Boolean) || crew(w, m.id).length) return; if (q) { w.remove(q.id); t.load = undefined; return w.give(p, [make('panniers', 1, w.hour)]); } t.saddle = undefined; w.give(p, [make('saddle', 1, w.hour)]); }); }
+  else if (how === 'strip' && t.saddle) { t.sled = undefined; if (b?.bag!.some(Boolean)) return w.no(p, 'inside'), true; still(); w.start(p, 'tend', PONY.secs.baskets, () => { const q = baskets(w, m); if (!here() || !t.saddle || q?.bag!.some(Boolean) || crew(w, m.id).length) return; if (q) { w.remove(q.id); t.load = undefined; return w.give(p, [make('panniers', 1, w.hour)]); } t.saddle = undefined; w.give(p, [make('saddle', 1, w.hour)]); }); }
   return true;
 }
+/** The kilos that baskets and sleds bear. */
+export const bears = (k: string) => (k === 'panniers' ? PONY.load : k === 'sled' ? SLED.load : Infinity);
 /** How many of a thing still go into baskets that hold so many kilos. */
-export const fitsLoad = (o: Obj, s: { k: string; v?: number }) => (o.k === 'panniers' ? Math.max(0, Math.floor((PONY.load - weight(o.bag!)) / Math.max(0.001, weight([{ ...s, n: 1 }])) + 1e-6)) : Infinity);
+export const fitsLoad = (o: Obj, s: { k: string; v?: number }) => (bears(o.k) < Infinity ? Math.max(0, Math.floor((bears(o.k) - weight(o.bag!)) / Math.max(0.001, weight([{ ...s, n: 1 }])) + 1e-6)) : Infinity);
 /** Where the ponies that know people are, for the map: kind, place, and whether somebody sits on it. */
 export const friends = (w: World) => [...w.mobs.values()].filter((m) => m.tame && steed(m.k)).map((m) => [m.id, m.k, Math.round(m.x), Math.round(m.z)] as const);
