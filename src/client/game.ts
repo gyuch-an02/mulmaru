@@ -64,21 +64,21 @@ const GLIMMER: Record<string, string> = { cove: '#4d7f86', den: '#7d6a4c', windc
 const WONT = { asleep: '친구가 자는 중', full: '친구가 배부름', quenched: '친구가 목마르지 않음' };
 /** What the player reads when something they did is done: the thing, hours, and the friend it was for. */
 const DID: Record<string, (it: string, h: number, who: string) => string> = {
-  won: (it, h) => `${josa(it, '이가')} 받아먹었습니다. ${h}번 더 주면 마음을 엽니다`, befriended: (it) => `${josa(it, '이가')} 사람을 따릅니다. 안장을 얹으면 탈 수 있습니다`, saddled: () => '안장을 얹었습니다. 이제 탈 수 있습니다', hitched: () => '발구를 맸습니다. 조랑말이 걷는 대로 따라옵니다',
+  won: (it, h) => `${josa(it, '이가')} 받아먹었습니다. ${h}번 더 주면 길들일 수 있습니다`, befriended: (it) => `${josa(it, '이가')} 사람을 따릅니다. 안장을 얹으면 탈 수 있습니다`, saddled: () => '안장을 얹었습니다', hitched: () => '발구를 조랑말에 맸습니다',
   tamed: (it) => `${josa(it, '이가')} 사람을 따릅니다. 우리로 데려가 기를 수 있습니다`, lead: (it) => `${josa(it, '이가')} 뒤를 따라옵니다`, penned: (it) => `${josa(it, '을를')} 우리에 넣었습니다`,
   fuel: (it, h) => `${josa(it, '을를')} 넣었습니다${h ? `. ${h < 1 ? `${Math.round(h * 60)}분` : `${Math.round(h)}시간`}쯤 더 탑니다` : ''}`, light: () => '불이 붙었습니다', hang: (it, h) => `${josa(it, '을를')} 널었습니다. ${h}시간 뒤에 마릅니다`, fix: (it) => `${josa(it, '을를')} 고쳤습니다`,
-  trunk: () => '짐이 무거워 통나무를 땅에 두었습니다. 가까이 두면 그대로 짓기에 쓰입니다',
+  trunk: () => '무거워서 통나무를 내려놓았습니다. 가까이에서 지으면 그대로 쓰입니다',
   decant: (it) => `${it}에 물을 채웠습니다`, shave: () => '수염을 깎았습니다', trim: () => '머리를 다듬었습니다', windup: (it) => `${it}의 태엽을 감았습니다`, tear: (it) => `${josa(it, '을를')} 분해했습니다`, eat: (it) => `${josa(it, '을를')} 먹었습니다`, drink: (it) => `${josa(it, '을를')} 마셨습니다`, treat: (it) => `${josa(it, '을를')} 썼습니다`, feed: (it, _, who) => `${who}님에게 ${josa(it, '을를')} 먹여 주었습니다`, care: (it, _, who) => `${who}님에게 ${josa(it, '을를')} 써서 치료했습니다`,
   sow: (it) => `${josa(it, '을를')} 심었습니다`, water: () => '밭에 물을 주었습니다', rich: () => '밭에 거름을 주었습니다', dog: (it) => `보리에게 ${josa(it, '을를')} 주었습니다`, pet: () => '보리를 쓰다듬었습니다' };
 
 /** What is told of the mine: icon, words, whether it is bad news. */
 /** What people are told of the great tide and of cargo on the beach. */
-const TIDINGS: Record<string, [string, string, boolean?]> = { soon: ['drop', '내일 큰 물때입니다. 바다가 멀리 물러났다가 높이 차오릅니다'], out: ['shell', '바다가 멀리 물러났습니다. 드러난 바닥을 살펴보십시오'], back: ['drop', '물이 빠르게 차오릅니다. 뭍으로 돌아가십시오', true], cargo: ['wreck', '바닷가에 뱃짐이 떠밀려 왔습니다'], blossoms: ['camellia', '남동쪽 바닷가에 붉은 동백꽃이 떠밀려 왔습니다. 바다 건너 어딘가에 동백이 피어 있습니다'] };
+const TIDINGS: Record<string, [string, string, boolean?]> = { soon: ['drop', '내일 큰 물때입니다. 물이 멀리 빠졌다가 높이 차오릅니다'], out: ['shell', '물이 멀리 빠져 바닥이 드러났습니다'], back: ['drop', '물이 빠르게 차오릅니다. 뭍으로 돌아가십시오', true], cargo: ['wreck', '바닷가에 뱃짐이 떠밀려 왔습니다'], blossoms: ['camellia', '남동쪽 바다에서 동백꽃이 떠밀려 왔습니다'] };
 /** What the walls of the old citron terraces do. */
-const WALLED: Record<string, [string, string]> = { whole: ['stone', '밭담이 모두 이어졌습니다. 바람이 막혀 유자가 더 많이 열립니다'], more: ['yuzu', '밭담이 바람을 막아 유자가 많이 열렸습니다'], open: ['wind', '무너진 밭담으로 바람이 들어 유자가 적게 열렸습니다. 돌로 이으면 더 열립니다'] };
+const WALLED: Record<string, [string, string]> = { whole: ['stone', '밭담을 모두 이었습니다. 유자가 더 많이 열립니다'], more: ['yuzu', '밭담이 바람을 막아 유자가 많이 열렸습니다'], open: ['wind', '무너진 밭담으로 바람이 들어 유자가 적게 열렸습니다'] };
 const MINED: Record<string, [string, string, boolean?]> = {
-  smell: ['dog', '보리가 앞으로 가지 않으려 합니다. 나쁜 공기를 맡은 모양입니다', true], air: ['breath', '불꽃이 작아집니다. 숨이 막히기 전에 돌아 나가십시오', true], choke: ['breath', '숨을 쉴 수 없습니다', true], propped: ['log', '버팀목을 세웠습니다. 이제 돌을 치워도 무너지지 않습니다'], clear: ['stone', '갱도가 뚫렸습니다'], again: ['stone', '천장이 다시 무너졌습니다. 통나무로 버팀목부터 세우십시오', true], weighed: ['stone', '균형추가 맞았습니다. 이제 혼자서도 승강기를 탈 수 있습니다'],
-  ebb: ['water_d', '물이 빠지기 시작합니다. 다음 수문을 찾으십시오'], drained: ['water_d', '물레방아가 힘차게 돌며 물을 퍼냅니다. 낮은 방으로 가는 길이 드러납니다'], back: ['water_d', '낮은 수문으로 물이 거꾸로 밀려듭니다. 열었던 수문이 모두 닫혔습니다', true], wind: ['wind', '바람의 방향이 바뀌었습니다'], still: ['wind', '바람이 멎었습니다', true], hatch: ['open', '빗장을 풀었습니다. 이제 위에서도 사다리로 내려올 수 있습니다'],
+  smell: ['dog', '보리가 나쁜 공기를 맡고 멈춰 섰습니다', true], air: ['breath', '공기가 나빠 불꽃이 작아집니다. 돌아 나가십시오', true], choke: ['breath', '숨을 쉴 수 없습니다', true], propped: ['log', '버팀목을 세웠습니다'], clear: ['stone', '갱도가 뚫렸습니다'], again: ['stone', '천장이 다시 무너졌습니다. 버팀목부터 세우십시오', true], weighed: ['stone', '균형추가 맞아 혼자서도 승강기를 탈 수 있습니다'],
+  ebb: ['water_d', '물이 빠지기 시작합니다. 다음 수문을 여십시오'], drained: ['water_d', '물이 빠져 낮은 방으로 갈 수 있습니다'], back: ['water_d', '물이 거꾸로 밀려들어 수문이 모두 닫혔습니다', true], wind: ['wind', '바람의 방향이 바뀌었습니다'], still: ['wind', '바람이 멎었습니다', true], hatch: ['open', '빗장을 풀었습니다. 이제 위에서도 내려올 수 있습니다'],
 };
 /** What the signs in the mine say. */
 const BOARDS: Record<string, string[]> = {
@@ -193,7 +193,7 @@ export class Game {
         if (e.secs && e.what === 'reload') sound.play('reload'); if (e.what === 'eat') this.done('eat'); if (e.secs) { /* the book closes, to show the hands at work */ if (ui.bagOpen) ui.toggle(false); const own = OWN.has(String(e.what)), p = own ? this.me : this.target ?? this.me, hearth = e.what === 'cook' ? [...this.scene.things.objs.values()].filter((o) => o.lit && Math.hypot(o.x - this.me.x, o.z - this.me.z) < REACH + 2)[0] : undefined; if (hearth) this.me.ry = Math.atan2(hearth.x - this.me.x, hearth.z - this.me.z); this.busy = { own: p === this.me, k: e.k === undefined ? null : String(e.k), what: String(e.what), at: this.t, secs: Number(e.secs), x: p.x, z: p.z, y: this.target?.y ?? 1.2, beat: 0 }; if (!own && this.target) this.me.ry = Math.atan2(p.x - this.me.x, p.z - this.me.z); } else this.busy = null; return;
       case 'fail': ui.fail(String(e.k)); sound.play('no'); return;
       case 'no': ui.dropCrafts(); ui.no(String(e.why), e.k as string | undefined); sound.play('no'); this.busy = null; return;
-      case 'gasped': ui.say('breath', '숨이 다해 떠올랐습니다. 숨을 고른 뒤 다시 잠기십시오', true); sound.play('no'); return;
+      case 'gasped': ui.say('breath', '숨이 다해 떠올랐습니다', true); sound.play('no'); return;
       case 'fled': things.slip(String(e.id)); if (e.by === this.id) { ui.say('muneo', '문어가 달아났습니다. 끝까지 붙들어야 잡힙니다', true); sound.play('no'); } return;
       case 'stung': ui.say('jeonbok', '전복 곁의 말미잘에 쏘였습니다. 장갑을 끼면 쏘이지 않습니다', true); return;
       case 'pricked': ui.say('seonggye', '성게 가시에 찔렸습니다. 장갑을 끼면 찔리지 않습니다', true); return;
@@ -244,14 +244,14 @@ export class Game {
       case 'shut': if (['dark', 'prowl', 'weak'].includes(String(e.why))) { ui.no(String(e.why)); sound.play('no'); } else if (Number(e.n) < 1) ui.say('book', `${Math.floor(Number(e.n) * 100)}%까지 읽고 책을 덮었습니다`); sound.play('page'); return;
       case 'learned': ui.learned(String(e.k)); sound.play('friend'); return;
       case 'lungs': ui.say('bow', '급소에 맞았습니다. 핏자국을 따라가십시오'); return;
-      case 'stood': ui.say('claw', '이를 악물고 버텼습니다', true); return;
-      case 'deed': { const line = { fire: '첫 불을 피웠습니다', dog: '보리와 친구가 되었습니다', house: '이 섬에 내 집을 지었습니다' }[String(e.k)]; if (line) this.note(e.k === 'fire' ? 6 : 9, line, 1.2); } ui.deed(String(e.k)); sound.play('friend'); return;
+      case 'stood': ui.say('claw', '쓰러지지 않고 버텼습니다', true); return;
+      case 'deed': { const line = { fire: '첫 불을 피웠습니다', dog: '보리와 친구가 되었습니다', house: '집을 지었습니다' }[String(e.k)]; if (line) this.note(e.k === 'fire' ? 6 : 9, line, 1.2); } ui.deed(String(e.k)); sound.play('friend'); return;
       case 'tried': { const k = String(e.k), { mix, parts } = BREWS[k]!, knew = learned(ui.tried); ui.tried.add(k); ui.proud(mix, e.by === this.id ? `처음 만든 ${MIXES[mix]!.name}` : `${this.nameOf(e.by)}님이 처음 만든 ${MIXES[mix]!.name}`, `${josa(ITEMS[k]!.name, '을를')} 책에 적었습니다`); for (const { b } of bondsOf(mix, parts)) if (!knew.has(b.tell)) ui.proud(mix, '새로 알게 된 궁합', b.tell); sound.play('friend'); return; }
       case 'made': ui.made(String(e.k), Number(e.q)); if (e.q) sound.play('friend'); return;
-      case 'heat': ui.say('heat', '더위에 몸이 늘어집니다. 그늘이나 물에서 식히고 얇은 옷으로 갈아입으십시오'); break;
-      case 'drunk': ui.say('makgeolli', Number(e.n) > DRINK.sick ? '너무 많이 마셨습니다. 속이 뒤집힙니다' : Number(e.n) > 0.55 ? '취기가 올라 손이 흔들립니다. 추위를 조심하십시오' : '속이 뜨끈해지고 취기가 오릅니다', Number(e.n) > 0.55); return;
+      case 'heat': ui.say('heat', '더위에 지칩니다. 그늘이나 물에서 몸을 식히십시오'); break;
+      case 'drunk': ui.say('makgeolli', Number(e.n) > DRINK.sick ? '너무 많이 마셔 속이 뒤집힙니다' : Number(e.n) > 0.55 ? '취해서 손이 흔들립니다' : '취기가 오릅니다', Number(e.n) > 0.55); return;
       case 'buff': ui.buff(String(e.k)); return;
-      case 'letter': ui.say('letter', e.id === this.id ? '편지에 묻힌 곳이 그려져 있습니다. 지도를 확인하십시오' : `${this.nameOf(e.id)}님이 편지에서 묻힌 곳을 알아냈습니다. 지도를 확인하십시오`); sound.play('page'); return;
+      case 'letter': ui.say('letter', e.id === this.id ? '편지에 그려진 곳을 지도에 표시했습니다' : `${this.nameOf(e.id)}님이 읽은 편지의 장소를 지도에 표시했습니다`); sound.play('page'); return;
       case 'cooked': sound.play('done', far(e.x, e.z)); if (e.by === this.id) ui.say(String(e.k), e.k === 'water' ? '물이 다 끓었습니다' : `${josa(ITEMS[String(e.k)]!.name, '이가')} 다 되었습니다`); return;
       case 'melt': ui.say('burrow', e.k === 'gone' ? '눈 움막이 녹아 무너졌습니다' : e.k === 'fire' ? '불이 가까워 눈 움막이 녹고 있습니다' : '날이 풀려 눈 움막이 녹고 있습니다', true); return;
       case 'dug': sound.play('wood', far(e.x, e.z)); return;
@@ -259,7 +259,7 @@ export class Game {
       case 'born': ui.say(`beast_${e.k}`, e.k === 'hen' ? '우리에서 병아리가 깨어났습니다' : '우리에서 새끼 염소가 태어났습니다'); sound.play(e.k === 'hen' ? 'cluck' : 'bleat', far(e.x, e.z), side(e.x, e.z)); return;
       case 'tide': { const [ic, text, bad] = TIDINGS[String(e.k)]!; ui.say(ic, text, bad); if (e.k !== 'cargo' && e.k !== 'blossoms') sound.play('splash', 0.3); return; }
       case 'wall': ui.say(...WALLED[String(e.k)]!); return;
-      case 'season': ui.say(e.k === 'winter' ? 'snow' : 'sun', e.k === 'winter' ? '바람이 매서워졌습니다. 겨울이 다가옵니다' : '눈이 녹기 시작했습니다', e.k === 'winter'); return;
+      case 'season': ui.say(e.k === 'winter' ? 'snow' : 'sun', e.k === 'winter' ? '겨울이 다가옵니다' : '눈이 녹기 시작했습니다', e.k === 'winter'); return;
       case 'smoke': ui.say('signal', e.calls ? '봉화가 타오릅니다. 곧 배가 옵니다' : '봉화가 타오릅니다'); return;
       case 'stole': ui.say('fox', `여우가 ${josa(ITEMS[String(e.k)]!.name, '을를')} 물고 달아났습니다`, true); sound.play('yip', far(e.x, e.z), side(e.x, e.z)); return;
       case 'nibbled': ui.say('scarecrow', '짐승이 밭을 뜯어 먹었습니다. 허수아비를 세우면 막을 수 있습니다', true); return;
@@ -280,7 +280,7 @@ export class Game {
       case 'happy': this.happy = 6; sound.play(e.k === 'pet' ? 'pant' : 'yip'); return;
       case 'found': sound.play('yip', far(e.x, e.z), side(e.x, e.z)); ui.say('dog', '보리가 무언가를 파냈습니다'); return;
       case 'dogstay': ui.say('dog', !e.on ? '보리가 따라옵니다' : e.fed ? '보리가 이곳을 지킵니다' : '보리가 여기서 기다립니다. 배가 고파 지키지는 못합니다'); return;
-      case 'scent': { const it = SCENTS[String(e.k)]?.[1] ?? (e.k === 'blood' ? '맞은 짐승' : MOBS[String(e.k)]?.name ?? ''), blood = e.k === 'blood'; ui.say('dog', { brought: `보리가 ${josa(it, '을를')} 물어 왔습니다`, go: blood ? '보리가 핏자국을 쫓습니다. 따라가십시오' : `보리가 ${it} 냄새를 쫓습니다. 따라가십시오`, here: `보리가 ${josa(it, '을를')} 찾았습니다`, lost: blood ? '보리가 핏자국을 놓쳤습니다' : '보리가 냄새를 놓쳤습니다', wake: '보리가 짖어 잠을 깨웠습니다. 맹수가 가까이 있습니다' }[String(e.how)]!, e.how === 'wake'); sound.play(e.how === 'lost' ? 'no' : e.how === 'wake' ? 'bark' : 'yip'); return; }
+      case 'scent': { const it = SCENTS[String(e.k)]?.[1] ?? (e.k === 'blood' ? '맞은 짐승' : MOBS[String(e.k)]?.name ?? ''), blood = e.k === 'blood'; ui.say('dog', { brought: `보리가 ${josa(it, '을를')} 물어 왔습니다`, go: blood ? '보리가 핏자국을 쫓습니다' : `보리가 ${it} 냄새를 쫓습니다`, here: `보리가 ${josa(it, '을를')} 찾았습니다`, lost: blood ? '보리가 핏자국을 놓쳤습니다' : '보리가 냄새를 놓쳤습니다', wake: '맹수가 다가와 보리가 깨웠습니다' }[String(e.how)]!, e.how === 'wake'); sound.play(e.how === 'lost' ? 'no' : e.how === 'wake' ? 'bark' : 'yip'); return; }
       case 'dozed': ui.say('sleep', `${this.nameOf(e.id)}님이 잠들었습니다. 잠자리에 누우면 함께 일어납니다`); return;
       case 'whistle': sound.play('whistle'); return;
       case 'ping': this.pings.push({ x: Number(e.x), z: Number(e.z), until: this.t + 8, who: e.id === this.id ? '' : this.nameOf(e.id), icon: PINGED[String(e.k)] ?? (MOBS[String(e.k)] ? (MOBS[String(e.k)]!.hurt ? 'danger' : 'meat') : String(e.k ?? '')) }); sound.play('click'); return;
@@ -415,7 +415,7 @@ export class Game {
       if (BUILDS[o.k] && hk === 'axe' && o.k !== 'spikes' && !BUILDS[o.k]!.jar) A.push(act('G', 'x', '허물기', how('break'))); offer(`o${o.id}`, (far ? 4 : s) + (o.k === 'pack' || o.k === 'wash' || o.k === 'corpse' || o.k === 'trunk' ? -0.8 : o.k === 'tale' ? -2.8 : o.k === 'hole' && o.on ? -2 : 0), ...(o.k === 'trough' || o.v === 'rain' ? [c.x, c.z] as [number, number] : edge(o)), y, A, { name, ...((o.k === 'trough' && (o.hp ?? 1) > WAY.worn) || o.k === 'spikes' ? { shy: 3 } : {}), r: BUILDS[o.k]?.roof ? 1.9 : 0.5 }); }
     { /* the rocks below: E is held to stay under. What clings there is to be seen or found out, never told */ const o = reefAt(land, m); if (o) { const l = clings(ground.gone, o, this.hour), sea = seaAt(this.hour), why = murk(this.hour, weatherAt(this.seed, this.hour).wind);
       const own = all.findIndex((q) => q.key.startsWith('o') && things.objs.get(Number(q.key.slice(1)))?.k === 'tewak'), net = own >= 0 && !why && l.length ? all.splice(own, 1)[0]!.acts.map((a) => ({ ...a, key: a.key === 'E' ? 'G' : a.key })).reverse() : []; /* over a reef E goes under, and the float at hand gives its other keys */
-      offer(o.id, own >= 0 && !net.length ? 2.5 : net.length ? 0 : 0.6, o.x, o.z, sea - o.y + 0.3, [act('E', 'hand', why === 'dark' ? '어두워 바닥이 보이지 않음' : why ? '물결이 거칠어 바닥이 보이지 않음' : !l.length ? '채집 완료' : sea - o.y > DIVE.stands ? '누르고 있는 동안 잠기기' : '따기', () => { this.under = true; this.send({ c: 'dive', on: true }); }, !!why || !l.length), ...net]); } }
+      offer(o.id, own >= 0 && !net.length ? 2.5 : net.length ? 0 : 0.6, o.x, o.z, sea - o.y + 0.3, [act('E', 'hand', why === 'dark' ? '어두워 바닥이 보이지 않음' : why ? '물결이 거칠어 바닥이 보이지 않음' : !l.length ? '채집 완료' : sea - o.y > DIVE.stands ? '길게 눌러 잠수' : '따기', () => { this.under = true; this.send({ c: 'dive', on: true }); }, !!why || !l.length), ...net]); } }
     for (const w of openings(this.ground)) { const s = score(w.x, w.z); if (s < 50) { const n = BUILDS.doldam!.in.stone!; offer(w.id, s, w.x, w.z, 0.7, [act('E', 'stone', `돌 ${n}개로 밭담 잇기`, { c: 'build', k: 'doldam', x: w.x, z: w.z, ry: w.ry }, count(bag, 'stone') < n)]); } }
     for (const p of land.propsNear(m.x, m.z, REACH + 1)) { if (ground.gone.has(p.id) || ground.off.has(p.kind)) continue; const d = PROPS[p.kind]!, s = score(p.x, p.z, d.r); if (s > 50) continue; const A: Act[] = [], picked = !!d.tool && ground.gone.has(`${p.id}h`); if (d.hand && !picked) A.push(act('E', (bearing(p.kind, this.hour) ?? d.hand).gives[0]![0], d.tool || LOOSE.has(p.kind) ? '줍기' : '채집하기', { c: 'prop', id: p.id })); if (d.tool) { const ok = this.has(d.tool.kind); if (ok || !A.length) A.push(act(A.length ? 'F' : 'E', d.tool.kind, d.tool.kind === 'axe' ? '베기' : '캐기', { c: 'prop', id: p.id, tool: true }, !ok)); } offer(p.id, s, p.x, p.z, d.r ? 1.3 : 0.7, A, { id: p.id }); }
     for (const q of v.mobs) {

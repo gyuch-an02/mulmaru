@@ -109,20 +109,20 @@ export const ITEMS: Record<string, Item> = {
   bk_gun: { name: '사냥총 손질과 조준', kg: 0.4, stack: 1, fuel: 0.5, book: 'gun' },
   bk_fire2: { name: '젖은 나무에 불 붙이기', kg: 0.5, stack: 1, fuel: 0.5, book: 'fire', vol: 2 },
   bk_forage2: { name: '먹는 풀, 못 먹는 풀', kg: 0.5, stack: 1, fuel: 0.5, book: 'forage', vol: 2 },
-  bk_hunt2: { name: '바람을 읽는 사냥꾼', kg: 0.5, stack: 1, fuel: 0.5, book: 'hunt', vol: 2 },
+  bk_hunt2: { name: '바람과 사냥', kg: 0.5, stack: 1, fuel: 0.5, book: 'hunt', vol: 2 },
   bk_fish2: { name: '찌와 바늘', kg: 0.5, stack: 1, fuel: 0.5, book: 'fish', vol: 2 },
   bk_cook2: { name: '소금과 연기', kg: 0.5, stack: 1, fuel: 0.5, book: 'cook', vol: 2 },
   bk_craft2: { name: '이음새와 매듭', kg: 0.5, stack: 1, fuel: 0.5, book: 'craft', vol: 2 },
   bk_farm2: { name: '거름과 씨앗', kg: 0.5, stack: 1, fuel: 0.5, book: 'farm', vol: 2 },
   bk_gun2: { name: '총열과 화약', kg: 0.5, stack: 1, fuel: 0.5, book: 'gun', vol: 2 },
-  bk_fire3: { name: '꺼지지 않는 불', kg: 0.6, stack: 1, fuel: 0.5, book: 'fire', vol: 3 },
+  bk_fire3: { name: '궂은날 불 지키기', kg: 0.6, stack: 1, fuel: 0.5, book: 'fire', vol: 3 },
   bk_forage3: { name: '사철 채집 달력', kg: 0.6, stack: 1, fuel: 0.5, book: 'forage', vol: 3 },
-  bk_hunt3: { name: '큰 짐승을 쫓는 밤', kg: 0.6, stack: 1, fuel: 0.5, book: 'hunt', vol: 3 },
+  bk_hunt3: { name: '맹수 사냥 일지', kg: 0.6, stack: 1, fuel: 0.5, book: 'hunt', vol: 3 },
   bk_fish3: { name: '깊은 바다의 물고기', kg: 0.6, stack: 1, fuel: 0.5, book: 'fish', vol: 3 },
   bk_cook3: { name: '종갓집 비밀 장부', kg: 0.6, stack: 1, fuel: 0.5, book: 'cook', vol: 3 },
   bk_craft3: { name: '장인의 도면집', kg: 0.6, stack: 1, fuel: 0.5, book: 'craft', vol: 3 },
-  bk_farm3: { name: '땅이 쉬는 해', kg: 0.6, stack: 1, fuel: 0.5, book: 'farm', vol: 3 },
-  bk_gun3: { name: '먼 과녁', kg: 0.6, stack: 1, fuel: 0.5, book: 'gun', vol: 3 },
+  bk_farm3: { name: '30년 농사 일지', kg: 0.6, stack: 1, fuel: 0.5, book: 'farm', vol: 3 },
+  bk_gun3: { name: '장거리 사격 교본', kg: 0.6, stack: 1, fuel: 0.5, book: 'gun', vol: 3 },
   // Seeds
   seed_b: { name: '보리 씨앗', kg: 0.01, stack: 50 },
   seed_p: { name: '호박 씨앗', kg: 0.01, stack: 50 },
@@ -1073,31 +1073,31 @@ export const DISHES: Record<string, number> = { soup: 1, porridge: 1, skewer: 1,
 export interface Perk { name: string; tell: string; icon: string; line: number; need: [Skill | 'all', number] }
 export const LINES = ['불과 밥', '사냥', '손', '들과 바다', '몸'];
 export const PERKS: Record<string, Perk> = {
-  ember: { name: '뭉근한 불', tell: '땔감 지속 시간 20% 증가', icon: 'charcoal', line: 0, need: ['fire', 1] },
-  savour: { name: '알뜰한 냄비', tell: '음식 포만감 15% 증가', icon: 'soup', line: 0, need: ['cook', 1] },
-  dryhands: { name: '젖은 손으로도', tell: '젖어 있어도 점화 확률 유지', icon: 'drill', line: 0, need: ['fire', 2] },
-  iron_gut: { name: '튼튼한 속', tell: '배탈 확률 절반', icon: 'can', line: 0, need: ['cook', 3] },
-  stormfire: { name: '꺼지지 않는 불', tell: '직접 붙인 불이 비에 강해짐', icon: 'fire', line: 0, need: ['fire', 4] },
-  soft: { name: '조용한 발', tell: '짐승의 감지 거리 20% 감소', icon: 'boots', line: 1, need: ['hunt', 1] },
+  ember: { name: '땔감 아끼기', tell: '땔감 지속 시간 20% 증가', icon: 'charcoal', line: 0, need: ['fire', 1] },
+  savour: { name: '푸짐한 손맛', tell: '음식 포만감 15% 증가', icon: 'soup', line: 0, need: ['cook', 1] },
+  dryhands: { name: '젖어도 불 붙이기', tell: '젖어 있어도 점화 확률 유지', icon: 'drill', line: 0, need: ['fire', 2] },
+  iron_gut: { name: '튼튼한 위장', tell: '배탈 확률 절반', icon: 'can', line: 0, need: ['cook', 3] },
+  stormfire: { name: '비에 강한 불', tell: '직접 붙인 불이 비에 강해짐', icon: 'fire', line: 0, need: ['fire', 4] },
+  soft: { name: '발소리 죽이기', tell: '짐승의 감지 거리 20% 감소', icon: 'boots', line: 1, need: ['hunt', 1] },
   tracker: { name: '발자국 읽기', tell: '짐승 발자국 지속 시간 2배', icon: 'dog', line: 1, need: ['hunt', 2] },
-  clean: { name: '깔끔한 손질', tell: '손질 속도 30% 증가, 실패 없음', icon: 'knife', line: 1, need: ['hunt', 3] },
-  deep: { name: '깊은 상처', tell: '화살 출혈 시간 2배', icon: 'arrow', line: 1, need: ['bow', 2] },
-  vital: { name: '급소', tell: '옆에서 쏠 때 급소 확률 증가', icon: 'bow', line: 1, need: ['bow', 4] },
+  clean: { name: '빠른 손질', tell: '손질 속도 30% 증가, 실패 없음', icon: 'knife', line: 1, need: ['hunt', 3] },
+  deep: { name: '피 흘리게 하기', tell: '화살 출혈 시간 2배', icon: 'arrow', line: 1, need: ['bow', 2] },
+  vital: { name: '급소 노리기', tell: '옆에서 쏠 때 급소 확률 증가', icon: 'bow', line: 1, need: ['bow', 4] },
   thrift: { name: '아껴 쓰기', tell: '도구 마모 25% 감소', icon: 'axe', line: 2, need: ['craft', 1] },
-  strap: { name: '고쳐 멘 끈', tell: '짐 한도 5kg 증가', icon: 'frame', line: 2, need: ['craft', 2] },
-  chopper: { name: '몸에 밴 도끼질', tell: '벌목과 채굴 시간 25% 감소', icon: 'log', line: 2, need: ['wood', 2] },
-  salvage: { name: '남김없이', tell: '실패 시 재료 손실 감소, 분해 획득량 증가', icon: 'cloth', line: 2, need: ['craft', 3] },
-  eye: { name: '장인의 눈', tell: '잘 만든 물건이 나올 확률 증가', icon: 'bench', line: 2, need: ['craft', 4] },
-  keen: { name: '밝은 눈', tell: '채집 시 추가 획득 확률 증가', icon: 'berry', line: 3, need: ['forage', 1] },
-  patient: { name: '낚시꾼의 손끝', tell: '입질 반응 시간 증가', icon: 'rod', line: 3, need: ['fish', 1] },
+  strap: { name: '짐 꾸리기', tell: '짐 한도 5kg 증가', icon: 'frame', line: 2, need: ['craft', 2] },
+  chopper: { name: '도끼질 요령', tell: '벌목과 채굴 시간 25% 감소', icon: 'log', line: 2, need: ['wood', 2] },
+  salvage: { name: '재료 아끼기', tell: '실패 시 재료 손실 감소, 분해 획득량 증가', icon: 'cloth', line: 2, need: ['craft', 3] },
+  eye: { name: '손끝 야무지기', tell: '잘 만든 물건이 나올 확률 증가', icon: 'bench', line: 2, need: ['craft', 4] },
+  keen: { name: '눈썰미', tell: '채집 시 추가 획득 확률 증가', icon: 'berry', line: 3, need: ['forage', 1] },
+  patient: { name: '챔질', tell: '입질 반응 시간 증가', icon: 'rod', line: 3, need: ['fish', 1] },
   healer: { name: '약초꾼', tell: '치료 속도 2배, 생명력 소량 회복', icon: 'herb', line: 3, need: ['forage', 3] },
-  green: { name: '흙을 아는 손', tell: '밭 수확량 25% 증가', icon: 'potato', line: 3, need: ['farm', 2] },
-  swimmer: { name: '바다 사람', tell: '헤엄 속도 30% 증가', icon: 'shell', line: 3, need: ['fish', 3] },
-  hardy: { name: '추위에 익은 몸', tell: '체온 하락 15% 감소', icon: 'coat', line: 4, need: ['all', 3] },
-  sleeper: { name: '깊은 잠', tell: '수면 회복 25% 증가', icon: 'leanto', line: 4, need: ['all', 6] },
-  lungs: { name: '긴 숨', tell: '전투와 구르기의 숨 소모 감소', icon: 'feather', line: 4, need: ['all', 9] },
-  mend: { name: '아무는 몸', tell: '생명력 회복 50% 증가', icon: 'bandage', line: 4, need: ['all', 13] },
-  stand: { name: '버티는 힘', tell: '하루 한 번, 쓰러질 상처를 버팀', icon: 'claw', line: 4, need: ['all', 18] },
+  green: { name: '농사꾼', tell: '밭 수확량 25% 증가', icon: 'potato', line: 3, need: ['farm', 2] },
+  swimmer: { name: '물개', tell: '헤엄 속도 30% 증가', icon: 'shell', line: 3, need: ['fish', 3] },
+  hardy: { name: '추위 적응', tell: '체온 하락 15% 감소', icon: 'coat', line: 4, need: ['all', 3] },
+  sleeper: { name: '숙면', tell: '수면 회복 25% 증가', icon: 'leanto', line: 4, need: ['all', 6] },
+  lungs: { name: '지구력', tell: '전투와 구르기의 숨 소모 감소', icon: 'feather', line: 4, need: ['all', 9] },
+  mend: { name: '타고난 회복력', tell: '생명력 회복 50% 증가', icon: 'bandage', line: 4, need: ['all', 13] },
+  stand: { name: '오기', tell: '하루 한 번, 쓰러질 상처를 버팀', icon: 'claw', line: 4, need: ['all', 18] },
 };
 /** What each know-how is worth. */
 /** Water one drinks from the hands at a lake. */
@@ -1138,7 +1138,7 @@ export const EVENTS: Record<string, Happening> = {
   wolves: { say: '늑대 울음이 점점 가까워집니다. 불가로 피하십시오', icon: 'wolf', weight: 2.4, bad: true, night: true, from: 3 },
   bear: { say: '곰이 고기 냄새를 맡고 다가옵니다', icon: 'bear', weight: 1.3, bad: true, from: 5 },
   whale: { say: '북쪽 유빙 해안에 고래가 떠밀려 왔습니다', icon: 'whale', weight: 1, from: 3 },
-  struck: { say: '깊은 숲에서 벼락 맞은 나무가 연기를 피웁니다', icon: 'storm', weight: 0 },
+  struck: { say: '깊은 숲의 나무가 벼락에 맞았습니다', icon: 'storm', weight: 0 },
 };
 export const EVENT = { every: [9, 17] as [number, number], first: 6, near: 55, far: 90, stays: 30, shoal: 6 };
 /** A shoal chased to the beach. `r`: metres round it where rods feel it; `wait`: share of the waiting left; `many`: the most small fish on one line; `big`: how much oftener the great ones that hunt it bite; `strands`: heaps of fish on the sand, and the metres they lie apart; `lies`: hours they stay fit to pick up. */
@@ -1248,7 +1248,7 @@ export const POSE = { hour: 9.2, turn: 0.35, pitch: 3, whole: 5.4, head: 1.5, mi
 /** The scripted scenes. Seconds from the start: when the ship breaks, when she is gone and the morning begins, the lightning as [second, how far], and seconds after waking until one stands up. Hours for the light of each. Metres: wave height, how deep a hull lies, how far out a ship anchors. */
 export const FILM = { line: '항해 9일째 밤, 배가 부서졌습니다', storm: 21.4, breaks: 7.2, sinks: 13, bolts: [[2.3, 0.35], [5.1, 0.5], [7.1, 0], [10.2, 0.3]] as [number, number][], up: 9, dawn: 6.6, home: 6.9, swell: 1.7, draught: 1.5, sails: 72, anchor: 46 };
 /** One of these is read while the game gets ready. Each holds for the rules above. */
-export const TIPS = ['끓이지 않은 물은 배탈을 일으킵니다', '몸이 젖으면 추위를 더 탑니다', '마른 갈대는 좋은 불쏘시개입니다', '비와 바람 속에서는 불이 잘 붙지 않습니다', '날고기 냄새는 먼 맹수를 부릅니다', '바람을 안고 다가가면 짐승이 잘 알아채지 못합니다', '솜씨는 해 볼수록, 책을 읽을수록 늘어납니다', '함께 들면 통나무도 빨리 나릅니다', '김치는 더울수록 빨리 익고, 땅에 묻으면 오래갑니다', '장독 뚜껑은 볕이 좋을 때 열고, 비가 오면 덮으십시오', '썰물에 드러난 갯벌 구멍에 소금을 뿌리면 맛조개가 올라옵니다'];
+export const TIPS = ['끓이지 않은 물은 배탈을 일으킵니다', '몸이 젖으면 추위를 더 탑니다', '마른 갈대는 좋은 불쏘시개입니다', '비가 오거나 바람이 불면 불이 잘 붙지 않습니다', '날고기를 들고 다니면 맹수가 냄새를 맡고 옵니다', '바람을 안고 다가가면 짐승이 잘 알아채지 못합니다', '책을 읽으면 솜씨가 더 빨리 늡니다', '통나무는 둘이 맞들면 빨리 나를 수 있습니다', '김치는 더울수록 빨리 익고, 땅에 묻으면 오래갑니다', '장독 뚜껑은 볕이 좋을 때 열고, 비가 오면 덮으십시오', '썰물에 드러난 갯벌 구멍에 소금을 뿌리면 맛조개가 올라옵니다'];
 
 /** A fish: the water it lives in, the regions (none: all), the hours it bites, how often, its length in centimetres, its look on the table. A `big` one is cut into fish with a knife; the rest count as `fish` by themselves. */
 export interface Swimmer { name: string; water: 'sea' | 'fresh' | /** dug out of the bare flat */ 'mud' | /** taken off the rocks under the sea (`DIVE`) */ 'reef'; at?: string[]; when?: 'day' | 'night' | 'dusk'; /** the one season it comes in */ in?: 'spring' | 'summer' | 'autumn' | 'winter'; often: number; cm: [number, number]; kg: number; food: number; worth: number; big?: boolean }
