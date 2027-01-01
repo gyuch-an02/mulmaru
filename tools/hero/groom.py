@@ -113,7 +113,7 @@ def fan(H,K,tuck,rise=0.):
       [root,[23,1705,114],[46,1684,113],[64,1660,105],[75,1627,92],[76,1580,72]],
       [root,[24,1706,108],[49,1687,103],[67,1664,95],[76,1634,79],[76,1592,55]]],float)
     for g in guides:   # out of the parting, standing off the skin more and more, then falling
-        for i,(y,h) in enumerate(((1693+rise,6.5),(g[1,1]-15,11.5),(g[2,1]-7,14.-g[2,0]*.07))): g[i,1]=y; g[i,2]=1000*front(H,g[i,0]*.001,y*.001,h*.001)
+        for i,(y,h) in enumerate(((1692+rise,5.5),(g[1,1]-17,7.5),(g[2,1]-8,9.5-g[2,0]*.05),(g[3,1],8.5-g[3,0]*.05))): g[i,1]=y; g[i,2]=1000*front(H,g[i,0]*.001,y*.001,h*.001)
     top=guides[0,0]*.001
     ways=Pi([0,.14,.34,.52,.68,.83,.94,1.04],guides,axis=0)
     def roots(t):
@@ -140,7 +140,7 @@ def fan(H,K,tuck,rise=0.):
         width=w*np.interp(t,[0,.25,.62,.88,1],[.65,1.75,1.24,.95,.44])
         flip=rand()<.5
         if q>.959: return
-        width*=1-.88*S(.78,.96,q)
+        width*=1-.55*S(.78,.96,q)
         K.lay(p,unit(p-H.O),width,'veil',(.04,1),brow=np.c_[t*0+s*q,t],flip=flip)
         if q>.76:
             tuck(K.V[-1],q)
@@ -165,8 +165,8 @@ def fan(H,K,tuck,rise=0.):
             p=CubicSpline(knots,g)(t)*[s,1,1]*.001
             K.lay(p,unit(p-H.O),.0055*(1-.68*t),'veil',flip=i%2)
             roots(t)
-        for i in range(23):
-            q=.64+(i+rand(0,1))*.397/23
+        for i in range(34):
+            q=.62+(i+rand(0,1))*.337/34
             bang(q,rand(.0027,.005),rand(-14,15),rand(-2,2))
         rand(size=50)   # preserve the other temple's variation
         for i in range(2):
@@ -236,7 +236,7 @@ def comb(H,K,rng,neck,knot=None):
         x=(basis(t)*widths).sum(-1)
         x+=(data[...,0]-root[...,0])*(1-np.maximum(0,1-t/.21)**3)*basis(t)[...,0]
         x+=lift*S(0,.1,t)*S(1,.81,t)
-        yz=yz+shift(a+sweep)*(1-S(0,.34,np.maximum(t,0)))[...,None]
+        yz=yz+shift(a+sweep)*(np.maximum(0,1-np.maximum(t,0)/.46)**2.4)[...,None]
         x=np.where((t<0)&(rim(a)>0),root[...,0]+.009*t,x)
         return np.concatenate([(side*x)[...,None],yz],-1)
     # Root scatter follows the surface rather than lifting its edge.
@@ -271,15 +271,15 @@ def comb(H,K,rng,neck,knot=None):
     seam=((np.c_[13-r,r-h,h]/13)@tri).reshape(-1,3)
     tuck=tucked(H,seam)
     # Lift fine strips sideways without changing their profiles.
-    for count,kind,J in [(66,'loose',25),(60,'few',22),(44,'wisp',19)]:
+    for count,kind,J in [(66,'loose',25),(42,'few',22),(44,'wisp',19)]:
         for i in range(count):
             a=(i+rand(.1,.9))*34/count; t=np.linspace(0,1,J)
             p=flow(a,t,rand(.0004,.0017)*np.sin(np.pi*a/17)**2)
             out=unit(p-H.O); width=rand(.0024,.0055)*(1-.88*t)
             K.lay(p,out,width,kind,(0,.68),flip=i%2)
     # Short wisps emerge at different heights around the ears and nape.
-    for i in range(215):
-        a=6.5+(i+rand(0,1))*21/215
+    for i in range(150):
+        a=6.5+(i+rand(0,1))*21/150
         t=np.linspace(rand(-.003,.021),rand(.07,.15),7); p=flow(a,t)
         p+=unit(p-H.O)*(.0006-.002*S(.03,.13,t))[:,None]
         K.lay(p,unit(p-H.O),rand(.0017,.003),'loose',(.025,.50),flip=i%2)
@@ -475,7 +475,7 @@ def parted(name,H,K,rng,A,neck,X,D,F,c,off,line,edge,swell,burn):
             al=a0+(np.pi-a0)*w; r=mid(np.array([p0+(p1-p0)*w**.85]),.002)[0]; r=r if w<.97 else unit(r*np.array([2.,1,1])); e_=np.radians(-4 if bob else -14); g=H.way(-al,e_); k=np.exp(-(w/(.20 if bob else .52))**(2. if bob else 1.6)); side_=np.array([-.72*(1-.8*w),.06,-.10*w if bob else -.22*S(0,.3,w)]); c0=unit(r+side_); c3=unit(g+np.array([-.12*(1-w),.55,-.10*w])) if bob else unit(g*.55+r*.25+np.array([-.45,.10,-.05])*(1-.75*w)); e0=unit(edge(.34 if bob else .62)+np.array([-.02,.02,0])); e3=H.way(-np.radians(46.),np.radians(16.)) if bob else unit(over+np.array([-.06,-.02,-.10])); J1=14; t=np.linspace(t0,1,J1); d=cube(r,c0*(1-k)+e0*k,c3*(1-k)+e3*k,g,t) if bob else between(w,r,g,t); _,el=H.polar(d)
             body_=(.0160 if bob else .0015)*S(np.radians(68),np.radians(8),el)*(.55+.45*S(0,.18,w) if bob else 1.); h=(swell(d)*(1.1 if bob else 1.)+body_+lift)*(.84+.16*S(0,.16,t-t0*.9)); P=H.at(d,h); o=H.out(d); e=P[-1]; J2=9 if bob else 15; y=np.linspace(e[1],low+tip,J2+1)[1:]; s_=(e[1]-y)/(e[1]-low)
             if bob:   # a shell round the jaw that turns in at its hem
-                b=np.arctan2(-e[0],e[2]-zc); b=b+np.radians(np.interp(s_,[0,.55,.8,1],[0,17,14,2]))*(1-S(0,.35,w)); rr=np.hypot(e[0],e[2]-zc); rr=rr*np.interp(s_,[0,.35,.6,.85,1],[1,1.085,1.100,1.00,.80]); rr=np.maximum(rr,(reach(b,y)+.004+lift)*S(1.05,.8,s_)); G=np.c_[-np.sin(b)*rr,y,zc+np.cos(b)*rr]; oo=np.c_[-np.sin(b)*np.ones_like(y),.25*-S(.6,1.,s_),np.cos(b)*np.ones_like(y)]
+                b=np.arctan2(-e[0],e[2]-zc); b=b+np.radians(np.interp(s_,[0,.55,.8,1],[0,17,21,30]))*(1-S(0,.35,w)); rr=np.hypot(e[0],e[2]-zc); rr=rr*np.interp(s_,[0,.35,.6,.85,1],[1,1.085,1.100,1.00,.80]); rr=np.maximum(rr,(reach(b,y)+.004+lift)*S(1.05,.8,s_)); G=np.c_[-np.sin(b)*rr,y,zc+np.cos(b)*rr]; oo=np.c_[-np.sin(b)*np.ones_like(y),.25*-S(.6,1.,s_),np.cos(b)*np.ones_like(y)]
             else:   # straight down, over the collar and the back
                 x=-.095*(1-w)**.8; xx=e[0]+(x-e[0])*S(0,.7,s_); zb=np.array([A[(np.abs(A[:,1]-v)<.012)&(np.abs(A[:,0]-q)<.014)][:,2].min() if ((np.abs(A[:,1]-v)<.012)&(np.abs(A[:,0]-q)<.014)).any() else np.nan for q,v in zip(xx,y)]); zb=np.where(np.isnan(zb),e[2],zb)-.025-lift; z_=np.minimum(e[2]-.010*s_,np.minimum.accumulate(gaussian_filter(zb,1.)*S(.02,.3,s_)+e[2]*(1-S(.02,.3,s_)))); G=np.c_[xx,y,z_]; oo=np.c_[xx*6*(1-S(.1,.6,s_)*.6),0*y,-np.ones_like(y)]
             if bob: q=np.arctan2(-P[:,0],P[:,2]-zc); rr=np.hypot(P[:,0],P[:,2]-zc); m=np.maximum(1,(reach(q,P[:,1])+.005+max(0,lift))/np.maximum(rr,1e-3)); m=np.where(P[:,1]<1.645,m,1.)[:,None]; P=np.c_[P[:,:1]*m,P[:,1:2],zc+(P[:,2:]-zc)*m]
