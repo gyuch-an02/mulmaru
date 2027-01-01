@@ -5,10 +5,10 @@ import { seasonAt } from './weather.ts';
 
 export type Season = ReturnType<typeof seasonAt>['k'];
 const LIST: Record<Season, string[]> = {
-  spring: ['naeng', 'dallae', 'herb', 'juksun', 'razor', 'snapper', 'jogi', 'seaweed', 'kimchi_o'],
-  summer: ['potato', 'barley', 'berry', 'cabbage', 'yeolmu', 'yeol', 'eel', 'trout', 'mullet', 'rockfish', 'parrotfish'],
+  spring: ['naeng', 'dallae', 'herb', 'juksun', 'razor', 'snapper', 'jogi', 'seaweed', 'sora', 'meongge', 'kimchi_o'],
+  summer: ['potato', 'barley', 'berry', 'cabbage', 'yeolmu', 'yeol', 'eel', 'trout', 'mullet', 'rockfish', 'parrotfish', 'seonggye', 'jeonbok'],
   autumn: ['mushroom', 'goguma', 'apple', 'pumpkin', 'bap', 'dotori', 'eunhaeng', 'yuzu', 'persimmon', 'deodeok', 'crab', 'octopus', 'goby', 'mackerel', 'salmon', 'honey', 'kkak'],
-  winter: ['napa', 'radish', 'kimchi', 'dong', 'gim_r', 'mussel', 'flounder', 'herring', 'cod', 'yellowtail', 'barracuda'],
+  winter: ['napa', 'radish', 'kimchi', 'dong', 'gim_r', 'mussel', 'flounder', 'herring', 'cod', 'yellowtail', 'barracuda', 'haesam', 'muneo'],
 };
 /** The one season of each food that has one. All others are as good the whole year. */
 export const SEASONAL: Record<string, Season> = Object.fromEntries(Object.entries(LIST).flatMap(([s, l]) => l.map((k) => [k, s as Season])));

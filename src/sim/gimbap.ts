@@ -4,7 +4,7 @@ import type { Bit, Mix } from './mix.ts';
 /** What each filling is called in a roll. */
 const HEART: Record<string, string> = { kimchi: '김치', namul: '나물', egg_c: '달걀', fish_c: '생선', octopus_c: '낙지' };
 const HEARTS: Record<string, Bit> = {
-  kimchi: { n: 1, tell: '새콤함, 빠른 회복', food: 16 }, namul: { n: 1, tell: '봄 향, 몸이 가벼워짐', food: 18 }, egg_c: { n: 1, tell: '부드러움', food: 12 }, fish_c: { n: 1, tell: '담백함, 든든함', food: 28 }, octopus_c: { n: 1, tell: '기운이 돌아옴', food: 24, rest: 12 },
+  kimchi: { n: 1, tell: '새콤함, 입맛 돋움', food: 16 }, namul: { n: 1, tell: '봄 향, 몸이 가벼워짐', food: 18 }, egg_c: { n: 1, tell: '부드러움', food: 12 }, fish_c: { n: 1, tell: '담백함, 든든함', food: 28 }, octopus_c: { n: 1, tell: '기운이 돌아옴', food: 24, rest: 12 },
 };
 /** The roll: rice and laver always, and one or two fillings. */
 export const GIMBAP: Mix = {
