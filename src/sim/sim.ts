@@ -21,7 +21,7 @@ import { finish, newTale, setOut, touch, voyage, type Tale } from './story.ts';
 import { brood, seat, slain } from './spring.ts';
 import { absorbed, heard, open, readOn, shut, tinderOf } from './reading.ts';
 import { blind, bond, bondOf, checkHolds, comesRound, dragOf, driven, flee, grab, guarded, hands, haul, hauled, huddled, keepWatch, leaveTrunk, letGo, logsNear, meal, pass, pull, refuses, shout, takeLogs, takeTrunk, watches, type Bond } from './together.ts';
-import { dismount, fitsLoad, friends, groundOnly, kit, mountOf, pant, rideTo, roam, spared, type Trust } from './pony.ts';
+import { bears, dismount, drawing, fitsLoad, friends, groundOnly, hitch, kit, mountOf, pant, rideTo, roam, spared, type Trust } from './pony.ts';
 import { helmOf, afloat, board, debark, dogAboard, keepSeats, landOnly, manned, rowTo, type Ride } from './canoe.ts';
 import { checkSwaps, deal, endSwap, ferry, noTrader, stall, swap, type Swap, type Trader } from './trade.ts';
 import { CAVE, CELLS, FIELDS, landOf, roomOf, SIZE, type Land, type Place } from './land.ts';
@@ -70,7 +70,7 @@ export interface Mark { x: number; z: number; by: string; k: string }
 const SKILL_MORE = SKILL.more, dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : NaN);
 const int = (v: unknown, max: number): number => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < max ? (v as number) : -1);
-const BOXES = new Set(['box', 'canoe', 'tewak', 'panniers', 'cache', 'pack', 'corpse', 'wash', ...Object.keys(BUILDS).filter((k) => BUILDS[k]!.jar)]);
+const BOXES = new Set(['box', 'canoe', 'tewak', 'panniers', 'sled', 'cache', 'pack', 'corpse', 'wash', ...Object.keys(BUILDS).filter((k) => BUILDS[k]!.jar)]);
 
 export class World {
   land: Land; seed: number; diff: string; hour = 7.5; players = new Map<string, Player>(); objs = new Map<number, Obj>(); mobs = new Map<number, MobAt>();
@@ -349,6 +349,7 @@ export class World {
       if (how === 'fuel') { const i = int(m.i, SLOTS), s = i >= 0 ? p.bag[i] : p.bag.find((q) => q && (q.k === 'stick' || q.k === 'log')) ?? null, f = (s && ITEMS[s.k]!.fuel || 0) * (knows(p, 'ember') ? KNOW.ember : 1); if (!s || !f) return this.no(p, 'fuel'); const k = s.k, from = o.fuel ?? 0, n = Math.min(clamp(int(m.n, 100), 1, 99), count(p.bag, k), Math.floor((FIRE.max - from) / f + 1e-6)); if (n < 1) return this.no(p, 'full'); const own = Math.min(n, s.n); s.n -= own; if (!s.n) p.bag[p.bag.indexOf(s)] = null; if (n > own) take(p.bag, k, n - own); o.fuel = from + n * f; if (k === 'sulfur') o.fume = Math.max(this.hour, o.fume ?? 0) + n * FUME.hours; this.changed(o); this.emit(p.id, { e: 'snd', k: 'wood' }); this.did(p, 'fuel', k, { h: o.lit ? o.fuel : 0 }); return; }
       if (how === 'lift') return lift(this, p, o); if (how === 'take' && (o.n ?? 0) >= 1) { const n = Math.floor(o.n!); o.n = 0; this.give(p, [make('charcoal', n, this.hour)]); this.changed(o); } if (how !== 'break') return;
     }
+    if (o.k === 'sled') { if (how === 'hitch') return hitch(this, p, o); if (how === 'break' && drawing(this, o)) return this.no(p, 'hitched'); }
     if (o.k === 'tewak' && (how === 'take' || how === 'break')) return takeUp(this, p, o); if (o.k === 'canoe' && how === 'ride') return board(this, p, o); if (o.k === 'canoe' && how === 'break' && manned(this, o)) return this.no(p, 'manned');
     if (o.k === 'pen' && tendPen(this, p, o, how, m)) return; if (o.k === 'hive' && how !== 'break') return keepBees(this, p, o, how);
     if (TILLED.has(o.k) && how !== 'break') return tend(this, p, o, how, m);
@@ -409,9 +410,9 @@ export class World {
   }
   private boxMove(p: Player, m: Command) {
     const o = p.open === null ? null : this.objs.get(p.open); if (!o?.bag || dist(o, p) > REACH + 1.5) { p.open = null; return; } const from = m.from === 'box' ? o.bag : p.bag, to = m.from === 'box' && m.to !== 'box' ? p.bag : o.bag;
-    const laden = () => this.no(p, 'laden'); if (o.k === 'panniers' && m.like) { const a = p.bag.map((s) => s && { ...s }), b = o.bag.map((s) => s && { ...s }); topUp(a, b, HOTBAR, this.hour); if (weight(b) > PONY.load) return laden(); }
+    const laden = () => this.no(p, 'laden'); if (bears(o.k) < Infinity && m.like) { const a = p.bag.map((s) => s && { ...s }), b = o.bag.map((s) => s && { ...s }); topUp(a, b, HOTBAR, this.hour); if (weight(b) > bears(o.k)) return laden(); }
     if (m.like) { if (topUp(p.bag, o.bag, HOTBAR, this.hour)) this.changed(o); return; }
-    if (m.all) { for (let i = 0; i < o.bag.length; i++) { const s = o.bag[i]; if (s) { if (!p.seen.includes(s.k)) p.seen.push(s.k); const left = add(p.bag, s, this.hour); o.bag[i] = left ? { ...s, n: left } : null; } } } else { const i = int(m.i, from.length), s = i >= 0 ? from[i] : null; if (!s) return; if (m.from === 'box' && !p.seen.includes(s.k)) p.seen.push(s.k); const j = m.j === undefined ? -1 : int(m.j, to.length); let n = m.n === undefined ? s.n : clamp(int(m.n, 999), 1, s.n); if (to === o.bag && from !== to) { n = Math.min(n, fitsLoad(o, s)); if (n < 1) return laden(); } else if (o.k === 'panniers' && to === p.bag && to[j] && to[j]!.k !== s.k && weight(o.bag) - weight([s]) + weight([to[j]!]) > PONY.load) return laden(); if (j >= 0) move(from, i, to, j, n, this.hour); else { s.n -= n - add(to, { ...s, n }, this.hour); if (!s.n) from[i] = null; } }
+    if (m.all) { for (let i = 0; i < o.bag.length; i++) { const s = o.bag[i]; if (s) { if (!p.seen.includes(s.k)) p.seen.push(s.k); const left = add(p.bag, s, this.hour); o.bag[i] = left ? { ...s, n: left } : null; } } } else { const i = int(m.i, from.length), s = i >= 0 ? from[i] : null; if (!s) return; if (m.from === 'box' && !p.seen.includes(s.k)) p.seen.push(s.k); const j = m.j === undefined ? -1 : int(m.j, to.length); let n = m.n === undefined ? s.n : clamp(int(m.n, 999), 1, s.n); if (to === o.bag && from !== to) { n = Math.min(n, fitsLoad(o, s)); if (n < 1) return laden(); } else if (bears(o.k) < Infinity && to === p.bag && to[j] && to[j]!.k !== s.k && weight(o.bag) - weight([s]) + weight([to[j]!]) > bears(o.k)) return laden(); if (j >= 0) move(from, i, to, j, n, this.hour); else { s.n -= n - add(to, { ...s, n }, this.hour); if (!s.n) from[i] = null; } }
     if (o.k === 'pack' && !o.bag.some(Boolean)) { p.open = null; this.remove(o.id); } else this.changed(o);
   }
   /** Uses what is in a slot of the pack, on oneself or on the friend `q`; a bandage goes on the `part` asked for if it needs one. */
