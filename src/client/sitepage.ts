@@ -11,17 +11,17 @@ import { thing } from './icons.ts';
 
 type Gauge = [icon: string, word: string, of: (w: Worth) => number, say: (n: number) => string];
 const pct = (n: number) => `${Math.round(n * 100)}%`, deg = (n: number) => `${n > 0 ? '+' : ''}${Math.round(n * 10) / 10}도`, SHUT: Gauge = ['fox', '작은 짐승', (w) => (w.shut ? 1 : 0), (n) => (n ? '못 들어옴' : '들어옴')];
-const HOME: Gauge[] = [['warm', '따뜻함', (w) => w.warm, deg], ['breath', '바람 막이', (w) => 1 - w.draught, pct], ['rain', '비 막이', (w) => 1 - w.leak, pct], ['rest', '잠 회복', (w) => w.rest, pct], ['log', '장작 수명', (w) => w.fuel, pct], ['fire', '화덕 온기', (w) => w.heat, deg], ['warm', '바닥 온기', (w) => w.stays, (n) => (n ? `${n}시간` : '없음')]];
+const HOME: Gauge[] = [['warm', '따뜻함', (w) => w.warm, deg], ['breath', '바람 막이', (w) => 1 - w.draught, pct], ['brolly', '비 막이', (w) => 1 - w.leak, pct], ['rest', '잠 회복', (w) => w.rest, pct], ['log', '장작 수명', (w) => w.fuel, pct], ['fire', '화덕 온기', (w) => w.heat, deg], ['ember', '바닥 온기', (w) => w.stays, (n) => (n ? `${n}시간` : '없음')]];
 const SOON = (word: string, ic: string): Gauge => [ic, word, (w) => 1 / w.hours, pct];
-const GAUGES: Record<string, Gauge[]> = {
-  leanto: HOME, burrow: HOME, hut: [...HOME, SHUT], bedroll: [['warm', '따뜻함', (w) => w.warm, deg], ['rest', '잠 회복', (w) => w.rest, pct], ['rain', '비 막이', (w) => -w.leak, pct]],
-  canoe: [['boots', '빠르기', (w) => w.pace, pct], ['bag', '싣는 칸', (w) => w.slots, (n) => `${n}칸`]],
+export const GAUGES: Record<string, Gauge[]> = {
+  leanto: HOME, burrow: HOME, hut: [...HOME, SHUT], bedroll: [['warm', '따뜻함', (w) => w.warm, deg], ['rest', '잠 회복', (w) => w.rest, pct], ['brolly', '비 막이', (w) => -w.leak, pct]],
+  canoe: [['swift', '빠르기', (w) => w.pace, pct], ['bag', '싣는 칸', (w) => w.slots, (n) => `${n}칸`]],
   box: [['bag', '넣는 칸', (w) => w.slots, (n) => `${n}칸`], ['bear', '짐승', (w) => (w.shut ? 1 : 0), (n) => (n ? '못 엶' : '엶')]], catcher: [['water', '담는 양', (w) => w.holds, (n) => `${n}병`], ['rain', '모으는 속도', (w) => w.fills, pct]],
-  rack: [['hide', '한 번에', (w) => w.more, (n) => `${n}개`], SOON('마르는 속도', 'sun')], snare: [SOON('잡히는 속도', 'meat')], trap: [SOON('잡히는 속도', 'fish'), ['fish', '더 잡힘', (w) => w.more, (n) => `+${n}`]],
-  trough: [['water', '버티는 날', (w) => w.uses, (n) => `${n}일`]], spikes: [['spear', '세기', (w) => w.hurt, String], ['bench', '버티는 횟수', (w) => w.uses, (n) => `${n}회`]], scarecrow: [['scarecrow', '쫓는 거리', (w) => w.range, (n) => `${n}m`]],
+  rack: [['hide', '한 번에', (w) => w.more, (n) => `${n}개`], SOON('마르는 속도', 'sun')], snare: [SOON('잡히는 속도', 'meat')], trap: [SOON('잡히는 속도', 'fish'), ['bag', '더 잡힘', (w) => w.more, (n) => `+${n}`]],
+  trough: [['water', '버티는 날', (w) => w.uses, (n) => `${n}일`]], spikes: [['edge', '세기', (w) => w.hurt, String], ['lasts', '버티는 횟수', (w) => w.uses, (n) => `${n}회`]], scarecrow: [['scarecrow', '쫓는 거리', (w) => w.range, (n) => `${n}m`]],
 };
-/** Bars of a building against another: what is green is better than there. */
-const against = (k: string, was: Worth, now: Worth) => bars(GAUGES[k]!.map(([ic, word, of, say]): Bar => [ic, word, of(was), of(now), say(of(now))]).filter(([, , a, b]) => a || b));
+/** The numbers of a building against another: what is green is better than there. */
+const against = (k: string, was: Worth, now: Worth) => bars(GAUGES[k]!.map(([ic, word, of, say]): Bar => [ic, word, of(was), of(now), say(of(now))]));
 /** How many there are to build with: logs on the ground close by count too. */
 const stock = (v: View, q: string) => count(v.me.bag, q) + (q === 'log' ? v.me.logs : 0);
 /** The first of these that is missing. */
@@ -31,14 +31,14 @@ export const usualSite = (k: string, bag?: Bag, logs = 0): string[] => SITES[k]!
 /** Whether a place has to be filled, beside its name. */
 export const must = (S: { free?: boolean }) => `<span>${S.free ? '선택' : '필수'}</span>`;
 /** The materials for one place in a row; `on` is what is there now and costs nothing. */
-const choices = (v: View, S: Place, now: string, known: Set<string>, on?: string) => `<div class="bits">${S.free ? `<button data-bit="0" class="none${now === '0' ? ' on' : ''}" data-name="${on && on !== '0' ? '떼어 내기' : '넣지 않음'}"></button>` : ''}${Object.entries(S.of).filter(([q]) => known.has(q) || q === on || stock(v, q)).map(([q, b]) => { const c = stock(v, q); return `<button data-bit="${q}" class="${q === now ? 'on' : ''}${c < b.n && q !== on ? ' short' : ''}" ${q === now ? '' : `data-name="${ITEMS[q]!.name}. ${b.tell}"`}>${thing(q)}<b>${q === on ? '지금' : `${Math.min(c, 99)}/${b.n}`}</b></button>`; }).join('')}</div><p class="trait">${now === '0' ? (on && on !== '0' ? '떼어 내기' : '비워 둠') : `${ITEMS[now]!.name}<span>${S.of[now]!.tell}</span>`}</p>`;
+const choices = (v: View, S: Place, now: string, known: Set<string>, on?: string) => `<div class="bits">${S.free ? `<button data-bit="0" class="none${now === '0' ? ' on' : ''}" data-name="${on && on !== '0' ? '떼어 내기' : '넣지 않음'}"></button>` : ''}${Object.entries(S.of).filter(([q]) => known.has(q) || q === on || stock(v, q)).map(([q, b]) => { const c = stock(v, q); return `<button data-bit="${q}" class="${q === now ? 'on' : ''}${c < b.n && q !== on ? ' short' : ''}" data-name="${ITEMS[q]!.name}. ${b.tell}">${thing(q)}<b>${q === on ? '지금' : `${Math.min(c, 99)}/${b.n}`}</b></button>`; }).join('')}</div>${S.apart && now !== '0' ? `<p class="trait">${S.of[now]!.tell}</p>` : ''}`;
 const pile = (l: Record<string, number>, v?: View) => Object.entries(l).map(([q, n]) => `<span class="${v && stock(v, q) < n ? 'short' : ''}" data-name="${ITEMS[q]!.name}">${thing(q)}${v ? `${Math.min(stock(v, q), 99)}/` : ''}${n}</span>`).join('');
 
 /** The page a building is planned on: its materials lie around its picture. */
 export function sitePage(l: Leaf, x: Making, needs: string, foot: string): string {
   const k = x.k, S = SITES[k]!, of = x.of!, seat = Math.min(l.seat, S.seats.length - 1), P = S.seats[seat]!, W = 320, H = 330;
   return `<section class="show mixed"><h3>${called(k, of)}</h3><p class="law">${S.law}</p><div class="table"><svg viewBox="0 0 ${W} ${H}">${S.seats.map(({ spot: [a, b, c, d] }, i) => `<path class="${i === seat ? 'on' : ''}" d="M${a * W} ${b * H}L${c * W} ${d * H}"/><circle cx="${c * W}" cy="${d * H}" r="3"/>`).join('')}</svg><div class="huge">${thing(looks(k, of))}</div>${S.seats.map((s, i) => `<button class="at${s.free ? ' free' : ''}${i === seat ? ' on' : ''}${of[i] !== '0' && stock(l.v, of[i]!) < s.of[of[i]!]!.n ? ' short' : ''}" data-seat="${i}" style="left:${s.spot[0] * 100}%;top:${s.spot[1] * 100}%"><i>${of[i] === '0' ? '<em>+</em>' : thing(of[i]!)}</i>${s.name}</button>`).join('')}</div><p class="about">${ABOUT[k] ?? ''}</p></section>
-    <section class="reqs">${needs}<h4>${P.name}${must(P)}</h4>${choices(l.v, P, of[seat]!, l.known)}${P.apart ? '' : against(k, worth(k), worth(k, of))}${foot}</section>`;
+    <section class="reqs laid">${needs}<h4>${P.name}${must(P)}</h4>${choices(l.v, P, of[seat]!, l.known)}<div class="still">${P.apart ? '' : against(k, worth(k), worth(k, of))}${foot}</div></section>`;
 }
 
 /** A shelter that stands, as its sheet needs it: its parts, where each lies on the screen, and whether it has room to become a house. */
