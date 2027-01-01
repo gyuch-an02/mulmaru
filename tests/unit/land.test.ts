@@ -23,7 +23,7 @@ describe('land', () => {
     const l = islands[i]!, d = l.rivers.flat().filter((p) => p.y > 0.3).map((p) => l.depth(p.x, p.z, 0)); const wet = d.filter((v) => v > 0.15).length / d.length; expect(wet).toBeGreaterThan(0.85); expect([...d].sort((a, b) => a - b)[d.length >> 1]).toBeLessThan(1.4);
   });
   it.each(SEEDS.map((s, i) => [s, i]))('island_%i_leaves_a_way_to_every_place', (_, i) => {
-    const l = islands[i]!, seen = reached(l); for (const p of l.places) { let ok = false; for (let a = 0; a < 16; a++) ok ||= !!seen[Math.round((p.z + Math.sin(a) * 9 + SIZE / 2) / STEP) * N + Math.round((p.x + Math.cos(a) * 9 + SIZE / 2) / STEP)]; /* the old farm lies over deep water, where only a canoe goes */ expect(ok, p.id).toBe(p.id !== 'farm'); }
+    const l = islands[i]!, seen = reached(l); for (const p of l.places) { let ok = false; for (let a = 0; a < 16; a++) ok ||= !!seen[Math.round((p.z + Math.sin(a) * 9 + SIZE / 2) / STEP) * N + Math.round((p.x + Math.cos(a) * 9 + SIZE / 2) / STEP)]; /* the old farm, the stranded ship, the hot spring and the cave of the tide lie over deep water, where only a canoe goes */ expect(ok, p.id).toBe(!['farm', 'stranded', 'spring', 'tidecave'].includes(p.id)); }
   });
   it.each(SEEDS.map((s, i) => [s, i]))('island_%i_has_no_hollow_that_traps_a_walker', (_, i) => {
     const l = islands[i]!, seen = reached(l), at = (k: number) => [(k % N) * STEP - SIZE / 2, Math.floor(k / N) * STEP - SIZE / 2] as const, back = new Uint8Array(N * N), home = Math.round((l.start.z + SIZE / 2) / STEP) * N + Math.round((l.start.x + SIZE / 2) / STEP), todo = [home]; back[home] = 1;

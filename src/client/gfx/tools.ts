@@ -9,7 +9,7 @@ const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a
 const dice = (a: number, b: number, c: number) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
 /** Colours of materials: what cuts or strikes, what it stands on, and what ties it. */
 const EDGES: Record<string, string> = dyed({ stone: '#77787a', flint: '#646870', obsidian: '#1c1824', iron: '#aab2ba', star: '#8fa3cc', bone: '#e6dcc4', shell: '#dcc6b2', scrap: '#8a6d58', nails: '#8f959b', claw: '#3a302a' });
-const HAFTS: Record<string, string> = dyed({ stick: '#8d6a48', bone: '#d8ccb0', plank: '#b0925f', log: '#6e5338', boltwood: '#3d3027', baleen: '#443c34' }), STAR_HAFT = '#4a382b';
+const HAFTS: Record<string, string> = dyed({ stick: '#8d6a48', bone: '#d8ccb0', plank: '#b0925f', log: '#6e5338', boltwood: '#3d3027', baleen: '#443c34', bamboo: '#b3a15c' }), STAR_HAFT = '#4a382b';
 const TIES: Record<string, [col: string, thick: number]> = { rope: ['#8a7650', 0.0062], gut: ['#b99a80', 0.0042], leather: ['#6b4226', 0.0068], fibre: ['#8f9460', 0.0055], cloth: ['#b8aa8c', 0.0062] };
 for (const [k, [c]] of Object.entries(TIES)) dyed({ [k]: c });
 for (const c of [STAR_HAFT, '#3a2b22', '#6a4c34', '#7a5a3e', '#6d4a30', '#a5835c']) dyed({ stick: c });
@@ -132,6 +132,7 @@ const MADE: Record<string, (b: Build, parts: string[]) => void> = {
   },
   rod: (b, [shaft, line, hook, float]) => {
     const r = shaft === 'plank' ? 0.0165 : 0.0145, col = line === 'gut' ? '#e4d8c4' : '#8a7650', t = line === 'gut' ? 0.0022 : 0.0036; haft(b, shaft!, -0.22, 1.12, r, { tip: shaft === 'bone' ? 1 : shaft === 'baleen' ? 0.28 : 0.36, ...(shaft === 'stick' ? { col: '#a5835c' } : {}) });
+    if (shaft === 'bamboo') for (const z of [-0.1, 0.07, 0.33, 0.52, 0.69, 0.85, 1]) { const q = r * mix(1, 0.4, (z + 0.22) / 1.34); b.add(new THREE.TorusGeometry(q, 0.0024, 5, 14), '#7d6c38', { p: [0, 0, z] }); }
     wind(b, [0, 0, 0.14], [0, 0, 0.24], r, [col, t * 1.5]); const eyes = [0.45, 0.76, 1.08].map((z) => [0, r * mix(1, 0.4, (z + 0.22) / 1.34) + 0.008, z] as V3); for (const q of eyes) { b.add(new THREE.TorusGeometry(0.0065, 0.0016, 5, 12), EDGES.iron!, { p: q }); wind(b, [0, 0, q[2] - 0.012], [0, 0, q[2] + 0.012], q[1] - 0.007, [col, 0.0018]); } b.limb([[0, r, 0.24], ...eyes], t * 0.55, t * 0.55, col, { seg: 8, sides: 4 });
     b.limb([[0, r + 0.004, 0.2], [0, r + 0.016, 0.14], [0, r + 0.034, 0.105], [0, r + 0.046, 0.125], [0, r + 0.04, 0.15]], 0.0034, 0.0012, EDGES[hook!]!, { seg: 18, sides: 6 }).limb([[0, r + 0.04, 0.15], [0, r + 0.033, 0.136]], 0.0018, 0.0005, EDGES[hook!]!, { seg: 1, sides: 4 });
     if (float === 'pearl') b.ball(0.017, '#efe9e4', { p: [0, r + 0.014, 0.32], vary: 0 }); if (float === 'feather') b.strip([[0, r + 0.006, 0.27], [0, r + 0.02, 0.34], [0, r + 0.026, 0.42]], 0.03, 0.003, '#c9c3b4').limb([[0, r + 0.007, 0.25], [0, r + 0.029, 0.425]], 0.0025, 0.001, '#efe9dc', { sides: 5 });
@@ -139,7 +140,7 @@ const MADE: Record<string, (b: Build, parts: string[]) => void> = {
   torch: (b, [shaft, wick, feed]) => {
     const black = feed === 'charcoal', col = black ? '#1b1918' : feed === 'sulfur' ? '#a8913c' : ({ fibre: '#4a3a28', cloth: '#85745a', sail: '#a8997a' } as Record<string, string>)[wick!]!, fat = wick === 'sail' ? 0.062 : 0.05, R = (u: number) => 0.012 + fat * Math.sin(Math.PI * mix(0.1, 0.94, u)) ** 0.6; haft(b, shaft!, -0.13, 0.3, 0.019);
     b.ball(1, col, { p: [0, 0, 0.33], s: [fat, fat, fat * 1.62], shade: () => 0.6 }); wind(b, [0, 0, 0.25], [0, 0, 0.41], R, [col, 0.008], 11); wind(b, [0, 0, 0.225], [0, 0, 0.255], 0.021, TIES.fibre!);
-    if (feed !== '0' && !black) for (let i = 0; i < 6; i++) { const a = i * 1.1, z = 0.35 - (i % 3) * 0.025; b.ball(0.012, feed === 'fat' ? '#cbb98c' : feed === 'sulfur' ? SULFUR : '#8a4f1c', { p: [Math.cos(a) * fat * 1.08, Math.sin(a) * fat * 1.08, z], s: [1, 1, 1.9] }); }
+    if (feed !== '0' && !black) for (let i = 0; i < 6; i++) { const a = i * 1.1, z = 0.35 - (i % 3) * 0.025; b.ball(0.012, feed === 'fat' ? '#cbb98c' : feed === 'dongbaek' ? '#c9a63c' : feed === 'sulfur' ? SULFUR : '#8a4f1c', { p: [Math.cos(a) * fat * 1.08, Math.sin(a) * fat * 1.08, z], s: [1, 1, 1.9] }); }
   },
   bow: (b, [staff, back, , grip]) => {
     const plank = staff === 'plank', wood = plank ? '#a88a62' : HAFTS.stick!, arc: Pt[] = [[-0.625, -0.05], [-0.595, -0.058], [-0.3, 0.1], [0, 0.13], [0.3, 0.1], [0.595, -0.058], [0.625, -0.05]], body = (t: number): [number, number] => { const q = Math.abs(2 * t - 1), hand = clamp((0.15 - q) / 0.05); return [mix(plank ? 0.023 : 0.018, 0.0075, q ** 1.7) * (1 - hand * 0.28), mix(0.0125, 0.0065, q) + hand * 0.006]; };

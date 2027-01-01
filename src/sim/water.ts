@@ -4,10 +4,10 @@
 // Rules in design/gdd/waterways-and-ropes.md.
 import { count, make, pour, room, take, type Stack } from './bag.ts';
 import { deepAt } from './deep.ts';
-import { BEACON, BUILDS, CANOE, FARM, PEN, PROPS, ROPES, soil, TILLED, WAY } from './data.ts';
+import { BEACON, BUILDS, CANOE, FARM, PEN, PROPS, RESORT, ROPES, soil, TILLED, WAY } from './data.ts';
 import type { Land } from './land.ts';
 import type { Command, Obj, Player, World } from './sim.ts';
-import { worth } from './sites.ts';
+import { partsOf, worth } from './sites.ts';
 import { wants } from './stock.ts';
 import { airTemp, daylight } from './weather.ts';
 
@@ -18,7 +18,7 @@ const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 /** The upper and the lower end of a trough. */
 export function ends(o: Pick<Obj, 'x' | 'z' | 'ry' | 'len'>): [Spot, Spot] { const h = (o.len ?? 2) / 2, s = Math.sin(o.ry) * h, c = Math.cos(o.ry) * h; return [{ x: o.x - s, z: o.z - c }, { x: o.x + s, z: o.z + c }]; }
 /** The point of a thing nearest to a spot: along a trough, else its middle. */
-export function closest(o: Obj, p: Spot): Spot { if (o.k !== 'trough' && o.k !== 'canoe') return o; const [a, b] = ends(o.k === 'canoe' ? { ...o, len: CANOE.hull * 2 } : o), l = o.k === 'canoe' ? CANOE.hull * 2 : o.len ?? 2, t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z)) / (l * l))); return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }; }
+export function closest(o: Obj, p: Spot): Spot { /* the rain in the pool is drawn from anywhere along it */ if (o.v === 'rain') { const d = far(o, p), t = Math.min(1, RESORT.pool.along / Math.max(d, 1e-6)); return { x: o.x + (p.x - o.x) * t, z: o.z + (p.z - o.z) * t }; } if (o.k !== 'trough' && o.k !== 'canoe') return o; const [a, b] = ends(o.k === 'canoe' ? { ...o, len: CANOE.hull * 2 } : o), l = o.k === 'canoe' ? CANOE.hull * 2 : o.len ?? 2, t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z)) / (l * l))); return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }; }
 const passes = (o: Obj, p: Spot) => far(closest(o, p), p);
 
 // ---- laying -------------------------------------------------------------------------------------
@@ -26,7 +26,7 @@ const passes = (o: Obj, p: Spot) => far(closest(o, p), p);
 export const sources = (objs: Objs, p: Spot, reach: number = WAY.long + 2): Obj[] => [...objs].filter((o) => o.k === 'tank' || o.k === 'trough').map((o) => [o, far(o.k === 'tank' ? o : ends(o)[1], p)] as const).filter(([, d]) => d < reach).sort((a, b) => a[1] - b[1]).map(([o]) => o);
 /** What `trough` needs to know of a world; the page has it too. */
 export interface Ground { land: Land; objs: Map<number, Obj>; gone: { has(id: string): boolean } }
-export type Laid = Pick<Obj, 'x' | 'z' | 'ry'> & { len: number; y: [number, number] };
+export type Laid = Pick<Obj, 'x' | 'z' | 'ry' | 'of'> & { len: number; y: [number, number] };
 /** A trough from `from` towards a spot: how it would lie, and what keeps it from lying there. The legs fit themselves to the ground. */
 export function trough({ land, objs, gone }: Ground, from: Obj | undefined, to: Spot): { bar: string | null; put: Laid | null } {
   if (!from || (from.k !== 'tank' && from.k !== 'trough')) return { bar: 'source', put: null };
@@ -66,7 +66,7 @@ export function run(w: World, h: number) {
   const objs = [...w.objs.values()], wet = new Set<Obj>(), pass = (o: Obj) => (o.hp ?? 1) > 0 && !iced(w, o) && gateOf(objs, o)?.on !== false;
   for (const t of objs) if (t.k === 'tank') {
     const was = t.n ?? 0; let n = was; for (const c of fills(w.land, objs, t)) { const q = Math.min(Math.floor(c.n ?? 0), Math.floor(WAY.holds - n)); if (q > 0) { n += q; c.n! -= q; w.changed(c); } }
-    if (n >= 0.1) { const way = course(objs, t, pass); for (const o of way) { wet.add(o); n = Math.max(0, n - WAY.drips * h / 24); const before = o.hp ?? 1; o.hp = Math.max(0, before - h / (WAY.lasts * 24)); if (!o.hp || Math.ceil(o.hp * 4) !== Math.ceil(before * 4)) w.changed(o); }
+    if (n >= 0.1) { const way = course(objs, t, pass); for (const o of way) { wet.add(o); n = Math.max(0, n - WAY.drips * h / 24); const before = o.hp ?? 1; o.hp = Math.max(0, before - h / (worth('trough', o.of).uses * 24)); if (!o.hp || Math.ceil(o.hp * 4) !== Math.ceil(before * 4)) w.changed(o); }
       for (const o of beside(objs, way)) if (n >= 1 && (o.wet ?? 0) <= soil(o).holds - soil(o).perWater) { n--; o.wet = (o.wet ?? 0) + soil(o).perWater; o.dry = false; w.changed(o); }
       for (const o of pens(objs, way)) { const q = Math.min(Math.floor(n), Math.floor(PEN.water - (o.n ?? 0))); if (q > 0) { n -= q; o.n = (o.n ?? 0) + q; w.changed(o); } } }
     if (n < 0.1) { n = 0; t.v = undefined; } t.n = n; if (Math.floor(n * 4) !== Math.floor(was * 4)) w.changed(t);
@@ -120,9 +120,11 @@ function untie(w: World, o: Obj): Stack[] { const t = o.tie && w.objs.get(o.tie.
 export function loosen(w: World, was: Obj): Stack[] { const back = tiedTo(w.objs.values(), was).flatMap((o) => { const l = make(cordOf(o.tie!), ropes(o, was, o.tie), w.hour); o.tie = undefined; o.on = false; w.changed(o); return l; }), t = was.tie && w.objs.get(was.tie.to); if (t) back.push(make(cordOf(was.tie!), ropes(was, t, was.tie), w.hour)); for (const o of w.objs.values()) if (o.k === 'gate' && o.at === was.id) w.remove(o.id); return back; }
 
 // ---- hands --------------------------------------------------------------------------------------
+/** What a worn thing of these is mended with: a trough with what it is made of. */
+export const mendOf = (o: Obj): string | undefined => (o.k === 'trough' ? partsOf(o)[0] : WAY.mends[o.k] && (o.tie ? cordOf(o.tie) : WAY.mends[o.k]));
 /** A player's hands on a barrel, a trough, a gate or a rope. Returns whether this was a matter of water and ropes. */
 export function handle(w: World, p: Player, o: Obj, how: string, m: Command): boolean {
-  const here = () => w.objs.get(o.id) === o, mends = WAY.mends[o.k] && (o.k === 'tilt' && o.tie ? cordOf(o.tie) : WAY.mends[o.k]);
+  const here = () => w.objs.get(o.id) === o, mends = mendOf(o);
   if (how === 'tie' && ROPES.when[o.k]) {
     const to = w.objs.get(Number(m.to)), tie: Tie = { when: String(m.when), to: Number(m.to), do: String(m.do), ...(m.only ? { only: String(m.only) } : {}), ...(m.of && m.of !== 'rope' ? { of: String(m.of) } : {}) }, k = cordOf(tie), ok = () => !!to && w.objs.get(to.id) === to && to !== o && own(ROPES.cords, k) && !unfit(far(o, to), tie) && (!tie.only || seconds(tie.when).includes(tie.only)) && !!ROPES.when[o.k]!.includes(tie.when) && !!ROPES.does[to.k]?.includes(tie.do), /* what the old line of the same stuff gives back goes into the new one */ had = () => { const t = o.tie && w.objs.get(o.tie.to); return t && cordOf(o.tie!) === k ? ropes(o, t, o.tie) : 0; }, need = () => ropes(o, to!, tie) - had(); if (!ok()) return w.no(p, 'place'), true; if (count(p.bag, k) < need()) return w.no(p, 'item', k), true;
     w.start(p, 'build', ROPES.secs, () => { if (!here() || !ok()) return; const n = need(); if (n > 0 && !take(p.bag, k, n)) return w.no(p, 'item', k); const back = untie(w, o).filter((s) => s.k !== k); o.tie = tie; if (n < 0) back.push(make(k, -n, w.hour)); if (back.length) w.give(p, back); w.changed(o); tug(w); }, true, `o${o.id}`); return true;

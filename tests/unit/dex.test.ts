@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { World, type Player } from '../../src/sim/sim.ts';
 import { count, make, ORDERS, sort, take, weight, type Bag } from '../../src/sim/bag.ts';
 import { biting, noted, sighted } from '../../src/sim/dex.ts';
-import { FISH, ITEMS, MOBS, RECIPES, REGIONS } from '../../src/sim/data.ts';
+import { FISH, ITEMS, LAY, MOBS, RECIPES, REGIONS, regionsOf } from '../../src/sim/data.ts';
 import { nameOf } from '../../src/sim/mix.ts';
 import { ABOUT } from '../../src/client/about.ts';
-import { gains, haunts } from '../../src/client/book.ts';
+import { gains, haunts, isle } from '../../src/client/book.ts';
 import { happen, shoalAt } from '../../src/sim/events.ts';
 import { reel } from '../../src/sim/angling.ts';
 import { rng } from '../../src/sim/rng.ts';
@@ -16,7 +16,7 @@ beforeEach(() => { w = new World(7, 'normal', () => 0.4); p = w.join('나', 'k')
 
 describe('the creatures of the island', () => {
   it('something_bites_everywhere_at_every_hour', () => { for (const r of REGIONS) for (const water of ['sea', 'fresh'] as const) for (let h = 0; h < 24; h++) expect(biting(water, r.id, h).length, `${r.id} ${water} ${h}`).toBeGreaterThan(0); });
-  it('each_has_a_text_and_a_home', () => { for (const k of [...Object.keys(FISH), ...Object.keys(MOBS)]) { const text = ABOUT[FISH[k] ? k : `beast_${k}`]; expect(text, k).toBeTruthy(); expect(text, k).not.toMatch(/(니다|이다|해요|시오)(\.|$)/); expect(haunts(k), k).toBeTruthy(); } });
+  it('each_has_a_text_and_a_home', () => { for (const k of [...Object.keys(FISH), ...Object.keys(MOBS)]) { const text = ABOUT[FISH[k] ? k : `beast_${k}`]; expect(text, k).toBeTruthy(); expect(text, k).not.toMatch(/(니다|이다|해요|시오)(\.|$)/); const homes = [LAY - 1, LAY].map((lay) => { Object.assign(isle, { lay, regions: regionsOf(lay) }); return haunts(k); }); /* some live only on older islands, some only on new ones */ expect(homes.some(Boolean), k).toBe(true); } Object.assign(isle, { lay: LAY, regions: REGIONS }); });
   it('the_book_is_shared_kept_and_remembers_the_longest', () => {
     noted(w, p, 'mackerel', 30); expect(noted(w, p, 'mackerel', 41)).toBe(true); expect(noted(w, p, 'mackerel', 35)).toBe(false); expect(w.dex.mackerel).toEqual({ n: 3, cm: 41, by: p.name }); const told = w.drain().filter((o) => o.ev.e === 'dex'); expect(told.length).toBe(3); expect(told.every((o) => o.to === null)).toBe(true);
     expect(World.load(w.save()).dex.mackerel).toEqual(w.dex.mackerel);

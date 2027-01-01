@@ -13,6 +13,7 @@
 | 물길과 밧줄 | waterways-and-ropes.md | src/sim/water.ts, src/client/gfx/ways.ts | 구현됨 |
 | 쪽배 | canoe.md | src/sim/canoe.ts, src/client/gfx/canoes.ts | 구현됨 |
 | 바깥 섬과 큰 물때 | outer-isles.md | src/sim/weather.ts, land.ts, sim.ts | 구현됨 |
+| 밀물굴과 숨은여의 바닥 | tideland.md | src/sim/tideland.ts | 구현됨 |
 | 갯벌 | tidal-flats.md | src/sim/flats.ts, src/client/gfx/flats.ts | 구현됨 |
 | 가축과 새 작물 | livestock.md | src/sim/stock.ts, farm.ts | 구현됨 |
 | 조랑말 | pony.md | src/sim/pony.ts, src/client/gfx/tack.ts | 만드는 중 |

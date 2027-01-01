@@ -12,7 +12,7 @@ const hour = (good?: Buff) => {
   for (let t = 0; t < SECONDS_PER_HOUR; t += 0.1) { w.mobs.clear(); p.body.warm = 90; w.tick(0.1); } return p.body;
 };
 describe('the good of a dish', () => {
-  it('is_that_of_the_last_seat_which_has_any', () => { for (const [k, b] of dishes) { const last = [...b.parts].reverse().find((q) => GOODS[q]); expect(eat(k).buff?.[0], k).toBe(last ? GOODS[last] : b.mix === 'ramen' ? 'hot' : undefined); } });
+  it('is_that_of_the_last_seat_which_has_any', () => { for (const [k, b] of dishes) { const last = [...b.parts].reverse().find((q) => GOODS[q]); expect(eat(k).buff?.[0], k).toBe(last ? GOODS[last] : b.mix === 'ramen' ? 'hot' : b.mix === 'bibim' || b.mix === 'gimbap' ? 'fed' : undefined); } });
   it('lasts_by_the_way_of_cooking_and_longer_with_salt', () => { for (const [k, b] of dishes) if (eat(k).buff) expect(eat(k).buff![1], k).toBe(LASTS[b.mix]! + (b.parts.includes('salt') ? MEAL.salt : 0)); });
   it('common_meat_and_fish_only_fill', () => { for (const k of ['meat', 'fish', 'crab', 'razor', 'octopus', 'egg', 'mushroom']) expect(GOODS[k], k).toBeUndefined(); for (const k of ['meat_c', 'fish_c', 'snapper_c', 'potato_c']) expect(eat(k).buff, k).toBeUndefined(); });
   it('a_dish_fills_no_less_than_its_materials_one_by_one', () => {
