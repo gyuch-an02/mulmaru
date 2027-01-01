@@ -86,6 +86,17 @@ const NEED: Record<string, [shape: string, marks: string]> = {
 };
 // The map's pictures, brushed like the needs above: [shape, marks, hollow].
 const CHART: Record<string, [shape: string, marks: string, hollow?: string]> = {
+  // What a thing is good for
+  edge: ['M18 25L37 4h7v7L23 30ZM10 20l18 18-4 4L6 24ZM12 31l5 5-8 8-5-5Z', 'M23 25L39 9'],
+  lasts: ['M6 7h25c6 0 10 4 11 11-4-3-7-3-11-2H6ZM17 19h9v25h-9Z', 'M11 11v4'],
+  fang: ['M24 3l18 6c0 17-5 29-18 36C11 38 6 26 6 9Z', '', 'M13 14h8l-3 15ZM27 14h8l-5 15Z'],
+  brolly: ['M3 29C4 16 13 10 24 10s20 6 21 19c-4-4-10-4-13 0-4-4-12-4-16 0-3-4-9-4-13 0Z', 'M24 27v13c0 6 8 6 8 0M11 2l-2 6M24 1v6M38 2l-2 6'],
+  sodden: ['M24 3c7 11 15 17 15 27 0 9-7 14-15 14S9 39 9 30C9 20 17 14 24 3Z', '', 'M25 13l5 8-7 6 6 6-6 9 1-8-7-7 7-6Z'],
+  fan: ['M24 40L3 19C12 4 36 4 45 19Z', 'M24 38v7'  , 'M23 35L12 14l2-1ZM23.500 34L23 11h2ZM25 35l9-22 2 1Z'],
+  slope: ['M3 42L43 12v30Z', 'M9 27l15-12M24 15l-9 0M24 15l-2 8'],
+  reach: ['M2 24l12-11v7h20v-7l12 11-12 11v-7H14v7Z', ''],
+  swift: ['M4 8h9l13 16-13 16H4l11-16ZM22 8h9l13 16-13 16h-9l11-16Z', ''],
+  ember: ['M4 30h40v12H4Z', 'M17 31v10M31 31v10M12 24c-4-5 4-7 0-14M24 24c-4-5 4-7 0-14M36 24c-4-5 4-7 0-14'],
   // A mouse with the button to press left bright
   mouse_l: ['M24 4c9 0 14 6 14 15v11c0 9-6 14-14 14S10 39 10 30V19C10 10 15 4 24 4Z', 'M10 21h28M24 4v17', 'M26 6.5v12.5h10c0-7-3-11.5-10-12.5ZM12.5 23.5h23V30c0 7-5 11.5-11.5 11.5S12.5 37 12.5 30Z'],
   mouse_r: ['M24 4c9 0 14 6 14 15v11c0 9-6 14-14 14S10 39 10 30V19C10 10 15 4 24 4Z', 'M10 21h28M24 4v17', 'M22 6.5v12.5H12c0-7 3-11.5 10-12.5ZM12.5 23.5h23V30c0 7-5 11.5-11.5 11.5S12.5 37 12.5 30Z'],
