@@ -131,6 +131,7 @@ export const ITEMS: Record<string, Item> = {
   rope: { name: '밧줄', kg: 0.2, stack: 20 },
   plank: { name: '널빤지', kg: 1.2, stack: 20, fuel: 0.9 },
   slab: { name: '구들장', kg: 2, stack: 10 },
+  hanji: { name: '한지', kg: 0.1, stack: 20 },
   iron: { name: '쇳덩이', kg: 0.8, stack: 20 },
   hide: { name: '생가죽', kg: 1.2, stack: 20 },
   leather: { name: '말린 가죽', kg: 0.8, stack: 20 },
@@ -331,6 +332,7 @@ export const RECIPES: Recipe[] = [
   { out: 'rope', in: { flax: 2 }, secs: 2, group: 'basic' },
   { out: 'cloth', in: { flax: 4 }, secs: 5, group: 'basic' },
   { out: 'cloth', in: { hair: 3 }, secs: 5, group: 'basic' },
+  { out: 'hanji', in: { fibre: 10, water: 1 }, secs: 5, group: 'basic' },
   { out: 'slab', in: { stone: 3, clay: 1 }, secs: 5, group: 'basic' },
   { out: 'plank', n: 3, in: { log: 1 }, tool: 'axe', secs: 4, group: 'basic' },
   { out: 'nails', n: 8, in: { scrap: 1 }, secs: 5, at: 'fire', group: 'basic' },
@@ -442,6 +444,8 @@ export const RECIPES: Recipe[] = [
 
 /** Things that stand in the world, made of what is usual; `sites.ts` tells what else they can be made of. `r` blocks walking; `roof` is the sheltered radius. */
 export interface Build { name: string; /** the tab it stands under on the page of buildings */ tab: 'home' | 'work' | 'food' | 'guard'; in: Record<string, number>; secs: number; r: number; roof?: number; box?: number; wet?: boolean; hp?: number; /** made of snow: stands only where it lies deep, and melts */ snow?: boolean; /** a jar of fired clay (`JAR`): it comes back whole, and what lies in it keeps and ferments */ jar?: boolean }
+/** One length of a dry-stone wall in metres: how long and how high it is, from how near to an end the next one joins on, and how close the middles of two may come where the wall turns; from how far off a beast leaps over it. */
+export const DOLDAM = { long: 1.5, high: 0.95, joins: 1.4, turns: 0.7, leap: 1.9 };
 /** The steepest ground, in metres of rise a metre, a building stands on. Those with a roof level it; a bed lies as the ground does. */
 export const STEEPEST: Record<string, number> = { any: 0.8, pen: 0.35, leanto: 0.6, hut: 0.45, burrow: 0.6, bedroll: 0.45 };
 /** Where people lie on each bed: right, up and forward of its middle, pillow to the left unless a turn is given. As many can sleep there as there are places. */
@@ -462,6 +466,7 @@ export const BUILDS: Record<string, Build> = {
   still: { name: '태양 증류기', tab: 'food', in: { stone: 6, sail: 1, bottle: 1 }, secs: 7, r: 0.6 },
   plot: { name: '밭', tab: 'food', in: { stick: 4, compost: 1 }, secs: 8, r: 0 },
   scarecrow: { name: '허수아비', tab: 'food', in: { stick: 4, fibre: 8, cloth: 1 }, secs: 5, r: 0.2 },
+  doldam: { name: '돌담', tab: 'guard', in: { stone: 5 }, secs: 3, r: 0.6 },
   spikes: { name: '가시 울타리', tab: 'guard', in: { stick: 8, rope: 1 }, secs: 6, r: 0.7 },
   signal: { name: '봉화', tab: 'guard', in: { log: 4, stone: 6, resin: 2 }, secs: 9, r: 0.8 },
   bench: { name: '작업대', tab: 'work', in: { log: 2, plank: 4, stone: 2 }, secs: 9, r: 0.9 },
@@ -606,19 +611,19 @@ export const STANDS: Stand[] = [
 ];
 export const PROP_TRIES = 125, MAX_WOODS = 150;
 
-export interface Mob { name: string; hp: number; walk: number; run: number; hurt: number; size: number; mind: 'prey' | 'hunter' | 'temper' | 'ambush' | 'crab' | 'thief' | /** fears nobody until it is struck */ 'mild' | /** keeps off from whoever walks up to it, and nothing hurts it */ 'shy'; /** lord of a lair: fears no fire, never flees */ lord?: boolean; sees: number; gives: Yield[]; /** how it charges: from how near, how fast and for how long; how well it turns, in radians a second; harm next to a plain bite; seconds dazed once it misses, and between charges */ rush?: { from: number; speed: number; secs: number; turn: number; hurt: number; daze: number; every: number } }
+export interface Mob { name: string; hp: number; walk: number; run: number; hurt: number; size: number; mind: 'prey' | 'hunter' | 'temper' | 'ambush' | 'crab' | 'thief' | /** fears nobody until it is struck */ 'mild' | /** keeps off from whoever walks up to it, and nothing hurts it */ 'shy'; /** lord of a lair: fears no fire, never flees */ lord?: boolean; /** gets over a dry-stone wall */ vaults?: boolean; sees: number; gives: Yield[]; /** how it charges: from how near, how fast and for how long; how well it turns, in radians a second; harm next to a plain bite; seconds dazed once it misses, and between charges */ rush?: { from: number; speed: number; secs: number; turn: number; hurt: number; daze: number; every: number } }
 export const MOBS: Record<string, Mob> = {
   crab: { name: '게', hp: 4, walk: 0.7, run: 2, hurt: 0, size: 0.4, mind: 'crab', sees: 5, gives: [['crab', 1, 1], ['shell', 0, 1]] },
   rabbit: { name: '토끼', hp: 8, walk: 1, run: 6.6, hurt: 0, size: 0.45, mind: 'prey', sees: 11, gives: [['meat', 1, 1], ['hide', 0, 1], ['gut', 0, 1], ['bone', 1, 1]] },
   deer: { name: '사슴', hp: 42, walk: 1.2, run: 8, hurt: 0, size: 1, mind: 'prey', sees: 19, gives: [['meat', 4, 6], ['hide', 2, 2], ['gut', 2, 3], ['bone', 2, 4], ['fat', 1, 1]] },
   goat: { name: '산양', hp: 38, walk: 1.1, run: 6.6, hurt: 8, size: 0.85, mind: 'prey', sees: 14, gives: [['meat', 3, 4], ['fur', 1, 1], ['hide', 1, 1], ['gut', 1, 2], ['bone', 2, 3]] },
   boar: { name: '멧돼지', hp: 60, walk: 1.2, run: 6.2, hurt: 15, size: 0.9, mind: 'temper', sees: 13, rush: { from: 12, speed: 9.6, secs: 1.8, turn: 0.7, hurt: 1.25, daze: 1.9, every: 4.5 }, gives: [['meat', 5, 6], ['hide', 2, 2], ['fat', 2, 3], ['bone', 2, 3], ['gut', 1, 2]] },
-  wolf: { name: '늑대', hp: 52, walk: 1.6, run: 6.4, hurt: 13, size: 0.85, mind: 'hunter', sees: 26, rush: { from: 7.5, speed: 10.5, secs: 0.85, turn: 1.1, hurt: 1, daze: 0.8, every: 3.5 }, gives: [['meat', 2, 3], ['fur', 1, 2], ['bone', 2, 2], ['gut', 1, 2]] },
-  bear: { name: '곰', hp: 300, walk: 1.2, run: 6.5, hurt: 34, size: 1.5, mind: 'temper', sees: 18, rush: { from: 11, speed: 9, secs: 1.8, turn: 0.8, hurt: 1.15, daze: 1.6, every: 6 }, gives: [['meat', 9, 12], ['fur', 4, 5], ['fat', 4, 6], ['bone', 4, 5], ['gut', 3, 4]] },
+  wolf: { name: '늑대', hp: 52, walk: 1.6, run: 6.4, hurt: 13, size: 0.85, mind: 'hunter', vaults: true, sees: 26, rush: { from: 7.5, speed: 10.5, secs: 0.85, turn: 1.1, hurt: 1, daze: 0.8, every: 3.5 }, gives: [['meat', 2, 3], ['fur', 1, 2], ['bone', 2, 2], ['gut', 1, 2]] },
+  bear: { name: '곰', hp: 300, walk: 1.2, run: 6.5, hurt: 34, size: 1.5, mind: 'temper', vaults: true, sees: 18, rush: { from: 11, speed: 9, secs: 1.8, turn: 0.8, hurt: 1.15, daze: 1.6, every: 6 }, gives: [['meat', 9, 12], ['fur', 4, 5], ['fat', 4, 6], ['bone', 4, 5], ['gut', 3, 4]] },
   croc: { name: '악어', hp: 85, walk: 0.6, run: 5.2, hurt: 26, size: 1.2, mind: 'ambush', sees: 11, rush: { from: 6.5, speed: 8.5, secs: 1, turn: 0.6, hurt: 1.2, daze: 1.4, every: 6 }, gives: [['meat', 4, 6], ['hide', 3, 4], ['bone', 2, 3], ['fat', 1, 2]] },
   fox: { name: '여우', hp: 18, walk: 1.5, run: 7.2, hurt: 0, size: 0.5, mind: 'thief', sees: 12, gives: [['meat', 1, 1], ['fur', 1, 1], ['bone', 1, 1]] },
-  white_wolf: { name: '흰 늑대', hp: 215, walk: 1.7, run: 6.9, hurt: 26, size: 1.05, mind: 'hunter', lord: true, sees: 24, rush: { from: 9, speed: 11.5, secs: 1, turn: 1.3, hurt: 1.1, daze: 1, every: 3 }, gives: [['white_pelt', 1, 1], ['meat', 3, 4], ['bone', 3, 3], ['gut', 3, 4]] },
-  old_bear: { name: '늙은 곰', hp: 560, walk: 1.2, run: 6.1, hurt: 42, size: 1.8, mind: 'temper', lord: true, sees: 20, rush: { from: 13, speed: 9.6, secs: 2, turn: 0.9, hurt: 1.2, daze: 1.6, every: 5 }, gives: [['claw', 1, 1], ['meat', 12, 15], ['fur', 6, 7], ['fat', 6, 8], ['bone', 5, 6]] },
+  white_wolf: { name: '흰 늑대', hp: 215, walk: 1.7, run: 6.9, hurt: 26, size: 1.05, mind: 'hunter', vaults: true, lord: true, sees: 24, rush: { from: 9, speed: 11.5, secs: 1, turn: 1.3, hurt: 1.1, daze: 1, every: 3 }, gives: [['white_pelt', 1, 1], ['meat', 3, 4], ['bone', 3, 3], ['gut', 3, 4]] },
+  old_bear: { name: '늙은 곰', hp: 560, walk: 1.2, run: 6.1, hurt: 42, size: 1.8, mind: 'temper', vaults: true, lord: true, sees: 20, rush: { from: 13, speed: 9.6, secs: 2, turn: 0.9, hurt: 1.2, daze: 1.6, every: 5 }, gives: [['claw', 1, 1], ['meat', 12, 15], ['fur', 6, 7], ['fat', 6, 8], ['bone', 5, 6]] },
   old_croc: { name: '늙은 악어', hp: 260, walk: 0.7, run: 5.4, hurt: 36, size: 1.6, mind: 'ambush', lord: true, sees: 14, rush: { from: 8, speed: 9, secs: 1.2, turn: 0.7, hurt: 1.2, daze: 1.4, every: 5 }, gives: [['scale', 1, 1], ['meat', 7, 9], ['hide', 4, 5], ['fat', 3, 4]] },
   nanny: { name: '염소', hp: 34, walk: 1.1, run: 6, hurt: 0, size: 0.75, mind: 'mild', sees: 6, gives: [['meat', 3, 4], ['hide', 1, 1], ['hair', 1, 2], ['bone', 2, 3], ['gut', 1, 2]] },
   hen: { name: '닭', hp: 6, walk: 0.9, run: 4.6, hurt: 0, size: 0.35, mind: 'mild', sees: 4, gives: [['meat', 1, 1], ['feather', 2, 4], ['bone', 1, 1]] },
@@ -911,7 +916,7 @@ export const TRADER = { /** hours after the lamp is lit until he can first come 
   asks: ['pearl', 'fur', 'leather', 'jerky', 'fish_d', 'mackerel', 'flounder', 'cod', 'salmon', 'eel', 'obsidian', 'feather', 'herb', 'iron', 'snapper', 'bread', 'pumpkin', 'coconut', 'resin', 'bone'] };
 /** What a thing is worth in a trade. */
 export const WORTH: Record<string, number> = {
-  stick: 0.3, log: 2, slab: 2.4, stone: 0.4, flint: 1, fibre: 0.2, resin: 1.5, clay: 1, shell: 0.5, feather: 0.8, coal: 2, ore: 3, lead_ore: 2, lead: 4, nitre: 2, powder: 2, obsidian: 5, charcoal: 0.8, salt: 2, compost: 1.5,
+  stick: 0.3, log: 2, slab: 2.4, hanji: 2.2, stone: 0.4, flint: 1, fibre: 0.2, resin: 1.5, clay: 1, shell: 0.5, feather: 0.8, coal: 2, ore: 3, lead_ore: 2, lead: 4, nitre: 2, powder: 2, obsidian: 5, charcoal: 0.8, salt: 2, compost: 1.5,
   pearl: 18, crystal: 16, gear: 12, pulley: 12, valve: 14, crystal_lamp: 52, sunglass: 30, pulley_bow: 48, clover: 40, letter: 14, star: 50, boltwood: 14, sulfur: 6, baleen: 16, white_pelt: 90, claw: 90, scale: 90, charm: 120, seed_b: 0.8, seed_p: 2,
   peach: 6, biscuit: 3, choco: 5, noodles: 4, ramen: 9, coffee: 4, coffee_c: 9, leaves: 3, black_tea: 8, antiseptic: 9, pistol: 60, bullet: 4, hunting_knife: 22, matches: 7, machete: 28, knapsack: 45, gloves: 7,
   cloth: 3, sail: 9, nails: 0.6, scrap: 3, rope: 1.5, plank: 1.5, iron: 12, hide: 4, leather: 8, fur: 12, gut: 2, bone: 1, fat: 3,
