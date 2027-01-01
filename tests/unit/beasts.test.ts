@@ -9,6 +9,7 @@ const legs = ['upFL', 'upFR', 'loFL', 'loFR', 'upBL', 'upBR', 'loBL', 'loBR'], f
 const own: Record<string, string[]> = {
   crab: ['body', 'clawL', 'clawR', ...[1, 2, 3, 4].flatMap((i) => [`leg${i}L`, `leg${i}R`])],
   hen: ['mid', 'neck', 'head', 'tail', 'wingL', 'wingR', 'legL', 'legR', 'footL', 'footR'], seal: ['mid', 'head', 'tail', 'finL', 'finR'], croc: ['mid', 'head', 'jaw', 'tail', 'legFL', 'legFR', 'legBL', 'legBR'],
+  crane: ['mid', 'neck', 'neck2', 'head', 'tail', 'wingL', 'wingR', 'legL', 'legR', 'footL', 'footR'], ...Object.fromEntries(['snake', 'imugi'].map((k) => [k, ['mid', 'head', 'jaw', ...Array.from({ length: 17 }, (_, i) => `s${i + 1}`)]])),
 };
 
 it.each([...KINDS])('%s has a coat, the bones its motions turn, and a fair number of triangles', (k) => {
@@ -17,5 +18,5 @@ it.each([...KINDS])('%s has a coat, the bones its motions turn, and a fair numbe
   for (const b of bones) expect(b.rotation).toBeUndefined();
   expect(g.nodes.some((n) => n.name === 'coat' && n.mesh !== undefined)).toBe(true);
   const tris = g.meshes.reduce((n, m) => n + g.accessors[m.primitives[0]!.indices]!.count / 3, 0);
-  expect(tris).toBeGreaterThan(3000); expect(tris).toBeLessThan(17000);
+  expect(tris).toBeGreaterThan(3000); expect(tris).toBeLessThan(k === 'tiger' ? 21000 : 17000); /* there is one tiger */
 });

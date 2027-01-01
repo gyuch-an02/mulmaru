@@ -18,7 +18,7 @@ const GAUGES: Record<string, Gauge[]> = {
   canoe: [['boots', '빠르기', (w) => w.pace, pct], ['bag', '싣는 칸', (w) => w.slots, (n) => `${n}칸`]],
   box: [['bag', '넣는 칸', (w) => w.slots, (n) => `${n}칸`], ['bear', '짐승', (w) => (w.shut ? 1 : 0), (n) => (n ? '못 엶' : '엶')]], catcher: [['water', '담는 양', (w) => w.holds, (n) => `${n}병`], ['rain', '모으는 속도', (w) => w.fills, pct]],
   rack: [['hide', '한 번에', (w) => w.more, (n) => `${n}개`], SOON('마르는 속도', 'sun')], snare: [SOON('잡히는 속도', 'meat')], trap: [SOON('잡히는 속도', 'fish'), ['fish', '더 잡힘', (w) => w.more, (n) => `+${n}`]],
-  spikes: [['spear', '세기', (w) => w.hurt, String], ['bench', '버티는 횟수', (w) => w.uses, (n) => `${n}회`]], scarecrow: [['scarecrow', '쫓는 거리', (w) => w.range, (n) => `${n}m`]],
+  trough: [['water', '버티는 날', (w) => w.uses, (n) => `${n}일`]], spikes: [['spear', '세기', (w) => w.hurt, String], ['bench', '버티는 횟수', (w) => w.uses, (n) => `${n}회`]], scarecrow: [['scarecrow', '쫓는 거리', (w) => w.range, (n) => `${n}m`]],
 };
 /** Bars of a building against another: what is green is better than there. */
 const against = (k: string, was: Worth, now: Worth) => bars(GAUGES[k]!.map(([ic, word, of, say]): Bar => [ic, word, of(was), of(now), say(of(now))]).filter(([, , a, b]) => a || b));

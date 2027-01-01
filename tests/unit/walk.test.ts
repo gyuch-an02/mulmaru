@@ -5,7 +5,7 @@ import { landOf, SIZE } from '../../src/sim/land.ts';
 import { World, type Obj } from '../../src/sim/sim.ts';
 import { rng } from '../../src/sim/rng.ts';
 
-const land = landOf(7), none = new Set<string>(), tree = land.propsNear(-41, 640, 60).find((p) => p.kind === 'birch')!;
+const land = landOf(7), none = new Set<string>(), tree = land.propsNear(-41, 640, 60).find((p) => PROPS[p.kind]!.r === PROPS.birch!.r)!;
 /** Walks straight for `n` steps of 10 cm. */
 const go = (x: number, z: number, dx: number, dz: number, n: number, objs: Obj[] = [], gone = none) => { let p = { x, z }; for (let i = 0; i < n; i++) p = walk(land, objs, gone, p, dx * 0.1, dz * 0.1, false); return p; };
 

@@ -1,19 +1,22 @@
 // The animals' bodies: sculpted, painted and furred in Blender (tools/beasts), posed here on the game's own skeleton.
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { rig, tinted, type BoneDef, type Rig } from './flesh.ts';
+import { MOUTHS, openMouth, wet } from './maw.ts';
 import { G, T, THREE, type V3 } from './shape.ts';
 
 /** Every animal there is a model of; variants are bodies of their own. */
-export const KINDS = ['dog', 'wolf', 'deer', 'bear', 'boar', 'goat', 'rabbit', 'seal', 'croc', 'crab', 'white_wolf', 'old_bear', 'old_croc', 'fox', 'nanny', 'hen', 'pony', 'pony_chestnut', 'pony_black', 'pony_pied'] as const;
-interface Body { skin: THREE.BufferGeometry; fur: THREE.BufferGeometry | null; defs: BoneDef[]; mat: THREE.Material; pelt: THREE.Material | null; map: THREE.Texture }
+export const KINDS = ['dog', 'wolf', 'deer', 'bear', 'boar', 'goat', 'rabbit', 'seal', 'croc', 'crab', 'white_wolf', 'old_bear', 'old_croc', 'fox', 'nanny', 'hen', 'pony', 'pony_chestnut', 'pony_black', 'pony_pied', 'tiger', 'otter', 'crane', 'snake', 'imugi'] as const;
+interface Body { skin: THREE.BufferGeometry; fur: THREE.BufferGeometry | null; defs: BoneDef[]; mat: THREE.Material; pelt: THREE.Material | null; map: THREE.Texture; /** what lies behind the lips of one that bites */ maw?: THREE.BufferGeometry }
 const bodies = new Map<string, Body>();
 
 /** How far the dog's mouth is open, 0 to 1: what lies between her lips is dark then. */
 export const GAPE = T.uniform(0);
 /** The coat as painted; the alpha of the picture says how dull it is, so eyes and noses shine. */
-function coat(map: THREE.Texture, mouth = false): THREE.Material {
+function coat(map: THREE.Texture, mouth = false, relief = 0, lips = '' as '' | 'furred' | 'bare'): THREE.Material {
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.FrontSide }), t = T.texture(map); m.shadowSide = THREE.BackSide; m.colorNode = t.rgb; m.roughnessNode = T.mix(T.float(0.12), T.float(0.86), T.smoothstep(0.15, 0.95, t.a)); m.emissiveNode = t.rgb.mul(T.mix(T.float(0.14), T.float(0.03), G.night));
-  if (mouth) { const k = T.attribute('maw', 'float').toVarying('vMaw'), in_ = T.smoothstep(0.06, 0.2, k).mul(T.smoothstep(0.94, 0.8, k)).mul(GAPE); m.colorNode = T.mix(t.rgb, T.vec3(0.045, 0.012, 0.012), in_); m.emissiveNode = (m.emissiveNode as any).mul(in_.oneMinus()); } return m;
+  /* On a snake the duller a spot the deeper it lies: seams between scales and shields. */ if (relief) m.normalNode = T.bumpMap(t.a.oneMinus(), T.float(relief));
+  if (mouth) { const k = T.attribute('maw', 'float').toVarying('vMaw'), in_ = T.smoothstep(0.06, 0.2, k).mul(T.smoothstep(0.94, 0.8, k)).mul(GAPE); m.colorNode = T.mix(t.rgb, T.vec3(0.045, 0.012, 0.012), in_); m.emissiveNode = (m.emissiveNode as any).mul(in_.oneMinus()); }
+  /* The edge of the lips is bare and black. A wolf's are hidden by its fur all but the corner. */ if (lips) { const k = T.smoothstep(0.0055, 0.0008, T.attribute('lip', 'float').toVarying('vLip')).mul(lips === 'furred' ? T.attribute('front', 'float').toVarying('vFront').mul(-0.25).add(0.9) : 0.9); m.colorNode = T.mix(t.rgb, T.vec3(0.012, 0.009, 0.009), k); m.emissiveNode = (m.emissiveNode as any).mul(k.oneMinus()); } return m;
 }
 /** Tufts cut out by their picture (only its outline: its grey would make them darker than the skin), in the colour of the skin they grow from. */
 function pelt(map: THREE.Texture): THREE.Material {
@@ -44,9 +47,10 @@ export async function loadBeasts(kinds: readonly string[]): Promise<void> {
   await Promise.all(kinds.map(async (k) => {
     const { scene } = await from.loadAsync(new URL(`../../../assets/models/beasts/${k}.glb`, import.meta.url).href), found: Record<string, THREE.SkinnedMesh> = {}; scene.updateMatrixWorld(true); scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) found[o.name] = o as THREE.SkinnedMesh; });
     const s = found.coat!, map = (m: THREE.SkinnedMesh) => { const t = (m.material as THREE.MeshStandardMaterial).map!; t.anisotropy = 4; return t; }, defs = s.skeleton.bones.map((b): BoneDef => ({ name: b.name, at: b.getWorldPosition(at).toArray() as V3, ...((b.parent as THREE.Bone).isBone ? { up: b.parent!.name } : {}) }));
-    if (!/seal|croc|crab|hen/.test(k)) limber(defs, [s.geometry, ...(found.fur ? [found.fur.geometry] : [])]);
+    if (!/seal|croc|crab|hen|crane|snake|imugi/.test(k)) limber(defs, [s.geometry, ...(found.fur ? [found.fur.geometry] : [])]);
     if (k === 'dog') { const all = [s.geometry, ...(found.fur ? [found.fur.geometry] : [])], from = defs.find((d) => d.name === 'tail')!.at, [, dy, dz] = DOG.tip.map((v, i) => v - from[i]!) as V3, l = Math.hypot(dy, dz); joint(defs, all, 'tail', 'tip', DOG.tip, (_x, y, z) => step(((y - from[1]) * dy + (z - from[2]) * dz) / l, l - DOG.bend, l + DOG.bend)); joint(defs, all, 'head', 'jaw', DOG.jaw, (_x, y, z) => jawed(y, z)); const p = s.geometry.attributes.position!; s.geometry.setAttribute('maw', new THREE.BufferAttribute(Float32Array.from({ length: p.count }, (_, i) => jawed(p.getY(i), p.getZ(i))), 1)); }
-    bodies.set(k, { skin: s.geometry, fur: found.fur?.geometry ?? null, defs, mat: coat(map(s), k === 'dog'), pelt: found.fur ? pelt(map(found.fur)) : null, map: map(s) });
+    const maw = MOUTHS[k] ? openMouth(k, s.geometry, found.fur?.geometry ?? null, defs) : undefined;
+    bodies.set(k, { ...(maw && { maw }), skin: s.geometry, fur: found.fur?.geometry ?? null, defs, mat: coat(map(s), k === 'dog', k === 'snake' ? 0.006 : k === 'imugi' ? 0.022 : 0, !maw ? '' : /wolf/.test(k) ? 'furred' : 'bare'), pelt: found.fur ? pelt(map(found.fur)) : null, map: map(s) });
   }));
 }
 /** The dog's tongue, out over the front teeth and hanging: it lies along the jaw and is drawn in by making it shorter. */
@@ -57,11 +61,13 @@ function tongue(): THREE.Mesh {
 }
 /** The skin of a kind, as it stands. */
 export const skinOf = (kind: string) => bodies.get(kind)!.skin;
+let flesh: THREE.Material | undefined;
 /** A posable animal of this kind. */
 export function creature(kind: string): Rig {
   const b = bodies.get(kind)!, r = rig(b.skin, b.defs, b.mat);
   if (b.fur) { const m = new THREE.SkinnedMesh(b.fur, b.pelt!); m.bind(r.mesh.skeleton, r.mesh.bindMatrix); m.receiveShadow = true; m.frustumCulled = false; r.root.add(m); }
-  if (r.bones.jaw) r.bones.jaw.add(tongue()); return r;
+  if (b.maw) { const m = new THREE.SkinnedMesh(b.maw, (flesh ??= wet())); m.bind(r.mesh.skeleton, r.mesh.bindMatrix); m.name = 'maw'; m.receiveShadow = true; m.frustumCulled = false; m.visible = false; r.root.add(m); }
+  else if (r.bones.jaw) r.bones.jaw.add(tongue()); return r;
 }
 /** Part of an animal for its picture: the triangles on the bones whose names match, tinted, cut off smoothly a little (`cut[2]`) behind the collar at height and depth `cut`. */
 export function portrait(kind: string, bones: RegExp, [r, g, b] = [1, 1, 1], cut?: V3): THREE.BufferGeometry {

@@ -3,6 +3,7 @@ import { FILM, STORY, STRAYS, TALE, type Beat, type Leaf } from './data.ts';
 import type { Land } from './land.ts';
 import type { Obj, Player, World } from './sim.ts';
 import { deed } from './skills.ts';
+import { seat } from './spring.ts';
 
 /** How far the story has come. Shared by everyone in the world and kept in the save. */
 export interface Tale { /** ids of finished beats, in the order they were done */ done: string[]; /** the hour the lamp was lit, or 0 */ lit: number; /** the hour the ship comes, or 0 */ ship: number; /** the hour from which the mine may be guarded again */ guard: number }
@@ -24,14 +25,14 @@ export function anchorage(land: Land): { x: number; z: number; out: number } {
 /** All that lies on the island for the story, by its id. */
 export const leaf = (id?: string): Leaf | undefined => STORY.find((b) => b.id === id) ?? STRAYS.find((b) => b.id === id);
 /** Where a beat happens. The dog's own place is wherever she sits. */
-export function placeOf(land: Land, b: Leaf): { x: number; z: number; ry: number } { if (b.id === 'ship') return landing(land); const p = land.places.find((q) => q.id === b.at) ?? { x: 0, z: 0, ry: 0 }, [dx, dz] = b.off, c = Math.cos(p.ry), s = Math.sin(p.ry); return { x: p.x + dx * c + dz * s, z: p.z - dx * s + dz * c, ry: p.ry }; }
+export function placeOf(land: Land, b: Leaf): { x: number; z: number; ry: number } { if (b.id === 'ship') return landing(land); const p = seat(land, b) ?? { id: '', x: 0, z: 0, ry: 0 }, [dx, dz] = b.there && p.id === b.moved ? b.there : b.off, c = Math.cos(p.ry), s = Math.sin(p.ry); return { x: p.x + dx * c + dz * s, z: p.z - dx * s + dz * c, ry: p.ry }; }
 /** The beat the story waits for now, or null when nothing is left to do. The ship counts only while it is here. */
 export function next(t: Tale, here = false): Beat | null { return STORY.find((b) => !t.done.includes(b.id) && (b.id !== 'ship' || here)) ?? null; }
 /** What is still missing before the lamp can burn. */
 export const missing = (t: Tale) => STORY.filter((b) => b.part && !t.done.includes(b.id)).map((b) => b.part!);
 
 /** Lays out what the story needs and is not there yet: a new island, or a save from before the story. */
-export function setOut(w: World) { for (const b of [...STORY, ...STRAYS]) if (b.id !== 'dog' && b.id !== 'ship' && !(b.part && w.tale.done.includes(b.id)) && ![...w.objs.values()].some((o) => o.k === 'tale' && o.v === b.id)) w.put({ k: 'tale', v: b.id, ...placeOf(w.land, b) }); if (w.dog.friend) finish(w, 'dog'); }
+export function setOut(w: World) { for (const b of [...STORY, ...STRAYS]) if ((!('only' in b) || w.land.places.some((p) => p.id === b.only)) && b.id !== 'dog' && b.id !== 'ship' && !(b.part && w.tale.done.includes(b.id)) && ![...w.objs.values()].some((o) => o.k === 'tale' && o.v === b.id)) w.put({ k: 'tale', v: b.id, ...placeOf(w.land, b) }); if (w.dog.friend) finish(w, 'dog'); }
 /** Marks a beat as done and tells everyone. */
 export function finish(w: World, id: string, p?: Player) { if (w.tale.done.includes(id)) return; w.tale.done.push(id); w.emit(null, { e: 'tale', id, by: p?.id ?? '', tale: w.tale }); if (['fisher', 'hunter', 'hut'].every((k) => w.tale.done.includes(k))) for (const q of w.here()) deed(w, q, 'notes'); }
 

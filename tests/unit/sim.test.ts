@@ -1,6 +1,7 @@
+import { CAMELLIA } from '../../src/sim/camellia-isle.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { add, count, make, move, type Bag } from '../../src/sim/bag.ts';
-import { BUILDS, CROPS, DIFFICULTY, DRYING, FERMENT, FINDS, FISH, FISHING, ITEMS, LOOT, MOBS, PROPS, RECIPES, REGIONS, SEASON, SECONDS_PER_HOUR, STOCK, SWAPS } from '../../src/sim/data.ts';
+import { BUILDS, CROPS, DIFFICULTY, DRYING, FERMENT, FINDS, FISH, FISHING, ITEMS, LOOT, MARSH, MOBS, PROPS, RECIPES, REGIONS, SEASON, SECONDS_PER_HOUR, STOCK, SWAPS } from '../../src/sim/data.ts';
 import { CELLS, Land } from '../../src/sim/land.ts';
 import { rng } from '../../src/sim/rng.ts';
 import { pace, pack, unpack, World, type Player } from '../../src/sim/sim.ts';
@@ -20,13 +21,14 @@ describe('data', () => {
     expect(used.filter((k) => !ITEMS[k])).toEqual([]);
   });
   it('everything_can_be_made_starting_from_bare_hands', () => {
-    const have = new Set<string>(['charcoal', 'water_d', 'water_s', 'shirt', 'trousers']), kinds = new Set<string>(), built = new Set<string>(), grow = new Set(REGIONS.flatMap((g) => Object.keys(g.props)).concat(SWAPS.map((q) => q.to), 'persimmon', 'shell', 'weed', 'nest', 'quartz'));
+    const have = new Set<string>(['charcoal', 'water_d', 'water_s', 'shirt', 'trousers']), kinds = new Set<string>(), built = new Set<string>(), grow = new Set(REGIONS.flatMap((g) => Object.keys(g.props)).concat(SWAPS.map((q) => q.to), Object.values(CAMELLIA.kinds), 'persimmon', 'shell', 'weed', 'nest', 'quartz'));
     for (const t of Object.keys(LOOT)) if (!['cabin', 'tower', 'mine'].includes(t)) LOOT[t]!.of.forEach((o) => have.add(o[0]));
     for (let i = 0; i < 12; i++) {
       for (const k of have) { const t = ITEMS[k]!.tool; if (t) kinds.add(t.kind); }
       for (const k of grow) { const q = PROPS[k]!; [...(q.hand?.gives ?? []), ...(q.hand?.bears?.gives ?? [])].forEach((y) => have.add(y[0])); if (q.finer) have.add(q.finer[0]); if (q.tool && kinds.has(q.tool.kind)) q.tool.gives.forEach((y) => have.add(y[0])); }
       if (kinds.has('spear')) Object.values(MOBS).forEach((m) => m.gives.forEach((y) => have.add(y[0])));
       for (const [k, b] of Object.entries(BUILDS)) if (Object.keys(b.in).every((q) => have.has(q))) built.add(k);
+      if (built.has('hive')) have.add('honey');
       if (built.has('pen')) Object.values(STOCK).forEach((s) => { if (s.milk) have.add('milk'); if (s.hair) have.add('hair'); });
       for (const f of Object.values(FINDS)) if (kinds.has(f.tool)) f.gives.forEach((y) => have.add(y[0]));
       if (kinds.has('rod')) { FISHING.of.forEach((f) => have.add(f[0])); Object.keys(FISH).forEach((k) => have.add(k)); } if (built.has('plot')) Object.values(CROPS).forEach((c) => have.has(c.seed) && c.gives.forEach((y) => have.add(y[0])));
@@ -43,7 +45,7 @@ describe('land', () => {
   it('same_seed_builds_the_same_island_and_ids_resolve', () => { const a = new Land(SEED), b = new Land(SEED); expect(Array.from(a.h.slice(130000, 130100))).toEqual(Array.from(b.h.slice(130000, 130100))); const q = a.propsNear(0, 400, 80)[0]!; expect(b.prop(q.id)).toEqual(q); expect(a.prop('9_x')).toBeNull(); expect(a.prop('99999_0_0')).toBeNull(); });
   it.each([1, 7, 42, 2026])('seed_%i_has_every_region_a_dry_start_and_reachable_places', (seed) => {
     const l = new Land(seed), seen = new Set<string>(); for (let x = -1450; x < 1450; x += 25) for (let z = -1300; z < 1300; z += 25) if (l.at(x, z) > 1) seen.add(l.regionAt(x, z).id);
-    expect(seen.size).toBe(REGIONS.length); expect(l.at(l.start.x, l.start.z)).toBeGreaterThan(0.7); for (const q of l.places) expect(l.at(q.x, q.z), q.id).toBeGreaterThan(-1.2); for (const q of l.lakes) expect(l.depth(q.x, q.z, 0) > 0.8 || q.ice, `${q.x},${q.z}`).toBe(true);
+    expect(seen.size).toBe(REGIONS.length); expect(l.at(l.start.x, l.start.z)).toBeGreaterThan(0.7); for (const q of l.places) expect(l.at(q.x, q.z), q.id).toBeGreaterThan(-1.2); for (const q of l.lakes) expect(l.depth(q.x, q.z, 0) > 0.8 || q.ice || (MARSH.meres.some(([x, z]) => q.x === x && q.z === z) && q.pool!.wet.some((v) => v > 0)), `${q.x},${q.z}`).toBe(true);
   });
 });
 

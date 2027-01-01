@@ -90,8 +90,8 @@ export class Build {
     let turn = 1; if (of) { geo.computeBoundingBox(); const v = geo.boundingBox!.getSize(vec(0, 0, 0)); g.computeBoundingBox(); if (!m && !r.some(Boolean)) g.boundingBox!.getSize(v); turn = v.x > v.y && v.x > v.z ? 0 : v.z > v.y ? 2 : 1; }
     const out = new THREE.BufferGeometry(); out.setAttribute('position', P); out.setAttribute('normal', g.attributes.normal!); out.setAttribute('tone', new THREE.BufferAttribute(a, 4)); out.setAttribute('uv', new THREE.BufferAttribute(uv ? new Float32Array(uv) : Float32Array.from({ length: n * 2 }, (_, i) => -1 - (i & 1 ? turn : of)), 2)); this.g.push(out); return this;
   }
-  /** Colours the last shape anew, corner by corner; how light each was stays. */
-  tone(f: (i: number, p: V3) => V3) { const g = this.g.at(-1)!, P = g.attributes.position!, a = g.attributes.tone!; for (let i = 0; i < P.count; i++) { const c = f(i, [P.getX(i), P.getY(i), P.getZ(i)]); a.setXYZ(i, ...c); } return this; }
+  /** Colours the last shape, or the one `back` from the end, anew corner by corner. */
+  tone(f: (i: number, p: V3) => V3, back = 1) { const g = this.g.at(-back)!, P = g.attributes.position!, a = g.attributes.tone!; for (let i = 0; i < P.count; i++) { const c = f(i, [P.getX(i), P.getY(i), P.getZ(i)]); a.setXYZ(i, ...c); } return this; }
   /** Takes in a finished shape with the colours it has. */
   whole(g: THREE.BufferGeometry) { this.g.push(g); return this; }
   box(w: number, h: number, d: number, col: string, o: Part & { round?: number } = {}) { return this.add(softBox(w, h, d, o.round ?? Math.min(w, h, d) * 0.14), col, o); }
@@ -163,6 +163,24 @@ export function leafSheet(): THREE.CanvasTexture {
   sheet = new THREE.CanvasTexture(c); sheet.flipY = false; sheet.colorSpace = THREE.NoColorSpace; sheet.anisotropy = 8; sheet.generateMipmaps = true; sheet.minFilter = THREE.LinearMipmapLinearFilter; return sheet;
 }
 
+let wilds: THREE.CanvasTexture | null = null;
+/** Quarters of `wildSheet`. */
+export const WILD_CELL = { bamboo: 0, camellia: 1 } as const;
+/** Leaves of the trees of the south, drawn once: a hanging twig of bamboo with its narrow blades in fans, and a sprig of camellia, thick oval leaves with the sky on them. Each grows from the middle of its lower edge. */
+export function wildSheet(): THREE.CanvasTexture {
+  if (wilds) return wilds; const S = 1024, H = S / 2, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d')!, r = rng(58), grey = (v: number, old = 0) => `rgb(${v | 0},${(v + old) | 0},${v | 0})`;
+  const inCell = (i: number, f: () => void) => { g.save(); g.beginPath(); g.rect((i % 2) * H, (i >> 1) * H, H, H); g.clip(); g.translate((i % 2) * H, (i >> 1) * H); f(); g.restore(); };
+  /* a narrow blade, widest near its foot and drawn out to a long point, one half lighter than the other */
+  const blade = (x: number, y: number, a: number, l: number, w: number, v: number, old: number) => { g.save(); g.translate(x, y); g.rotate(a); for (const k of [-1, 1]) { g.fillStyle = grey(k < 0 ? v * 1.1 : v * 0.84, old); g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(l * 0.12, k * w, l * 0.5, k * w * 0.95, l, l * 0.05); g.lineTo(0, 0); g.fill(); } g.strokeStyle = grey(v * 1.28, old); g.lineWidth = 1.3; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * 0.5, 0, l * 0.94, l * 0.045); g.stroke(); g.restore(); };
+  inCell(WILD_CELL.bamboo, () => { const twig = (x: number, y: number, a: number, L: number, n: number) => { for (let i = 0; i < n; i++) { const nx = x + Math.cos(a) * L / n, ny = y + Math.sin(a) * L / n; g.strokeStyle = grey(92); g.lineWidth = 3.2 - 1.6 * i / n; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); x = nx; y = ny; if (i < 1) continue; if (i < n - 1 && i % 2) continue; const fan = i === n - 1 ? 4 : 2; for (let j = 0; j < fan; j++) { const t = j / (fan - 1) - 0.5; blade(x, y, a + t * 1.5 + (r() - 0.5) * 0.7, H * (0.2 + r() * 0.11), H * 0.0185 * (0.85 + r() * 0.35), 82 + r() * 66, r() < 0.1 ? 30 : 0); } } };
+    for (const [a, L, n] of [[-1.57, 0.66, 7], [-2.1, 0.58, 6], [-1.03, 0.58, 6], [-2.6, 0.42, 4], [-0.54, 0.42, 4]] as const) twig(H / 2, H * 0.97, a, H * L, n); });
+  const oval = (x: number, y: number, a: number, l: number, w: number, v: number) => { g.save(); g.translate(x, y); g.rotate(a); const path = () => { g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(l * 0.16, -w, l * 0.72, -w * 1.02, l, 0); g.bezierCurveTo(l * 0.72, w * 1.02, l * 0.16, w, 0, 0); }; path(); g.fillStyle = grey(v * 0.86); g.fill(); g.clip(); g.fillStyle = grey(v * 0.66); g.fillRect(0, 0, l, w);
+    /* the gloss: a soft stripe of sky along the lit half */ const f = g.createLinearGradient(0, -w * 0.85, 0, -w * 0.1); f.addColorStop(0, grey(v)); f.addColorStop(0.45, grey(Math.min(235, v * 1.75))); f.addColorStop(1, grey(v * 0.9)); g.fillStyle = f; g.beginPath(); g.ellipse(l * 0.52, -w * 0.4, l * 0.33, w * 0.24, -0.06, 0, 7); g.fill(); g.strokeStyle = grey(v * 1.3); g.lineWidth = 1.6; g.beginPath(); g.moveTo(0, 0); g.lineTo(l, 0); g.stroke(); path(); g.strokeStyle = grey(v * 0.55); g.lineWidth = 2; g.stroke(); g.restore(); };
+  inCell(WILD_CELL.camellia, () => { for (let s = 0; s < 6; s++) { const a = -Math.PI / 2 + (s - 2.5) * 0.47 + (r() - 0.5) * 0.15, L = H * (0.5 + r() * 0.17), n = 6; let x = H / 2, y = H * 0.9; for (let q = 1; q <= n; q++) { const nx = x + Math.cos(a + Math.sin(q + s) * 0.14) * L / n, ny = y + Math.sin(a) * L / n; g.strokeStyle = grey(64); g.lineWidth = 4 - q * 0.35; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); x = nx; y = ny; if (q > 1) oval(x, y, a + (q % 2 ? 1 : -1) * (0.75 + r() * 0.45), H * (0.135 + r() * 0.035), H * (0.036 + r() * 0.009), 74 + r() * 56); } for (const k of [-0.5, 0.5, 0]) oval(x, y, a + k, H * 0.14, H * 0.038, 96 + r() * 46); } });
+  const d = g.getImageData(0, 0, S, S); for (let i = 0; i < d.data.length; i += 4) if (d.data[i + 3]! < 8) { d.data[i] = d.data[i + 1] = d.data[i + 2] = 105; d.data[i + 3] = 1; } g.putImageData(d, 0, 0);
+  wilds = new THREE.CanvasTexture(c); wilds.flipY = false; wilds.colorSpace = THREE.NoColorSpace; wilds.anisotropy = 8; wilds.generateMipmaps = true; wilds.minFilter = THREE.LinearMipmapLinearFilter; return wilds;
+}
+
 let fans: [THREE.CanvasTexture, THREE.CanvasTexture] | null = null;
 /** Ginkgo leaves, drawn once: the sheet for the tree (bunches on short spurs, a single leaf, a few lying loose) and the tile of them that covers the ground under it. */
 export function fanSheet(): [THREE.CanvasTexture, THREE.CanvasTexture] {
@@ -188,28 +206,36 @@ export function worn(c: any, g: any): any {
   const faded = T.mix(T.vec3(T.luminance(c)), c, 0.7); return T.mix(T.mix(faded, faded.mul(T.vec3(0.44, 0.39, 0.33)), stain.mul(0.72)), faded.mul(1.5).add(0.035), nick.mul(0.5)).mul(grit.mul(0.34).add(0.96));
 }
 
-export interface PaintOpts { /** has leaf cards */ leaf?: boolean; /** its leaves are those of the ginkgo */ fan?: boolean; /** surface relief: 1 for timber and cloth, 2 for stone, 0 for smooth */ grain?: 0 | 1 | 2; /** the photographed surface of stone, a number of `SKIN` */ skin?: number; rough?: number; metal?: number; glow?: number; /** hides what stands between the eye and the player */ cut?: boolean; snow?: number; moss?: number; both?: boolean; /** still water: ripples, and the sky lies on it */ pond?: boolean; /** parts with `w` below zero are photographed bark or stone, as their `of` says */ bark?: boolean }
+export interface PaintOpts { /** poured smooth, as concrete: it is stained but has no relief, which low sun turns into speckles on a large wall */ cast?: boolean; /** has leaf cards */ leaf?: boolean; /** its leaves are those of the ginkgo */ fan?: boolean; /** its leaves are on `wildSheet`: bamboo, camellia */ wild?: boolean; /** surface relief: 1 for timber and cloth, 2 for stone, 0 for smooth */ grain?: 0 | 1 | 2; /** the photographed surface of stone, a number of `SKIN` */ skin?: number; rough?: number; metal?: number; glow?: number; /** hides what stands between the eye and the player */ cut?: boolean; /** with `cut`: opens before the player outdoors too, as the `wild` leaves it hangs on do */ airy?: boolean; snow?: number; moss?: number; both?: boolean; /** still water: ripples, and the sky lies on it */ pond?: boolean; /** dies back in winter and is not there */ dies?: boolean; /** parts with `w` below zero are photographed bark or stone, as their `of` says */ bark?: boolean }
 /** Metres a falling leaf sinks before it begins again. */
 export const AIR = 8;
 /** Metres one square of photographed rock and of bark covers, and how strongly they tilt the surface. */
 const GRAIN = { rock: 1.7, bark: 0.8, tall: 1.4, deep: 1.7 };
+/** The opening in the leaves of a bamboo wood: metres on the ground about the player within which it is widest and where it ends, and the share of leaves left out. */
+const AIRY = { from: 6, to: 15, most: 0.93 };
 /** Rotates, scales and places a copy, bends it in the wind and hides it when it covers the player. */
-export function paint({ rough = 0.86, metal = 0, glow = 0, cut = false, snow = 1, moss = 0, both = false, leaf = false, fan = false, bark = leaf, grain = 1, pond = false, skin = moss ? SKIN.lichen : SKIN.rock }: PaintOpts = {}): THREE.MeshStandardNodeMaterial {
+/** The `w` that marks leaves which fall in winter. */
+export const SHEDS = 0.77;
+export function paint({ rough = 0.86, metal = 0, glow = 0, cut = false, airy = false, snow = 1, moss = 0, both = false, cast = false, dies = false, leaf = false, fan = false, wild = false, bark = leaf, grain = 1, pond = false, skin = moss ? SKIN.lichen : SKIN.rock }: PaintOpts = {}): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial({ side: both ? THREE.DoubleSide : THREE.FrontSide, metalness: metal }), a = T.attribute('ia', 'vec4'), b = T.attribute('ib', 'vec4'), tone = T.attribute('tone', 'vec4'), turn = (v: any) => T.vec3(v.x.mul(b.x).add(v.z.mul(b.y)), v.y, v.z.mul(b.x).sub(v.x.mul(b.y)));
   const g = T.positionGeometry, ph = G.time.mul(1.4).add(a.x.mul(0.21)).add(a.z.mul(0.17)), lift = g.y.max(0).mul(0.14), sway = T.vec3(T.sin(ph).mul(0.5).add(T.sin(ph.mul(2.7).add(g.x.mul(1.7))).mul(0.22)).add(0.45), T.float(0), T.cos(ph.mul(0.8)).mul(0.3)).mul(G.wind).mul(lift.mul(lift).add(lift.mul(0.35))).mul(tone.w.abs());
   const c0 = T.attribute('ic', 'vec2'), foot = turn(g).mul(a.w).toVar();
   m.positionNode = foot.add(T.vec3(0, foot.x.mul(c0.x).add(foot.z.mul(c0.y)), 0)).add(a.xyz).add(sway).add(T.vec3(T.sin(G.time.mul(38)), 0, T.cos(G.time.mul(31))).mul(b.w.mul(T.step(b.w, 1.5))).mul(g.y.mul(0.012).add(0.012)));
   // Leaves in the air (5 on the sheet) sink through the height they were set at, swinging, and begin again above.
   if (leaf) { const on = T.step(4.5, T.attribute('uv', 'vec2').x), down = G.time.mul(0.55), /* the height of its middle, which its normal carries: all its corners begin again together */ mid = T.normalGeometry.y.sub(1), y = mid.sub(down).div(AIR).fract().mul(AIR), turnAt = down.mul(2.2).add(mid.mul(1.7)); m.positionNode = (m.positionNode as any).add(T.vec3(T.sin(turnAt).mul(0.5).add(G.wind.mul(T.float(AIR).sub(y)).mul(0.35)), y.sub(mid).mul(a.w), T.cos(turnAt.mul(0.8)).mul(0.5)).mul(on)); }
+  if (dies) m.positionNode = T.mix(m.positionNode as any, a.xyz.sub(T.vec3(0, 0.5, 0)), T.step(b.z.sub(0.95).mul(0.6).add(0.3), G.snow));
+  // A willow (its leaves have a sway of `SHEDS`) turns to straw and drops most leaves: all corners of one leaf share a normal, and so the same lot.
+  const weeps = leaf ? T.step(tone.w.sub(SHEDS).abs(), 0.002) : T.float(0), lot = T.fract(T.sin(T.normalGeometry.dot(T.vec3(127.1, 311.7, 74.7))).mul(437.5)); if (leaf) m.positionNode = T.mix(m.positionNode as any, a.xyz, weeps.mul(T.step(lot, G.snow.mul(0.72))));
   // Felled: the copy tips over about its foot by the angle carried in `shake` above 2.
   if (cut) { const o = turn(g).mul(a.w).toVar(), tip = b.w.sub(2).max(0), along = o.x.mul(G.fell.x).add(o.z.mul(G.fell.y)).toVar(), go = along.mul(T.cos(tip).sub(1)).add(o.y.mul(T.sin(tip))); m.positionNode = (m.positionNode as any).add(T.vec3(G.fell.x.mul(go), o.y.mul(T.cos(tip).sub(1)).sub(along.mul(T.sin(tip))), G.fell.y.mul(go))); }
-  const n = turn(T.normalGeometry).toVarying('vN'), P = T.positionWorld, spot = noise(P.mul(0.9)).toVar(), isBark = T.step(tone.w.toVarying('vW'), -0.01), card = T.attribute('uv', 'vec2').toVarying('vCard'), sheds = card.x.floor().max(0).toVar(), sheet = leaf ? T.texture(fan ? fanSheet()[0] : leafSheet(), card.sub(T.vec2(sheds, 0)).max(0)) : null, onCard = T.step(0, card.x);
+  const n = turn(T.normalGeometry).toVarying('vN'), P = T.positionWorld, spot = noise(P.mul(0.9)).toVar(), isBark = T.step(tone.w.toVarying('vW'), -0.01), card = T.attribute('uv', 'vec2').toVarying('vCard'), sheds = card.x.floor().max(0).toVar(), sheet = leaf ? T.texture(fan ? fanSheet()[0] : wild ? wildSheet() : leafSheet(), card.sub(T.vec2(sheds, 0)).max(0)) : null, onCard = T.step(0, card.x);
   const fade = T.smoothstep(0.05, 0.012, P.fwidth().length()).toVar(), photo = bark || grain === 2, own = bark && !leaf ? isBark.oneMinus() : T.float(photo ? 0 : 1), h = leaf || grain === 2 ? T.float(0) : relief(g, grain, isBark).mul(own).mul(fade).toVar(); let look: any = T.vec3(1), face = n.normalize();
   // Rock and bark are photographed; the rest is made of noise.
   if (photo) { const q = g.mul(a.w).toVarying('vSkinAt'), m0 = T.normalGeometry.toVarying('vSkinN').normalize(), s = grain === 2 ? wrap(skin, q.div(GRAIN.rock), m0) : wrap(card.x.negate().sub(1 + BARK).round().clamp(SKIN.rock, SKIN.damp), q.div(T.vec3(GRAIN.bark, GRAIN.tall, GRAIN.bark)), m0, !leaf), /* Birch is smooth. */ much = grain === 2 ? T.float(1) : isBark.mul(T.smoothstep(0.55, 0.85, tone.rgb.toVarying('vTone').g).mul(0.65).oneMinus()); look = T.mix(T.vec3(1), hueOf(s.s), much); face = turn(m0.add(s.tilt.mul(GRAIN.deep).mul(much))).normalize(); }
-  m.normalNode = leaf || grain === 2 ? T.transformNormalToView(face) : T.transformNormalToView(bumped(P, face, h.mul(0.012))).normalize();
-  let c = tone.rgb.toVarying('vTone').mul(b.z.toVarying('vTint')).mul(spot.mul(0.1).add(1)).mul(h.mul(0.45).add(1).clamp(0.45, 1.4)).mul(look);
+  m.normalNode = leaf || cast || grain === 2 ? T.transformNormalToView(face) : T.transformNormalToView(bumped(P, face, h.mul(0.012))).normalize();
+  let c = tone.rgb.toVarying('vTone').mul(b.z.toVarying('vTint')).mul(spot.mul(0.1).add(1)).mul(h.mul(cast ? 0.15 : 0.45).add(1).clamp(0.45, 1.4)).mul(look);
   if (leaf) {
+    const straw = weeps.toVarying('vSheds').mul(T.smoothstep(0, 0.4, G.snow)); c = T.mix(c, T.color('#b08f52').mul(T.dot(c, T.vec3(0.3, 0.6, 0.1)).mul(4.2)), straw);
     // Broken horizontal lenticels lie flush with the pale bark.
     const pale = T.smoothstep(0.55, 0.85, tone.rgb.toVarying('vTone').g).mul(isBark);
     const marks = noise(g.mul(T.vec3(10, 86, 10))).add(noise(g.mul(52)).mul(0.17));
@@ -224,8 +250,11 @@ export function paint({ rough = 0.86, metal = 0, glow = 0, cut = false, snow = 1
   if (snow) { const s = T.smoothstep(0.3, 0.62, n.y.add(spot.mul(0.25))).mul(snowAt(P)).mul(snow); c = T.mix(c, T.color('#eaf1f8'), s); }
   m.colorNode = c.mul(T.mix(T.float(1), T.float(0.72), G.wet.mul(snow ? 1 : 0))); m.roughnessNode = T.mix(T.float(rough), T.float(rough * 0.55), G.wet); if (glow) m.emissiveNode = tone.rgb.mul(glow);
   // What stands before the player opens only while they are inside, to show the room; outdoors it stays whole, but for leaves that would brush the lens.
-  if (cut) { const ray = G.hero.sub(G.eye), len = ray.length(), dir = ray.div(len), to = P.sub(G.eye), along = to.dot(dir), off = to.sub(dir.mul(along)).length(), open = T.smoothstep(1.5, 3.4, off.sub(along.sub(len.sub(9)).max(0).mul(0.12))).add(T.smoothstep(len.sub(1.9), len.add(-1.1), along)).add(G.indoors.oneMinus()).min(leaf ? T.smoothstep(1.2, 3, to.length()) : 1); m.maskNode = open.greaterThan(T.interleavedGradientNoise(T.screenCoordinate.xy).mul(0.9).add(0.05)); m.maskShadowNode = T.bool(true); }
-  if (sheet) { const one = T.sin(tone.r.mul(911).add(tone.g.mul(367))).mul(4375.85).fract().toVarying('vOne'), stays = T.select(sheds.lessThan(0.5), T.float(0), T.select(sheds.lessThan(3.5), G.fallen, T.select(sheds.lessThan(4.5), G.lie.oneMinus(), G.lie.mul(G.fallen.oneMinus()).mul(4).min(1).oneMinus()))), solid = onCard.lessThan(0.5).or(sheet.a.greaterThan(0.42).and(one.greaterThanEqual(stays)).and(stays.lessThan(0.995))); m.maskNode = m.maskNode ? T.and(m.maskNode, solid) : solid; m.maskShadowNode = solid; }
+  // In a grove of bamboo or camellias the leaves close over the path, so there they thin out round the line from the eye to the player; the stems stay.
+  if (cut) { const ray = G.hero.sub(G.eye), len = ray.length(), dir = ray.div(len), to = P.sub(G.eye), along = to.dot(dir), off = to.sub(dir.mul(along)).length(), thin = wild || airy ? T.smoothstep(2.2, 4.6, off).add(T.smoothstep(len.sub(0.5), len.add(2), along)).max(airy ? 0 : onCard.oneMinus()).max(G.film) : null, whole = G.indoors.oneMinus(), open = T.smoothstep(1.5, 3.4, off.sub(along.sub(len.sub(9)).max(0).mul(0.12))).add(T.smoothstep(len.sub(1.9), len.add(-1.1), along)).add(thin ? whole.mul(thin.min(1)) : whole).min(leaf ? T.smoothstep(1.2, 3, to.length()) : 1); m.maskNode = open.greaterThan(T.interleavedGradientNoise(T.screenCoordinate.xy).mul(0.9).add(0.05)); m.maskShadowNode = T.bool(true); }
+  if (sheet) { const one = T.sin(tone.r.mul(911).add(tone.g.mul(367))).mul(4375.85).fract().toVarying('vOne'), stays = T.select(sheds.lessThan(0.5), T.float(0), T.select(sheds.lessThan(3.5), G.fallen, T.select(sheds.lessThan(4.5), G.lie.oneMinus(), G.lie.mul(G.fallen.oneMinus()).mul(4).min(1).oneMinus()))), solid = onCard.lessThan(0.5).or(sheet.a.greaterThan(0.42).and(one.greaterThanEqual(stays)).and(stays.lessThan(0.995))); m.maskNode = m.maskNode ? T.and(m.maskNode, solid) : solid; m.maskShadowNode = solid;
+    /* A bamboo wood is a closed roof of leaves over whoever walks in it. Where the look through a leaf falls on the ground about the player most leaves are left out, one by one; culms, branches and shade stay. */
+    if (wild) { const look = P.sub(G.eye), down = look.y.min(-0.001), on = G.eye.xz.add(look.xz.mul(G.hero.y.sub(G.eye.y).div(down))), near = T.smoothstep(AIRY.to, AIRY.from, on.sub(G.hero.xz).length()).mul(T.step(look.y, -0.01)).mul(T.step(G.hero.y.add(1), P.y)).mul(G.film.oneMinus()).mul(AIRY.most), bamboo = onCard.mul(T.step(card.x, 0.5)).mul(T.step(card.y, 0.5)); m.maskNode = T.and(m.maskNode, one.greaterThanEqual(near.mul(bamboo))); } }
   return m;
 }
 /** Metres something must stand in front of a body before its shape shows through, so blades of grass do not count. */
@@ -252,8 +281,8 @@ export const painted = (o: PaintOpts = {}) => { const k = JSON.stringify(Object.
 /** Leaves lie many deep, and painting each of them took half the time of a picture in the woods. So a crowd of leaves is drawn twice: `veil` finds the foremost ones without painting, then `skin` paints only those. */
 const leaves: ({ skin: THREE.Material; veil: THREE.Material } | undefined)[] = [];
 export function foliage(o: PaintOpts) {
-  const had = leaves[+!!o.fan]; if (had) return had; const skin = paint(o), veil = new THREE.MeshBasicNodeMaterial({ side: skin.side, colorWrite: false, /* a hair behind, or the skin would fight with it */ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
-  veil.positionNode = skin.positionNode; veil.maskNode = skin.maskNode; skin.depthWrite = false; return (leaves[+!!o.fan] = { skin, veil });
+  const kind = o.fan ? 1 : o.wild ? 2 : 0, had = leaves[kind]; if (had) return had; const skin = paint(o), veil = new THREE.MeshBasicNodeMaterial({ side: skin.side, colorWrite: false, /* a hair behind, or the skin would fight with it */ polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
+  veil.positionNode = skin.positionNode; veil.maskNode = skin.maskNode; skin.depthWrite = false; return (leaves[kind] = { skin, veil });
 }
 
 /** Every copy of one model, drawn together. */

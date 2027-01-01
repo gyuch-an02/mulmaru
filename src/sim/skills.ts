@@ -1,7 +1,7 @@
 // Getting better at things, luck, and what has been achieved. Rules in design/gdd/events-and-luck.md.
 import { DRINK, BOOK, DISHES, BULKY, SPLIT, CARRY, DEED, DEEDS, DIFFICULTY, FIGHT, HURTS, ITEMS, HUNT, KNOW, LUCK, PERKS, RAW, RECIPES, SKILL, SKILLS, type Buff, type Part, type Recipe, type Skill } from './data.ts';
 import { bookOf, lore, readOf, teaches as opens } from './reading.ts';
-import { weight, type Bag, type Stack } from './bag.ts';
+import { count, weight, type Bag, type Stack } from './bag.ts';
 import { base, BREWS } from './mix.ts';
 import type { Player, World } from './sim.ts';
 import { extra, share, type Made } from './person.ts';
@@ -20,6 +20,8 @@ export const reached = (p: Learner, k: string) => { const [of] = PERKS[k]!.need;
 export function ripen(p: Learner & { perks: string[] }): string[] { const fresh = Object.keys(PERKS).filter((k) => !knows(p, k) && reached(p, k) >= PERKS[k]!.need[1]); p.perks.push(...fresh); return fresh; }
 /** How strongly a pack smells of raw meat, 0 to 1. */
 export const scent = (b: Bag) => Math.min(1, b.reduce((s, i) => s + (i && RAW.includes(i.k) ? ITEMS[i.k]!.kg * i.n : 0), 0) / HUNT.reek);
+/** What mends the tool or garment `k`, out of what this pack holds: what it asks for before anything else, or its usual material. */
+export function mends(k: string, bag: Bag): string | undefined { const it = ITEMS[k]!, also = it.tool?.also; return also && count(bag, also) ? also : it.tool?.fix ?? it.wear?.fix; }
 /** What comes of picking a garment or tool apart, or null when nothing would. */
 export function scraps(s: Stack, p: { perks?: string[] } = {}): [string, number] | null { const cut = SPLIT[s.k]; if (cut) return [cut.to, cut.n]; const it = ITEMS[s.k]!, fix = it.tool?.fix ?? it.wear?.fix; if (!fix || it.rare || it.tool?.kind === 'light') return null; const r = BREWS[s.k]?.r ?? RECIPES.find((q) => q.out === s.k), n = (r ? r.in[fix] ?? 1 : 3) * (0.3 + 0.3 * (s.d ?? 1)) * (knows(p, 'salvage') ? 1.4 : 1); return [fix, Math.max(1, Math.floor(n))]; }
 /** How much less time a practised hand needs. */

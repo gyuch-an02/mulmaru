@@ -1,6 +1,6 @@
 // Stacks and slots.
 import { base } from './mix.ts';
-import { FRESH, gunOf, ITEMS, JOIN, WATER, WORTH, type Item } from './data.ts';
+import { DRYING, FRESH, gunOf, ITEMS, JOIN, WATER, WORTH, type Item } from './data.ts';
 /** `n` how many, `d` condition 0..1 for tools and clothes, `t` the hour it spoils, `q` how finely it is made, `w` the water in a vessel and `v` how many bottles of it, `r` how far it has ripened in a jar, 0..1. */
 export interface Stack { k: string; n: number; d?: number; t?: number; q?: number; w?: string; v?: number; r?: number }
 export type Bag = (Stack | null)[];
@@ -12,6 +12,8 @@ export const water = (b: Bag, k: string) => b.reduce((s, i) => s + (i?.k === k ?
 export const is = (s: Stack, k: string) => s.k === k || ITEMS[s.k]!.as === k;
 /** How many of `k` a pack has. Clean water counts wherever it is; other water only in bottles, for a pot takes it by the bottle. */
 export const count = (b: Bag, k: string) => (k === 'water' ? water(b, k) : b.reduce((s, i) => s + (i && is(i, k) ? i.n : 0), 0));
+/** How many of `k` a pack has that a rack can dry: what has dried already counts as the fresh thing elsewhere, never here. */
+export const damp = (b: Bag, k: string) => b.reduce((s, i) => s + (i && is(i, k) && i.k !== DRYING[k]?.to ? i.n : 0), 0);
 const free = (i: Stack | null, k: string) => (i && ITEMS[i.k]!.holds && (!i.v || i.w === k) ? ITEMS[i.k]!.holds! - (i.v ?? 0) : 0);
 /** How much of the water `k` still goes into the bottles and vessels of a pack: two kinds never mix. */
 export const room = (b: Bag, k: string) => b.reduce((s, i) => s + (i?.k === 'bottle' ? i.n : free(i, k)), 0);
