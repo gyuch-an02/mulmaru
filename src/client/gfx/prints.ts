@@ -12,6 +12,8 @@ export const TREADS: Record<string, Tread> = {
   person: { shape: 'boot', size: 0.44, stride: 0.7, side: 0.1 }, dog: { shape: 'paw', size: 0.15, stride: 0.42, side: 0.09, hind: 0.13 }, wolf: { shape: 'paw', size: 0.23, stride: 0.6, side: 0.1, hind: 0.18 }, white_wolf: { shape: 'paw', size: 0.28, stride: 0.7, side: 0.13, hind: 0.2 }, fox: { shape: 'paw', size: 0.13, stride: 0.36, side: 0.05, hind: 0.11 }, rabbit: { shape: 'paw', size: 0.12, stride: 0.42, side: 0.06, hind: 0.16 },
   nanny: { shape: 'hoof', size: 0.13, stride: 0.42, side: 0.08, hind: 0.12 }, deer: { shape: 'hoof', size: 0.18, stride: 0.6, side: 0.1, hind: 0.15 }, goat: { shape: 'hoof', size: 0.16, stride: 0.5, side: 0.1, hind: 0.14 }, boar: { shape: 'hoof', size: 0.17, stride: 0.46, side: 0.11, hind: 0.14 }, bear: { shape: 'bear', size: 0.42, stride: 0.75, side: 0.2, hind: 0.32 }, old_bear: { shape: 'bear', size: 0.5, stride: 0.85, side: 0.24, hind: 0.38 },
   croc: { shape: 'web', size: 0.28, stride: 0.5, side: 0.28, hind: 0.5 }, old_croc: { shape: 'web', size: 0.36, stride: 0.62, side: 0.36, hind: 0.6 }, seal: { shape: 'web', size: 0.32, stride: 0.4, side: 0.26 }, crab: { shape: 'dot', size: 0.12, stride: 0.16, side: 0.1 },
+  otter: { shape: 'paw', size: 0.13, stride: 0.34, side: 0.08, hind: 0.11 }, crane: { shape: 'bird', size: 0.24, stride: 0.42, side: 0.04 },
+  tiger: { shape: 'paw', size: 0.27, stride: 0.75, side: 0.13, hind: 0.12 },
   hen: { shape: 'bird', size: 0.11, stride: 0.2, side: 0.035 },
 };
 
@@ -46,6 +48,8 @@ export class Trail {
       const side = w.foot?.side ?? -q.side; this.last.set(w.id, { x: w.x, z: w.z, n: w.foot?.n ?? 0, side }); const s = Math.sin(w.ry), c = Math.cos(w.ry); for (const back of t.hind ? [0, t.hind] : [0]) { const a = (w.foot?.ahead ?? 0) - back, o = side * (back ? t.side * 0.82 : t.side), x = w.x + s * a + c * o, z = w.z + c * a - s * o, on = soft(x, z); if (!on) continue; this.prints.push({ x, z, ry: w.ry + Math.sin(x * 91 + z * 47) * 0.07 - side * (w.foot ? 0.09 : 0.03), size: t.size * (back ? 0.92 : 1), shape: SHAPES.indexOf(t.shape), flip: side, left: (w.foot ? TRACK.lasts.person : TRACK.lasts.beast * reads) * (on === 2 ? TRACK.snow : 1), snow: on === 2 }); this.fresh = true; } }
     for (const id of this.last.keys()) if (!here.has(id)) this.last.delete(id); if (this.prints.length > TRACK.most) this.prints.splice(0, this.prints.length - TRACK.most);
   }
+  /** Prints somebody left here earlier, across the spot. */
+  line(kind: string, x: number, z: number, ry: number, soft: (x: number, z: number) => 0 | 1 | 2) { const n = 26, s = Math.sin(ry), c = Math.cos(ry), at = (i: number): Walker => { const a = (i - n / 2) * TREADS[kind]!.stride, o = Math.sin(i * 0.22) * 0.9; return { id: 'old', kind, x: x + s * a + c * o, z: z + c * a - s * o, ry }; }; for (let i = 0; i < n; i++) this.walk([at(i)], soft, 4); }
   /** Lets time and falling rain or snow (0 to 1) fill the prints. */
   age(dt: number, falling: number) { const n = dt * (1 + falling * TRACK.washed); for (const p of this.prints) p.left -= n; this.prints = this.prints.filter((p) => p.left > 0); }
 }

@@ -182,7 +182,11 @@ export class Sound {
       case 'howl': this.tone(t, 1.0, 300, 0.09 * v, 520, 'triangle', 1, 0.3); this.tone(t + 0.9, 1.9, 520, 0.09 * v, 330, 'triangle', 1, 0.1); break;
       case 'bleat': { const f = (310 + Math.random() * 60) * r; for (let i = 0; i < 9; i++) this.tone(t + i * 0.055, 0.06, f * (i % 2 ? 1.07 : 0.96) * (1 - i * 0.012), 0.075 * v * (1 - i * 0.07), f * 0.93, 'sawtooth', 0.5); this.hiss(t, 0.45, 'bandpass', 1500, 0.05 * v, 1100, 4); break; }
       case 'cluck': { const n = 2 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++) { const a = t + i * 0.21, up = i === n - 1 ? 1.5 : 1; this.tone(a, 0.07 * up, 520 * r, 0.06 * v, 380 * up, 'sawtooth', 0.4); this.hiss(a, 0.05, 'bandpass', 1300, 0.07 * v, 900, 3); } break; }
+      /* a big cat: a swell of low breath with a torn edge, falling off, then a grunt */
+      case 'roar': for (const [d, l, f, q] of [[0, 1.5, 92, 1], [1.62, 0.5, 78, 0.55]] as const) { this.tone(t + d, l, f, 0.34 * v * q, f * 0.55, 'sawtooth', 0.8, 0.18); this.tone(t + d + 0.03, l * 0.9, f * 1.52, 0.16 * v * q, f * 0.8, 'sawtooth', 0.8, 0.2); this.hiss(t + d, l, 'bandpass', 420, 0.5 * v * q, 190, 1.2); this.hiss(t + d + 0.1, l * 0.7, 'bandpass', 1150, 0.13 * v * q, 600, 2); } break;
       case 'growl': for (let i = 0; i < 7; i++) this.tone(t + i * 0.055, 0.07, 78 + Math.random() * 25, 0.17 * v, 62, 'sawtooth'); break;
+      case 'snake': this.hiss(t, 1.1, 'highpass', 3800, 0.16 * v, 5200, 0.8); this.hiss(t + 0.15, 0.7, 'bandpass', 6500, 0.09 * v, 4800, 1.5); break;
+      case 'crane': for (const [d, l] of [[0, 0.5], [0.62, 0.34], [1.02, 0.3]] as const) for (let i = 0; i < l / 0.035; i++) this.tone(t + d + i * 0.035, 0.036, (i % 2 ? 690 : 655) * r * (1 + 0.12 * Math.sin(i / (l / 0.035) * Math.PI)), 0.05 * v, 640 * r, 'sawtooth', 0.55); break;
       case 'thunder': this.hiss(t, 0.25, 'lowpass', 2400, 0.4 * v, 400); this.hiss(t + 0.1, 3.4, 'lowpass', 260, 0.75 * v, 45); break;
       case 'friend': [392, 494, 587, 784, 988].forEach((f, i) => this.pluck(t + i * 0.17, f, 0.12)); break;
       case 'place': [294, 440, 587].forEach((f, i) => this.pluck(t + i * 0.26, f, 0.08)); break;

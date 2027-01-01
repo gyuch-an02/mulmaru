@@ -90,8 +90,8 @@ export class Build {
     let turn = 1; if (of) { geo.computeBoundingBox(); const v = geo.boundingBox!.getSize(vec(0, 0, 0)); g.computeBoundingBox(); if (!m && !r.some(Boolean)) g.boundingBox!.getSize(v); turn = v.x > v.y && v.x > v.z ? 0 : v.z > v.y ? 2 : 1; }
     const out = new THREE.BufferGeometry(); out.setAttribute('position', P); out.setAttribute('normal', g.attributes.normal!); out.setAttribute('tone', new THREE.BufferAttribute(a, 4)); out.setAttribute('uv', new THREE.BufferAttribute(uv ? new Float32Array(uv) : Float32Array.from({ length: n * 2 }, (_, i) => -1 - (i & 1 ? turn : of)), 2)); this.g.push(out); return this;
   }
-  /** Colours the last shape anew, corner by corner; how light each was stays. */
-  tone(f: (i: number, p: V3) => V3) { const g = this.g.at(-1)!, P = g.attributes.position!, a = g.attributes.tone!; for (let i = 0; i < P.count; i++) { const c = f(i, [P.getX(i), P.getY(i), P.getZ(i)]); a.setXYZ(i, ...c); } return this; }
+  /** Colours the last shape, or the one `back` from the end, anew corner by corner. */
+  tone(f: (i: number, p: V3) => V3, back = 1) { const g = this.g.at(-back)!, P = g.attributes.position!, a = g.attributes.tone!; for (let i = 0; i < P.count; i++) { const c = f(i, [P.getX(i), P.getY(i), P.getZ(i)]); a.setXYZ(i, ...c); } return this; }
   /** Takes in a finished shape with the colours it has. */
   whole(g: THREE.BufferGeometry) { this.g.push(g); return this; }
   box(w: number, h: number, d: number, col: string, o: Part & { round?: number } = {}) { return this.add(softBox(w, h, d, o.round ?? Math.min(w, h, d) * 0.14), col, o); }
@@ -176,15 +176,20 @@ export function worn(c: any, g: any): any {
   const faded = T.mix(T.vec3(T.luminance(c)), c, 0.7); return T.mix(T.mix(faded, faded.mul(T.vec3(0.44, 0.39, 0.33)), stain.mul(0.72)), faded.mul(1.5).add(0.035), nick.mul(0.5)).mul(grit.mul(0.34).add(0.96));
 }
 
-export interface PaintOpts { /** has leaf cards */ leaf?: boolean; /** surface relief: 1 for timber and cloth, 2 for stone, 0 for smooth */ grain?: 0 | 1 | 2; /** the photographed surface of stone, a number of `SKIN` */ skin?: number; rough?: number; metal?: number; glow?: number; /** hides what stands between the eye and the player */ cut?: boolean; snow?: number; moss?: number; both?: boolean; /** parts with `w` below zero are photographed bark or stone, as their `of` says */ bark?: boolean }
+export interface PaintOpts { /** has leaf cards */ leaf?: boolean; /** surface relief: 1 for timber and cloth, 2 for stone, 0 for smooth */ grain?: 0 | 1 | 2; /** the photographed surface of stone, a number of `SKIN` */ skin?: number; rough?: number; metal?: number; glow?: number; /** hides what stands between the eye and the player */ cut?: boolean; snow?: number; moss?: number; both?: boolean; /** dies back in winter and is not there */ dies?: boolean; /** parts with `w` below zero are photographed bark or stone, as their `of` says */ bark?: boolean }
 /** Metres one square of photographed rock and of bark covers, and how strongly they tilt the surface. */
 const GRAIN = { rock: 1.7, bark: 0.8, tall: 1.4, deep: 1.7 };
 /** Rotates, scales and places a copy, bends it in the wind and hides it when it covers the player. */
-export function paint({ rough = 0.86, metal = 0, glow = 0, cut = false, snow = 1, moss = 0, both = false, leaf = false, bark = leaf, grain = 1, skin = moss ? SKIN.lichen : SKIN.rock }: PaintOpts = {}): THREE.MeshStandardNodeMaterial {
+/** The `w` that marks leaves which fall in winter. */
+export const SHEDS = 0.77;
+export function paint({ rough = 0.86, metal = 0, glow = 0, cut = false, snow = 1, moss = 0, both = false, dies = false, leaf = false, bark = leaf, grain = 1, skin = moss ? SKIN.lichen : SKIN.rock }: PaintOpts = {}): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial({ side: both ? THREE.DoubleSide : THREE.FrontSide, metalness: metal }), a = T.attribute('ia', 'vec4'), b = T.attribute('ib', 'vec4'), tone = T.attribute('tone', 'vec4'), turn = (v: any) => T.vec3(v.x.mul(b.x).add(v.z.mul(b.y)), v.y, v.z.mul(b.x).sub(v.x.mul(b.y)));
   const g = T.positionGeometry, ph = G.time.mul(1.4).add(a.x.mul(0.21)).add(a.z.mul(0.17)), lift = g.y.max(0).mul(0.14), sway = T.vec3(T.sin(ph).mul(0.5).add(T.sin(ph.mul(2.7).add(g.x.mul(1.7))).mul(0.22)).add(0.45), T.float(0), T.cos(ph.mul(0.8)).mul(0.3)).mul(G.wind).mul(lift.mul(lift).add(lift.mul(0.35))).mul(tone.w.abs());
   const c0 = T.attribute('ic', 'vec2'), foot = turn(g).mul(a.w).toVar();
   m.positionNode = foot.add(T.vec3(0, foot.x.mul(c0.x).add(foot.z.mul(c0.y)), 0)).add(a.xyz).add(sway).add(T.vec3(T.sin(G.time.mul(38)), 0, T.cos(G.time.mul(31))).mul(b.w.mul(T.step(b.w, 1.5))).mul(g.y.mul(0.012).add(0.012)));
+  if (dies) m.positionNode = T.mix(m.positionNode as any, a.xyz.sub(T.vec3(0, 0.5, 0)), T.step(b.z.sub(0.95).mul(0.6).add(0.3), G.snow));
+  // A willow (its leaves have a sway of `SHEDS`) turns to straw and drops most leaves: all corners of one leaf share a normal, and so the same lot.
+  const sheds = leaf ? T.step(tone.w.sub(SHEDS).abs(), 0.002) : T.float(0), lot = T.fract(T.sin(T.normalGeometry.dot(T.vec3(127.1, 311.7, 74.7))).mul(437.5)); if (leaf) m.positionNode = T.mix(m.positionNode as any, a.xyz, sheds.mul(T.step(lot, G.snow.mul(0.72))));
   // Felled: the copy tips over about its foot by the angle carried in `shake` above 2.
   if (cut) { const o = turn(g).mul(a.w).toVar(), tip = b.w.sub(2).max(0), along = o.x.mul(G.fell.x).add(o.z.mul(G.fell.y)).toVar(), go = along.mul(T.cos(tip).sub(1)).add(o.y.mul(T.sin(tip))); m.positionNode = (m.positionNode as any).add(T.vec3(G.fell.x.mul(go), o.y.mul(T.cos(tip).sub(1)).sub(along.mul(T.sin(tip))), G.fell.y.mul(go))); }
   const n = turn(T.normalGeometry).toVarying('vN'), P = T.positionWorld, spot = noise(P.mul(0.9)).toVar(), isBark = T.step(tone.w.toVarying('vW'), -0.01), card = T.attribute('uv', 'vec2').toVarying('vCard'), sheet = leaf ? T.texture(leafSheet(), card.max(0)) : null, onCard = T.step(0, card.x);
@@ -194,6 +199,7 @@ export function paint({ rough = 0.86, metal = 0, glow = 0, cut = false, snow = 1
   m.normalNode = leaf || grain === 2 ? T.transformNormalToView(face) : T.transformNormalToView(bumped(P, face, h.mul(0.012))).normalize();
   let c = tone.rgb.toVarying('vTone').mul(b.z.toVarying('vTint')).mul(spot.mul(0.1).add(1)).mul(h.mul(0.45).add(1).clamp(0.45, 1.4)).mul(look);
   if (leaf) {
+    const straw = sheds.toVarying('vSheds').mul(T.smoothstep(0, 0.4, G.snow)); c = T.mix(c, T.color('#b08f52').mul(T.dot(c, T.vec3(0.3, 0.6, 0.1)).mul(4.2)), straw);
     // Broken horizontal lenticels lie flush with the pale bark.
     const pale = T.smoothstep(0.55, 0.85, tone.rgb.toVarying('vTone').g).mul(isBark);
     const marks = noise(g.mul(T.vec3(10, 86, 10))).add(noise(g.mul(52)).mul(0.17));

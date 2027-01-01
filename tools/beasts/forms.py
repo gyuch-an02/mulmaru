@@ -28,7 +28,7 @@ def dog(c, dull, q):
     c = c * .35 + lum(c) * [1.4, 1.02, .52] * .65; c = c * 1.1
     c = mix(c, lum(c) * [1.3, 1.1, .8] * 1.12, blot(q, 1105, 728, 26, 14) * .5); c = eyelid(c, q, (1120, 694), 3.3, [.13, .09, .07]); return muzzle(c, dull, q, (1081, 711), (6, 7), 9.5), dull
 def wolf(c, dull, q):
-    c = eyelid(c, q, (570, 259.5), 4.2, [.1, .09, .085]); return muzzle(c, dull, q, (524, 287), (5, 6), 7.5), dull
+    c = eyelid(c, q, (570.5, 259.5), 3.5, [.1, .09, .085]); return muzzle(c, dull, q, (524, 287), (5, 6), 7.5), dull
 def q3(z, y, o=0): return [-z * 100, -y * 100, o * 100]
 def s3(z0, y0, z1, y1, w, o=0): return [-z0 * 100, -y0 * 100, -z1 * 100, -y1 * 100, w * 100, o * 100]
 def q3k(z, y, o=0): return [v * 10 for v in q3(z, y, o)]
@@ -215,6 +215,22 @@ def low(v):
 BEASTS['white_wolf'] = grown('wolf', 1.32, paint=pale); BEASTS['white_wolf']['iris'] = '#9fb4b8'
 BEASTS['old_bear'] = grown('bear', 1.22, paint=grim, eyes=(1,)); BEASTS['old_croc'] = grown('croc', 1.4, paint=mossy)
 BEASTS['fox'] = grown('wolf', .5, paint=red); BEASTS['fox'].update(ground=low(548), joint={k: [v[0], low(v[1]), *v[2:]] for k, v in BEASTS['wolf']['joint'].items()}, forms=slim(BEASTS['wolf']['forms']), ears=[dict(base=[602,241,16], tip=[596,188,30], w=17, d=8, face=34)], furk=.62, faces=5200, iris='#b5792c', blobs=paws((653,low(548),28),(881,low(548),28),3.8,reach=5,w=4.4)+[T([[569,253,10],[582,243,16],[594,240,18]],[4,5.5,5],.006,bone='head'), T([[606,282,20],[590,285,20],[574,286,13]],[14,14,8],.015,bone='head'), T([[523,287,0],[529,285,0]],[4.6,4.6],.002,bone='head',flat=(1.2,.95,1))])
+# A wolf's head has pictures of its own, and is as broad as they show: the eyes lie in the middle third of the face, the ruff makes the rest. (The fox above keeps the plain one.)
+def wolf_(c, dull, q, chin=(.66, .62, .56)):
+    """Its pictures make the coat; the nose is painted here, and the white chin, which no picture shows from below or from in front."""
+    X, Y, n = q['X'], q['Y'], q['n']; dull[:] = .95; c = muzzle(c * (1 + .09 * q['strand'] * step(575, 555, X))[:, None], dull, q, (525.5, 287.2), (6, 6.8), 7.8)
+    k = np.maximum(step(295.5, 298.5, Y) * step(556, 540, X) * step(.15, .5, n[:, 2]), step(-.1, -.6, n[:, 1]) * step(292, 298, Y) * step(606, 578, X))[:, None] * .9
+    return c * (1 - k) + np.array(chin) * (1 + .1 * q['strand'])[:, None] * k, dull
+WOLFISH = dict(joint=dict(BEASTS['wolf']['joint'], ear=[603,236,24]), eyeR=.0125, pupil=.27, iris='#86693c', sink=.75, open=(1.08,.26,.42,.22), look=[.5,-.03,.86], size=1536, paint=wolf_, clone=[], cards=1440, faces=7600,
+  profile=dict(of='wolf-head.jpg', eye=[505,462], at=[570.3,259.4], k=.166, back=(640,690), skip=(150,590,304,702)), face=dict(of='wolf-face.jpg', mid=[516,450], at=259.4, k=.15, back=600, wide=330, turn=(.35,.7), tip=(538,556), crown=(582,628)),
+  forms=[BEASTS['wolf']['forms'][0],
+    F(['body', [694,270,650,378,42], 'neck', [660,246,614,350,45], [634,230,590,324,43], 'head', [612,224,582,306,36]], k=0.045, e=2.1),
+    F(['head', [618,230,610,300,38], [597,221,589,309,35], [576,232,571,311,21.5], [559,260,558,311,14.5], [541,275,541,311,12.5], [528,281,529,306,10.5], [524.5,285,527,301,7.5]], k=0.018, e=2.15)] + BEASTS['wolf']['forms'][3:],
+  blobs=paws((649,548,28),(875,548,28),5,reach=6,w=5.6)+[T([[567,253.5,11],[574,248.5,15],[583,243,18],[594,239,21]],[4,5,5.8,5.5],.012,bone='head'), T([[610,284,26],[594,288,24],[578,288,13]],[15,15,9],.03,bone='head'), T([[523,287,0],[530,285,0]],[6,6],.004,bone='head',flat=(1.25,.95,1))],
+  ears=[dict(base=[604,240,24], tip=[597,199,31], w=15.5, d=7, face=30)], tufts=[(612,288,22,38,.06), (596,290,12,22,.04,20)])
+BEASTS['wolf'].update(WOLFISH)
+def pale_(c, dull, q): d = dull * 1; c, _ = pale(c, d, q); return wolf_(c, dull, q, (.84, .83, .8))
+BEASTS['white_wolf'] = grown('wolf', 1.32, paint=pale_, iris='#9fb4b8')
 
 def farm(c, dull, q):
     """A goat of the farm: cream all over, brown on the back, the face and the shanks."""
@@ -244,3 +260,154 @@ BEASTS['hen'] = dict(scale=.01, mid=0, ground=0, eye=q3(.152,.452), eyeR=.0062, 
     + [T([q3(.01,.17,.05), q3(-.004,.135,.052), q3(-.012,.105,.05)], [4.2,2.7,1.15], .02, bone='legL'), T([q3(-.012,.108,.05), q3(-.004,.06,.05), q3(.004,.014,.05)], [1.0,.8,.9], .006, bone='footL')]
     + [T([q3(.002,.012,.05), q3(.03,.012,.05+j*.013), q3(.062+.012*(j==0),.006,.05+j*.03)], [.8,.68,.3], .004, bone='footL') for j in (-1,0,1)] + [T([q3(.002,.014,.05), q3(-.03,.007,.046)], [.7,.3], .004, bone='footL')],
   base=(.47,.24,.11), paint=hen, size=1024, open=(1.0,.95,.95,0), look=[.95,.05,.28], cell=.0028, soft=.012, faces=6400, headkeep=.6, cards=1500, spare=1.2, fur=dict(mid=.022, neck=.026, head=0, tail=.045, wing=.018, leg=0, foot=0), tufts=[(0,-13,100,3,0),(-14,-45,7,9,0)], clump=.5, lie=[0,-.15,-1], tail_dir=[0,.75,-.65], strand=.1, portrait=q3(.13,.44), headsize=9)
+
+def tiger(c, dull, q):
+    """Its coat and face come from two pictures of its own; only the rims of the eyes and the wet nose are added."""
+    X, Y, O = q['X'], q['Y'], q['O']; wet = step(1.2, .8, np.hypot((O - TE[2]) / 11, (Y - TE[1]) / 8)) * step(205, 190, X); pad = step(1.2, .9, np.hypot(O / 24, (Y - 229) / 13)) * step(104, 96, X); dull[:] = .92 - pad * .5 - wet * .74; return c, dull
+TE = [172, 164, 40]
+TAIL = [(1225,262),(1262,350),(1270,430),(1290,520),(1325,602),(1378,658),(1432,664),(1473,636),(1472,590),(1462,566)]
+BEASTS['tiger'] = dict(scale=.00165, mid=760, ground=806, iris='#c08a35', thick=5, least=.06, soft=.06, size=1536,
+  of='tiger-side.jpg', face=dict(of='tiger-face.jpg', mid=[508,392], at=164, k=.283, back=290, wide=365), sheet=[40,20,1520,830],
+  joint=dict(neck=[430,230], head=[305,190], tail=[1232,275], ear=[280,118,76], fore=[520,330,92], knee=[505,610,88], hind=[1125,330,82], hock=[1168,632,88]),
+  forms=[
+    F(['body', [470,92,425,530,148], [540,112,520,548,156], [620,145,620,540,152], [710,163,710,542,148], [800,158,800,545,146], [900,148,900,516,140], [985,142,970,495,134], [1080,150,1060,485,128], [1170,172,1150,470,112], [1222,212,1200,430,86], [1246,250,1228,350,56]], k=.06, e=2.2),
+    F(['body', [500,98,450,535,150], [410,72,330,500,140], 'neck', [350,60,296,430,128], [312,56,274,352,116], 'head', [282,56,262,330,104]], k=.06, e=2.2),
+    F(['head', [285,58,268,325,100], [245,62,236,322,96], [212,74,208,314,82], [184,96,186,308,66], [162,122,166,306,54], [140,152,146,305,49], [118,186,128,303,45], [102,210,114,298,40], [92,224,108,288,30]], k=.03, e=2.25),
+    F(['upFL', [440,230,620,250,60,92], [428,420,604,420,74,100], [430,500,592,500,66,97], [434,580,578,580,54,92], 'loFL', [440,640,562,640,48,89], [447,700,546,700,43,87], [440,742,537,742,46,87], [416,772,532,768,53,88], [404,804,530,804,55,88]], cap=8, k=.06, e=2.4),
+    F(['upBL', [1010,290,1222,340,58,60], [998,400,1226,400,82,84], [1033,500,1212,490,70,89], [1066,565,1207,560,55,89], [1092,615,1218,605,44,88], 'loBL', [1108,650,1229,640,40,88], [1124,700,1217,695,37,88], [1118,745,1203,742,42,88], [1094,774,1198,770,51,88], [1084,802,1195,802,54,88]], cap=8, k=.06, e=2.4),
+  ],
+  blobs=[T([list(p) for p in TAIL], [42,38,35,33,31,29,28,28,24], .09, bone='tail')]
+    + [T([[x-7,790,88+o*28],[x+8,778,88+o*27],[x+40,770,88+o*22]], [15,21,20], .008, bone=b) for x,b in ((408,'loFL'),(1088,'loBL')) for o in (-1.45,-.48,.48,1.45)]
+    + [T([[106,262,20],[122,264,34],[152,270,46]], [24,27,22], .02, bone='head'), T([[112,296,0],[140,296,0]], [16,18], .015, bone='head', flat=(1.7,.85,1)), T([[92,229,0],[112,215,0],[150,170,0]], [16,20,20], .012, bone='head', flat=(1.35,.8,1)), T([[150,140,24],[164,138,42]], [10,10], .035, bone='head'), T([[176,198,52],[205,205,70],[240,200,84]], [18,26,26], .035, bone='head')]
+    + [T([[272,140,88],[276,200,108],[268,262,112],[240,322,84]], [24,36,42,34], .045, bone='head'), T([[205,300,40],[236,322,50]], [22,30], .04, bone='head'), T([[530,200,84],[520,330,104]], [66,64], .1, bone='upFL'), T([[1125,250,58],[1110,370,86]], [66,70], .1, bone='upBL')],
+  ears=[dict(base=[282,122,72], tip=[271,58,92], w=27, d=11, face=22, prof=[.9,1.02,1.08,1.08,.98,.72])],
+  paint=tiger, key=.09, fringe=5, inset=1.8, strand=.06, cell=.0062, faces=9600, headkeep=.72, cards=1700, spare=1.25, gap=.3, lift=.2, wide=.2, clump=.55, portrait=[190,190], headsize=175, swatch=['#e4dfd4'],
+  horn=[dict(at=[[128,258+i*9,52],[120-i*6,262+i*13,92],[142-i*8,282+i*17,150]], r=(.75,.2), seg=3) for i in (-1,0,1)],
+  fur=dict(body=.032,neck=.06,head=0,tail=.03,upF=.02,upB=.022,lo=0), tufts=[(272,250,40,105,.1,64),(420,460,130,90,.075),(790,520,240,45,.06),(330,120,60,60,.05)])
+
+def otter(c, dull, q):
+    """Dark and sleek above, pale on the throat, the cheeks and the belly."""
+    X, Y, O, n = q['X'], q['Y'], q['O'], q['noise']; z, y = q['z'] / 1.15, q['y'] / 1.15; y = y + .045 * step(.06, .125, y); ny = q['n'][:, 1]; c = c * (1 + .14 * n(16) + .1 * n(60))[:, None]
+    line = .288 - step(.1, -.3, z) * .12; pale = step(line + .02, line - .035, y + .012 * n(20)) * step(.2, .42, z); pale = np.maximum(pale, step(-.25, -.8, ny) * .55 * (1 - q['w']('tail'))); c = mix(c, [.64, .57, .47], pale * .9); c = mix(c, [.13, .09, .06], step(.3, .9, ny) * .4)
+    c = mix(c, [.1, .075, .06], step(.035, .02, y) * .7); lip = step(.004, .0015, np.abs(y - .283 - (z - .55) * .15)) * step(.5, .53, z); c = mix(c, [.1, .07, .06], lip * .7); c = eyelid(c, q, (-53.2, -28.1), .9, [.06, .045, .04]); dull[:] = .72; return muzzle(c, dull, q, (-59.6, -26.5), (.8, .8), 1.2), dull
+BEASTS['otter'] = dict(scale=.0115, mid=0, ground=0, eye=q3(.532,.326), eyeR=.0072, iris='#1a100b', pupil=.6, sink=.55,
+  joint=dict(neck=q3(.31,.25), head=q3(.41,.3), tail=q3(-.36,.2), ear=q3(.44,.335,.06), fore=q3(.24,.2,.07), knee=q3(.22,.1,.075), hind=q3(-.26,.2,.075), hock=q3(-.31,.09,.08)),
+  forms=[F(['body', s3(.35,.30,.33,.15,.055), s3(.25,.305,.25,.12,.076), s3(.1,.302,.1,.108,.084), s3(-.05,.318,-.05,.104,.09), s3(-.2,.312,-.2,.104,.092), s3(-.32,.272,-.32,.118,.074), 'tail', s3(-.42,.23,-.42,.125,.052), s3(-.55,.19,-.55,.112,.037), s3(-.7,.148,-.7,.092,.025), s3(-.88,.11,-.88,.078,.011)], k=.04, e=2.1),
+    F(['body', s3(.18,.30,.22,.13,.074), s3(.28,.318,.33,.17,.066), 'neck', s3(.35,.336,.38,.2,.066), 'head', s3(.41,.352,.42,.236,.066), s3(.46,.354,.465,.245,.07), s3(.505,.35,.51,.25,.064), s3(.545,.338,.545,.256,.052), s3(.578,.326,.574,.262,.04), s3(.594,.314,.59,.274,.022)], k=.03, e=2.15),
+    F(['upFL', s3(.29,.24,.16,.24,.034,.052), s3(.275,.16,.18,.16,.029,.068), 'loFL', s3(.252,.1,.192,.1,.022,.074), s3(.245,.05,.195,.05,.019,.077), s3(.252,.03,.19,.022,.024,.08)], k=.02, e=2.2),
+    F(['upBL', s3(-.17,.24,-.36,.25,.042,.048), s3(-.2,.16,-.355,.17,.036,.07), 'loBL', s3(-.262,.1,-.352,.1,.024,.079), s3(-.28,.05,-.342,.05,.02,.082), s3(-.262,.03,-.342,.022,.026,.085)], k=.02, e=2.2)],
+  blobs=[T([q3(z,.02,o), q3(z+.035,.016,o+j*.013), q3(z+.062,.009,o+j*.02)], [1.4,1.05,.75], .012, bone=b) for z,o,b in ((.23,.08,'loFL'),(-.285,.085,'loBL')) for j in (-1.5,-.5,.5,1.5)]
+    + [T([q3(.584,.294,.018), q3(.548,.285,.036)], [1.7,2.2], .012, bone='head'), T([q3(.593,.311,0), q3(.584,.316,0)], [.95,1.0], .004, bone='head', flat=(1.35,.85,1)), T([q3(.5,.29,.04), q3(.46,.285,.05)], [2.2,2.6], .02, bone='head')],
+  ears=[dict(base=q3(.438,.328,.058), tip=q3(.43,.345,.076), w=1.2, d=.6, face=60, prof=[.9,1.02,1.05,.95,.65])], swatch=['#cfc8bb'],
+  horn=[dict(at=[q3(.578,.297+i*.006,.034), q3(.56,.292+i*.011,.068), q3(.52,.28+i*.014,.1)], r=(.05,.02), seg=3) for i in (-1,0,1)],
+  base=(.3,.215,.145), paint=otter, open=(1.0,.75,.7,0), look=[.78,.2,.6], cell=.0042, soft=.03, faces=6800, headkeep=.7, cards=1100, spare=1.2, strand=.2, clump=.8, lie=[0,-.3,-1], tail_dir=[0,-.1,-1], portrait=q3(.5,.3), headsize=16,
+  fur=dict(body=.02,neck=.017,head=.006,ear=0,tail=.016,upF=.013,upB=.015,lo=0))
+def short(v):
+    """An otter's legs are short: what stands above the ankles comes down (y runs downwards here)."""
+    return v + 4.5 * step(-6, -17, v)
+def lowered(b):
+    def f(q): return q if isinstance(q, str) else [q[0], short(q[1]), q[2], short(q[3]), *q[4:]] if len(q) > 4 else [q[0], short(q[1]), *q[2:]]
+    b.update(eye=f(b['eye']), joint={k: f(v) for k, v in b['joint'].items()}, portrait=f(b['portrait']), forms=[dict(o, path=[f(q) for q in o['path']]) for o in b['forms']], ears=[dict(o, base=f(o['base']), tip=f(o['tip'])) for o in b['ears']], horn=[dict(o, at=[f(q) for q in o['at']]) for o in b['horn']], blobs=[dict(o, at=[f(q) for q in o['at']]) for o in b['blobs']])
+lowered(BEASTS['otter'])
+
+def crane(c, dull, q):
+    """White, with a black neck, a red crown and black plumes hanging over the tail."""
+    x, y, z, n = q['x'], q['y'], q['z'], q['noise']; ax = np.abs(x); W = q['w']; head = W('head'); neck = np.clip(W('neck') + W('neck2'), 0, 1); wing = W('wingL') + W('wingR'); tail = W('tail'); leg = step(.735, .7, y + .02 * n(40))
+    a = np.arctan2(ax, y - .8); w = np.where(wing + tail > .5, .055, .036); z2 = z + .006 * n(25); v = a / np.where(wing > .5, .2, .17) + .15 * n(18); r0 = np.floor(z2 / w); best = np.full(len(z), -1.); tone = np.zeros(len(z))
+    for k in (1, 0): row = r0 + k; vv = v + .5 * (row % 2); fv = np.abs(vv - np.floor(vv) - .5) * 2; d = z2 / w - row + 1.05 * np.sqrt(np.maximum(0, 1 - fv * fv)); on = (d > 0) & (best < 0); best = np.where(on, d, best); tone = np.where(on, np.sin(row * 12.9 + np.floor(vv) * 78.2) % 1, tone)
+    body = 1 - np.clip(neck * 1.2 + head + leg, 0, 1); c = np.tile(np.array([.86, .855, .835]), (len(z), 1)) * (1 + .03 * n(20))[:, None]; c = c * (1 - (step(.3, .04, best) * .16 + (1 - tone) * .05) * body)[:, None]; c = mix(c, [.62, .62, .63], step(-.2, -.85, q['n'][:, 1]) * body * .35)
+    # the nape stays white down from behind the eye; throat and the rest of the neck are black
+    along = np.interp(y, [1.0, 1.06, 1.17, 1.29, 1.38, 1.44], [.2, .262, .305, .295, .28, .285]); back = step(.006, -.012, z - along + .004 * n(60)) * step(1.2, 1.29, y + .01 * n(30)); black = np.clip(neck * 1.15, 0, 1) * step(1.0, 1.06, y + .02 * n(24) + (z - .24) * .35) + head; black = np.clip(black, 0, 1) * (1 - back); c = mix(c, [.045, .045, .05], black)
+    c = mix(c, [.045, .045, .05], np.clip(tail * 1.25, 0, 1)); c = c * (1 + np.clip(tail, 0, 1) * .5 * n(np.array([90, 60, 14])))[:, None]
+    crown = head * step(1.474, 1.482, y + .002 * n(90)) * step(.345, .335, z) * step(.262, .272, z); c = mix(c, [.6, .06, .05], crown); beak = head * step(.352, .36, z); c = mix(c, [.42, .42, .3], beak); c = mix(c, [.12, .12, .1], beak * step(.0012, .0004, np.abs(y - 1.452 + (z - .36) * .15)) * .8)
+    c = mix(c, [.105, .105, .11], leg); c = c * (1 - .3 * leg * step(.2, .9, np.sin(y * 420)))[:, None]; dull[:] = .85 - beak * .4 - leg * .2; return c, dull
+BEASTS['crane'] = dict(scale=.01, mid=0, ground=0, eye=q3(.322,1.46), eyeR=.0062, iris='#3a2412', pupil=.5, sink=.35,
+  joint=dict(mid=(q3(0,.9),None), neck=(q3(.19,.98),'mid'), neck2=(q3(.305,1.18),'neck'), head=(q3(.28,1.43),'neck2'), tail=(q3(-.2,1.02),'mid'), wingL=(q3(.13,1.02,.09),'mid'), legL=(q3(0,.82,.055),'mid'), footL=(q3(-.035,.5,.055),'legL')),
+  forms=[F(['mid', s3(.26,1.02,.215,.89,.04), s3(.17,1.075,.14,.81,.09), s3(.05,1.09,.05,.775,.122), s3(-.1,1.075,-.1,.785,.118), s3(-.24,1.01,-.24,.81,.08), s3(-.36,.94,-.36,.84,.045), s3(-.45,.88,-.46,.82,.018)], k=.04, e=2.1),
+    F(['head', s3(.245,1.47,.262,1.405,.021), s3(.285,1.494,.288,1.416,.028), s3(.325,1.488,.326,1.426,.0245), s3(.355,1.47,.355,1.436,.013)], k=.02, e=2.1),
+    F(['wingL', s3(.16,1.03,.15,.93,.012,.078), s3(.09,1.06,.06,.87,.02,.103), s3(-.08,1.06,-.1,.85,.022,.108), s3(-.24,1.0,-.26,.85,.017,.082), s3(-.38,.94,-.42,.85,.01,.045)], k=.016, e=2.2)],
+  blobs=[T([q3(.16,.95), q3(.225,1.02), q3(.285,1.1), q3(.305,1.18)], [7,5,3.5,2.9], .04, bone='neck'), T([q3(.305,1.18), q3(.3,1.28), q3(.283,1.37), q3(.285,1.44)], [2.9,2.45,2.3,2.7], .02, bone='neck2'), T([q3(.345,1.455), q3(.43,1.45), q3(.525,1.441)], [1.25,.85,.3], .004, bone='head', flat=(.75,1,1))]
+    + [T([q3(-.14-i*.03,1.075-i*.018,.02+j*.035), q3(-.3-i*.025,1.03-i*.02,.02+j*.034), q3(-.43-i*.012,.93-i*.03,.016+j*.028), q3(-.5+i*.01-j*.01,.78-i*.03+j*.02,.012+j*.022)], [2.0,3.0,2.4,.5], .006, bone='tail', flat=(.5,1.1,1)) for i in range(3) for j in range(3)]
+    + [T([q3(.01,.83,.05), q3(0,.74,.055), q3(-.02,.63,.055)], [5.5,3.4,1.5], .03, bone='legL'), T([q3(-.02,.66,.055), q3(-.03,.54,.055)], [1.1,1.05], .006, bone='legL'), T([q3(-.032,.55,.055), q3(-.037,.5,.055), q3(-.03,.45,.055), q3(-.015,.2,.055), q3(-.002,.02,.055)], [1.1,1.55,1.05,.9,1.05], .006, bone='footL')]
+    + [T([q3(0,.016,.055), q3(.055,.014,.055+j*.026), q3(.12+.02*(j==0),.007,.055+j*.058)], [.95,.75,.35], .005, bone='footL') for j in (-1,0,1)] + [T([q3(0,.02,.055), q3(-.045,.009,.05)], [.8,.35], .005, bone='footL')],
+  base=(.86,.855,.835), paint=crane, size=1024, open=(1.0,.95,.95,0), look=[.95,.05,.28], cell=.0042, soft=.02, faces=7600, headkeep=.6, cards=900, spare=1.1, fur=dict(mid=.035, neck=.0, head=0, tail=.075, wing=.03, leg=0, foot=0), tufts=[(0,-70,40,14,0)], clump=.4, lie=[0,-.12,-1], tail_dir=[0,-.8,-.65], strand=.05, portrait=q3(.33,1.45), headsize=26)
+
+# ---------- snakes: one long row of rings on a chain of bones
+LINKS = 18
+def SPAN(L): return np.linspace(L * .5, -L * .5, LINKS + 1)
+HEAD, LIP, CORNER = .056, .615, .86  # a head's share of the length; where round the body the mouth runs (0 top, 1 belly); how far back it is cut, in heads
+def girth(t, thick):
+    """Half width, height above and below the middle line at `t` (0 snout, 1 tip of the tail), in metres for a body `thick` at its thickest."""
+    k = [*(np.array([0, .012, .04, .1, .2, .35, .5, .65, .78, .9, 1, 1.25]) * HEAD), .11, .2, .4, .6, .78, .9, .97, 1]
+    w = [.02, .3, .45, .55, .62, .73, .9, 1.06, 1.1, 1, .85, .66, .72, .95, 1, .98, .8, .46, .2, .05]; u = [.01, .15, .25, .34, .43, .52, .55, .55, .54, .53, .54, .6, .72, .92, .98, .95, .78, .45, .19, .05]; d = [.01, .13, .22, .28, .32, .35, .39, .43, .46, .48, .51, .57, .68, .82, .86, .84, .7, .43, .19, .05]
+    return [np.interp(t, k, v) * thick for v in (w, u, d)]
+def box_(t): return np.interp(t / HEAD, [.05, .9, 1.4], [2.7, 2.7, 2])  # a head is flat on top and steep at the sides, a body is round
+def axis_(t, d, thick): mid = thick * .86; return mid * np.interp(t, [.03, .1], [.62, 1]) * np.where(d > mid, 1, .4 + .6 * d / mid)
+def hide_(t, a, L, thick):
+    """The point of the skin at `t` along and `a` round, with the brow, the socket and the cheek of the head."""
+    t, a = np.broadcast_arrays(np.asarray(t, float), np.asarray(a, float)); w, u, d = girth(t, thick); p = 2 / box_(t); si, co = np.sin(a * np.pi), np.cos(a * np.pi); hz = t / HEAD
+    x = np.abs(si) ** p * w; y = np.sign(co) * np.abs(co) ** p * np.where(co > 0, u, d); bump = lambda h0, hs, a0, as_: np.exp(-((hz - h0) / hs) ** 2 - ((a - a0) / as_) ** 2)
+    old = float(thick > .1); x = x + thick * ((.095 + .05 * old) * bump(.36, .12, .245, .045) - .035 * bump(.1, .028, .37, .035) + .035 * bump(.17, .2, .27, .03) - .07 * bump(.37, .075, .345, .055) + .05 * bump(.72, .16, .5, .1) + .03 * bump(.3, .3, .56, .03) - .03 * bump(.16, .1, .42, .07)); y = y + thick * ((.055 + .07 * old) * bump(.37 + .03 * old, .12, .225, .055) - .03 * bump(.5, .25, .0, .06) - .035 * bump(.2, .12, .0, .12) + .05 * bump(.8, .12, LIP, .09))
+    return np.stack([np.where((a <= 0) | (a >= 1), 0, x), y + axis_(t, d, thick), L * (.5 - t) - L * HEAD * .05 * (a > LIP + 1e-6) * step(.5, 0, hz)], -1)
+def serpent(L, thick):
+    def rows(IDS):
+        hz = np.array([0, .006, .015, .03, .05, .08, .11, .15, .19, .23, .27, .3, .33, .36, .39, .42, .46, .5, .55, .6, .65, .7, .75, .8, CORNER, .92, 1, 1.1, 1.2]); cut = 1.35 * HEAD; t = np.concatenate([hz * HEAD, np.linspace(cut, 1, 112)]); a = np.array([0, .06, .12, .17, .21, .25, .29, .33, .37, .42, .48, .54, .585, LIP, LIP + 2e-6, .645, .69, .76, .84, .92, 1]); m, n = len(a), len(t); low = np.arange(m) >= 14
+        P = hide_(t[:, None], a[None], L, thick); P[:, 14, 2] = np.where(t < CORNER * HEAD - 1e-9, P[:, 14, 2], P[:, 13, 2]); ends = SPAN(L); at = (ends[:-1] + ends[1:]) / 2; idx = lambda i, j: i * m + j
+        cuts = np.concatenate([[0, cut], np.linspace(cut, 1, 6)[1:]]); H = .135; T, UV = [], []; uv = lambda k, i, j: [np.clip((t[i] - cuts[k]) / (cuts[k + 1] - cuts[k]), -.02, 1.02) * .93 + .03, (k + .03 + .94 * a[j]) * H + .002]
+        for i in range(n - 1):
+            k = min(5, int(np.searchsorted(cuts, (t[i] + t[i + 1]) / 2) - 1))
+            for j in range(m - 1):
+                if j == 13: continue
+                q = ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)); T += [[idx(*q[0]), idx(*q[1]), idx(*q[2])], [idx(*q[0]), idx(*q[2]), idx(*q[3])]]; UV += [[uv(k, *q[0]), uv(k, *q[1]), uv(k, *q[2])], [uv(k, *q[0]), uv(k, *q[2]), uv(k, *q[3])]]
+        # the web of the cheek between the lips, before the corner of the mouth: folded away until the jaw drops
+        for i in range(n - 1):
+            if .6 * HEAD - 1e-9 <= t[i] and t[i + 1] <= CORNER * HEAD + 1e-9: q = [idx(i, 13), idx(i + 1, 13), idx(i + 1, 14), idx(i, 14)]; T += [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]; UV += [[[.8, (6.03 + .42 * .9) * H + .002]] * 3] * 2
+        def norms(P, T): f = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); N = np.zeros_like(P); [np.add.at(N, T[:, c], f) for c in range(3)]; return N
+        P = P.reshape(-1, 3); T = np.array(T); UV = np.array(UV); N = norms(P, T); c = np.array([[0, float(axis_(t[i], girth(t[i], thick)[2], thick)), 0] for i in range(n)]).repeat(m, 0)
+        if (N * (P - c) * [1, 1, 0]).sum() < 0: T, UV, N = T[:, ::-1], UV[:, ::-1], -N
+        N = N.reshape(n, m, 3); N[:, 13] = N[:, 14] = N[:, 13] + N[:, 14]; N[:, 0, 0] = N[:, -1, 0] = 0; N = N.reshape(-1, 3)
+        zb = lambda z: (lambda g: g / g.sum(1, keepdims=True))(np.maximum(1e-9, 1 - np.abs(np.asarray(z)[:, None] - at) / (L / LINKS))); W = zb(P[:, 2]); names = ['head'] + [f's{i}' for i in range(1, LINKS)]; V = np.zeros((len(P), len(IDS))); V[:, [IDS[k] for k in names]] = W; whole = step(1.3, .88, np.repeat(t, m) / HEAD)[:, None]; V = V * (1 - whole) + np.eye(len(IDS))[IDS['head']] * whole; jw = (step(1.0, .78, np.repeat(t, m) / HEAD) * np.tile(low, n))[:, None]; J = np.zeros(len(IDS)); J[IDS['jaw']] = 1; V = V * (1 - jw) + J * jw
+        # inside the mouth: a roof and a floor, from the lips to the middle, with the soft folds that hide the teeth and the sheath of the tongue
+        r = [i for i in range(1, n) if t[i] <= CORNER * HEAD + 1e-9]; C = 15; g = np.linspace(1, 0, C); hump = lambda c, w: np.exp(-((g - c) / w) ** 2); parts = [(P, N, V, UV, T)]; base = len(P)
+        for lo in (0, 1):
+            lip = P[[idx(i, 14 if lo else 13) for i in r]]; h = (t[r] / HEAD)[:, None]; arch = step(0, .2, h) * step(CORNER, .55, h) * thick * (-.17 if lo else .24); fold = step(0, .2, h) * step(CORNER, .55, h) * thick * (1 - g ** 8) * ((.06 * hump(.82, .1) + .07 * hump(0, .2) * step(.1, .25, h)) if lo else -(.065 * hump(.82, .1) + .08 * hump(.42, .14))); Q = np.stack([lip[:, :1] * g, lip[:, 1:2] + arch * (1 - g ** 2) ** .7 + fold, np.repeat(lip[:, 2:], C, 1)], -1).reshape(-1, 3); t2, u2 = [], []; uq = lambda i, j: [h[i, 0] / CORNER * .93 + .03, (6.03 + (.5 if lo else 0) + .42 * g[j]) * H + .002]
+            for i in range(len(r) - 1):
+                for j in range(C - 1): q = ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)); f = [k * C + l for k, l in q]; t2 += [[f[0], f[1], f[2]], [f[0], f[2], f[3]]]; c = [uq(*k) for k in q]; u2 += [[c[0], c[1], c[2]], [c[0], c[2], c[3]]]
+            t2, u2 = np.array(t2), np.array(u2); M = norms(Q, t2)
+            if M[:, 1].sum() * (1 if lo else -1) < 0: t2, u2, M = t2[:, ::-1], u2[:, ::-1], -M
+            M[C - 1::C, 0] = 0; K_ = np.tile(J if lo else np.eye(len(IDS))[IDS['head']], (len(Q), 1)); back = (step(0, 1, np.clip((h - lerp_(.5, .78, g ** 2)) / (CORNER - lerp_(.5, .78, g ** 2)), 0, 1))).reshape(-1)[:, None] * .5; other = np.eye(len(IDS))[IDS['head']] if lo else J; K_ = K_ * (1 - back) + other * back; parts.append((Q, M, K_, u2, t2 + base)); base += len(Q)
+        P, N, V, UV, T = [np.concatenate(k) for k in zip(*parts)]; N = N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12); return P, N, V, UV, T
+    ends = SPAN(L); hub = 6; joint = {'mid': (q3(ends[hub], thick * .86), None)}  # what lies before the hub hangs on its hind end, what lies behind on its front end
+    for i in list(range(hub, LINKS)) + list(range(hub - 1, -1, -1)): joint[f's{i}' if i else 'head'] = (q3(ends[i] if i >= hub else ends[i + 1], thick * .86), 'mid' if i in (hub, hub - 1) else f's{i - 1}' if i > hub else f's{i + 1}')
+    j = hide_(CORNER * HEAD, LIP, L, thick); joint['jaw'] = (q3(float(j[2]), float(j[1])), 'head')
+    return dict(scale=.01, mid=0, ground=0, joint=joint, rows=rows, forms=[F(['mid', *[s3(z, thick * 1.7, z, 0, thick) for z in np.linspace(L * .5, -L * .5, 6)]], k=.01)], faces=400, cards=0, fur={}, headkeep=0)
+def scaly(L, thick, skin, plates, lips):
+    """Overlapping keeled scales in slanting rows, wide plates under the belly, the large shields of the head, and the colours `skin` gives."""
+    def paint(c, dull, q):
+        x, y, z, n = np.abs(q['x']), q['y'], q['z'], q['noise']; t = .5 - z / L; w, u, d = girth(t, thick); hz = t / HEAD; p = box_(t); v = (y - axis_(t, d, thick)); v = np.clip(v / np.where(v > 0, u, d), -1.2, 1.2); X = x / np.maximum(w, 1e-6); a = np.arctan2(np.abs(X) ** (p / 2), np.sign(v) * np.abs(v) ** (p / 2)) / np.pi; S = np.pi * thick / 13; head = step(1.0, .82, hz)
+        U, V = z / (S * 1.5), a * 13; best = np.full(len(z), 9.); tone = np.zeros(len(z)); ny = q['n'][:, 1]; keel = np.zeros(len(z)); r0 = np.floor(U)
+        for k in (0, 1): row = r0 + k; vv = V + .5 * (row % 2); f = (vv - np.floor(vv) - .5) * 2; e = np.abs(U - row) ** 1.4 * .9 + np.abs(f) ** 1.5; on = e < best; best = np.where(on, e, best); tone = np.where(on, np.sin(row * 12.9 + np.floor(vv) * 78.2) % 1, tone); keel = np.where(on, step(.22, .04, np.abs(f)), keel)
+        belly = step(.74, .8, a) * (1 - head); dome = 1 - np.clip(best, 0, 1) ** 2 + .35 * keel; c, moss = skin(t, a, n, z, c); plate = np.abs((z / (S * 1.7)) % 1 - .5) * 2; rim = step(.3, .72, best) * (1 - belly)
+        cheek = step(.5, .56, hz) * step(.27, .3, a) * step(.53, .51, a); small = np.maximum(1 - head, cheek); sc = 1.12 - rim * .62 + keel * .3 * (1 - head) + (tone - .5) * .16; body = c * lerp_(sc, 1 - .3 * step(.86, 1, plate), belly)[:, None]
+        # Shields of the head, as a rat snake has them: seams are dark, with a light edge before each.
+        line = lambda e, wd=.0085: step(wd, wd * .35, np.abs(e)); xx = x / thick * 1.0; top = step(.3, .27, a); side = step(.25, .28, a) * step(.54, .52, a); up = a < LIP; box = lambda lo, hi, k=hz: step(lo - .006, lo + .006, k) * step(hi + .006, hi - .006, k); seam = np.zeros(len(z)); soft = np.zeros(len(z)); add = lambda e, on: np.maximum(seam, e * on)
+        seam = add(line(xx, .014), top * np.maximum(box(.05, .3), box(.55, .84))); seam = add(line(hz - .055 - .03 * xx), top); seam = add(line(hz - .16 + .02 * xx), top); seam = add(line(hz - .3 - .035 * np.cos(xx * 7)), top); front = lerp_(.25, .16, np.clip((hz - .3) / .22, 0, 1)); seam = add(line(xx - front, .016), top * box(.3, .52)); seam = add(line(hz - .57 + xx * .28), top * step(.19, .16, xx)); seam = add(line(hz - .515 - .02 * xx), top * step(.13, .17, xx)); seam = add(line(xx - .56 * np.sqrt(np.clip((.86 - hz) / .34, 0, 1)), .018), top * box(.53, .87))
+        seam = add(line(hz - .065 - .12 * (a - .4)), side); seam = add(line(hz - .15 + .1 * (a - .4)), side); seam = add(line(hz - .262 - .35 * (a - .42) ** 2 * 20 * .05), side * step(.4, .41, a)); seam = add(line(hz - .285 - .25 * (a - .345)), side)
+        for k in (.44, .505): seam = add(line(hz - k - .1 * (a - .4) ** 2), side)
+        seam = add(line(a - .405, .008), side * step(.235, .225, hz)); seam = add(line(a - .53, .007), step(.03, .05, hz) * step(.9, .86, hz)); seam = add(line(a - .705, .007), box(.06, .86))
+        for k in (.06, .13, .205, .285, .37, .47, .6, .75): seam = add(line(hz - k - .3 * (a - LIP)), box(.53, LIP, a)); seam = add(line(hz - k - .035 + .3 * (a - LIP)), box(LIP, .705, a))
+        shield = c * (1 - .1 * np.abs(np.sin(hz * 31 + np.floor(xx * 4))) * top)[:, None]; labial = box(.53, .705, a) * step(.95, .85, hz); shield = mix(shield, lips, labial * plates); shield = mix(shield, lips, step(.7, .72, a) * .9); shield = shield * (1 + .13 * n(34 / thick * .056) + .16 * n(9 / thick * .056) + .07 * n(120 / thick * .056))[:, None]; shield = shield * lerp_(1, 1.22, step(.12, .02, hz))[:, None]; scar = step(.045, .0, np.abs(n(5) + .4 * n(13))) * step(.05, .3, n(3 + 1.7)) * float(thick > .1) * (a < .55); shield = mix(shield, [.36, .36, .33], scar * .55); shield = shield * (1 - .5 * seam)[:, None]
+        ey = np.hypot((hz - .37) / .1, (a - .345) / .075); shield = mix(shield, shield * .35, step(1.15, .85, ey)); jawstripe = step(.045, .025, np.abs(a - lerp_(.42, .54, np.clip((hz - .42) / .45, 0, 1)))) * box(.42, .98); shield = mix(shield, [.022, .02, .018], jawstripe * .8 * plates); body = mix(body, [.022, .02, .018], jawstripe * .8 * plates)
+        c = body * small[:, None] + shield * (1 - small)[:, None]; mouth = step(.014, .005, np.abs(a - LIP)) * step(CORNER + .02, CORNER - .02, hz); c = mix(c, [.018, .012, .012], mouth); nost = step(1.2, .7, np.hypot((hz - .1) / .016, (a - .36) / .022)); c = mix(c, [.008, .007, .007], nost)
+        lip = axis_(t, d, thick) - np.abs(np.cos(LIP * np.pi)) ** (2 / p) * d + .05 * thick * np.exp(-((hz - .8) / .12) ** 2); inside = (hz < CORNER + .02) & (((ny < -np.where((X < .93) & (hz > .2), .1, .45)) & (y > lip - .008 * thick) & (y < lip + .26 * thick)) | ((ny > np.where(X < .93, .1, .45)) & (y < lip + .008 * thick))); ridge = np.where(ny > 0, np.maximum(np.exp(-((X - .82) / .1) ** 2), np.exp(-(X / .2) ** 2)), np.maximum(np.exp(-((X - .82) / .1) ** 2), np.exp(-((X - .42) / .14) ** 2))); pink = mix(np.array([.6, .38, .37]) * np.ones((len(z), 1)), [.74, .56, .53], np.clip(ridge * .85 + .1 + .12 * n(26 / thick * .056), 0, 1)) * (1 + .07 * n(70 / thick * .056))[:, None]; pink = mix(pink, [.45, .3, .36], step(.2, .7, n(7 / thick * .056)) * .3); pink = pink * lerp_(1, .7, step(.5, .84, hz))[:, None] * lerp_(1, .1, step(.5, .12, X) * step(.6, .82, hz))[:, None] * lerp_(.12, 1, step(1.0, .93, X))[:, None]; c = np.where(inside[:, None], pink, c); dull[:] = np.where(inside, .35, lerp_(np.where(belly > .5, .45, .5), 1, moss)); high = lerp_(lerp_(dome, 1 - step(.7, 1, plate), belly), (1 - seam) * (1 + .1 * n(90 / thick * .056)), 1 - small); dull[:] = np.where(inside, dull, 1 - .4 * np.clip(high / 1.25, 0, 1) * (1 - moss)); return c, dull
+    return paint
+def rat(t, a, n, z, c):
+    """The rat snake of the marsh: black brown with narrow straw bands, straw below."""
+    k = (t * 25 + .5 * a) % 1; band = step(.2, .1, np.abs(k - .5) * (1.1 - .5 * step(.2, .8, t)) + .04 * n(60)) * step(.06, .13, t); c = np.tile(np.array([.125, .1, .07]), (len(t), 1)) * (1 + .25 * n(30))[:, None]; c = mix(c, [.55, .46, .26], band * .85); c = mix(c, [.17, .135, .085], step(.062, .045, t)); under = step(.68, .8, a + .02 * n(40)); check = step(.1, .3, n(22)) * .75; c = mix(c, [.62, .56, .38], under); return mix(c, [.13, .11, .09], under * check * step(.06, .15, t)), np.zeros(len(t))
+def elder(t, a, n, z, c):
+    """The old one: slate black, a pale net of lozenges down the back, moss where it never moves."""
+    k = np.abs((t * 26) % 1 - .5) * 2; net = step(.13, .05, np.abs(a * 2.3 - .06 - k * .62 + .03 * n(9))); net = np.maximum(net, step(.13, .05, np.abs(a * 2.3 - 1.42 + k * .62 + .03 * n(9)))) * step(.055, .09, t); c = np.tile(np.array([.115, .118, .115]), (len(t), 1)) * (1 + .3 * n(7) + .15 * n(25))[:, None]; c = mix(c, [.5, .49, .43], net * (.7 + .3 * n(12))); c = mix(c, [.43, .42, .37], step(.66, .8, a)); c = c * (1 + .35 * step(.06, .045, t))[:, None]; m = step(.06, .3, n(3.2) + .5 * n(9)) * step(.36, .16, a) * step(.05, .12, t); return mix(c, [.17, .2, .085], m * .75), m * .8
+def snake(L, thick, skin, iris, plates, lips, **o):
+    b = serpent(L, thick); R = thick * .15; e = hide_(.37 * HEAD, .345, L, thick); b.update(eye=q3(float(e[2]), float(e[1])), eyeo=float(e[0] - R * .5) * 100, eyeR=R, iris=iris, pupil=.42, sink=0, lids=0, look=[.96, .1, .2], paint=scaly(L, thick, skin, plates, lips), base=(.2,.18,.14), strand=.0, portrait=q3(L*.5-L*HEAD*.5, thick*.6), headsize=L*HEAD*105, cell=thick*.22, soft=thick); b.update(o); return b
+BEASTS['snake'] = snake(3.0, .056, rat, '#6e4a22', 1, [.5, .42, .24], size=1536)
+BEASTS['imugi'] = snake(10.5, .21, elder, '#8c6c24', .8, [.36, .35, .31], size=2048)

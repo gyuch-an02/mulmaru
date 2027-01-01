@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { add, count, make, move, type Bag } from '../../src/sim/bag.ts';
-import { BUILDS, CROPS, DIFFICULTY, DRYING, FERMENT, FINDS, FISH, FISHING, ITEMS, LOOT, MOBS, PROPS, RECIPES, REGIONS, SECONDS_PER_HOUR, STOCK } from '../../src/sim/data.ts';
+import { BUILDS, CROPS, DIFFICULTY, DRYING, FERMENT, FINDS, FISH, FISHING, ITEMS, LOOT, MARSH, MOBS, PROPS, RECIPES, REGIONS, SECONDS_PER_HOUR, STOCK } from '../../src/sim/data.ts';
 import { CELLS, Land } from '../../src/sim/land.ts';
 import { rng } from '../../src/sim/rng.ts';
 import { pace, pack, unpack, World, type Player } from '../../src/sim/sim.ts';
@@ -43,7 +43,7 @@ describe('land', () => {
   it('same_seed_builds_the_same_island_and_ids_resolve', () => { const a = new Land(SEED), b = new Land(SEED); expect(Array.from(a.h.slice(130000, 130100))).toEqual(Array.from(b.h.slice(130000, 130100))); const q = a.propsNear(0, 400, 80)[0]!; expect(b.prop(q.id)).toEqual(q); expect(a.prop('9_x')).toBeNull(); expect(a.prop('99999_0_0')).toBeNull(); });
   it.each([1, 7, 42, 2026])('seed_%i_has_every_region_a_dry_start_and_reachable_places', (seed) => {
     const l = new Land(seed), seen = new Set<string>(); for (let x = -1450; x < 1450; x += 25) for (let z = -1300; z < 1300; z += 25) if (l.at(x, z) > 1) seen.add(l.regionAt(x, z).id);
-    expect(seen.size).toBe(REGIONS.length); expect(l.at(l.start.x, l.start.z)).toBeGreaterThan(0.7); for (const q of l.places) expect(l.at(q.x, q.z), q.id).toBeGreaterThan(-1.2); for (const q of l.lakes) expect(l.depth(q.x, q.z, 0) > 0.8 || q.ice, `${q.x},${q.z}`).toBe(true);
+    expect(seen.size).toBe(REGIONS.length); expect(l.at(l.start.x, l.start.z)).toBeGreaterThan(0.7); for (const q of l.places) expect(l.at(q.x, q.z), q.id).toBeGreaterThan(-1.2); for (const q of l.lakes) expect(l.depth(q.x, q.z, 0) > 0.8 || q.ice || (MARSH.meres.some(([x, z]) => q.x === x && q.z === z) && q.pool!.wet.some((v) => v > 0)), `${q.x},${q.z}`).toBe(true);
   });
 });
 
