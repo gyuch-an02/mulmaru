@@ -1,7 +1,8 @@
 // What the dog does for her keep: follows a smell to where it leads, and keeps watch over a camp. Rules in design/gdd/wildlife.md.
 import { count, type Bag } from './bag.ts';
 import { DOG, MOBS } from './data.ts';
-import { clamp, lerp } from './rng.ts';
+import { clamp, hash, lerp } from './rng.ts';
+import { inSeason } from './weather.ts';
 import type { DogAt, MobAt, Obj, Player, World } from './sim.ts';
 
 /** What she is after: which smell, and the beast, plant or thing it comes from. `best` is the nearest she has been, `since` when, `there` when she arrived. */
@@ -22,12 +23,18 @@ function source(w: World, g: DogAt, k: string): Pick<Trail, 'x' | 'z' | 'mob' | 
   const dry = (q: { x: number; z: number }) => w.land.depth(q.x, q.z, w.sea) < 0.3, first = <T extends { x: number; z: number }>(l: T[], r: number) => l.filter((q) => far(q, g) < r && dry(q)).sort((a, b) => far(a, g) - far(b, g))[0];
   if (k === 'game') { const m = first([...w.mobs.values()].filter((q) => MOBS[q.k]!.mind === 'prey'), DOG.nose.game); return m ? { x: m.x, z: m.z, mob: m.id } : null; }
   if (k === 'goods') { const o = first([...w.objs.values()].filter((q) => q.k === 'mound' || (q.k === 'cache' && q.bag?.some(Boolean))), DOG.nose.goods); return o ? { x: o.x, z: o.z, obj: o.id } : null; }
-  const at = first(w.land.propsNear(g.x, g.z, DOG.nose.plant).filter((q) => q.kind === k && !w.gone.has(q.id)), DOG.nose.plant); return at ? { x: at.x, z: at.z, prop: at.id } : null;
+  const at = first(w.land.propsNear(g.x, g.z, DOG.nose.plant).filter((q) => q.kind === k && !w.gone.has(q.id) && inSeason(q.kind, w.hour)), DOG.nose.plant); return at ? { x: at.x, z: at.z, prop: at.id } : null;
 }
 /** Holds something under her nose and sends her after where it comes from. */
 export function seek(w: World, p: Player, k: string) {
   const g = w.dog; if (!DOG.scents[k] || !g.friend) return; if (!able(g)) return w.no(p, 'dogfood'); if (!smells(p.bag, k)) return;
   w.start(p, 'pet', 1.2, () => { if (!able(g)) return w.no(p, 'dogfood'); const at = source(w, g, k); if (!at) return w.no(p, 'noscent'); g.friend = p.id; g.stay = false; g.full = Math.max(0, g.full - DOG.seeks); g.trail = { k, by: p.id, ...at, best: Infinity, since: w.clock }; w.emit(p.id, { e: 'scent', k, how: 'go' }); });
+}
+/** By herself she noses out wild ginseng near her person, once for each root, and leads only to its neighbourhood: the eyes must do the rest. */
+export function nosed(w: World, g: DogAt, p: Player): boolean {
+  const R = DOG.root; if (w.clock < (g.sniff ?? 0) || !works(w, p) || p.asleep) return false; g.sniff = w.clock + R.every; if (!inSeason('sam', w.hour)) return false;
+  const at = w.land.propsNear(p.x, p.z, R.smells).find((q) => q.kind === 'sam' && !w.gone.has(q.id) && !g.nosed?.includes(q.id)); if (!at) return false; (g.nosed ??= []).push(at.id); if (far(at, p) < R.off) return false;
+  const a = (hash(w.seed, Math.round(at.x), Math.round(at.z)) % 628) / 100; g.trail = { k: 'sam', by: p.id, x: at.x + Math.sin(a) * R.off * 0.7, z: at.z + Math.cos(a) * R.off * 0.7, prop: at.id, best: Infinity, since: w.clock }; w.emit(p.id, { e: 'scent', k: 'sam', how: 'go' }); return true;
 }
 /** One step along the trail: where to and how fast, or null when she waits. Ends the trail when there is nothing more to follow. */
 export function lead(w: World, g: DogAt, p: Player): { x: number; z: number; v: number } | null {

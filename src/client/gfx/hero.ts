@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { letDown } from './hem.ts'; import { sneakerMat, sneakers } from './sneakers.ts'; import { PACKS, TROUSERS, TIPS, FABRIC, DYES, IRISES, SEATS, shapesOf, SHIRTS, SKINS, type Look } from '../../sim/look.ts';
 import { base, BREWS } from '../../sim/mix.ts';
 import { rig, tinted, type BoneDef, type Rig } from './flesh.ts';
-import { dyeOf, GARB, garb, garbMat, only, PICTURED, sleeve } from './garb.ts';
+import { dyeOf, GARB, garb, garbMat, only, past, PICTURED, short, SLEEVE, sleeve } from './garb.ts';
 import { Locks, type Joint } from './sway.ts';
 import { bumped, dyed, madeOf as grained, STUFF, G, T, THREE, type V3 } from './shape.ts';
 
@@ -118,8 +118,8 @@ const BEARD: Record<string, number> = { stubble: 0.45, short: 0.75, full: 0.5, l
 const IRIS = { m: 0.99, f: 1.06 };
 /** How far the irises stand towards the nose, or the eyes look past the one they face. */
 const LOOK_IN = 0.005;
-/** How alive the skin looks: how much stronger its colour is, its warmth, what blood does to it, and how much of that shows in the face. */
-const FLUSH = { vivid: 1.2, warm: [1.05, 0.985, 0.95] as V3, red: [1.06, 0.74, 0.74] as V3, f: 0.8, m: 0.65 };
+/** How alive the skin looks: how much stronger its colour is, its warmth (out on the island the sun and the colours of the finished picture bleach it, so it is deeper there than it should look; hers was painted paler. `room` is for pictures in the book, which nothing bleaches), what blood does to it, and how much of that shows in the face. */
+const FLUSH = { room: { vivid: 1.25, warm: [1.05, 0.965, 0.92] as V3, blood: 0.6 }, dark: 0.3, vivid: 1.65, warm: { f: [0.96, 0.775, 0.69] as V3, m: [1.0, 0.845, 0.775] as V3 }, red: [1.05, 0.7, 0.69] as V3, f: 0.85, m: 0.7 };
 /** The number of what a piece of clothing is made of; 0 leaves the sculpted cloth as it is. */
 const kindOf = (part: string, o: Outfit): number => { const of = (k: string | undefined, i = 0) => { const q = k ? BREWS[k]?.parts : undefined; return STUFF[(q && (i ? q[i]! : skin(q))) || ''] ?? 0; }; if (part === 'pack') return of(o.back) || (o.back === 'knapsack' || o.back?.startsWith('knapsack-') ? 2 : 0); if (part.startsWith('straps')) return !o.back ? 0 : base(o.back) === 'frame' ? of(o.back, 1) : sewn(o) ? of(o.back, 2) : 0; if (part === 'collar') return 4; if (part === 'fur_hat') return 4; if (part.endsWith('_hat')) return part === 'palm_hat' && BREWS[o.head]?.parts[0] === 'fibre' ? 0 : of(o.head); return of(part === 'coat' ? o.body : part === 'top' || part === 'inner' ? o.under : part === 'legs' ? o.legs : part === 'boots' ? o.feet : undefined); };
 /** How bright a colour looks. */
@@ -154,7 +154,8 @@ function cloth(name: string, o: Outfit, soft = false): THREE.Material {
     /* Blood under the skin: the painted skin was even and pale like wax. All of it a little warmer, and red where it is thin: cheeks, tip of the nose, ears, chin. */
     const spot = (px: number, py: number, rx: number, ry: number) => T.exp(x.sub(px).div(rx).pow(2).add(y.sub(py).div(ry).pow(2)).negate()), front = T.smoothstep(0.075, 0.105, pos.z);
     const blood = spot(0.042, -0.031, 0.022, 0.015).add(spot(0, -0.036, 0.012, 0.009).mul(0.7)).add(spot(0, -0.088, 0.016, 0.01).mul(0.4)).mul(front).add(T.smoothstep(0.074, 0.084, x).mul(spot(0.082, -0.02, 0.02, 0.03)).mul(0.8)).min(1);
-    c = T.mix(T.vec3(T.luminance(c)), c, FLUSH.vivid).mul(T.vec3(...FLUSH.warm)).mul(T.mix(T.vec3(1), T.vec3(...FLUSH.red), blood.mul(FLUSH[l.sex])));
+    /* only pale skin is bleached: the darker it is, the less is done */ const own = T.max(G.room, T.float(Math.min(1, Math.max(0, l.skin - 1) * FLUSH.dark)));
+    c = T.mix(T.vec3(T.luminance(c)), c, T.mix(T.float(FLUSH.vivid), T.float(FLUSH.room.vivid), own)).max(0).mul(T.mix(T.vec3(...FLUSH.warm[l.sex]), T.vec3(...FLUSH.room.warm), own)).mul(T.mix(T.vec3(1), T.vec3(...FLUSH.red), blood.mul(FLUSH[l.sex]).mul(T.mix(T.float(1), T.float(FLUSH.room.blood), G.room))));
     c = c.mul(forehead.add(corners).add(lower).min(1).mul(T.smoothstep(0.073, 0.11, pos.z)).mul(T.uniform(0.26 * strength ** 2)).oneMinus());
   } /* The picture of the skin says in its alpha where a beard grows. */ if (part === 'skin' && !her) c = T.mix(c, T.uniform(new THREE.Color(DYES[l.dye]!)), t.a.oneMinus().mul(2).mul(T.uniform(BEARD[l.beard] ?? 0)));
   // Casual cotton shirt and sneakers until boots are equipped.
@@ -177,7 +178,7 @@ function cloth(name: string, o: Outfit, soft = false): THREE.Material {
   if (part === 'boots' && base(o.feet ?? '') === 'jipsin' || part === 'boots' && madeOf(o.feet ?? '')?.[0] === 'fibre') c = T.uniform(new THREE.Color('#bfa77c')).mul(T.luminance(t.rgb).mul(1.2).add(0.62).min(1)).mul(T.smoothstep(0.42, 0.5, h.sub(T.positionGeometry.z.mul(0.35)).mul(34).fract().sub(0.5).abs()).mul(T.smoothstep(0.1, 0.12, h)).mul(0.35).oneMinus()); /* cotton socks and strips wound up the shin */
   const wear = l.weathered ?? 0;
   if (part === 'skin') {
-    if (sleeved(o)) { const x = T.positionGeometry.x.abs(); m.maskNode = x.lessThan(0.06).or(h.lessThan(0.96)).or(h.greaterThan(1.512)); } /* under long sleeves nothing of the shoulders and arms may show through */
+    if (sleeved(o)) { const x = T.positionGeometry.x.abs(); const bare = x.lessThan(0.06).or(h.lessThan(0.96)).or(h.greaterThan(1.512)); m.maskNode = short(o) ? bare.or(past(T.positionGeometry).greaterThan(SLEEVE - 0.03)) : bare; } /* under long sleeves nothing of the shoulders and arms may show through */
     if (wear) c = c.mul(T.vec3(1 - wear * 0.045, 1 - wear * 0.085, 1 - wear * 0.11));
   }
   if (l.tips && part.startsWith('hair_')) {

@@ -1,6 +1,6 @@
 // Water led to the fields, and the ropes that work it. A trough fits its legs to the ground it crosses and a rope hangs
 // between two things, so each is shaped for the place it is in; barrels, gates, beams and cans are drawn like any building.
-import { ROPES, WAY } from '../../sim/data.ts';
+import { TILLED, ROPES, WAY } from '../../sim/data.ts';
 import type { Land } from '../../sim/land.ts';
 import type { Obj } from '../../sim/sim.ts';
 import { closest, cordOf, ends, fills, type Laid } from '../../sim/water.ts';
@@ -79,7 +79,7 @@ export class Ways {
   /** Lays out what is near. */
   sync(objs: ReadonlyMap<number, Obj>, near: (o: { x: number; z: number }) => boolean) {
     const live = new Set<string>(), all = [...objs.values()], troughs = all.filter((o) => o.k === 'trough'), at = (o: { x: number; z: number }) => this.land.at(o.x, o.z);
-    for (const o of troughs) { if (!near(o)) continue; const id = `t${o.id}`, [p, q] = ends(o), y = o.y ?? [at(p) + WAY.high, at(q) + WAY.high * 0.9], lie: Laid = { x: o.x, z: o.z, ry: o.ry, len: o.len ?? 2, y }, base = at(o), wets = o.on ? all.filter((r) => r.k === 'plot' && r.v && Math.hypot(closest(o, r).x - r.x, closest(o, r).z - r.z) < WAY.wets) : [], ends_ = o.on && !troughs.some((r) => r !== o && Math.hypot(ends(r)[0].x - q.x, ends(r)[0].z - q.z) < 0.15); live.add(id);
+    for (const o of troughs) { if (!near(o)) continue; const id = `t${o.id}`, [p, q] = ends(o), y = o.y ?? [at(p) + WAY.high, at(q) + WAY.high * 0.9], lie: Laid = { x: o.x, z: o.z, ry: o.ry, len: o.len ?? 2, y }, base = at(o), wets = o.on ? all.filter((r) => TILLED.has(r.k) && r.v && Math.hypot(closest(o, r).x - r.x, closest(o, r).z - r.z) < WAY.wets) : [], ends_ = o.on && !troughs.some((r) => r !== o && Math.hypot(ends(r)[0].x - q.x, ends(r)[0].z - q.z) < 0.15); live.add(id);
       this.keep(id, JSON.stringify([lie, !!o.on, ends_, wets.map((r) => r.id), (o.hp ?? 1) <= 0]), o.x, base, o.z, () => {
         const b = trough(this.land, lie, base, o.x, o.z), s = Math.sin(o.ry), c = Math.cos(o.ry); if ((o.hp ?? 1) <= 0) /* the floor has split: a dark hole, splinters across it and a board hanging */ { const m = (y[0] + y[1]) / 2 - base; b.box(0.5, 0.012, 0.23, '#15100c', { p: [0, m + 0.026, 0], r: [0, o.ry - Math.PI / 2, 0], round: 0.004 }); for (const [d, a, l] of [[-0.16, 0.7, 0.5], [0.05, -0.5, 0.42], [0.2, 1.1, 0.36]] as const) b.box(l, 0.03, 0.07, PALE, { p: [s * d, m + 0.12 + Math.abs(d) * 0.2, c * d], r: [0, o.ry - Math.PI / 2 + a, 0.3], round: 0.008 }); b.box(0.8, 0.13, 0.035, SIDE, { p: [c * 0.24, m - 0.16, -s * 0.24], r: [0, o.ry - Math.PI / 2, 0.4], round: 0.01 }); } if (!o.on) return { b };
         const P: number[] = [], U: number[] = [], I: number[] = [], h = (t: number) => y[0] + (y[1] - y[0]) * t - base, side = vec(c, 0, -s), far = vec(q.x - o.x, h(1) + 0.09, q.z - o.z); sheet(P, U, I, [vec(p.x - o.x, h(0) + 0.09, p.z - o.z), far], 0.26, side);

@@ -1,10 +1,12 @@
 // The land as seen: painted ground, water, and everything that grows, streamed around the player.
+import { TILLED } from '../../sim/data.ts';
 import { LEVELS, type LevelId } from '../quality.ts';
 import { BUILDS, DEEP, PROPS } from '../../sim/data.ts';
 import { deepAt, LEVELS as MINE_LEVELS } from '../../sim/deep.ts';
 import { anchorage } from '../../sim/story.ts';
 import { CHUNK, PAD, POOL, SIZE, type Bend, type Lake, type Land, type PropAt } from '../../sim/land.ts';
 import { clamp, hash, lerp, rng, step } from '../../sim/rng.ts';
+import { inSeason } from '../../sim/weather.ts';
 import { MODELS } from './models.ts';
 import { basin } from './works.ts';
 import { Prints, TRACK } from './prints.ts';
@@ -29,7 +31,7 @@ export const LOOK: Look[] = [
 /** Reeds: how many of the places are filled, how tall they stand, and the room in metres they leave around what can be picked up. */
 const FIELD = { thick: 0.72, tall: 0.85, clear: 1.5, reed: 0.9, seen: 70 };
 export const FALL = { down: 1200, lie: 900, sink: 900, angle: 1.5 };
-const TN = SIZE / 8, TREES = new Set(['pine', 'birch', 'apple', 'persimmon', 'palm', 'mangrove', 'dead']);
+const TN = SIZE / 8, TREES = new Set(['pine', 'birch', 'apple', 'persimmon', 'ginkgo', 'palm', 'mangrove', 'dead']);
 
 /** Long storm waves as [height, x, z, speed]; the ship rides the same ones the sea is drawn with. */
 const SWELL: [number, number, number, number][] = [[1, 0.085, 0.03, 1.05], [0.7, -0.035, 0.12, 1.3], [0.32, 0.16, 0.1, 1.9]];
@@ -135,6 +137,10 @@ export class Ground {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setIndex(I); g.computeBoundingSphere(); const mesh = new THREE.Mesh(g, this.mat); mesh.position.set(cx * CHUNK, 0, cz * CHUNK); mesh.receiveShadow = true; mesh.castShadow = true; this.stage.scene.add(mesh); return { mesh, props };
   }
   /** Loads what is near, drops what is far. Builds everything at once the first time and underfoot, the rest a little in each frame. */
+  /** The plants that do not show in this season. */
+  off = new Set<string>();
+  /** Brings out and takes away the plants of each season. */
+  season(hour: number) { for (const k in PROPS) { const out = !inSeason(k, hour); if (out !== this.off.has(k)) { if (out) this.off.add(k); else this.off.delete(k); this.dirty = true; } } }
   update(x: number, z: number, zoom: number, sea: number, far = 0) {
     this.settle();
     const R = Math.max(far, clamp(zoom * 1.25 + 45, 85, 215)), first = !this.chunks.has(`${Math.floor(x / CHUNK)}_${Math.floor(z / CHUNK)}`), c0 = Math.floor(x / CHUNK), d0 = Math.floor(z / CHUNK), n = Math.ceil(R / CHUNK) + 1; let made = 0; const want: [number, number, number][] = [];
@@ -149,7 +155,7 @@ export class Ground {
   topple(id: string, at: { x: number; z: number }, from: { x: number; z: number }) { const d = Math.hypot(at.x - from.x, at.z - from.z) || 1; G.fell.value.set((at.x - from.x) / d, (at.z - from.z) / d); this.falling.set(id, performance.now()); }
   private plant(x: number, z: number, zoom: number) {
     const R = clamp(zoom * 1.25 + 45, 85, 215), nearR = zoom > 80 ? 0 : this.stage.level === 'low' ? 32 : this.stage.level === 'mid' ? 45 : 62, lists = new Map<string, Copy[][]>(); for (const [k, c] of this.crowds) lists.set(k, c.map(() => [])); const now = performance.now(); for (const [k, t] of this.shaking) if (now > t) this.shaking.delete(k); for (const [k, t] of this.falling) if (now - t > FALL.down + FALL.lie + FALL.sink) this.falling.delete(k);
-    for (const c of this.chunks.values()) for (const p of c.props) { const d = Math.hypot(p.x - x, p.z - z); if (d > R) continue; if (!PROPS[p.kind]!.r && d > Math.max(60, R * 0.6)) continue; const cut = this.gone.has(p.id), fell = cut ? this.falling.get(p.id) : undefined; if (fell !== undefined) { const e = now - fell, n = MODELS[p.kind]!, i = hash(1, p.x * 10, p.z * 10) % (n.n ?? 1); lists.get(p.kind)![n.far ? i * 2 : i]!.push({ x: p.x, y: p.y - 0.05 - Math.max(0, (e - FALL.down - FALL.lie) / FALL.sink) * 2.2, z: p.z, ry: p.ry, s: p.s, tint: 0.9 + ((p.ry * 7) % 1) * 0.2, shake: 2 + FALL.angle * Math.min(1, e / FALL.down) ** 2.6 }); } const kind = cut ? (TREES.has(p.kind) ? 'stump' : '') : this.titleTrees && d < 15 && p.kind === 'pine' ? 'birch' : p.kind; if (!kind) continue; const L = lists.get(kind)!, far = MODELS[kind]!.far, v = MODELS[kind]!.n ?? 1, i = hash(1, p.x * 10, p.z * 10) % v; (far ? L[i * 2 + (d > nearR ? 1 : 0)]! : L[i]!).push({ x: p.x, y: p.y - 0.05, z: p.z, ry: p.ry, s: p.s, tint: 0.9 + ((p.ry * 7) % 1) * 0.2, shake: this.shaking.has(p.id) ? 1 : 0 }); }
+    for (const c of this.chunks.values()) for (const p of c.props) { const d = Math.hypot(p.x - x, p.z - z); if (d > R || this.off.has(p.kind)) continue; if (!PROPS[p.kind]!.r && d > Math.max(60, R * 0.6)) continue; const cut = this.gone.has(p.id), fell = cut ? this.falling.get(p.id) : undefined; if (fell !== undefined) { const e = now - fell, n = MODELS[p.kind]!, i = hash(1, p.x * 10, p.z * 10) % (n.n ?? 1); lists.get(p.kind)![n.far ? i * 2 : i]!.push({ x: p.x, y: p.y - 0.05 - Math.max(0, (e - FALL.down - FALL.lie) / FALL.sink) * 2.2, z: p.z, ry: p.ry, s: p.s, tint: 0.9 + ((p.ry * 7) % 1) * 0.2, shake: 2 + FALL.angle * Math.min(1, e / FALL.down) ** 2.6 }); } const kind = cut ? (TREES.has(p.kind) ? 'stump' : '') : this.titleTrees && d < 15 && p.kind === 'pine' ? 'birch' : p.kind; if (!kind) continue; const L = lists.get(kind)!, far = MODELS[kind]!.far, v = MODELS[kind]!.n ?? 1, i = hash(1, p.x * 10, p.z * 10) % v; (far ? L[i * 2 + (d > nearR ? 1 : 0)]! : L[i]!).push({ x: p.x, y: p.y - 0.05, z: p.z, ry: p.ry, s: p.s, tint: 0.9 + ((p.ry * 7) % 1) * 0.2, shake: this.shaking.has(p.id) ? 1 : 0 }); }
     for (const [k, c] of this.crowds) c.forEach((q, i) => q.set(lists.get(k)![i]!));
   }
   // Grass, reeds, flowers and drifting ice stand on a fixed jittered grid, so they stay put as the player moves.
@@ -157,10 +163,10 @@ export class Ground {
   parts() { return { soil: [...[...this.chunks.values()].map((c) => c.mesh), this.sea, ...this.lakes] as THREE.Object3D[], grass: [this.grass, this.reeds, this.flowers, this.ferns].flat().map((c) => c.mesh as THREE.Object3D) }; }
   private *sow(x: number, z: number, zoom: number): Generator<void, void> {
     const { land } = this, deep = deepAt(x, z), spread = function* (R: number, gap: number, salt: number, f: (x: number, z: number, r: () => number) => void): Generator<void, void> { for (let j = Math.floor((z - R) / gap); j <= (z + R) / gap; j++, yield) for (let i = Math.floor((x - R) / gap); i <= (x + R) / gap; i++) { const h = hash(salt, i, j), a = (h & 1023) / 1023, b = ((h >>> 10) & 1023) / 1023, px = (i + a) * gap, pz = (j + b) * gap; if (!deep && Math.hypot(px - x, pz - z) < R) f(px, pz, rng(h)); } }, two = () => [[], []] as Copy[][], g = two(), r = two(), fl = two(), fe = two(), ic: Copy[][] = [[], [], []];
-    const R = clamp(zoom * 0.95, 24, 62), wide = LEVELS[this.level].grass, gap = clamp(zoom / 46, 0.62, 1.35) * wide, Rr = clamp(zoom * 1.15 + 8, 42, 120), rg = clamp(zoom / 48, 0.6, 2.2) * wide; const clear = (a: number, b: number) => land.places.some((p) => p.kind !== 'wreck' && Math.hypot(p.x - a, p.z - b) < 4.2) || land.padAt(a, b) < 3.4;
+    const R = clamp(zoom * 0.95, 24, 62), wide = LEVELS[this.level].grass, gap = clamp(zoom / 46, 0.62, 1.35) * wide, Rr = clamp(zoom * 1.15 + 8, 42, 120), rg = clamp(zoom / 48, 0.6, 2.2) * wide; const clear = (a: number, b: number) => land.places.some((p) => p.kind !== 'wreck' && Math.hypot(p.x - a, p.z - b) < 4.2) || land.padAt(a, b) < 3.4 || land.roadAt(a, b) < 3.1;
     // What can be picked up lies in a trodden patch, or nobody would find it.
     const bare = new Set<string>(), cell = (v: number) => Math.round(v * 2), tread = (a: number, b: number, m: number) => { for (let i = -m; i <= m; i += 0.5) for (let j = -m; j <= m; j += 0.5) if (i * i + j * j <= m * m) bare.add(`${cell(a + i)}_${cell(b + j)}`); }, trod = (a: number, b: number) => bare.has(`${cell(a)}_${cell(b)}`);
-    for (const p of land.propsNear(x, z, Math.min(Rr, FIELD.seen))) if (!PROPS[p.kind]!.r && !this.gone.has(p.id)) tread(p.x, p.z, p.kind === 'reed' ? FIELD.reed : FIELD.clear); for (const o of this.litter()) if (Math.hypot(o.x - x, o.z - z) < Rr) tread(o.x, o.z, o.k === 'leanto' ? 1.7 : o.k === 'burrow' || o.k === 'jangdok' ? 1.6 : FIELD.clear); const under = [...this.litter()].filter((o) => (o.k === 'leanto' || o.k === 'jangdok') && Math.hypot(o.x - x, o.z - z) < R);
+    for (const p of land.propsNear(x, z, Math.min(Rr, FIELD.seen))) if (!PROPS[p.kind]!.r && !this.gone.has(p.id) && !this.off.has(p.kind)) tread(p.x, p.z, p.kind === 'reed' ? FIELD.reed : FIELD.clear); for (const o of this.litter()) if (Math.hypot(o.x - x, o.z - z) < Rr) tread(o.x, o.z, o.k === 'leanto' ? 1.7 : o.k === 'burrow' || o.k === 'jangdok' || TILLED.has(o.k) ? 1.6 : FIELD.clear); const under = [...this.litter()].filter((o) => (o.k === 'leanto' || o.k === 'jangdok' || TILLED.has(o.k)) && Math.hypot(o.x - x, o.z - z) < R);
     yield; yield* spread(R, gap, 3, (a, b, q) => { const y = land.at(a, b); if (y < 1.75) return; const L = LOOK[land.region[land.cell(a, b)]!]!, k = q(), tuft = 0.5 + 0.5 * Math.sin(a * 0.31 + Math.sin(b * 0.23) * 2) * Math.sin(b * 0.37 + Math.sin(a * 0.19) * 2); if (k > L.thick * 1.25 * lerp(0.35, 1, step(0.25, 0.6, tuft)) * (0.05 * step(1.75, 1.95, y) + 0.95 * step(2.05, 3.2, y)) || land.slope(a, b) > 0.7 || clear(a, b) || under.some((o) => Math.hypot(o.x - a, o.z - b) < 1.5)) return; if (land.lakeAt(a, b, 0.4)) return; g[k > 0.35 ? 1 : 0]!.push({ x: a, y: y - 0.03, z: b, ry: q() * 6.28, s: (0.75 + q() * 0.6) * (gap / 0.62) ** 0.4, tint: 0.72 + q() * 0.42 }); if (q() < 0.022 && L.snow < 0.3 && L.mist < 0.5) fl[q() < 0.5 ? 0 : 1]!.push({ x: a, y, z: b, ry: q() * 6, s: 0.9 + q() * 0.6 }); if (L === LOOK[3] && q() < 0.045) fe[q() < 0.5 ? 0 : 1]!.push({ x: a, y, z: b, ry: q() * 6, s: 0.8 + q() * 0.6 }); });
     yield* spread(Rr, rg, 5, (a, b, q) => { const k = land.fieldAt(a, b); if (q() > k * Math.min(1.35, FIELD.thick * (rg / 0.6) ** 0.7) || k < 0.12 || trod(a, b) || land.lakeAt(a, b, 0.6) || clear(a, b)) return; r[q() < 0.5 ? 0 : 1]!.push({ x: a, y: land.at(a, b) - 0.05, z: b, ry: q() * 6.28, s: (0.5 + q() * 0.3) * FIELD.tall * lerp(0.6, 1, k) * (rg / 0.6) ** 0.25, tint: 0.88 + q() * 0.24 }); });
     /* no ice where the ship lies and sails */ const port = anchorage(land), px = Math.sin(port.out), pz = Math.cos(port.out);

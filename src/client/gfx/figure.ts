@@ -1,7 +1,7 @@
 // A person as they are dressed and look now, photographed standing, or the head alone, for the pages of the book and the choosing of a look.
 import { Person } from './actors.ts';
 import type { Outfit } from './hero.ts';
-import { THREE } from './shape.ts';
+import { G, THREE } from './shape.ts';
 
 
 function light(scene: THREE.Scene) { const key = new THREE.DirectionalLight('#f7f3f6', 1.7), rim = new THREE.DirectionalLight('#ece8e6', 0.9); key.position.set(-0.7, 2.6, 6); rim.position.set(5, 1.5, 2); /* from behind it left a dark stripe down the cheek seen from the side */ scene.add(key, rim, new THREE.HemisphereLight('#e8e8ec', '#d8cfca', 2.9)); }
@@ -15,7 +15,7 @@ async function shoot(renderer: THREE.WebGPURenderer, o: Outfit, head = false, tu
   const W = head ? size : 448, H = head ? size : 896, large = head && size > 128;
   const kept = head ? large && chair : room, scene = kept ? kept.scene : new THREE.Scene(), p = kept ? kept.p : new Person(); p.breeze = 0; p.dress(o); for (let i = 0; i < 40; i++) p.update(i / 30, 1 / 30, { speed: 0, pose: 'idle', busy: '' }); if (head) p.still(); p.root.rotation.y = turn; if (!kept) { scene.add(p.root); light(scene); } if (!head) room = { p, scene }; else if (large) chair = { p, scene };
   const mid = p.headAt() + (half < 0.2 ? 0.075 : 0.1), /* as near as the pictures the faces were made from (found by laying the head over all five of them): from farther off, skull and ears look a tenth too wide for the eyes */ far = large ? 0.9 : 8, cam = large ? new THREE.PerspectiveCamera(2 * Math.atan(half / far) * 180 / Math.PI, 1, 0.1, 20) : head ? new THREE.OrthographicCamera(-half, half, mid + half, mid - half, 0.1, 20) : new THREE.OrthographicCamera(-0.52, 0.52, 1.98, -0.1, 0.1, 20), rt = new THREE.RenderTarget(W, H, { type: THREE.HalfFloatType, samples: head && !large ? 0 : 4 }); cam.position.z = far; if (large) cam.position.y = mid;
-  const picture = () => { const old = renderer.getClearColor(new THREE.Color() as never) as unknown as THREE.Color, alpha = renderer.getClearAlpha(); renderer.setClearColor(0, 0); renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); renderer.setClearColor(old, alpha); }; if (ahead) await ahead(picture); picture();
+  const picture = () => { const old = renderer.getClearColor(new THREE.Color() as never) as unknown as THREE.Color, alpha = renderer.getClearAlpha(); renderer.setClearColor(0, 0); renderer.setRenderTarget(rt); G.room.value = 1; renderer.render(scene, cam); G.room.value = 0; renderer.setRenderTarget(null); renderer.setClearColor(old, alpha); }; if (ahead) await ahead(picture); picture();
   const raw = await renderer.readRenderTargetPixelsAsync(rt, 0, 0, W, H) as unknown as Uint16Array, out = new ImageData(W, H), un = THREE.DataUtils.fromHalfFloat; // WebGL reads from the bottom left. WebGPU already begins on the top row.
   const flip = (renderer.backend as unknown as { isWebGLBackend?: boolean }).isWebGLBackend;
   for (let q = 0; q < W * H * 4; q += 4) {

@@ -2,6 +2,7 @@
 // tools/hero/garments.py cuts them. A corner says what it is of by the tens of its v, and how far it lies round and down the cloth in metres.
 import { ITEMS } from '../../sim/data.ts';
 import { base, BREWS } from '../../sim/mix.ts';
+import { WOVEN } from './loom.ts';
 import { bumped, G, madeOf as grained, noise, STUFF, T, THREE } from './shape.ts';
 
 /** What is worn where; `Outfit` in hero.ts has more. */
@@ -21,9 +22,18 @@ export function garb(o: Worn): Set<string> {
   const hat = base(o.head); if (hat === 'palm_hat' || hat === 'fur_hat') on.add(hat); return on;
 }
 
+/** Summer jackets end below the elbow with the sleeve turned up once: metres past the elbow along the forearm, and how wide the turn is. */
+const SHORT = { elbow: [0.374, 1.243, 0.018], along: [0.508, -0.485, 0.711], ends: 0.085, turn: 0.05 } as const, THIN = new Set(['sambe', 'mosi']);
+/** Whether what is worn leaves the forearms bare. */
+export const short = (o: Worn) => garb(o).has('jeogori') && THIN.has(partsOf(o.under)?.[0] ?? '');
+/** How far a spot of the body as it was cut lies past the elbow, metres; below zero on all that is not a forearm. */
+export const past = (p: any): any => T.vec3(p.x.abs(), p.y, p.z).sub(T.vec3(...SHORT.elbow)).dot(T.vec3(...SHORT.along)).mul(T.step(0.33, p.x.abs()));
+/** Where the short sleeve ends. */
+export const SLEEVE = SHORT.ends;
+
 const LIGHT_FUR = '#c4a679', WHITE = '#e6d9bd', CORD = '#b59a63', WOOD = '#6b4f35';
-const ROBE: Record<string, string> = { cloth: '#c3a87a', leather: '#7d5638', sail: '#a98c55', fur: '#8c6a48', white_pelt: '#dccfb2' }, SHIRT: Record<string, string> = { cloth: '#cbb48a', gal: '#7c4e34' }, VEST: Record<string, string> = { leather: '#6e4629', fur: '#7d6248' };
-const LEGS: Record<string, string> = { leather: '#8d6641', cloth: '#a88f66', gal: '#70462f', sail: '#a68c5c', fur: '#7d6248' }, CAP: Record<string, string> = { leather: '#5c4130', cloth: '#3a4258', fibre: '#8d7b4a' }, SUN: Record<string, string> = { fibre: '#c9a868', cloth: '#a5a294', leather: '#8f6440' }, WRIST: Record<string, string> = { cloth: '#50535c', fur: '#6b4d33' };
+const ROBE: Record<string, string> = { cloth: '#c3a87a', leather: '#7d5638', sail: '#a98c55', fur: '#8c6a48', white_pelt: '#dccfb2' }, SHIRT: Record<string, string> = { cloth: '#cbb48a', gal: '#7c4e34', ...WOVEN }, VEST: Record<string, string> = { leather: '#6e4629', fur: '#7d6248' };
+const LEGS: Record<string, string> = { leather: '#8d6641', cloth: '#a88f66', gal: '#70462f', ...WOVEN, sail: '#a68c5c', fur: '#7d6248' }, CAP: Record<string, string> = { leather: '#5c4130', cloth: '#3a4258', fibre: '#8d7b4a' }, SUN: Record<string, string> = { fibre: '#c9a868', cloth: '#a5a294', leather: '#8f6440' }, WRIST: Record<string, string> = { cloth: '#50535c', fur: '#6b4d33' };
 /** Colours of one piece: cloth, bands and ribbons, linen, fur, cord; the number of its surface; whether it is quilted. */
 export interface Dye { cols: [string, string, string, string, string]; kind: number; quilt: boolean }
 export function dyeOf(part: string, o: Worn): Dye {
@@ -42,7 +52,7 @@ export function dyeOf(part: string, o: Worn): Dye {
     default: return make('#c4a868', 0, { cord: '#c4a868' });
   }
 }
-const mats = new Map<string, THREE.Material>();
+const WEAVES = new Set<string>(Object.values(WOVEN)), mats = new Map<string, THREE.Material>();
 /** The material of one piece in these colours. `patch` is what is sewn on the knees. */
 export function garbMat(part: string, o: Worn, wear: number, patch?: string): THREE.Material {
   const d = dyeOf(part, o), kind = d.kind, key = `${part}|${kind}|${d.cols}|${d.quilt}|${wear}|${patch}`, had = mats.get(key); if (had) return had;
@@ -53,6 +63,8 @@ export function garbMat(part: string, o: Worn, wear: number, patch?: string): TH
   if (d.quilt) { /* cotton between two cloths, sewn through in close upright lines */
     const g = u.div(0.024).fract().sub(0.5).abs().mul(2), near = seen(0.024, u), seam = T.smoothstep(0.7, 1, g).mul(near), pucker = T.sin(w.mul(700)).mul(0.5).add(0.5); c = c.mul(seam.mul(pucker.mul(0.22).add(0.3)).oneMinus()); h = h.add(g.mul(g).oneMinus().mul(0.0034).mul(near).mul(is(0))).add(pucker.mul(seam).mul(0.0006).mul(is(0)));
   }
+  if (WEAVES.has(d.cols[0])) { /* thread by thread, some thicker than others */ const a = noise(T.vec3(u.mul(520), v.mul(11), 1)).mul(seen(0.004, u)), b = noise(T.vec3(u.mul(11), v.mul(520), 7)).mul(seen(0.004, v)); c = c.mul(a.add(b).mul(0.24).add(1)); h = h.add(a.add(b).mul(0.0004)); }
+  if (part === 'jeogori' && short(o)) { const q = past(T.positionGeometry), band = T.smoothstep(SHORT.ends - SHORT.turn - 0.004, SHORT.ends - SHORT.turn + 0.002, q); m.maskNode = q.lessThan(SHORT.ends); m.positionNode = T.positionLocal.add(T.normalLocal.mul(band.mul(0.0055))); c = c.mul(T.smoothstep(0.007, 0, q.sub(SHORT.ends - SHORT.turn).abs()).mul(0.5).oneMinus()).mul(band.mul(0.06).add(1)); }
   if (part === 'palm_hat' && !kind) { const ray = u.mul(132), strip = rnd(ray.floor()), edge = T.smoothstep(0.6, 1, ray.fract().sub(0.5).abs().mul(2)).mul(T.smoothstep(0.7, 0.2, ray.fwidth())), ring = T.smoothstep(0.72, 1, w.mul(58).add(ray.floor().mod(2).mul(0.5)).fract().sub(0.5).abs().mul(2)).mul(seen(0.017, w)); c = c.mul(strip.mul(0.34).add(0.8)).mul(edge.mul(0.42).add(ring.mul(0.24)).oneMinus()); h = h.sub(edge.mul(0.0012)); }
   const hair = noise(p.mul(T.vec3(330, 130, 330))).mul(0.55).add(noise(p.mul(70)).mul(0.35)), twist = T.sin(w.mul(520).add(u.mul(900))).mul(0.5).add(0.5), near = seen(0.012, w);
   c = T.mix(c, cols[1]!.mul(fold), is(1)); c = T.mix(c, cols[2]!.mul(fold), is(2)); c = T.mix(c, cols[3]!.mul(hair.add(0.92)), is(3)); c = T.mix(c, cols[4]!.mul(twist.mul(0.55).mul(near).add(0.62)), is(4)); h = h.add(hair.mul(0.004).mul(is(3))).add(twist.mul(0.0012).mul(near).mul(is(4)));

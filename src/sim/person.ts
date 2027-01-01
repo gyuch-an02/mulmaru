@@ -50,6 +50,7 @@ export const FEATS: Record<string, Feat> = {
   fish: { name: '강태공', tell: '숨 15% 증가', icon: 'fish', by: 'fish', n: 50, count: '물고기 {n}마리 낚기', fx: { breath: 1.15 } },
   cook: { name: '수쉐프', tell: '생명력 회복 20% 증가', icon: 'soup', by: 'cook', n: 50, count: '음식을 {n}번 만들기', fx: { heal: 1.2 } },
   craft: { name: '금손', tell: '도구 마모 15% 감소', icon: 'bench', by: 'craft', n: 80, count: '물건을 {n}번 만들기', fx: { wear: 0.85 } },
+  sam: { name: '심마니', tell: '행운 4% 증가', icon: 'sam', by: 'sam', n: 3, count: '산삼을 {n}뿌리 캐기', fx: { luck: 0.04 } },
   read: { name: '독서광', tell: '솜씨 배우는 속도 15% 증가', icon: 'bk_fire', by: 'read', n: 6, count: '책을 {n}권 읽기', fx: { learn: 1.15 } },
 };
 /** Who a player chose to be. */

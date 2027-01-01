@@ -19,7 +19,7 @@ export interface Bit {
   // Food: added, but `keeps` multiplies the hours until it spoils and `long` adds hours to its lasting good.
   food?: number; water?: number; warm?: number; rest?: number; keeps?: number; long?: number; cures?: NonNullable<Item['cures']>;
   // Clothes: added (and `warm`), but `tough` multiplies how long they last.
-  dry?: number; guard?: number; quiet?: number; speed?: number; /** added to the steepest rise a metre that feet still take */ climb?: number; carry?: number; grip?: number; ease?: number; /** share added to the pace on snow */ snow?: number; /** needs nothing of `with` */ bare?: boolean; tough?: number; /** times the weight bulky goods keep */ bulk?: number;
+  dry?: number; guard?: number; quiet?: number; speed?: number; /** added to the steepest rise a metre that feet still take */ climb?: number; /** degrees of heat it takes off one */ cool?: number; carry?: number; grip?: number; ease?: number; /** share added to the pace on snow */ snow?: number; /** needs nothing of `with` */ bare?: boolean; tough?: number; /** times the weight bulky goods keep */ bulk?: number;
   kg?: number;
   /** The thing it makes instead, when the material asks for another make. */ out?: string; at?: Recipe['at'];
 }
@@ -36,7 +36,7 @@ export interface Mix {
 
 const HEADS: Record<string, [string, string]> = { stone: ['돌도끼', ''], flint: ['부싯돌 도끼', '돌보다 날카롭지만 조금 무르다.'], obsidian: ['흑요석 도끼', '잘 들지만 쉽게 깨진다.'], iron: ['쇠도끼', '날이 오래간다.'], star: ['별쇠 도끼', '좀처럼 무뎌지지 않는다.'] };
 const EDGE: Record<string, string> = { stone: '돌', flint: '부싯돌', obsidian: '흑요석', iron: '쇠', star: '별쇠', bone: '뼈', shell: '조개', scrap: '고철', nails: '못', claw: '발톱' }, HAFT: Record<string, string> = { stick: '나뭇가지', bone: '뼈', plank: '널빤지', log: '통나무', boltwood: '벼락나무', baleen: '고래수염' }, TIE: Record<string, string> = { rope: '밧줄로', gut: '힘줄로', leather: '가죽으로' };
-const MAIN: Record<string, string> = { meat: '고기', fish: '생선', crab: '게', egg: '알', snapper: '참돔', can: '통조림', razor: '맛조개', octopus: '낙지' }, MORE: Record<string, string> = { potato: '감자', mushroom: '버섯', seaweed: '미역', egg: '알', berry: '산딸기', pumpkin: '호박', fish: '생선', crab: '게', meat: '고기', choco: '초콜릿', herb: '톱풀', coconut: '코코넛', barley: '보리', moss: '이끼', sancho: '초피', salt: '소금', fat: '기름', cabbage: '양배추', napa: '배추', radish: '무', chili: '고추', kimchi: '김치', doen: '된장', gan: '간장', gochu: '고추장', apple: '사과', cheese: '치즈' }, FOODS: Record<string, string> = { ...MAIN, ...MORE };
+const MAIN: Record<string, string> = { meat: '고기', fish: '생선', crab: '게', egg: '알', snapper: '참돔', can: '통조림', razor: '맛조개', octopus: '낙지', herb: '쑥', naeng: '냉이', dallae: '달래', deodeok: '더덕', goguma: '고구마' }, MORE: Record<string, string> = { potato: '감자', mushroom: '버섯', seaweed: '미역', egg: '알', berry: '산딸기', pumpkin: '호박', fish: '생선', crab: '게', meat: '고기', choco: '초콜릿', herb: '쑥', coconut: '코코넛', barley: '보리', moss: '이끼', sancho: '초피', salt: '소금', fat: '기름', cabbage: '양배추', napa: '배추', radish: '무', chili: '고추', kimchi: '김치', doen: '된장', gan: '간장', gochu: '고추장', apple: '사과', cheese: '치즈' }, FOODS: Record<string, string> = { ...MAIN, ...MORE };
 /** `word` with the ending its last sound asks for. */
 const eul = (w: string) => `${w}${(w.charCodeAt(w.length - 1) - 0xac00) % 28 ? '을' : '를'}`, listed = (l: (string | undefined)[]) => l.filter((q): q is string => !!q).join(', ');
 /** Ties that several tools share. */
@@ -50,7 +50,7 @@ const SPRING = '탄력으로 파고드는 날', LADEN = '무게가 실린 쇠', 
 const THREAD = (n: number): Record<string, Bit> => ({ gut: { n, tell: '질김' }, rope: { n: 1, tell: '굵음, 빨리 해짐', tough: 0.65 } });
 const AT = { head: [0.3, 0.1, 0.62, 0.3], haft: [0.84, 0.78, 0.38, 0.58], tie: [0.93, 0.44, 0.6, 0.33], more: [0.14, 0.44, 0.52, 0.4], nw: [0.14, 0.14, 0.38, 0.42], ne: [0.86, 0.14, 0.62, 0.42], sw: [0.14, 0.82, 0.4, 0.6], se: [0.86, 0.82, 0.6, 0.6] } satisfies Record<string, Seat['spot']>;
 /** What a garment is cut from, said before its name. */
-const CUT: Record<string, string> = { fibre: '풀', cloth: '천', leather: '가죽', fur: '모피', sail: '돛천', white_pelt: '흰 늑대 털', scale: '비늘', bone: '뼈', feather: '깃털', moss: '이끼', resin: '송진', fat: '기름', nails: '못', rope: '밧줄', stick: '나뭇가지', plank: '널빤지', gut: '힘줄', baleen: '고래수염', gal: '갈천' };
+const CUT: Record<string, string> = { fibre: '풀', cloth: '천', leather: '가죽', fur: '모피', sail: '돛천', white_pelt: '흰 늑대 털', scale: '비늘', bone: '뼈', feather: '깃털', moss: '이끼', resin: '송진', fat: '기름', nails: '못', rope: '밧줄', stick: '나뭇가지', plank: '널빤지', gut: '힘줄', baleen: '고래수염', gal: '갈천', sambe: '삼베', mosi: '모시' };
 /** What stands before the name of a tool with this haft. */
 const GRIP: Record<string, string> = { bone: '뼈 자루 ', boltwood: '벼락나무 ' };
 
@@ -143,7 +143,7 @@ export const MIXES: Record<string, Mix> = {
   soup: { name: '국', law: '국물이 목마름과 추위까지 달램', plain: { soup: 'water-meat-mushroom-0', stew: 'water-meat-potato-salt' }, known: ['soup-water-fish-0-seaweed'],
     seats: [
       { name: '국물', spot: [0.14, 0.14, 0.3, 0.48], of: { water: { n: 1, tell: '맑음', water: 22 }, coconut: { n: 1, tell: '달큼함', water: 26, food: 10 } } },
-      { name: '건더기', spot: [0.86, 0.14, 0.62, 0.46], of: { meat: { n: 1, tell: '푸짐함', food: 32 }, fish: { n: 1, tell: '담백함', food: 30 }, crab: { n: 1, tell: '시원함', food: 22, water: 6 }, egg: { n: 2, tell: '부드러움', food: 22, warm: 4 }, snapper: { n: 1, tell: '귀한 맛', food: 58 }, razor: { n: 3, tell: '쫄깃하고 달큼함', food: 26, water: 3 }, octopus: { n: 1, tell: '기운이 돌아옴', food: 30, rest: 12 } } },
+      { name: '건더기', spot: [0.86, 0.14, 0.62, 0.46], of: { meat: { n: 1, tell: '푸짐함', food: 32 }, fish: { n: 1, tell: '담백함', food: 30 }, crab: { n: 1, tell: '시원함', food: 22, water: 6 }, egg: { n: 2, tell: '부드러움', food: 22, warm: 4 }, snapper: { n: 1, tell: '귀한 맛', food: 58 }, razor: { n: 3, tell: '쫄깃하고 달큼함', food: 26, water: 3 }, octopus: { n: 1, tell: '기운이 돌아옴', food: 30, rest: 12 }, naeng: { n: 4, tell: '봄 향, 몸이 가벼워짐', food: 18, water: 4 }, herb: { n: 4, tell: '쌉쌀함, 속이 따뜻해짐', food: 14, warm: 8 }, dallae: { n: 4, tell: '알싸함', food: 16, warm: 4 } } },
       { name: '더 넣기', free: true, spot: [0.14, 0.82, 0.4, 0.55], of: { potato: { n: 2, tell: '걸쭉함', food: 16, warm: 6 }, mushroom: { n: 2, tell: '향긋함', food: 10 }, cabbage: { n: 1, tell: '달큼하고 시원함', food: 12, water: 6 }, napa: { n: 1, tell: '구수함', food: 13, water: 6 }, radish: { n: 1, tell: '맑고 시원함, 배탈에 좋음', food: 10, water: 9, cures: ['poison'] } } },
       { name: '간', free: true, spot: [0.86, 0.82, 0.56, 0.55], of: { seaweed: { n: 2, tell: '바다 맛', food: 12 }, salt: { n: 1, tell: '짭짤함', food: 4 }, doen: { n: 1, tell: '구수함', food: 8, rest: 6 } } },
     ],
@@ -188,17 +188,31 @@ export const MIXES: Record<string, Mix> = {
   tea: { name: '차', law: '잎이 효과를, 단것이 지속 시간을 정함', plain: { tea: 'water-herb-0', pine_tea: 'water-resin-berry', black_tea: 'water-leaves-0', coffee_c: 'water-coffee-0' },
     seats: [
       { name: '물', spot: AT.nw, of: { water: { n: 1, tell: '맑음' }, coconut: { n: 1, tell: '달큼함', food: 9, water: 4 } } },
-      { name: '우릴 것', spot: AT.ne, of: { herb: { n: 2, tell: '씀, 배탈에 좋음' }, resin: { n: 1, tell: '솔향, 숨이 트임', out: 'pine_tea' }, leaves: { n: 1, tell: '떫음, 속이 더워짐', out: 'black_tea' }, coffee: { n: 1, tell: '진함, 잠이 깸', out: 'coffee_c' } } },
+      { name: '우릴 것', spot: AT.ne, of: { herb: { n: 2, tell: '씀, 배탈에 좋음' }, insam: { n: 1, tell: '쌉쌀함, 기운이 솟음', warm: 16, rest: 34 }, resin: { n: 1, tell: '솔향, 숨이 트임', out: 'pine_tea' }, leaves: { n: 1, tell: '떫음, 속이 더워짐', out: 'black_tea' }, coffee: { n: 1, tell: '진함, 잠이 깸', out: 'coffee_c' } } },
       { name: '더하기', free: true, spot: AT.se, of: { berry: { n: 3, tell: '새콤달콤함', food: 4, water: 5, long: 2 }, choco: { n: 1, tell: '달콤함', food: 12, rest: 10, long: 5 }, moss: { n: 2, tell: '떫음, 덧난 상처에 좋음', cures: ['infect'] } } },
     ],
-    call: ([w, l, x]) => `${w === 'coconut' ? '코코넛 ' : ''}${x === '0' ? '' : `${MORE[x!]} `}${({ herb: '톱풀 차', resin: '솔잎차', leaves: '홍차', coffee: '커피' } as Record<string, string>)[l!]}`, about: ([w, l, x]) => `${w === 'coconut' ? '코코넛 물에' : '맑은 물에'} ${({ herb: '톱풀을', resin: '송진과 솔잎을', leaves: '찻잎을', coffee: '커피를' } as Record<string, string>)[l!]} ${x === '0' ? '우렸다.' : `넣고 ${eul(MORE[x!]!)} 더해 우렸다.`} ${x === 'choco' ? '달콤해서 기운이 오래 돈다.' : x === 'berry' ? '새콤한 맛이 혀끝에 남는다.' : x === 'moss' ? '맛은 고약해도 약이 된다.' : '한 모금마다 김이 오른다.'}` },
-  porridge: { name: '죽', law: '톱풀을 넣으면 배탈에 듣는 약죽이 됨', with: { water: 2 }, plain: { porridge: 'pumpkin-0-0' },
+    call: ([w, l, x]) => `${w === 'coconut' ? '코코넛 ' : ''}${x === '0' ? '' : `${MORE[x!]} `}${({ herb: '쑥차', insam: '인삼차', resin: '솔잎차', leaves: '홍차', coffee: '커피' } as Record<string, string>)[l!]}`, about: ([w, l, x]) => `${w === 'coconut' ? '코코넛 물에' : '맑은 물에'} ${({ herb: '쑥을', insam: '얇게 저민 인삼을', resin: '송진과 솔잎을', leaves: '찻잎을', coffee: '커피를' } as Record<string, string>)[l!]} ${x === '0' ? '우렸다.' : `넣고 ${eul(MORE[x!]!)} 더해 우렸다.`} ${x === 'choco' ? '달콤해서 기운이 오래 돈다.' : x === 'berry' ? '새콤한 맛이 혀끝에 남는다.' : x === 'moss' ? '맛은 고약해도 약이 된다.' : '한 모금마다 김이 오른다.'}` },
+  namul: { name: '무침', law: '불 없이 손으로 무침, 장에 따라 맛이 달라짐', open: true, plain: { namul: 'naeng-doen-0' },
+    seats: [
+      { name: '나물', spot: AT.nw, of: { naeng: { n: 3, tell: '봄 향, 몸이 가벼워짐', food: 12 }, dallae: { n: 3, tell: '알싸함', food: 11, warm: 4 }, herb: { n: 3, tell: '쌉쌀함, 배탈에 좋음', food: 8, cures: ['poison'] }, deodeok: { n: 2, tell: '아삭함, 빠른 회복', food: 20, rest: 4 }, seaweed: { n: 4, tell: '바다 맛', food: 11, water: 3 }, radish: { n: 1, tell: '시원함', food: 12, water: 7 }, cabbage: { n: 1, tell: '아삭함', food: 14, water: 4 } } },
+      { name: '장', spot: AT.ne, of: { doen: { n: 1, tell: '구수함', food: 6, rest: 4 }, gan: { n: 1, tell: '짭짤하고 감칠맛', food: 5 }, gochu: { n: 1, tell: '맵고 달큼함', food: 6, warm: 12 }, salt: { n: 1, tell: '짭짤함', food: 3 } } },
+      { name: '더하기', free: true, spot: [0.5, 0.86, 0.48, 0.5], of: { chamgi: { n: 1, tell: '고소함, 더 배부름', food: 9, rest: 4 } } },
+    ],
+    call: ([a, b, c]) => `${c === 'chamgi' ? '고소한 ' : b === 'gochu' ? '매콤한 ' : b === 'gan' ? '간장 ' : b === 'salt' ? '맑은 ' : ''}${FOODS[a!]}무침`, about: ([a, b]) => `${eul(FOODS[a!]!)} ${({ doen: '된장에', gan: '간장에', gochu: '고추장에', salt: '소금만 뿌려' } as Record<string, string>)[b!]} 조물조물 무쳤다. ${a === 'deodeok' ? '방망이로 두드려 결대로 찢었다.' : a === 'naeng' ? '뿌리째 씹으면 흙냄새와 봄 향이 난다.' : a === 'dallae' ? '코끝이 알싸하다.' : b === 'gochu' ? '입안이 화끈하게 깨어난다.' : '밥상에 하나면 입맛이 돈다.'}` },
+  bibim: { name: '비빔밥', law: '밥에 나물과 장을 얹어 비빔, 나물이 효능을 정함', with: { bap: 1 }, plain: { bibim: 'naeng-gochu-0' },
+    seats: [
+      { name: '나물', spot: AT.nw, of: { naeng: { n: 2, tell: '봄 향, 몸이 가벼워짐', food: 10 }, dallae: { n: 2, tell: '알싸함', food: 9, warm: 3 }, deodeok: { n: 1, tell: '아삭함, 빠른 회복', food: 14, rest: 3 }, kimchi: { n: 1, tell: '새콤함, 빠른 회복', food: 12, warm: 4 }, radish: { n: 1, tell: '시원함', food: 11, water: 6 }, mushroom: { n: 3, tell: '향긋함', food: 12 } } },
+      { name: '장', spot: AT.ne, of: { gochu: { n: 1, tell: '맵고 달큼함', food: 8, warm: 14, rest: 4 }, doen: { n: 1, tell: '구수함', food: 8, rest: 8 }, gan: { n: 1, tell: '짭짤하고 감칠맛', food: 7, rest: 4 } } },
+      { name: '더하기', free: true, spot: [0.5, 0.86, 0.48, 0.5], of: { chamgi: { n: 1, tell: '고소함, 더 배부름', food: 10, rest: 4 }, egg: { n: 1, tell: '부드러움, 더 배부름', food: 12 }, meat: { n: 1, tell: '푸짐함', food: 22 } } },
+    ],
+    call: ([a, b, c]) => `${b === 'doen' ? '된장 ' : b === 'gan' ? '간장 ' : ''}${c === 'egg' ? '달걀 ' : c === 'meat' ? '고기 ' : c === 'chamgi' ? '고소한 ' : ''}${FOODS[a!]} 비빔밥`, about: ([a, b, c]) => `갓 지은 밥에 ${eul(FOODS[a!]!)} 얹고 ${({ gochu: '고추장을', doen: '된장을', gan: '간장을' } as Record<string, string>)[b!]} 비볐다. ${c === 'chamgi' ? '참기름 냄새에 멀리 있던 사람도 돌아온다.' : c === 'egg' ? '노른자를 터뜨리면 매운맛이 가라앉는다.' : c === 'meat' ? '한 그릇이면 하루 일이 거뜬하다.' : '바닥까지 긁게 된다.'}` },
+  porridge: { name: '죽', law: '쑥을 넣으면 배탈에 듣는 약죽이 됨', with: { water: 2 }, plain: { porridge: 'pumpkin-0-0' },
     seats: [
       { name: '바탕', spot: AT.nw, of: { pumpkin: { n: 1, tell: '달큼함' }, barley: { n: 6, tell: '구수함', food: 4, warm: -4 }, potato: { n: 4, tell: '걸쭉함', food: -4, warm: 6 } } },
       { name: '더 넣기', free: true, spot: AT.ne, of: { egg: { n: 2, tell: '부드러움', food: 8, rest: 4 }, fish: { n: 1, tell: '깊은 맛', food: 14 }, crab: { n: 1, tell: '시원함', food: 12, water: 4 }, mushroom: { n: 3, tell: '향긋함', food: 9 }, apple: { n: 2, tell: '새콤달콤함', food: 9, water: 5 } } },
       { name: '맛내기', free: true, spot: AT.se, of: { herb: { n: 2, tell: '씀, 배탈에 좋음', cures: ['poison'] }, coconut: { n: 1, tell: '고소함', food: 7, water: 9 }, salt: { n: 1, tell: '짭짤함, 오래감', food: 3, keeps: 1.6 } } },
     ],
-    call: ([a, b, c]) => `${c === 'herb' ? '톱풀 ' : c === 'coconut' ? '코코넛 ' : ''}${b === '0' ? '' : `${MORE[b!]} `}${MORE[a!]}죽`, about: ([a, b, c]) => `${eul(listed([MORE[a!], MORE[b!], MORE[c!]]))} 넣고 오래 저은 죽. ${c === 'herb' ? '쓰지만 뒤틀린 속이 가라앉는다.' : a === 'barley' ? '한 그릇이면 한나절은 버틴다.' : '아픈 몸에도 술술 넘어간다.'}` },
+    call: ([a, b, c]) => `${c === 'herb' ? '쑥 ' : c === 'coconut' ? '코코넛 ' : ''}${b === '0' ? '' : `${MORE[b!]} `}${MORE[a!]}죽`, about: ([a, b, c]) => `${eul(listed([MORE[a!], MORE[b!], MORE[c!]]))} 넣고 오래 저은 죽. ${c === 'herb' ? '쓰지만 뒤틀린 속이 가라앉는다.' : a === 'barley' ? '한 그릇이면 한나절은 버틴다.' : '아픈 몸에도 술술 넘어간다.'}` },
   bread: { name: '빵', law: '속을 채우면 배부르지만 빨리 상함', with: { water: 1 }, plain: { bread: 'barley-0-0' },
     seats: [
       { name: '반죽', spot: AT.nw, of: { barley: { n: 6, tell: '투박함, 오래감' }, potato: { n: 4, tell: '촉촉함', food: -3, water: 4, keeps: 0.6 }, pumpkin: { n: 1, tell: '달큼함', food: 2, water: 4, keeps: 0.6 } } },
@@ -222,7 +236,7 @@ export const MIXES: Record<string, Mix> = {
   palm_hat: { name: '모자', fix: 0, law: '깃털은 가볍게 데우고, 송진은 비를 막음', plain: { palm_hat: 'fibre-0-0', wool_hat: 'cloth-0-0', fur_hat: 'leather-fur-0' },
     bonds: { 'fibre+resin': { tell: '틈을 메운 송진', dry: 0.1 }, 'leather+fat': { tell: TAMED, dry: 0.08 }, 'cloth+feather': { tell: DOWNY, warm: 0.8 } },
     seats: [
-      { name: '겉감', spot: AT.nw, of: { fibre: { n: 12, tell: '챙이 넓음', warm: 0.5, dry: 0.25, kg: 0.2 }, cloth: { n: 3, tell: '따뜻함, 비에 젖음', warm: 2.5, kg: 0.2, out: 'wool_hat' }, leather: { n: 2, tell: '질김, 비를 막음', warm: 1.5, dry: 0.15, guard: 0.02, kg: 0.3, out: 'wool_hat' } } },
+      { name: '겉감', spot: AT.nw, of: { fibre: { n: 12, tell: '챙이 넓음', warm: 0.5, dry: 0.25, kg: 0.2, cool: 2 }, cloth: { n: 3, tell: '따뜻함, 비에 젖음', warm: 2.5, kg: 0.2, out: 'wool_hat' }, leather: { n: 2, tell: '질김, 비를 막음', warm: 1.5, dry: 0.15, guard: 0.02, kg: 0.3, out: 'wool_hat' } } },
       { name: '안감', free: true, spot: AT.ne, of: { cloth: { n: 2, tell: '포근함', warm: 1, kg: 0.1 }, feather: { n: 10, tell: '가볍고 따뜻함', warm: 2, kg: 0.03 }, fur: { n: 1, tell: '아주 따뜻함', warm: 3, kg: 0.2, out: 'fur_hat' }, white_pelt: { n: 1, tell: '가장 따뜻함, 조용함', warm: 5.5, dry: 0.1, quiet: 0.1, kg: 0.2, out: 'fur_hat' } } },
       { name: '칠', free: true, spot: AT.se, of: { resin: { n: 2, tell: '비가 안 스밈', dry: 0.2 }, fat: { n: 1, tell: '비가 덜 스밈', dry: 0.12 } } },
     ],
@@ -239,11 +253,11 @@ export const MIXES: Record<string, Mix> = {
   sweater: { name: '받쳐 입는 옷', fix: 0, law: '속에 누빈 것이 따뜻함을 정함', plain: { sweater: 'cloth-0-gut', hide_vest: 'leather-0-gut' },
     bonds: { 'cloth+feather': { tell: DOWNY, warm: 0.8 }, 'leather+moss': { tell: '땀을 빨아들이는 이끼', dry: 0.08 } },
     seats: [
-      { name: '감', spot: AT.nw, of: { cloth: { n: 6, tell: '포근함', warm: 3.5, kg: 0.6 }, leather: { n: 3, tell: '이빨을 막음', warm: 4, guard: 0.08, kg: 1, out: 'hide_vest' }, gal: { n: 6, tell: '땀이 안 참, 질김', warm: 2, dry: 0.12, guard: 0.03, tough: 1.6, kg: 0.7 }, fur: { n: 2, tell: '아주 따뜻함', warm: 6.5, guard: 0.04, kg: 1.4, out: 'hide_vest' } } },
+      { name: '감', spot: AT.nw, of: { cloth: { n: 6, tell: '포근함', warm: 3.5, kg: 0.6 }, leather: { n: 3, tell: '이빨을 막음', warm: 4, guard: 0.08, kg: 1, out: 'hide_vest' }, sambe: { n: 5, tell: '바람이 통함, 까슬함', warm: 0.8, cool: 4, tough: 1.3, kg: 0.4 }, mosi: { n: 5, tell: '아주 시원하고 가벼움', warm: 0.5, cool: 5.5, kg: 0.25 }, gal: { n: 6, tell: '땀이 안 참, 질김', warm: 2, cool: 1.5, dry: 0.12, guard: 0.03, tough: 1.6, kg: 0.7 }, fur: { n: 2, tell: '아주 따뜻함', warm: 6.5, guard: 0.04, kg: 1.4, out: 'hide_vest' } } },
       { name: '누비기', free: true, spot: AT.ne, of: { fibre: { n: 10, tell: '버석거림', warm: 1, quiet: -0.05, kg: 0.2 }, feather: { n: 14, tell: '가볍고 따뜻함', warm: 2.5, kg: 0.05 }, moss: { n: 10, tell: '물기를 먹음', warm: 0.8, dry: 0.1, kg: 0.1 } } },
       { name: '실', spot: AT.se, of: THREAD(1) },
     ],
-    call: ([a, b]) => `${b === '0' ? '' : `${CUT[b!]} 누빈 `}${a === 'cloth' ? '저고리' : a === 'gal' ? '갈적삼' : a === 'leather' ? '가죽 배자' : '털배자'}`, about: ([a, b, t]) => `${eul(CUT[a!]!)} 꿰매 외투 안에 받쳐 입는다. ${b === 'feather' ? '깃털을 넣어 입은 줄도 모르게 가볍다.' : b === 'moss' ? '이끼가 비와 땀을 빨아들인다.' : b === 'fibre' ? '걸을 때마다 풀이 버석거린다.' : t === 'rope' ? '굵은 솔기가 살갗에 쓸린다.' : '한 겹이 꽤 든든하다.'}` },
+    call: ([a, b]) => `${b === '0' ? '' : `${CUT[b!]} 누빈 `}${a === 'cloth' ? '저고리' : a === 'gal' ? '갈적삼' : a === 'sambe' || a === 'mosi' ? `${CUT[a]} 적삼` : a === 'leather' ? '가죽 배자' : '털배자'}`, about: ([a, b, t]) => `${eul(CUT[a!]!)} 꿰매 외투 안에 받쳐 입는다. ${b === '0' && a === 'sambe' ? '성긴 올 사이로 바람이 드나들어 땀이 금방 마른다.' : b === '0' && a === 'mosi' ? '잠자리 날개처럼 얇아 한여름에도 살갗에 붙지 않는다.' : b === 'feather' ? '깃털을 넣어 입은 줄도 모르게 가볍다.' : b === 'moss' ? '이끼가 비와 땀을 빨아들인다.' : b === 'fibre' ? '걸을 때마다 풀이 버석거린다.' : t === 'rope' ? '굵은 솔기가 살갗에 쓸린다.' : '한 겹이 꽤 든든하다.'}` },
   wraps: { name: '장갑', fix: 0, law: '손바닥을 덧대면 조준이 덜 흔들림', plain: { wraps: 'cloth-0-0', mitts: 'fur-0-gut' },
     bonds: { 'leather+resin': { tell: '손에 착 붙는 가죽', grip: 0.06 }, 'cloth+resin': { tell: STIFF, tough: 0.75, bad: true }, 'fur+resin': { tell: MATTED, grip: -0.05, bad: true } },
     seats: [
@@ -255,11 +269,11 @@ export const MIXES: Record<string, Mix> = {
   hide_trousers: { name: '바지', fix: 0, law: '가벼운 감은 빠르고, 뼈를 댄 무릎은 이빨을 막음', plain: { hide_trousers: 'leather-0-gut' },
     bonds: { 'leather+leather': { tell: '두 겹으로 맞선 가죽', guard: 0.04 }, 'sail+cloth': { tell: '버석임이 죽은 돛천', quiet: 0.04 }, 'cloth+bone': { tell: '뼈에 당겨지는 천', tough: 0.75, speed: -0.02, bad: true } },
     seats: [
-      { name: '감', spot: AT.nw, of: { leather: { n: 3, tell: '질김', warm: 6, dry: 0.25, guard: 0.1, kg: 1.3 }, cloth: { n: 6, tell: '가벼움', warm: 3.5, speed: 0.03, kg: 0.6 }, gal: { n: 6, tell: '가벼움, 젖어도 금방 마름', warm: 2.5, dry: 0.2, guard: 0.03, speed: 0.03, tough: 1.6, kg: 0.7 }, sail: { n: 2, tell: '비를 막음', warm: 3, dry: 0.45, kg: 1 }, fur: { n: 3, tell: '아주 따뜻함, 무거움', warm: 9, dry: 0.2, guard: 0.1, speed: -0.02, kg: 2.2 }, scale: { n: 1, tell: '이빨이 안 들어감, 무거움', warm: 5, dry: 0.35, guard: 0.24, speed: -0.03, kg: 2.6 } } },
+      { name: '감', spot: AT.nw, of: { leather: { n: 3, tell: '질김', warm: 6, dry: 0.25, guard: 0.1, kg: 1.3 }, cloth: { n: 6, tell: '가벼움', warm: 3.5, speed: 0.03, kg: 0.6 }, sambe: { n: 5, tell: '바람이 통함, 까슬함', warm: 1, cool: 3, speed: 0.03, tough: 1.3, kg: 0.45 }, mosi: { n: 5, tell: '아주 시원하고 가벼움', warm: 0.6, cool: 4, speed: 0.04, kg: 0.3 }, gal: { n: 6, tell: '가벼움, 젖어도 금방 마름', warm: 2.5, cool: 1, dry: 0.2, guard: 0.03, speed: 0.03, tough: 1.6, kg: 0.7 }, sail: { n: 2, tell: '비를 막음', warm: 3, dry: 0.45, kg: 1 }, fur: { n: 3, tell: '아주 따뜻함, 무거움', warm: 9, dry: 0.2, guard: 0.1, speed: -0.02, kg: 2.2 }, scale: { n: 1, tell: '이빨이 안 들어감, 무거움', warm: 5, dry: 0.35, guard: 0.24, speed: -0.03, kg: 2.6 } } },
       { name: '무릎', free: true, spot: AT.ne, of: { leather: { n: 1, tell: '질김', guard: 0.04, kg: 0.2 }, bone: { n: 3, tell: '이빨을 막음', guard: 0.09, kg: 0.5 }, cloth: { n: 1, tell: '소리가 안 남', quiet: 0.06, warm: 0.4, kg: 0.05 } } },
       { name: '실', spot: AT.se, of: THREAD(2) },
     ],
-    call: ([a, b]) => `${b === '0' ? '' : `${CUT[b!]} 무릎 `}${a === 'cloth' ? '무명 바지' : a === 'gal' ? '갈바지' : `${CUT[a!]} 바지`}`, about: ([a, b]) => `${eul(CUT[a!]!)} 다리에 맞춰 꿰맨 바지. ${b === 'bone' ? '무릎에 댄 뼈가 발톱을 튕겨 낸다.' : b === 'cloth' ? '풀숲을 지나도 스치는 소리가 작다.' : a === 'cloth' ? '가벼워서 뛰기에 좋다.' : a === 'gal' ? '이슬에 젖어도 몸에 감기지 않는다.' : a === 'sail' ? '젖은 풀밭도 겁나지 않는다.' : a === 'scale' ? '늪에서 무엇이 물어도 이빨이 미끄러진다.' : '덤불에 긁혀도 끄떡없다.'}` },
+    call: ([a, b]) => `${b === '0' ? '' : `${CUT[b!]} 무릎 `}${a === 'cloth' ? '무명 바지' : a === 'gal' ? '갈바지' : `${CUT[a!]} 바지`}`, about: ([a, b]) => `${eul(CUT[a!]!)} 다리에 맞춰 꿰맨 바지. ${b === 'bone' ? '무릎에 댄 뼈가 발톱을 튕겨 낸다.' : b === 'cloth' ? '풀숲을 지나도 스치는 소리가 작다.' : a === 'cloth' ? '가벼워서 뛰기에 좋다.' : a === 'sambe' ? '성긴 올 사이로 바람이 드나든다.' : a === 'mosi' ? '얇고 빳빳해 한여름에도 다리에 감기지 않는다.' : a === 'gal' ? '이슬에 젖어도 몸에 감기지 않는다.' : a === 'sail' ? '젖은 풀밭도 겁나지 않는다.' : a === 'scale' ? '늪에서 무엇이 물어도 이빨이 미끄러진다.' : '덤불에 긁혀도 끄떡없다.'}` },
   fur_boots: { name: '신발', fix: 0, law: '밧줄 밑창은 조용하고, 못과 쇠 밑창은 비탈을, 설피 테는 눈밭을 감당함', with: { gut: 2 }, plain: { fur_boots: 'leather-fur-0', jipsin: 'fibre-0-0', seolpi: 'leather-0-stick' }, like: { boots: 'leather-0-0' },
     bonds: { 'cloth+feather': { tell: DOWNY, warm: 0.8 }, 'sail+fur': { tell: TIGHT, warm: 1 }, 'cloth+rope': { tell: '소리 없이 닿는 발', quiet: 0.05 }, 'cloth+nails': { tell: '못에 찢기는 천', tough: 0.7, bad: true } },
     seats: [
@@ -314,7 +328,7 @@ export function fitted(r: Recipe, on?: string): Recipe {
   return { ...r, in: need, back, at, secs: REFIT, onto: true };
 }
 
-const two = (n: number) => Math.round(n * 100) / 100, TOOL_TIMES = ['cut', 'sway', 'draw', 'stun', 'wait', 'burn', 'lure', 'puff'] as const, TOOL_MORE = ['reach', 'bleed', 'more', 'hold', 'glow', 'fume'] as const, WEAR = ['warm', 'dry', 'guard', 'quiet', 'speed', 'carry', 'grip', 'ease', 'climb', 'snow'] as const, EAT = ['food', 'water', 'warm', 'rest'] as const;
+const two = (n: number) => Math.round(n * 100) / 100, TOOL_TIMES = ['cut', 'sway', 'draw', 'stun', 'wait', 'burn', 'lure', 'puff'] as const, TOOL_MORE = ['reach', 'bleed', 'more', 'hold', 'glow', 'fume'] as const, WEAR = ['warm', 'dry', 'guard', 'quiet', 'speed', 'carry', 'grip', 'ease', 'climb', 'snow', 'cool'] as const, EAT = ['food', 'water', 'warm', 'rest'] as const;
 for (const [mix, M] of Object.entries(MIXES)) {
   const all = M.seats.reduce<string[][]>((l, s) => l.flatMap((p) => [...(s.free ? ['0'] : []), ...Object.keys(s.of)].map((k) => [...p, k])), [[]]), of = (p: string[]) => p.map((q, i) => M.seats[i]!.of[q]).filter((b): b is Bit => !!b);
   for (const parts of all) {

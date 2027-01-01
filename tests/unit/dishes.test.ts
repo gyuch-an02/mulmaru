@@ -14,7 +14,7 @@ const lets = (k: string) => { p.bag.fill(null); p.busy = null; w.drain(); const 
 beforeEach(() => { w = new World(7, 'easy', rng(3)); w.rand = () => 0.5; p = w.join('a', '가람'); w.nextEvent = 1e9; w.mobs.clear(); w.put({ k: 'fire', x: p.x + 1, z: p.z, ry: 0, fuel: 9, lit: true, snug: true }); });
 
 it('every_dish_with_a_level_is_one_that_can_be_made', () => { for (const k of Object.keys(DISHES)) { expect(ITEMS[k], k).toBeTruthy(); expect(RECIPES.some((r) => r.out === k) || k in BREWS, k).toBe(true); } });
-it('each_level_opens_its_own_dishes', () => { for (const l of [0, 1, 2, 3]) { at(l); for (const [k, n] of Object.entries(DISHES)) expect(lets(k), `${k} at ${l}`).toBe(n <= l); } });
+it('each_level_opens_its_own_dishes', () => { w.put({ k: 'mortar', x: p.x - 1, z: p.z, ry: 0 }); for (const l of [0, 1, 2, 3]) { at(l); for (const [k, n] of Object.entries(DISHES)) expect(lets(k), `${k} at ${l}`).toBe(n <= l); } });
 it('water_tea_noodles_and_plain_roasts_are_free_to_all', () => { for (const k of ['water', 'tea', 'ramen', 'coffee_c', 'meat_c', 'fish_c', 'potato_c']) expect(lets(k), k).toBe(true); });
 it('a_mixture_counts_as_the_dish_it_comes_to', () => { at(1); const all = Object.keys(BREWS); expect(lets(all.find((k) => base(k) === 'soup' && k !== 'soup')!)).toBe(true); expect(lets('stew')).toBe(false); expect(lets(all.find((k) => base(k) === 'hotpot' && k !== 'hotpot')!)).toBe(false); });
 it('the_book_of_this_level_opens_one_more_once_it_is_read_out', () => { p.pages.bk_cook = 0.9; expect(lets('soup')).toBe(false); p.pages.bk_cook = 1; expect(lets('soup')).toBe(true); expect(lets('stew')).toBe(false); at(2); expect(lets('hotpot')).toBe(false); p.pages.bk_cook2 = 1; expect(lets('hotpot')).toBe(true); });

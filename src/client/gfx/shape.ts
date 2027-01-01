@@ -16,7 +16,7 @@ const UP = vec(0, 1, 0), bumps = noise2(5);
 /** Values every material reads; the stage keeps them up to date. */
 export const G = {
   time: T.uniform(0), wind: T.uniform(0.3), hero: T.uniform(new THREE.Vector3()), eye: T.uniform(new THREE.Vector3()), wet: T.uniform(0), snow: T.uniform(0), night: T.uniform(0), sea: T.uniform(0),
-  /** 1 while the player is under a roof. */ indoors: T.uniform(0), /** 1 during a scripted scene. */ film: T.uniform(0), /** The way a felled tree goes down. */ fell: T.uniform(new THREE.Vector2(1, 0)),
+  /** 1 while a person is photographed for the book. */ room: T.uniform(0), /** 1 while the player is under a roof. */ indoors: T.uniform(0), /** 1 during a scripted scene. */ film: T.uniform(0), /** The year in the leaves: how far they have turned, how many are gone, how thick they lie. */ turned: T.uniform(0), fallen: T.uniform(0), lie: T.uniform(0), /** The way a felled tree goes down. */ fell: T.uniform(new THREE.Vector2(1, 0)),
 };
 
 // One block of ready-made noise replaces the long sums the graphics card would otherwise have to prepare and repeat.
@@ -132,15 +132,17 @@ export function rockGeo(seed: number, squash = 0.75, cuts = 9, detail = 3): THRE
 export const rockShade = (x: number, y: number, z: number) => 0.72 + 0.34 * step(-0.6, 0.8, y) + bumps.n(x * 2, z * 2 + y * 3) * 0.12;
 
 /** Foliage: cards of drawn leaves turned every way, shaded as one mass with gaps the sky shows through. */
-export function clump(b: Build, [x, y, z]: V3, R: number, n: number, col: string, { size = R * 0.62, flatY = 0.72, vary = 0.12, w = 1, cell = 0, up = 0.3 } = {}) {
+export function clump(b: Build, [x, y, z]: V3, R: number, n: number, col: string, { size = R * 0.62, flatY = 0.72, vary = 0.12, w = 1, cell = 0, up = 0.3, sheds = 0 } = {}) {
   const r = b.r, d = vec(0, 0, 0), k = [] as Card[]; for (let i = 0; i < n; i++) { d.set(r() * 2 - 1, r() * 1.9 - 0.8, r() * 2 - 1).normalize(); const rad = R * (0.35 + r() * 0.6), face = d.clone().add(vec(r() - 0.5, r() * 0.9, r() - 0.5).multiplyScalar(1.1)).normalize(), u = vec(r() - 0.5, r() - 0.5, r() - 0.5).cross(face).normalize(); k.push({ at: vec(x + d.x * rad, y + d.y * rad * flatY, z + d.z * rad), u: u.multiplyScalar(size * (0.75 + r() * 0.5)), v: face.clone().cross(u).normalize().multiplyScalar(size * (0.75 + r() * 0.5)), n: vec(d.x * 0.8, d.y * 0.8 + up, d.z * 0.8).normalize(), tone: (0.62 + 0.5 * step(-R * flatY, R * flatY, d.y * rad * flatY)) * (0.72 + 0.4 * rad / R) * (1 + (r() - 0.5) * 2 * vary) }); }
-  return cards(b, k, col, cell, w);
+  return cards(b, k, col, cell, w, sheds);
 }
 /** A flat leaf card: middle, half width, half height, normal for the light, brightness. */
 export interface Card { at: THREE.Vector3; u: THREE.Vector3; v: THREE.Vector3; n: THREE.Vector3; tone: number }
+/** What leaves do in autumn, by the whole part of their place on the sheet: 0 stays green, 1 to 3 turn to these colours and fall, 4 lies on the ground, 5 is in the air. */
+const TURNS = ['#e8b616', '#c9963a', '#b4572a'] as const;
 /** Lays cards from one quarter of the leaf sheet: 0 broad leaves, 1 needles, 2 a palm frond, 3 small bush leaves. */
-export function cards(b: Build, list: Card[], col: string, cell: number, w = 1) {
-  const P: number[] = [], N: number[] = [], uv: number[] = [], S: number[] = [], cx = (cell % 2) / 2, cy = (cell >> 1) / 2; for (const c of list) for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]] as const) { P.push(c.at.x + c.u.x * s + c.v.x * t, c.at.y + c.u.y * s + c.v.y * t, c.at.z + c.u.z * s + c.v.z * t); N.push(c.n.x, c.n.y, c.n.z); uv.push(cx + 0.004 + (s + 1) * 0.246, cy + 0.004 + (1 - t) * 0.246); S.push(c.tone); }
+export function cards(b: Build, list: Card[], col: string, cell: number, w = 1, sheds = 0) {
+  const P: number[] = [], N: number[] = [], uv: number[] = [], S: number[] = [], cx = (cell % 2) / 2, cy = (cell >> 1) / 2; for (const c of list) for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]] as const) { P.push(c.at.x + c.u.x * s + c.v.x * t, c.at.y + c.u.y * s + c.v.y * t, c.at.z + c.u.z * s + c.v.z * t); N.push(c.n.x, c.n.y, c.n.z); uv.push(sheds + cx + 0.004 + (s + 1) * 0.246, cy + 0.004 + (1 - t) * 0.246); S.push(c.tone); }
   return b.tris(P, N, col, { vary: 0, w, uv, shade: (_, __, ___, i) => S[i]! });
 }
 
@@ -176,18 +178,22 @@ export function worn(c: any, g: any): any {
   const faded = T.mix(T.vec3(T.luminance(c)), c, 0.7); return T.mix(T.mix(faded, faded.mul(T.vec3(0.44, 0.39, 0.33)), stain.mul(0.72)), faded.mul(1.5).add(0.035), nick.mul(0.5)).mul(grit.mul(0.34).add(0.96));
 }
 
-export interface PaintOpts { /** has leaf cards */ leaf?: boolean; /** surface relief: 1 for timber and cloth, 2 for stone, 0 for smooth */ grain?: 0 | 1 | 2; /** the photographed surface of stone, a number of `SKIN` */ skin?: number; rough?: number; metal?: number; glow?: number; /** hides what stands between the eye and the player */ cut?: boolean; snow?: number; moss?: number; both?: boolean; /** parts with `w` below zero are photographed bark or stone, as their `of` says */ bark?: boolean }
+export interface PaintOpts { /** has leaf cards */ leaf?: boolean; /** surface relief: 1 for timber and cloth, 2 for stone, 0 for smooth */ grain?: 0 | 1 | 2; /** the photographed surface of stone, a number of `SKIN` */ skin?: number; rough?: number; metal?: number; glow?: number; /** hides what stands between the eye and the player */ cut?: boolean; snow?: number; moss?: number; both?: boolean; /** still water: ripples, and the sky lies on it */ pond?: boolean; /** parts with `w` below zero are photographed bark or stone, as their `of` says */ bark?: boolean }
+/** Metres a falling leaf sinks before it begins again. */
+export const AIR = 8;
 /** Metres one square of photographed rock and of bark covers, and how strongly they tilt the surface. */
 const GRAIN = { rock: 1.7, bark: 0.8, tall: 1.4, deep: 1.7 };
 /** Rotates, scales and places a copy, bends it in the wind and hides it when it covers the player. */
-export function paint({ rough = 0.86, metal = 0, glow = 0, cut = false, snow = 1, moss = 0, both = false, leaf = false, bark = leaf, grain = 1, skin = moss ? SKIN.lichen : SKIN.rock }: PaintOpts = {}): THREE.MeshStandardNodeMaterial {
+export function paint({ rough = 0.86, metal = 0, glow = 0, cut = false, snow = 1, moss = 0, both = false, leaf = false, bark = leaf, grain = 1, pond = false, skin = moss ? SKIN.lichen : SKIN.rock }: PaintOpts = {}): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial({ side: both ? THREE.DoubleSide : THREE.FrontSide, metalness: metal }), a = T.attribute('ia', 'vec4'), b = T.attribute('ib', 'vec4'), tone = T.attribute('tone', 'vec4'), turn = (v: any) => T.vec3(v.x.mul(b.x).add(v.z.mul(b.y)), v.y, v.z.mul(b.x).sub(v.x.mul(b.y)));
   const g = T.positionGeometry, ph = G.time.mul(1.4).add(a.x.mul(0.21)).add(a.z.mul(0.17)), lift = g.y.max(0).mul(0.14), sway = T.vec3(T.sin(ph).mul(0.5).add(T.sin(ph.mul(2.7).add(g.x.mul(1.7))).mul(0.22)).add(0.45), T.float(0), T.cos(ph.mul(0.8)).mul(0.3)).mul(G.wind).mul(lift.mul(lift).add(lift.mul(0.35))).mul(tone.w.abs());
   const c0 = T.attribute('ic', 'vec2'), foot = turn(g).mul(a.w).toVar();
   m.positionNode = foot.add(T.vec3(0, foot.x.mul(c0.x).add(foot.z.mul(c0.y)), 0)).add(a.xyz).add(sway).add(T.vec3(T.sin(G.time.mul(38)), 0, T.cos(G.time.mul(31))).mul(b.w.mul(T.step(b.w, 1.5))).mul(g.y.mul(0.012).add(0.012)));
+  // Leaves in the air (5 on the sheet) sink through the height they were set at, swinging, and begin again above.
+  if (leaf) { const on = T.step(4.5, T.attribute('uv', 'vec2').x), down = G.time.mul(0.55), y = g.y.sub(down).div(AIR).fract().mul(AIR), turnAt = down.mul(2.2).add(g.y.mul(1.7)); m.positionNode = (m.positionNode as any).add(T.vec3(T.sin(turnAt).mul(0.5).add(G.wind.mul(T.float(AIR).sub(y)).mul(0.35)), y.sub(g.y.mod(AIR)).mul(a.w), T.cos(turnAt.mul(0.8)).mul(0.5)).mul(on)); }
   // Felled: the copy tips over about its foot by the angle carried in `shake` above 2.
   if (cut) { const o = turn(g).mul(a.w).toVar(), tip = b.w.sub(2).max(0), along = o.x.mul(G.fell.x).add(o.z.mul(G.fell.y)).toVar(), go = along.mul(T.cos(tip).sub(1)).add(o.y.mul(T.sin(tip))); m.positionNode = (m.positionNode as any).add(T.vec3(G.fell.x.mul(go), o.y.mul(T.cos(tip).sub(1)).sub(along.mul(T.sin(tip))), G.fell.y.mul(go))); }
-  const n = turn(T.normalGeometry).toVarying('vN'), P = T.positionWorld, spot = noise(P.mul(0.9)).toVar(), isBark = T.step(tone.w.toVarying('vW'), -0.01), card = T.attribute('uv', 'vec2').toVarying('vCard'), sheet = leaf ? T.texture(leafSheet(), card.max(0)) : null, onCard = T.step(0, card.x);
+  const n = turn(T.normalGeometry).toVarying('vN'), P = T.positionWorld, spot = noise(P.mul(0.9)).toVar(), isBark = T.step(tone.w.toVarying('vW'), -0.01), card = T.attribute('uv', 'vec2').toVarying('vCard'), sheds = card.x.floor().max(0).toVar(), sheet = leaf ? T.texture(leafSheet(), card.sub(T.vec2(sheds, 0)).max(0)) : null, onCard = T.step(0, card.x);
   const fade = T.smoothstep(0.05, 0.012, P.fwidth().length()).toVar(), photo = bark || grain === 2, own = bark && !leaf ? isBark.oneMinus() : T.float(photo ? 0 : 1), h = leaf || grain === 2 ? T.float(0) : relief(g, grain, isBark).mul(own).mul(fade).toVar(); let look: any = T.vec3(1), face = n.normalize();
   // Rock and bark are photographed; the rest is made of noise.
   if (photo) { const q = g.mul(a.w).toVarying('vSkinAt'), m0 = T.normalGeometry.toVarying('vSkinN').normalize(), s = grain === 2 ? wrap(skin, q.div(GRAIN.rock), m0) : wrap(card.x.negate().sub(1 + BARK).round().clamp(SKIN.rock, SKIN.damp), q.div(T.vec3(GRAIN.bark, GRAIN.tall, GRAIN.bark)), m0, !leaf), /* Birch is smooth. */ much = grain === 2 ? T.float(1) : isBark.mul(T.smoothstep(0.55, 0.85, tone.rgb.toVarying('vTone').g).mul(0.65).oneMinus()); look = T.mix(T.vec3(1), hueOf(s.s), much); face = turn(m0.add(s.tilt.mul(GRAIN.deep).mul(much))).normalize(); }
@@ -201,12 +207,15 @@ export function paint({ rough = 0.86, metal = 0, glow = 0, cut = false, snow = 1
   }
   if (!leaf && grain === 1) c = bark ? T.mix(worn(c, g), c, isBark) : worn(c, g);
   if (sheet) c = c.mul(T.mix(T.float(1), sheet.r.mul(2.1), onCard)).mul(T.mix(T.vec3(1), T.vec3(1.12, 1.02, 0.7), sheet.g.sub(sheet.r).mul(4).clamp(0, 1).mul(onCard)));
+  if (pond) { const q = P.xz.mul(5), rip = (k: number) => noise(T.vec3(q.x.add(G.time.mul(0.25 + k * 0.1)), q.y.mul(1 + k), G.time.mul(0.3).add(k * 7))), tilt = T.vec3(rip(0).mul(0.07), 1, rip(1).mul(0.07)).normalize(), see = T.cameraPosition.sub(P).normalize(), up = see.dot(tilt).clamp(0, 1).oneMinus(); m.normalNode = T.transformNormalToView(tilt); c = T.mix(c, T.color('#93a09e').mul(G.night.mul(0.9).oneMinus()), up.pow(2.2).mul(0.95).add(rip(0).mul(0.13)).add(0.03).clamp(0, 0.62)); }
+  if (sheet) { /* in autumn the leaves of trees that shed take their own colour, as light or dark as they were */
+    const hue = T.mix(T.mix(T.color(TURNS[0]), T.color(TURNS[1]), T.step(1.5, sheds).mul(T.step(sheds, 2.5))), T.color(TURNS[2]), T.step(2.5, sheds).mul(T.step(sheds, 3.5))); c = T.mix(c, hue.mul(T.luminance(c).mul(4.4)), onCard.mul(T.step(0.5, sheds)).mul(G.turned.max(T.step(3.5, sheds))).mul(0.95)); }
   if (moss) c = T.mix(c, T.color('#5a6b35').mul(spot.mul(0.3).add(0.9)), T.smoothstep(0.35, 0.8, n.y.add(spot.mul(0.4))).mul(moss));
   if (snow) { const s = T.smoothstep(0.3, 0.62, n.y.add(spot.mul(0.25))).mul(snowAt(P)).mul(snow); c = T.mix(c, T.color('#eaf1f8'), s); }
   m.colorNode = c.mul(T.mix(T.float(1), T.float(0.72), G.wet.mul(snow ? 1 : 0))); m.roughnessNode = T.mix(T.float(rough), T.float(rough * 0.55), G.wet); if (glow) m.emissiveNode = tone.rgb.mul(glow);
   // What stands before the player opens only while they are inside, to show the room; outdoors it stays whole, but for leaves that would brush the lens.
   if (cut) { const ray = G.hero.sub(G.eye), len = ray.length(), dir = ray.div(len), to = P.sub(G.eye), along = to.dot(dir), off = to.sub(dir.mul(along)).length(), open = T.smoothstep(1.5, 3.4, off.sub(along.sub(len.sub(9)).max(0).mul(0.12))).add(T.smoothstep(len.sub(1.9), len.add(-1.1), along)).add(G.indoors.oneMinus()).min(leaf ? T.smoothstep(1.2, 3, to.length()) : 1); m.maskNode = open.greaterThan(T.interleavedGradientNoise(T.screenCoordinate.xy).mul(0.9).add(0.05)); m.maskShadowNode = T.bool(true); }
-  if (sheet) { const solid = onCard.lessThan(0.5).or(sheet.a.greaterThan(0.42)); m.maskNode = m.maskNode ? T.and(m.maskNode, solid) : solid; m.maskShadowNode = solid; }
+  if (sheet) { const one = T.sin(tone.r.mul(911).add(tone.g.mul(367))).mul(4375.85).fract().toVarying('vOne'), stays = T.select(sheds.lessThan(0.5), T.float(0), T.select(sheds.lessThan(3.5), G.fallen, T.select(sheds.lessThan(4.5), G.lie.oneMinus(), G.lie.mul(G.fallen.oneMinus()).mul(4).min(1).oneMinus()))), solid = onCard.lessThan(0.5).or(sheet.a.greaterThan(0.42).and(one.greaterThanEqual(stays)).and(stays.lessThan(0.995))); m.maskNode = m.maskNode ? T.and(m.maskNode, solid) : solid; m.maskShadowNode = solid; }
   return m;
 }
 /** Metres something must stand in front of a body before its shape shows through, so blades of grass do not count. */
