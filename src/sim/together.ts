@@ -1,17 +1,17 @@
 // What friends do for and with each other: tending, feeding, dragging, lifting, pulling up, driving game, sitting by a fire.
 // Everything here can be done without, and all of it is far better with two. Rules in design/gdd/co-op.md.
-import { weight } from './bag.ts';
-import { BONDS, CANOE, HUNT, ITEMS, MOBS, REACH, TOGETHER } from './data.ts';
+import { count, take, weight } from './bag.ts';
+import { BONDS, CANOE, HUNT, ITEMS, MOBS, REACH, SLED, SNOW, TOGETHER } from './data.ts';
 import type { Land } from './land.ts';
 import type { Item } from './data.ts';
 import { absorbed, prowls } from './reading.ts';
-import { clamp } from './rng.ts';
+import { clamp, lerp } from './rng.ts';
 import { burden, carry, heft, practise } from './skills.ts';
 import type { Command, MobAt, Obj, Player, World } from './sim.ts';
 import { barred, walk } from './walk.ts';
 
 type Spot = { x: number; z: number };
-const T = TOGETHER, /** a canoe is held by its ends */ LONG = { one: 0, two: 0 }, longer = (o?: { k: string }) => (o?.k === 'canoe' ? CANOE.longer : LONG), dist = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
+const T = TOGETHER, /** a canoe is held by its ends */ LONG = { one: 0, two: 0 }, longer = (o?: { k: string }) => (o?.k === 'canoe' ? CANOE.longer : o?.k === 'sled' ? SLED.longer : LONG), dist = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** What two people have done together, by kind. The names are in BONDS. */
 export type Bond = Record<string, number>;
@@ -24,20 +24,22 @@ export function bond(w: World, p: Player, q: Player, k: string, n = 1) {
 
 // ---- carrying --------------------------------------------------------------------------------------
 /** Whether a thing is too heavy for a pack and has to be dragged or carried by two. */
-export const bulky = (o: Pick<Obj, 'k' | 'v'>) => o.k === 'trunk' || o.k === 'canoe' || (o.k === 'corpse' && MOBS[o.v!]!.size >= HUNT.whole);
+export const bulky = (o: Pick<Obj, 'k' | 'v'>) => o.k === 'trunk' || o.k === 'canoe' || o.k === 'sled' || (o.k === 'corpse' && MOBS[o.v!]!.size >= HUNT.whole);
 /** Why a friend does not take this food or drink from another's hand: asleep, full, or not thirsty. Empty when they do. */
 export const refuses = (it: Item, q: { asleep: boolean; food: number; water: number; wounds: string[] }): '' | 'asleep' | 'full' | 'quenched' => { const { food = 0, water = 0 } = it.eat ?? {}; return q.asleep ? 'asleep' : (food > 0 && q.food <= T.full) || (water > 0 && q.water <= T.full) || it.cures?.some((c) => q.wounds.includes(c)) ? '' : food > 0 ? 'full' : 'quenched'; };
 /** Everyone whose hands are on this: a person's id, or `o` and the number of a thing. */
 export const hands = (w: World, what: string) => w.here().filter((p) => p.holds === what);
 const thingOf = (w: World, what: string) => (what[0] === 'o' ? w.objs.get(Number(what.slice(1))) : undefined);
+/** What a sled leaves of the pace of those who draw it: the heavier the less, and next to nothing is lost on snow. */
+const glides = (w: World, o: Obj, n: number) => { const [from, to] = n > 1 ? SLED.two : SLED.one, v = lerp(from, to, clamp(weight(o.bag ?? []) / SLED.load)); return w.land.climate(o.x, o.z).temp < SNOW.deep ? Math.max(v, SLED.snow) : v; };
 /** What the load in one's hands leaves of the pace. */
-export const dragOf = (w: World, p: Player) => (!p.holds ? 1 : thingOf(w, p.holds) ? (hands(w, p.holds).length > 1 ? T.load.two : T.load.one) : T.load.friend);
+export const dragOf = (w: World, p: Player) => (!p.holds ? 1 : thingOf(w, p.holds)?.k === 'sled' ? glides(w, thingOf(w, p.holds)!, hands(w, p.holds).length) : thingOf(w, p.holds) ? (hands(w, p.holds).length > 1 ? T.load.two : T.load.one) : T.load.friend);
 /** One person has a trunk by the end nearer to them: `ry` points along it to that end. */
 const nearEnd = (o: Obj, p: Spot) => { if ((o.k === 'trunk' || o.k === 'canoe') && Math.sin(o.ry) * (p.x - o.x) + Math.cos(o.ry) * (p.z - o.z) < 0) o.ry += o.ry > 0 ? -Math.PI : Math.PI; };
 /** Takes hold of someone fallen, a trunk or a large carcass. */
 export function grab(w: World, p: Player, m: Command) {
-  if (p.holds) return; const what = String(m.id), o = thingOf(w, what), q = o ? undefined : w.players.get(what), at = o ?? q; if (!at || (o ? !bulky(o) : !q!.on || !q!.down) || dist(at, p) > REACH + (o?.k === 'trunk' ? T.load.half : o?.k === 'canoe' ? CANOE.hull : 0.5) || barred(w.land, w.objs.values(), p, at)) return;
-  if (o?.k === 'canoe' && [...w.players.values()].some((r) => r.ride?.id === o.id)) return w.no(p, 'manned'); if (hands(w, what).length >= (o ? 2 : 1)) return w.no(p, 'held'); p.holds = what; if (o && hands(w, what).length < 2) nearEnd(o, p); w.emit(p.id, { e: 'snd', k: 'pick' });
+  if (p.holds) return; const what = String(m.id), o = thingOf(w, what), q = o ? undefined : w.players.get(what), at = o ?? q; if (!at || (o ? !bulky(o) : !q!.on || !q!.down) || dist(at, p) > REACH + (o?.k === 'trunk' ? T.load.half : o?.k === 'canoe' ? CANOE.hull : o?.k === 'sled' ? 1 : 0.5) || barred(w.land, w.objs.values(), p, at)) return;
+  if (o?.k === 'canoe' && [...w.players.values()].some((r) => r.ride?.id === o.id)) return w.no(p, 'manned'); if (hands(w, what).length >= (o ? 2 : 1)) return w.no(p, 'held'); if (o?.k === 'sled' && [...w.mobs.values()].some((b) => b.tame?.sled === o.id)) return w.no(p, 'hitched'); p.holds = what; if (o && hands(w, what).length < 2) nearEnd(o, p); w.emit(p.id, { e: 'snd', k: 'pick' });
 }
 /** Lets go. What was carried stays where it is. */
 export function letGo(w: World, p: Player) { const o = thingOf(w, p.holds); p.holds = ''; if (o) w.changed(o); }
@@ -47,21 +49,27 @@ export function checkHolds(w: World) {
 }
 /** Turns a load towards `to` by no more than its hands moved, so that it swings round and never flips. A trunk is the same either way when `ends` are held. */
 const swing = (at: { ry: number }, to: number, gone: number, ends = false) => { let d = Math.atan2(Math.sin(to - at.ry), Math.cos(to - at.ry)); if (ends && Math.abs(d) > Math.PI / 2) d -= Math.sign(d) * Math.PI; const m = gone * T.load.swing, ry = at.ry + Math.max(-m, Math.min(m, d)); at.ry = Math.atan2(Math.sin(ry), Math.cos(ry)); };
+/** Metres somebody is before the middle of a load, along the way it points. */
+export const ahead = (o: Spot & { ry: number }, p: Spot) => (p.x - o.x) * Math.sin(o.ry) + (p.z - o.z) * Math.cos(o.ry);
+/** Draws a sled after whoever is at the end of its traces, `rope` metres off. It neither climbs nor swims. */
+export function trail(w: World, o: Obj, to: Spot, rope: number, gone: number) { const d = dist(o, to), far = d - rope; swing(o, Math.atan2(to.x - o.x, to.z - o.z), gone); if (far <= 0) return; const q = walk(w.land, w.objs.values(), w.gone, o, (to.x - o.x) / d * far, (to.z - o.z) / d * far, false); if (w.land.depth(q.x, q.z, w.sea) < SLED.wades) { o.x = q.x; o.z = q.z; } }
 /** After a step of someone with full hands: one drags the load behind like something on a rope, two bear it between them. */
 export function haul(w: World, p: Player, gone: number) {
   const o = thingOf(w, p.holds), q = o ? undefined : w.players.get(p.holds), at = o ?? q; if (!at) return; const team = hands(w, p.holds), mate = team.find((r) => r !== p);
-  if (o && mate) { o.x = (p.x + mate.x) / 2; o.z = (p.z + mate.z) / 2; swing(o, Math.atan2(p.x - mate.x, p.z - mate.z), gone, o.k === 'trunk' || o.k === 'canoe'); bond(w, p, mate, 'haul', gone / 2); w.tire(p, gone * T.load.tires * 0.3); return; }
+  if (o && mate) { o.x = (p.x + mate.x) / 2; o.z = (p.z + mate.z) / 2; if (o.k === 'sled') { /* one draws before it, the other pushes behind */ const [a, b] = ahead(o, p) >= ahead(o, mate) ? [p, mate] : [mate, p], way = Math.atan2(a.x - b.x, a.z - b.z); swing(o, way, gone); o.x = b.x + Math.sin(way) * SLED.behind; o.z = b.z + Math.cos(way) * SLED.behind; } else swing(o, Math.atan2(p.x - mate.x, p.z - mate.z), gone, o.k === 'trunk' || o.k === 'canoe'); bond(w, p, mate, 'haul', gone / 2); w.tire(p, gone * T.load.tires * 0.3); return; }
+  if (o?.k === 'sled') { trail(w, o, p, T.rope + SLED.longer.one, gone); return w.tire(p, gone * T.load.tires * (1 - dragOf(w, p))); }
   if (o) nearEnd(o, p); const d = dist(at, p), far = d - (q ? T.arms : T.rope + longer(o).one); swing(at, Math.atan2(p.x - at.x, p.z - at.z), gone); if (far > 0) { const to = walk(w.land, o?.k === 'canoe' ? [...w.objs.values()].filter((r) => r !== o) : w.objs.values(), w.gone, at, (p.x - at.x) / d * far, (p.z - at.z) / d * far, true); at.x = to.x; at.z = to.z; } w.tire(p, gone * T.load.tires); if (q) bond(w, p, q, 'drag', gone);
 }
 /** What is being carried now, for the page to move: number, place, way it points, how many hands. */
-export function hauled(w: World): [number, number, number, number, number][] { const out = new Map<string, [number, number, number, number, number]>(), r = (v: number) => Math.round(v * 100) / 100; for (const p of w.here()) { const o = thingOf(w, p.holds); if (o) out.set(p.holds, [o.id, r(o.x), r(o.z), r(o.ry), (out.get(p.holds)?.[4] ?? 0) + 1]); } return [...out.values()]; }
+export function hauled(w: World): [number, number, number, number, number][] { const out = new Map<string, [number, number, number, number, number]>(), r = (v: number) => Math.round(v * 100) / 100; for (const p of w.here()) { const o = thingOf(w, p.holds); if (o) out.set(p.holds, [o.id, r(o.x), r(o.z), r(o.ry), (out.get(p.holds)?.[4] ?? 0) + 1]); } /* nobody's hands are on what a pony draws */ for (const m of w.mobs.values()) { const o = w.objs.get(m.tame?.sled ?? -1); if (o) out.set(`o${o.id}`, [o.id, r(o.x), r(o.z), r(o.ry), 0]); } return [...out.values()]; }
 
 // ---- logs ------------------------------------------------------------------------------------------
 const yard = (w: World, p: Spot) => [...w.objs.values()].filter((o) => o.k === 'trunk' && dist(o, p) < T.yard);
-/** Logs lying close enough to build with. */
-export const logsNear = (w: World, p: Spot) => yard(w, p).reduce((s, o) => s + (o.n ?? 0), 0);
+const sleds = (w: World, p: Spot) => [...w.objs.values()].filter((o) => o.k === 'sled' && dist(o, p) < T.yard);
+/** Logs lying close enough to build with, those on a sled too. */
+export const logsNear = (w: World, p: Spot) => yard(w, p).reduce((s, o) => s + (o.n ?? 0), 0) + sleds(w, p).reduce((s, o) => s + count(o.bag!, 'log'), 0);
 /** Uses logs lying close by; returns how many are still wanting. */
-export function takeLogs(w: World, p: Spot, n: number) { for (const o of yard(w, p)) { if (!n) break; const q = Math.min(n, o.n ?? 0); n -= q; o.n = (o.n ?? 0) - q; if (o.n) w.changed(o); else w.remove(o.id); } return n; }
+export function takeLogs(w: World, p: Spot, n: number) { for (const o of yard(w, p)) { if (!n) break; const q = Math.min(n, o.n ?? 0); n -= q; o.n = (o.n ?? 0) - q; if (o.n) w.changed(o); else w.remove(o.id); } for (const o of sleds(w, p)) { const q = Math.min(n, count(o.bag!, 'log')); if (q) { take(o.bag!, 'log', q); n -= q; w.changed(o); } } return n; }
 /** A felled tree whose logs would weigh its feller down stays on the ground in one piece. Returns what goes into the pack. */
 export function leaveTrunk<S extends { k: string; n: number }>(w: World, p: Player, at: Spot, got: S[]): S[] {
   const log = got.find((s) => s.k === 'log'); if (!log || burden(p) + log.n * heft(p, 'log') <= carry(p).free) return got; const ry = Math.atan2(at.x - p.x, at.z - p.z), to = walk(w.land, w.objs.values(), w.gone, at, Math.sin(ry) * 1.95, Math.cos(ry) * 1.95, true); w.put({ k: 'trunk', x: to.x, z: to.z, ry, n: log.n, due: w.hour + T.lies }); w.did(p, 'trunk', 'log'); return got.filter((s) => s !== log);
