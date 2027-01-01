@@ -66,10 +66,12 @@ export function partOf(k: string): string { const it: Item = ITEMS[k]!, t = it.t
 export const ORDERS = ['kind', 'heavy', 'rare'] as const;
 export type Order = typeof ORDERS[number];
 const PARTS = ['fire', 'food', 'care', 'wear', 'tool', 'stuff'];
+/** How rare a stack is, for sorting: what is marked rare, then how well it is made, then its worth. */
+export const rarity = (s: Stack) => (ITEMS[s.k]!.rare || ITEMS[base(s.k)]!.rare ? 1e4 : 0) + (s.q ?? 0) * 1e3 + (WORTH[base(s.k)] ?? 0);
 /** Puts a pack in order from slot `from` on, stacks filled up. */
 export function sort(b: Bag, from: number, hour = 0, by: Order = 'kind') {
   const order = Object.keys(ITEMS), at = (s: Stack) => { const k = base(s.k); return PARTS.indexOf(partOf(s.k)) * 1e4 + order.indexOf(ITEMS[k]!.as ?? k) + (ITEMS[k]!.as ? order.indexOf(k) / 1e4 : 0); };
-  const rank = (s: Stack) => (by === 'heavy' ? weight([s]) : by === 'rare' ? (ITEMS[s.k]!.rare || ITEMS[base(s.k)]!.rare ? 1e4 : 0) + (s.q ?? 0) * 1e3 + (WORTH[base(s.k)] ?? 0) : 0), cmp = (a: Stack, c: Stack) => rank(c) - rank(a) || at(a) - at(c) || (a.k < c.k ? -1 : +(a.k > c.k));
+  const rank = (s: Stack) => (by === 'heavy' ? weight([s]) : by === 'rare' ? rarity(s) : 0), cmp = (a: Stack, c: Stack) => rank(c) - rank(a) || at(a) - at(c) || (a.k < c.k ? -1 : +(a.k > c.k));
   const l = b.slice(from).filter((s): s is Stack => !!s).sort(cmp); b.fill(null, from); const rest = b.slice(from);
   for (const s of l) if (s.d !== undefined && !ITEMS[s.k]!.lasts) rest[rest.indexOf(null)] = s; else { const left = add(rest, s, hour); /* an old stack over the limit stays over it when there is no room to split it */ if (left) rest.find((q) => q?.k === s.k)!.n += left; }
   rest.sort((a, c) => (a && c ? cmp(a, c) : +!a - +!c)); rest.forEach((s, i) => { b[from + i] = s; });
