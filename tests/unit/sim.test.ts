@@ -31,7 +31,7 @@ describe('data', () => {
       if (built.has('hive')) have.add('honey');
       if (built.has('pen')) Object.values(STOCK).forEach((s) => { if (s.milk) have.add('milk'); if (s.hair) have.add('hair'); });
       for (const f of Object.values(FINDS)) if (kinds.has(f.tool)) f.gives.forEach((y) => have.add(y[0]));
-      if (kinds.has('rod')) { FISHING.of.forEach((f) => have.add(f[0])); Object.keys(FISH).forEach((k) => have.add(k)); } if (built.has('plot')) Object.values(CROPS).forEach((c) => have.has(c.seed) && c.gives.forEach((y) => have.add(y[0])));
+      if (kinds.has('rod')) { FISHING.of.forEach((f) => have.add(f[0])); Object.keys(FISH).forEach((k) => have.add(k)); } if (built.has('plot')) Object.values(CROPS).forEach((c) => have.has(c.seed) && [...c.gives, ...(c.young?.gives ?? [])].forEach((y) => have.add(y[0])));
       if (built.has('onggi1')) Object.entries(FERMENT).forEach(([k, f]) => { if (have.has(k)) [f.to, f.half].forEach((q) => q && have.add(q)); });
       if (built.has('rack')) Object.entries(DRYING).forEach(([k, d]) => have.has(k) && have.add(d.to));
       for (const r of RECIPES) if (Object.keys(r.in).every((q) => have.has(q)) && (!r.tool || kinds.has(r.tool)) && (!r.at || built.has(r.at))) [r.out, ...Object.keys(r.back ?? {})].forEach((k) => have.add(k));

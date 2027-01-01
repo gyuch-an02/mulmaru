@@ -2,9 +2,10 @@
 import { beforeEach, expect, it } from 'vitest';
 import { add, count, make } from '../../src/sim/bag.ts';
 import { DRYING, ITEMS, RAW, RECIPES, TRADER, WORTH } from '../../src/sim/data.ts';
+import { seasonAt } from '../../src/sim/weather.ts';
 import { rng } from '../../src/sim/rng.ts';
 import { World, type Player } from '../../src/sim/sim.ts';
-import { asked, ferry, fillUp, mark, markup, paid, price } from '../../src/sim/trade.ts';
+import { asked, ferry, fillUp, mark, markup, paid, price, prized, worth } from '../../src/sim/trade.ts';
 
 let w: World, p: Player;
 const at = (k: string) => p.bag.findIndex((s) => s?.k === k), his = (k: string) => w.trader.stock.findIndex((s) => s?.k === k), deal = (give: [number, number][], want: [number, number][]) => w.act(p.id, { c: 'deal', give, want });
@@ -31,4 +32,9 @@ it('test_filling_up_keeps_what_lies_there_and_takes_the_commonest_first', () => 
   const bag = [make('pearl', 3, 0), make('stick', 10, 0), make('axe', 1, 0), make('rope', 8, 0), make('fur', 2, 0), null], sum = (m: Map<number, number>) => paid([...m].map(([i, n]) => ({ ...bag[i]!, n })), 0, '').sum;
   const a = fillUp(bag, new Map([[4, 1]]), 200, 0, ''); expect(a.get(4)).toBe(1); expect(a.get(1)).toBe(10); expect(a.has(0)).toBe(false); expect(a.has(2)).toBe(false); expect(sum(a)).toBeGreaterThanOrEqual(200); /* one less would not do */ a.set(3, a.get(3)! - 1); expect(sum(a)).toBeLessThan(200);
   const all = fillUp(bag, new Map(), 1e9, 0, ''); expect([...all].sort()).toEqual([[0, 3], [1, 10], [3, 8], [4, 2]]); expect([...fillUp(bag, new Map(), 0, 0, '')]).toEqual([]);
+});
+it('test_a_dish_in_season_is_worth_more_and_what_is_only_picked_is_not', () => {
+  const at = (k: string) => { for (let h = 12; ; h += 24) if (seasonAt(h).k === k) return h; }, one = (k: string, h: number) => worth({ k, n: 1 }, 1, h);
+  expect(one('namul', at('spring'))).toBeCloseTo(one('namul', at('summer')) * TRADER.season); expect(one('naeng', at('spring'))).toBe(one('naeng', at('summer'))); expect(one('kimchi', at('winter'))).toBeCloseTo(one('kimchi', at('summer')) * TRADER.season);
+  expect(prized('axe', at('spring'))).toBe(false); for (const ask of ['', 'namul']) expect(asked(make('namul', 1, at('spring')), at('spring'), ask, markup(99, 0.9))).toBeGreaterThanOrEqual(mark(make('namul', 1, at('spring')), at('spring'), ask));
 });
