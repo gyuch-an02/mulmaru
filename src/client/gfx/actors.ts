@@ -59,7 +59,7 @@ export interface Actor { root: THREE.Group; update(t: number, dt: number, s: Fra
 /** How a body feels, 0 to 1 each. */
 export interface Mood { cold: number; tired: number; hurt: number }
 /** What an actor is doing this frame. */
-export interface Frame { speed: number; pose: string; busy: string; /** depth of the water it stands in */ wade?: number; mood?: Mood; /** height of the ground, to plant feet on slopes */ floor?: (x: number, z: number) => number; /** sits down with its hands to a fire */ warm?: boolean; /** hands on a load it faces: dragging it alone, or bearing it with someone */ haul?: '' | 'drag' | 'bear'; /** going backwards */ back?: boolean; /** lying, and being dragged by the arms */ hauled?: boolean }
+export interface Frame { speed: number; pose: string; busy: string; /** depth of the water it stands in */ wade?: number; mood?: Mood; /** height of the ground, to plant feet on slopes */ floor?: (x: number, z: number) => number; /** sits down with its hands to a fire */ warm?: boolean; /** hands on a load it faces: dragging it alone, or bearing it with someone */ haul?: '' | 'drag' | 'bear' | /** before a sled, its rope over the shoulder */ 'tow' | /** behind one */ 'push'; /** going backwards */ back?: boolean; /** lying, and being dragged by the arms */ hauled?: boolean }
 const CALM: Mood = { cold: 0, tired: 0, hurt: 0 }, ZERO: V3 = [0, 0, 0];
 
 /** A stroke of the paddle, for the left side: strokes a second; where its grip and its blade are at each moment (metres from the boards under the one who sits); how the back leans and turns; how it lies at rest; how far down the shaft the lower hand is. It is in the water from 0.12 to 0.55. */
@@ -186,6 +186,7 @@ export class Person implements Actor {
     else if (busy === 'tend') { const s = t * 6; plant(0.12, -0.12, 0.05); set('hips', 0.1); set('chest', 0.26, Math.sin(t * 1.7) * 0.05); set('head', 0.24); hands(-1.05 + Math.sin(s) * 0.12, -0.75 + Math.cos(s) * 0.18, -0.95, -0.85, 0.12); quick = 20; }
     else if (busy === 'feed') { const k = Math.min(1, e * 2.4), s = Math.sin(t * 3.4) * 0.05; plant(0.2, -0.16, 0.03); set('hips', 0.06); set('chest', 0.12, 0.22 * k); set('head', 0.06, -0.16); set('armR', lerp(-0.5, -1.62, k) + s, 0, 0.12); set('foreR', lerp(-1.2, -0.42, k) - s); set('armL', -0.95, 0, -0.05); set('foreL', -0.8); }
     else if (busy === 'pull') { const [l, cx, a, g] = keys(clamp(e / 2.4), [[0, 0.2, 0.35, -0.9, -0.3], [0.28, 0.42, 0.95, -1.2, -0.06], [0.45, 0.42, 0.95, -1.25, -0.04], [0.85, 0.2, -0.3, -1.2, -1.15], [1, 0.05, -0.05, -0.8, -0.9]]) as [number, number, number, number]; plant(0.3, -0.26, l); set('hips', cx * 0.4); set('chest', cx); set('head', -cx * 0.5); hands(a, g, a, g, 0.02); quick = 22; }
+    else if (haul === 'tow' || haul === 'push') { const push = haul === 'push', g = 0.35 + 0.65 * move, w = Math.sin(f * Math.PI * 4) * 0.02 * move; lift -= (push ? 0.16 : 0.07) * g; set('hips', (push ? 0.42 : 0.3) * g, hy * 0.6, hz * 0.6); set('chest', (push ? 0.34 : 0.22) * g + w, -hy * 0.8 + (push ? 0 : -0.16)); set('head', -(push ? 0.6 : 0.34) * g, push ? 0 : 0.1); hands(-0.7, -1.2, -0.7, -1.2); quick = 14; }
     else if (haul) { const drag = haul === 'drag', w = Math.sin(f * Math.PI * 4) * 0.03 * move; lift -= drag ? 0.13 : 0.05; set('hips', drag ? 0.3 : 0.1, hy * 0.5, hz * 0.6); set('chest', drag ? 0.36 : 0.06, -hy * 0.6); set('head', drag ? -0.42 : -0.1, -hy * 0.4 + (rear && move > 0.4 ? Math.max(0, Math.sin(t * 0.9)) ** 6 * 1.1 : 0)); if (drag) hands(-0.72 + w, -0.12, -0.72 - w, -0.12, 0.02); else hands(-0.42 + w, -1.0, -0.42 + w, -1.0, 0.06); quick = 14; }
     else if (pose === 'sit' && !warm) { feet = false; lift = -0.76; set('hips', -0.1); set('chest', 0.5 + br * 0.02); set('head', -0.12, glance(t, this.seed) * 0.3); for (const [n, q] of SIDES) { set(`leg${n}`, -2.35, 0, q * 0.05); set(`shin${n}`, 2.25); set(`foot${n}`, 0.15); set(`arm${n}`, -1.12, 0, -q * 0.2); set(`fore${n}`, -0.62, 0, -q * 0.5); } quick = 4; }
     else if (warm) { feet = false; lift = -0.76; set('hips', -0.12); set('chest', 0.42 + br * 0.02); set('head', -0.16, glance(t, this.seed) * 0.25); for (const [n, q] of SIDES) { set(`leg${n}`, -2.3 + q * 0.05, 0, q * 0.14); set(`shin${n}`, 2.2); set(`foot${n}`, 0.2); set(`arm${n}`, -1.35 + Math.sin(t * 1.1 + q) * 0.03, 0, -q * 0.1); set(`fore${n}`, -0.35 + Math.sin(t * 2.2 + q) * 0.05); } quick = 4; }
@@ -228,7 +229,7 @@ export class Person implements Actor {
     const k = Math.min(1, dt * quick), fast = Math.min(1, dt * (feet ? Math.max(quick, 12 + 18 * move) : quick)); for (const [n, bone] of Object.entries(b)) { const q = P[n] ?? ZERO, r = (this.cur[n] ??= new THREE.Euler()), j = /leg|shin|foot|hips/.test(n) ? fast : k; r.x = ease(r.x, q[0], j); r.y = ease(r.y, q[1], j); r.z = ease(r.z, q[2], j); bone.rotation.copy(r); }
     this.lift = ease(this.lift, lift, Math.min(1, dt * (warm ? 4 : 16 + run * 45))); this.blend = ease(this.blend, tilt, Math.min(1, dt * 6)); this.surge = ease(this.surge, surge, Math.min(1, dt * 12)); this.r.root.position.z = this.surge; this.r.root.position.y = this.lift + (Math.abs(this.blend) > 0.6 ? 0.1 : 0); b.hips!.rotation.x += this.blend + over;
     if (this.bow) this.bend(this.draw > 0 ? clamp(this.draw * 1.15) * 0.4 : 0);
-    this.fondle(busy === 'pet', t, dt); this.row(oar, dt); if (this.inHand && reins) this.inHand.visible = false; this.rein(reins, hold, dt); this.shovel(dug, dt); this.claw(claw, dt); this.raise(bite, sip, dt); this.leaf(busy === 'read', dt); this.shave(busy === 'shave' ? Math.sin(t * 3.4) : null, dt); this.grip = ease(this.grip, this.inHand ? grip : 0, Math.min(1, dt * 14)); if (this.inHand && this.grip > 0.02) this.reach(at); this.breathe(t, dt);
+    this.fondle(busy === 'pet', t, dt); this.row(oar, dt); if (this.inHand && reins) this.inHand.visible = false; this.rein(reins, hold, dt); this.grasp(busy || !feet ? '' : haul, dt); this.shovel(dug, dt); this.claw(claw, dt); this.raise(bite, sip, dt); this.leaf(busy === 'read', dt); this.shave(busy === 'shave' ? Math.sin(t * 3.4) : null, dt); this.grip = ease(this.grip, this.inHand ? grip : 0, Math.min(1, dt * 14)); if (this.inHand && this.grip > 0.02) this.reach(at); this.breathe(t, dt);
   }
   /** The dog, when she is near enough to be touched. */ pal: Manners | null = null; private near = 0; private palms: Record<'L' | 'R', THREE.Vector3> = { L: vec(0, 0, 0), R: vec(0, 0, 0) };
   /** Both hands on the dog: one strokes her head, the other rubs her cheek. */
@@ -250,6 +251,14 @@ export class Person implements Actor {
     const flat = vec(0, 0, 1).addScaledVector(way, -way.z).normalize(), m = new THREE.Matrix4().makeBasis(flat.clone().cross(way), flat, way); this.oar.position.copy(top); this.oar.quaternion.setFromRotationMatrix(m); this.root.updateWorldMatrix(true, true); const [up, low] = s > 0 ? (['R', 'L'] as const) : (['L', 'R'] as const);
     this.bendTo(up, this.root.localToWorld(top.clone()), this.rows); this.r.bones.chest!.updateWorldMatrix(true, true); this.bendTo(low, this.root.localToWorld(top.clone().addScaledVector(way, ROW.hold)), this.rows);
   }
+  private clasps = 0; private clasped: 'tow' | 'push' = 'tow';
+  /** Both hands close on the rope before the right shoulder, or lie flat against the load. */
+  private grasp(how: Frame['haul'], dt: number) {
+    const on = how === 'tow' || how === 'push'; if (on) this.clasped = how; this.clasps = ease(this.clasps, on ? 1 : 0, Math.min(1, dt * 8)); if (this.clasps < 0.02) return; this.root.updateWorldMatrix(true, true); const c = this.r.bones.chest!;
+    for (const [n, q] of [['R', -1], ['L', 1]] as const) { c.updateWorldMatrix(true, true); const to = this.clasped === 'push' ? this.root.localToWorld(vec(q * 0.2, 0.72, 0.68)) : this.root.worldToLocal(this.r.bones.armR!.getWorldPosition(vec(0, 0, 0))).add(vec(q > 0 ? 0.1 : 0.07, q > 0 ? -0.2 : -0.1, q > 0 ? 0.25 : 0.2)); this.bendTo(n, this.clasped === 'push' ? to : this.root.localToWorld(to), this.clasps); }
+  }
+  /** Where the rope of a sled runs over whoever draws it. */
+  traces() { this.root.updateWorldMatrix(true, true); const at = this.root.worldToLocal(this.r.bones.armR!.getWorldPosition(vec(0, 0, 0))), to = (x: number, y: number, z: number) => this.root.localToWorld(at.clone().add(vec(x, y, z))); return { knot: to(0.1, -0.16, -0.34), over: to(0.06, 0.1, 0), fist: this.fist(vec(0, 0, 0))! }; }
   private reined = 0;
   /** Closes both hands on the reins before the saddle. */
   private rein(on: boolean, go: number, dt: number) {
@@ -338,6 +347,8 @@ export class Beastie implements Actor {
     const w = this.worn; w.halter.visible = o.won >= PONY.feeds; w.saddle.visible = o.saddle; w.baskets.visible = !!o.load; w.goods.visible = !!o.load && o.kg > 0;
   }
   /** Where a rider sits, as the back moves now. */
+  /** Where traces are tied to a pony's girth, left and right. */
+  flanks(): [THREE.Vector3, THREE.Vector3] { const b = this.r.bones.body!, y = PERCH - this.r.rest.body!.y - 0.42; b.updateWorldMatrix(true, false); return [b.localToWorld(vec(0.27, y, 0.02)), b.localToWorld(vec(-0.27, y, 0.02))]; }
   perch(out: THREE.Vector3) { const b = this.r.bones.body!; b.updateWorldMatrix(true, false); return b.localToWorld(out.set(0, PERCH - this.r.rest.body!.y, PONY.seat)); }
   /** Where the rein is tied, left (1) or right (-1). */
   ring(side: number, out: THREE.Vector3) { const { rest: R, bones } = this.r, [x, y, z] = tack(skinOf('pony')).ring; bones.head!.updateWorldMatrix(true, false); return bones.head!.localToWorld(out.set(x * side, y - R.body!.y - R.neck!.y - R.head!.y, z - R.neck!.z - R.head!.z)); }

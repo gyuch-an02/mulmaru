@@ -390,7 +390,7 @@ export interface Recipe {
   back?: Record<string, number>;
   /** A tool of this kind in the pack; it is not used up but it wears. */
   tool?: ToolKind;
-  at?: 'fire' | 'bench' | 'kiln' | 'furnace' | 'mortar' | 'press' | 'mulle' | 'beteul';
+  at?: 'fire' | 'bench' | 'loader' | 'kiln' | 'furnace' | 'mortar' | 'press' | 'mulle' | 'beteul';
   group: 'basic' | 'tool' | 'food' | 'care' | 'wear' | 'build';
 }
 export const RECIPES: Recipe[] = [
@@ -414,9 +414,9 @@ export const RECIPES: Recipe[] = [
   { out: 'jar1', in: { coil: 1, charcoal: 1 }, secs: 8, at: 'kiln', group: 'basic' },
   { out: 'jar2', in: { coil: 2, charcoal: 2 }, secs: 11, at: 'kiln', group: 'basic' },
   { out: 'jar3', in: { coil: 4, charcoal: 3 }, secs: 15, at: 'kiln', group: 'basic' },
-  { out: 'powder', n: 3, in: { nitre: 2, sulfur: 1, charcoal: 1 }, secs: 6, at: 'bench', group: 'basic' },
-  { out: 'round', n: 3, in: { lead: 1, scrap: 1, powder: 3 }, secs: 8, at: 'bench', group: 'tool' },
-  { out: 'bullet', n: 6, in: { lead: 1, scrap: 1, powder: 3 }, secs: 8, at: 'bench', group: 'tool' },
+  { out: 'powder', n: 3, in: { nitre: 2, sulfur: 1, charcoal: 1 }, secs: 6, at: 'loader', group: 'tool' },
+  { out: 'round', n: 3, in: { lead: 1, scrap: 1, powder: 3 }, secs: 8, at: 'loader', group: 'tool' },
+  { out: 'bullet', n: 6, in: { lead: 1, scrap: 1, powder: 3 }, secs: 8, at: 'loader', group: 'tool' },
   { out: 'compost', n: 2, in: { seaweed: 4, fibre: 4 }, secs: 4, group: 'basic' },
   { out: 'knife', mix: 'knife', in: { flint: 1, stick: 1, fibre: 2 }, secs: 4, group: 'tool' },
   { out: 'axe', mix: 'axe', in: { stone: 2, stick: 1, rope: 1 }, secs: 5, group: 'tool' },
@@ -576,6 +576,8 @@ export const BUILDS: Record<string, Build> = {
   doldam: { name: '돌담', tab: 'guard', in: { stone: 5 }, secs: 3, r: 0.6 },
   spikes: { name: '가시 울타리', tab: 'guard', in: { stick: 8, rope: 1 }, secs: 6, r: 0.7 },
   signal: { name: '봉화', tab: 'guard', in: { log: 4, stone: 6, resin: 2 }, secs: 9, r: 0.8 },
+  loader: { name: '탄약 작업대', tab: 'work', in: { log: 2, plank: 4, iron: 1, scrap: 2 }, secs: 12, r: 0.9 },
+  sled: { name: '발구', tab: 'work', in: { log: 2, plank: 3, rope: 2 }, secs: 12, r: 0, box: 16 },
   bench: { name: '작업대', tab: 'work', in: { log: 2, plank: 4, stone: 2 }, secs: 9, r: 0.9 },
   kiln: { name: '가마', tab: 'work', in: { clay: 8, stone: 14 }, secs: 12, r: 0.9 },
   furnace: { name: '용광로', tab: 'work', in: { clay: 12, stone: 24, leather: 2 }, secs: 16, r: 0.95 },
@@ -600,7 +602,7 @@ export const ROPES = { each: 5, secs: 2.4, when: { tilt: ['dry', 'rain', 'sun'],
 /** Cooking left on a fire: places on it, portions in one, seconds to put on and take off, and how much longer each further portion takes. */
 export const COOK = { spots: 3, most: 10, lay: 1.2, lift: 0.8, more: 0.3, reach: 3.6, /** portions that one of these holds */ holds: { pan: 4, pot: 2, gori: 3 } };
 /** Boxes people keep things in: which kinds, and how long a name may be. */
-export const STORE = { kinds: ['box', 'cache', 'canoe', 'panniers', 'onggi1', 'onggi2', 'onggi3'], name: 12 };
+export const STORE = { kinds: ['box', 'cache', 'canoe', 'panniers', 'sled', 'onggi1', 'onggi2', 'onggi3'], name: 12 };
 /** The jar that a carried one stands as when it is put down, or nothing. */
 export const standsAs = (k: string) => Object.keys(BUILDS).find((b) => BUILDS[b]!.jar && BUILDS[b]!.in[k]);
 /** What ripens in a jar, into what, and in how many hours at full pace. `tell` says what is measured. What stands here never spoils in a jar: it turns into the next thing. */
@@ -616,6 +618,8 @@ export const FRESH = { apart: 0.25 };
 /** A floor heated from below. Hours of fire that fill it, hours it stays warm in a house of logs (walls change that, `sites.ts`), degrees when full by the hearth and far from it and how many metres off those are, from what share on one sleeps better and by how much, and how close to its chimney nothing may stand. */
 export const ONDOL = { fills: 4, stays: 10, near: [15, 2.2], far: [9, 3.4], cosy: 0.3, rest: 1.25, clear: 0.9 } as const;
 export const FIRE = { start: 1.5, max: 14, warmth: 34, reach: 7.5, rain: 3, charcoalPerHour: 0.5, tinder: 2, /** what lowers the chance of a spark */ spark: { wind: 0.25, rain: 0.45, wet: 0.25, resin: 0.25, least: 0.08 } };
+/** The sled, for what no back carries: kilos it bears; the share of the pace it leaves when empty and when full, drawn alone and by two, and on snow; metres its middle is further off the hands than a trunk's; the deepest water it is drawn through. */
+export const SLED = { load: 80, one: [0.92, 0.7], two: [0.97, 0.9], snow: 0.97, /** how much further off than a trunk: whoever draws it alone, and how far apart the one before and the one behind are */ longer: { one: 1.45, two: 2.2 }, /** from its middle to whoever pushes */ behind: 1.75, wades: 0.5, /** behind a pony: metres from its middle to the pony's, the share of the pace lost when full, how near one has to stand to hitch it, metres at which the traces slip, seconds of hitching */ pony: { rope: 3.1, laden: 0.25, reach: 6, slips: 6.5, secs: 2 } } as const;
 /** The canoe. Metres a second with one and with two at the paddles; radians a second it turns; how quickly it gathers way and runs out, a second; the share of its speed backwards; metres of water it needs; half its length where it touches, and half its width there. */
 export const CANOE = { solo: 4.8, two: 7.2, turn: 1.5, gains: 0.9, slows: 0.4, back: 0.4, draft: 0.2, hull: 1.45, beam: 0.35, /** metres from its middle to each seat, the stern first */ seats: [-1.02, 0.7], /** where a led goat or two hens stand, and the dog then */ stock: -0.12, apart: 0.36, bow: 1.12, /** a strong wind holds it back */ gale: { from: 0.45, slows: 0.4 }, /** metres one steps out to, and the deepest water one stands in */ step: 4, wades: 1, /** from how far the dog jumps in */ calls: 9, /** how much further off the hands are than with a trunk: dragged alone, and between two */ longer: { one: 1.05, two: 1.7 } };
 /** Drinking water made per hour of full sun, and how much a still or a cave pool holds. */
