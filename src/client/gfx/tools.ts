@@ -1,4 +1,5 @@
 /** The tools a hand holds, built from what they are made of. They lie along z, the business end forward and the edge down (-y). */
+import { prise } from './reef.ts';
 import { BREWS } from '../../sim/mix.ts';
 import { HEART, SULFUR } from './finds.ts';
 import { Build, dyed, rockGeo, STUFF, THREE, vec, type V3 } from './shape.ts';
@@ -160,6 +161,7 @@ const solid = (b: Build, rows: [Pt, Pt, number][], col: string, { square = 2.4, 
 const WALNUT = '#6b4429', BLUED = '#6a6d70', DARK = '#3a3c3e', BORE = '#0c0c0d'; dyed({ plank: WALNUT }); dyed({ iron: BLUED }); dyed({ iron: DARK });
 /** Tools nobody on the island can make. */
 const FOUND: Record<string, (b: Build) => void> = {
+  bitchang: prise,
   hunting_knife: (b) => { bar(b, [[-0.004, -0.095], [0.001, -0.05], [0, 0], [0, 0.036]], (t) => [0.0125 + 0.002 * Math.sin(t * 6), 0.0165 + 0.003 * Math.cos(t * 7)], '#3a2b22', { square: 0.75 }); for (const z of [-0.06, -0.012]) for (const x of [-1, 1]) b.ball(0.004, '#b8a06a', { p: [x * 0.012, 0, z] }); b.box(0.022, 0.052, 0.01, '#8e8a80', { p: [0, -0.003, 0.04], round: 0.004 }).ball(0.017, '#8e8a80', { p: [0, -0.003, -0.097], s: [0.8, 1.05, 0.5] }); bladed(b, 0.044, 0.235, 0.016, (t) => 0.018 + 0.003 * Math.sin(t * 3), 0.0036, '#c3cad0', { clip: 0.5, curve: 0.6, meet: 0.66 }); },
   machete: (b) => { bar(b, [[-0.014, -0.1], [0, -0.06], [0.002, 0], [0, 0.05]], (t) => [0.0135, 0.0175 + 0.003 * Math.cos(t * 6)], '#2b2622', { square: 0.6 }); for (const z of [-0.055, -0.01, 0.03]) for (const x of [-1, 1]) b.ball(0.0045, '#9ea3a4', { p: [x * 0.013, 0, z] }); bladed(b, 0.045, 0.42, 0.018, (t) => 0.024 + 0.022 * t ** 1.6, 0.0026, '#9ea3a4', { clip: 0.86, curve: 0.72, meet: 0.8, bevel: 0.2, fuller: false }); },
   // A break-action hunting rifle: a walnut stock with its comb and wrist, a hammer, a barrel that begins eight-sided, cloth wound where the wrist has cracked.
