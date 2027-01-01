@@ -663,6 +663,7 @@ export const LOOT: Record<string, { rolls: [number, number]; of: [string, number
   crate: { rolls: [2, 4], of: [['cloth', 5, 1, 3], ['nails', 5, 4, 10], ['can', 3, 1, 2], ['bottle', 3, 1, 2], ['rope', 4, 1, 2], ['scrap', 3, 1, 2], ['bandage', 2, 1, 2], ['biscuit', 2, 1, 3], ['noodles', 2, 1, 2], ['coffee', 1.5, 1, 3], ['bullet', 0.5, 2, 5]] },
   barrel: { rolls: [1, 3], of: [['fat', 3, 1, 3], ['scrap', 4, 1, 3], ['can', 2, 1, 2], ['water', 2, 1, 2], ['sail', 2, 1, 1]] },
   net: { rolls: [1, 2], of: [['rope', 6, 1, 3], ['fish', 2, 1, 2], ['seaweed', 3, 1, 3]] },
+  resort: { rolls: [3, 4], of: [['cloth', 5, 2, 4], ['nails', 5, 6, 14], ['scrap', 4, 2, 3], ['can', 4, 1, 3]] },
   suitcase: { rolls: [2, 3], of: [['cloth', 6, 2, 4], ['wool_hat', 2, 1, 1], ['lighter', 1, 1, 1], ['matches', 1.5, 1, 1], ['boots', 1, 1, 1], ['bandage', 2, 1, 2], ['sweater', 1, 1, 1], ['gloves', 1.2, 1, 1], ['choco', 2, 1, 3], ['leaves', 1.5, 1, 3], ['antiseptic', 1, 1, 1], ['pistol', 0.15, 1, 1]] },
   bottle: { rolls: [1, 1], of: [['bottle', 5, 1, 1], ['letter', 3, 1, 1]] },
   driftwood: { rolls: [1, 1], of: [['stick', 5, 3, 5], ['log', 3, 1, 1], ['plank', 3, 1, 3]] },
@@ -978,6 +979,22 @@ export const STRAYS: Leaf[] = [
   { id: 'palms', at: 'light', off: [0, 3.6], page: ['저 야자나무들은 배로 실어 와 심은 것입니다. 한 그루씩 뿌리를 싸매고 꼬박 2년 동안 날랐지요.', '다들 겨울을 못 넘길 거라고 했습니다. 실제로 첫해에 절반쯤 죽고 말았지요. 그런데 남은 것들은 의외로 잘 버티더군요.', '그러다 공사하던 사람들이 어느 날 점심을 먹다 말고 섬을 떠났습니다. 들리는 말로는 월급이 끊겼다고 하더군요. 그날 저녁까지도 솥에 국이 그대로 남아 있었습니다.', '요즘도 가끔 여기 와서 앉아 있다 갑니다. 결국 리조트는 문을 못 열었지만, 그늘 하나는 참 좋으니까요.'] },
   { id: 'crocs', at: 'stilt', off: [-1.7, 0.75], page: ['물가에는 가까이 가지 마세요. 악어가 풀숲에 숨어 있으면 어지간해서는 안 보이거든요.', '원래 악어 공원에 있던 녀석들입니다. 떠나는 사람들이 차마 죽이지 못하고 우리를 열어 두고 갔지요. 아마 따뜻한 물을 찾아 여기까지 흘러든 모양입니다.', '처음 봤을 때는 고작 팔뚝만 했습니다. 그런데 이제 제일 큰 녀석은 제 키를 훌쩍 넘더군요.', '그렇다고 미워하지는 않습니다. 데려다 놓고 떠난 건 결국 사람이니까요. 다만 보리는 절대 이쪽으로 못 오게 합니다.'] },
 ];
+/** The resort that never opened (`resort.ts`), in its own metres: x to its right, z out of its front. */
+export const RESORT = {
+  /** how high the terrace stands, how high the deepest floor of the pool lies, half the terrace, the level ground round it as x, z to x, z, and how far beyond it the old slope is whole again */
+  high: 1.4, floor: 0.12, deck: { w: 13, d: 9 }, flat: [-15.5, -11.5, 27, 12] as const, rim: 11,
+  /** risers of a stair, how deep each step is, and from where to where the two stairs lie: deep enough that one stride meets one riser */ steps: 4, tread: 0.56, front: [5.2, 9.4] as const, side: [1.2, 4.6] as const,
+  /** circles that melt into the shape of the pool, its middle, from where to where its floor sinks, how far one steps out at the shallow end, where the rain gathers, and how far around that it is drawn */
+  pool: { of: [[-5, 2.6, 3.5], [1.5, 1.9, 3.3], [-1.8, 3.9, 2.2]] as const, melt: 2.2, mid: [-1.8, 2.5] as const, shallow: -8, deep: -2.5, out: 0.35, puddle: [0.6, 2.4] as [number, number], along: 3.4 },
+  rooms: { x: -12.6, z: -8.6, wide: 5, deep: 4.3, n: 3, high: 2.9, thick: 0.13, door: 1.1, stub: 0.6 }, shed: [5.2, -8.4, 9.9, -4.5] as const,
+  pen: { x: 20.6, z: -0.5, r: 5.3, n: 18, gate: -1.1, gap: 0.16, wall: 1.05, mesh: 2.1 },
+  pot: [8.3, -6.5] as const, sink: [6.4, -7.8] as const, bags: [11.5, -6.3] as const,
+  planters: [[-11.3, 7], [11.4, 7.2], [3.9, -5.6]] as const, shades: [[7.3, 2.9], [11, -1], [-11, 2.2]] as const, chairs: [[9.1, 1.6, 2.2], [9.2, -2.2, 1.2], [-10.7, 4.5, 1.7], [-3.5, 7.9, 1.5]] as const,
+  /** what was left behind: where, and in what */ holds: [[-11.9, -7.9, 'crate'], [-3.3, -7.9, 'toolbox'], [1.7, -7.8, 'crate'], [10.9, -4.6, 'crate']] as const,
+  /** degrees kept by each room and by the roof of the kitchen: 0 where the roof has fallen in */ warm: { rooms: [7, 4, 0], shed: 2 },
+  /** bottles of rain the pool holds, and how many an hour of hard rain brings */ rain: { holds: 24, fills: 4 },
+  /** how far from the south lighthouse it may stand, how uneven the ground may be, how low, and what a metre away from it and a strange region weigh */ site: { from: 45, to: 150, rough: 12, dry: 2.2, near: 0.012, strange: 3 },
+};
 /** Times of the story: seconds to read and to light the lamp; hours until a ship can come, the hour it comes in, how long until it returns; metres at which the mine's bear notices, and hours until another. */
 export const TALE = { read: 1.6, light: 6, sail: 6, dawn: 6.3, again: 240, bear: 90, guards: 30, /** metres from which the boat is pointed out */ shown: 160 };
 /** The pieces of the lamp by name. */

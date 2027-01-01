@@ -5,6 +5,9 @@ import { CABIN, CAVE, SIZE, type Land } from './land.ts';
 import type { Obj } from './sim.ts';
 import { clamp } from './rng.ts';
 import { FLUE, heated } from './sites.ts';
+import { PARTS, WALLS } from './resort.ts';
+import { into, outOf, within, type Placed, type Solid, type Spot } from './turn.ts';
+export { into, outOf, touches, type Solid, type Spot } from './turn.ts';
 import { apart, deepAt, keepOff, rock, through } from './deep.ts';
 
 /** How close to its wall a thing may stand and still be reached. */
@@ -22,15 +25,7 @@ export const dug = (o: Placed, p: Spot) => { const { x, z } = into(o, p); return
 export const BODY = 0.28;
 /** The longest single step in metres: less than any wall is thick, so a fast move on a slow computer cannot jump one. */
 const STRIDE = 0.12;
-export interface Spot { x: number; z: number }
-type Placed = Spot & { ry: number };
-/** A solid thing on the ground: everything within `r` of the line from a to b. */
-export type Solid = [ax: number, az: number, bx: number, bz: number, r: number];
 
-/** A point given in a thing's own metres: x to its right, z out of its front. */
-export const outOf = (o: Placed, x: number, z: number): Spot => { const c = Math.cos(o.ry), s = Math.sin(o.ry); return { x: o.x + x * c + z * s, z: o.z - x * s + z * c }; };
-/** The other way round: where a point is in a thing's own metres. */
-export const into = (o: Placed, p: Spot): Spot => { const c = Math.cos(o.ry), s = Math.sin(o.ry), x = p.x - o.x, z = p.z - o.z; return { x: x * c - z * s, z: x * s + z * c }; };
 /** How the next length of a dry-stone wall lies when it is laid at `p`: from the nearest free end of a wall towards that spot, or nothing when no end is near. */
 export function joined(objs: Iterable<Obj>, p: Spot): Placed | null {
   const ends = [...objs].filter((o) => o.k === 'doldam' && Math.hypot(o.x - p.x, o.z - p.z) < 5).flatMap((o) => [-1, 1].map((s) => outOf(o, s * DOLDAM.long / 2, 0))), far = (q: Spot) => Math.hypot(q.x - p.x, q.z - p.z);
@@ -59,8 +54,11 @@ const SHAPES: Record<string, Solid[]> = {
   whale: [[-3, 0, 1.6, 0, 1.05], [1.6, 0, 3.6, 0, 0.5]],
 };
 /** How far from its middle anything can reach. */
-const WIDE = 13;
+const WIDE = 13, /** and the resort */ BROAD = 30;
 const turned = (o: Placed, parts: Solid[]): Solid[] => parts.map(([a, b, c, d, r]) => { const p = outOf(o, a, b), q = outOf(o, c, d); return [p.x, p.z, q.x, q.z, r]; });
+const laid = new WeakMap<Obj, { all: Solid[]; walls: Solid[] }>();
+/** The resort never moves either. */
+function resort(o: Obj) { let l = laid.get(o); if (!l) laid.set(o, (l = { all: turned(o, PARTS), walls: turned(o, WALLS) })); return l; }
 const stands = new WeakMap<Land, [Spot, Solid[]][]>();
 /** The buildings of an island never move, so they are turned once. */
 function built(land: Land) { let l = stands.get(land); if (!l) { l = land.places.map((p) => [p, turned(p, SHAPES[p.kind] ?? [])]); stands.set(land, l); } return l; }
@@ -72,24 +70,21 @@ export function crack(land: Land, id: string): Placed | null { const c = land.pl
 export function solids(land: Land, objs: Iterable<Obj>, gone: { has(id: string): boolean }, x: number, z: number, r: number): Solid[] {
   const out: Solid[] = [], near = (o: Spot, far: number) => Math.abs(o.x - x) < far + r && Math.abs(o.z - z) < far + r;
   for (const q of land.propsNear(x, z, r + 1.4)) { const s = PROPS[q.kind]!.r * q.s; if (s && !gone.has(q.id)) out.push([q.x, q.z, q.x, q.z, s]); }
-  for (const o of objs) { if (!near(o, 5)) continue; const parts = SHAPES[o.k === 'cache' && o.v === 'boat' ? 'boat' : (o.k === 'fall' && o.v === 'open') || (o.k === 'airdoor' && o.on) ? `${o.k}_open` : o.k === 'tale' ? `tale_${o.v}` : o.k], s = /* one steps over the mouth of a buried jar */ o.v === 'buried' ? 0 : BUILDS[o.k]?.r; if (o.k === 'trough') out.push(...turned(o, [[0, -(o.len ?? 1) / 2, 0, (o.len ?? 1) / 2, 0.2]])); else if (parts) out.push(...turned(o, parts), ...(heated(o) ? turned(o, [[FLUE.x, FLUE.z, FLUE.x, FLUE.z, 0.34]]) : [])); else if (s) out.push([o.x, o.z, o.x, o.z, s * 0.9]); }
+  for (const o of objs) { if (o.k === 'resort' && near(o, BROAD)) { out.push(...resort(o).all.filter(([a, b, c, d, s]) => Math.min(a, c) - s < x + r && Math.max(a, c) + s > x - r && Math.min(b, d) - s < z + r && Math.max(b, d) + s > z - r)); continue; } if (!near(o, 5)) continue; const parts = SHAPES[o.k === 'cache' && o.v === 'boat' ? 'boat' : (o.k === 'fall' && o.v === 'open') || (o.k === 'airdoor' && o.on) ? `${o.k}_open` : o.k === 'tale' ? `tale_${o.v}` : o.k], s = /* one steps over the mouth of a buried jar */ o.v === 'buried' ? 0 : BUILDS[o.k]?.r; if (o.k === 'trough') out.push(...turned(o, [[0, -(o.len ?? 1) / 2, 0, (o.len ?? 1) / 2, 0.2]])); else if (parts) out.push(...turned(o, parts), ...(heated(o) ? turned(o, [[FLUE.x, FLUE.z, FLUE.x, FLUE.z, 0.34]]) : [])); else if (s) out.push([o.x, o.z, o.x, o.z, s * 0.9]); }
   for (const [p, parts] of built(land)) if (parts.length && near(p, WIDE)) out.push(...parts);
   return out;
 }
-const within = (p: Spot) => ([ax, az, bx, bz, r]: Solid) => { const lx = bx - ax, lz = bz - az, l = lx * lx + lz * lz, t = l ? clamp(((p.x - ax) * lx + (p.z - az) * lz) / l) : 0; return Math.hypot(p.x - ax - lx * t, p.z - az - lz * t) < r; };
-/** Whether a round thing at `p` meets any of these. */
-export const touches = (list: Solid[], p: Spot, r: number) => list.some(([a, b, c, d, s]) => within(p)([a, b, c, d, s + r]));
 /** Whether the wall of a house or a cave stands between two people or things, so that no hand reaches across. What leans on a wall is still in reach. */
 export function barred(land: Land, objs: Iterable<Obj>, from: Spot, to: Spot): boolean {
   const deep = deepAt(from.x, from.z); if (deep) { /* what leans on the rock is within reach */ return apart(deep, from, to, -LEAN); }
-  const walls: Solid[] = []; for (const [o, parts] of built(land)) if (((o as { kind?: string }).kind === 'cabin' || (o as { kind?: string }).kind === 'cave') && Math.hypot(o.x - to.x, o.z - to.z) < WIDE) walls.push(...parts); for (const o of objs) if (HOMES[o.k] && Math.hypot(o.x - to.x, o.z - to.z) < WIDE) walls.push(...turned(o, HOMES[o.k]!)); if (!walls.length) return false;
+  const walls: Solid[] = []; for (const [o, parts] of built(land)) if (((o as { kind?: string }).kind === 'cabin' || (o as { kind?: string }).kind === 'cave') && Math.hypot(o.x - to.x, o.z - to.z) < WIDE) walls.push(...parts); for (const o of objs) if (o.k === 'resort' && Math.hypot(o.x - to.x, o.z - to.z) < BROAD) walls.push(...resort(o).walls); else if (HOMES[o.k] && Math.hypot(o.x - to.x, o.z - to.z) < WIDE) walls.push(...turned(o, HOMES[o.k]!)); if (!walls.length) return false;
   const d = Math.hypot(to.x - from.x, to.z - from.z); for (let s = 0; s < d - LEAN; s += WALL / 2) if (walls.some(within({ x: from.x + (to.x - from.x) * s / d, z: from.z + (to.z - from.z) * s / d }))) return true; return false;
 }
 /** Whether a point is inside a wall, where a shot ends. */
 export function walled(land: Land, objs: Iterable<Obj>, p: Spot): boolean {
   const deep = deepAt(p.x, p.z); if (deep) return rock(deep, p.x, p.z) > 0;
   const inside = within(p), near = (o: Spot) => Math.hypot(o.x - p.x, o.z - p.z) < WIDE;
-  for (const [o, parts] of built(land)) if (near(o) && parts.some(inside)) return true; for (const o of objs) if (HOMES[o.k] && near(o) && turned(o, HOMES[o.k]!).some(inside)) return true; return false;
+  for (const [o, parts] of built(land)) if (near(o) && parts.some(inside)) return true; for (const o of objs) if (o.k === 'resort' ? Math.hypot(o.x - p.x, o.z - p.z) < BROAD && resort(o).walls.some(inside) : HOMES[o.k] && near(o) && turned(o, HOMES[o.k]!).some(inside)) return true; return false;
 }
 /** Pushes a body out of whatever it touches; false when it is wedged between things. */
 function clear(p: Spot, list: Solid[], body: number): boolean {

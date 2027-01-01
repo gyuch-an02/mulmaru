@@ -4,7 +4,7 @@
 // Rules in design/gdd/waterways-and-ropes.md.
 import { count, make, pour, room, take, type Stack } from './bag.ts';
 import { deepAt } from './deep.ts';
-import { BEACON, BUILDS, CANOE, FARM, PEN, PROPS, ROPES, WAY } from './data.ts';
+import { BEACON, BUILDS, CANOE, FARM, PEN, PROPS, RESORT, ROPES, WAY } from './data.ts';
 import type { Land } from './land.ts';
 import type { Command, Obj, Player, World } from './sim.ts';
 import { worth } from './sites.ts';
@@ -18,7 +18,7 @@ const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 /** The upper and the lower end of a trough. */
 export function ends(o: Pick<Obj, 'x' | 'z' | 'ry' | 'len'>): [Spot, Spot] { const h = (o.len ?? 2) / 2, s = Math.sin(o.ry) * h, c = Math.cos(o.ry) * h; return [{ x: o.x - s, z: o.z - c }, { x: o.x + s, z: o.z + c }]; }
 /** The point of a thing nearest to a spot: along a trough, else its middle. */
-export function closest(o: Obj, p: Spot): Spot { if (o.k !== 'trough' && o.k !== 'canoe') return o; const [a, b] = ends(o.k === 'canoe' ? { ...o, len: CANOE.hull * 2 } : o), l = o.k === 'canoe' ? CANOE.hull * 2 : o.len ?? 2, t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z)) / (l * l))); return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }; }
+export function closest(o: Obj, p: Spot): Spot { /* the rain in the pool is drawn from anywhere along it */ if (o.v === 'rain') { const d = far(o, p), t = Math.min(1, RESORT.pool.along / Math.max(d, 1e-6)); return { x: o.x + (p.x - o.x) * t, z: o.z + (p.z - o.z) * t }; } if (o.k !== 'trough' && o.k !== 'canoe') return o; const [a, b] = ends(o.k === 'canoe' ? { ...o, len: CANOE.hull * 2 } : o), l = o.k === 'canoe' ? CANOE.hull * 2 : o.len ?? 2, t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z)) / (l * l))); return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }; }
 const passes = (o: Obj, p: Spot) => far(closest(o, p), p);
 
 // ---- laying -------------------------------------------------------------------------------------

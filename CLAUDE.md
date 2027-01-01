@@ -143,6 +143,7 @@ The user asked for these on 2026-12-27.
 - The picture sheet of things (`photograph` in `wares.ts`) must have a cell for each name: past the last one, another thing's picture is shown.
 - A horse's barrel is half its height, or it looks fat, and a painted glint gives the eye life. What it wears is cut to its skin by rays (`tack.ts`), so it fits every coat.
 - A person's place reaches the server in bursts: whoever follows them flickers between sitting and running where a unit test with even steps sees nothing. Ride or walk it in the real game.
+- One corner without a direction (`normal` of length 0, from a pinched sphere) turns the whole picture white: count them when a picture goes white. Large flat walls take `cast: true`, or low sun turns their relief into speckles, and only what hides a room takes `cut`, never its floor.
 
 ## Look After Every Change
 

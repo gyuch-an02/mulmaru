@@ -176,11 +176,11 @@ export function worn(c: any, g: any): any {
   const faded = T.mix(T.vec3(T.luminance(c)), c, 0.7); return T.mix(T.mix(faded, faded.mul(T.vec3(0.44, 0.39, 0.33)), stain.mul(0.72)), faded.mul(1.5).add(0.035), nick.mul(0.5)).mul(grit.mul(0.34).add(0.96));
 }
 
-export interface PaintOpts { /** has leaf cards */ leaf?: boolean; /** surface relief: 1 for timber and cloth, 2 for stone, 0 for smooth */ grain?: 0 | 1 | 2; /** the photographed surface of stone, a number of `SKIN` */ skin?: number; rough?: number; metal?: number; glow?: number; /** hides what stands between the eye and the player */ cut?: boolean; snow?: number; moss?: number; both?: boolean; /** parts with `w` below zero are photographed bark or stone, as their `of` says */ bark?: boolean }
+export interface PaintOpts { /** poured smooth, as concrete: it is stained but has no relief, which low sun turns into speckles on a large wall */ cast?: boolean; /** has leaf cards */ leaf?: boolean; /** surface relief: 1 for timber and cloth, 2 for stone, 0 for smooth */ grain?: 0 | 1 | 2; /** the photographed surface of stone, a number of `SKIN` */ skin?: number; rough?: number; metal?: number; glow?: number; /** hides what stands between the eye and the player */ cut?: boolean; snow?: number; moss?: number; both?: boolean; /** parts with `w` below zero are photographed bark or stone, as their `of` says */ bark?: boolean }
 /** Metres one square of photographed rock and of bark covers, and how strongly they tilt the surface. */
 const GRAIN = { rock: 1.7, bark: 0.8, tall: 1.4, deep: 1.7 };
 /** Rotates, scales and places a copy, bends it in the wind and hides it when it covers the player. */
-export function paint({ rough = 0.86, metal = 0, glow = 0, cut = false, snow = 1, moss = 0, both = false, leaf = false, bark = leaf, grain = 1, skin = moss ? SKIN.lichen : SKIN.rock }: PaintOpts = {}): THREE.MeshStandardNodeMaterial {
+export function paint({ rough = 0.86, metal = 0, glow = 0, cut = false, snow = 1, moss = 0, both = false, cast = false, leaf = false, bark = leaf, grain = 1, skin = moss ? SKIN.lichen : SKIN.rock }: PaintOpts = {}): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial({ side: both ? THREE.DoubleSide : THREE.FrontSide, metalness: metal }), a = T.attribute('ia', 'vec4'), b = T.attribute('ib', 'vec4'), tone = T.attribute('tone', 'vec4'), turn = (v: any) => T.vec3(v.x.mul(b.x).add(v.z.mul(b.y)), v.y, v.z.mul(b.x).sub(v.x.mul(b.y)));
   const g = T.positionGeometry, ph = G.time.mul(1.4).add(a.x.mul(0.21)).add(a.z.mul(0.17)), lift = g.y.max(0).mul(0.14), sway = T.vec3(T.sin(ph).mul(0.5).add(T.sin(ph.mul(2.7).add(g.x.mul(1.7))).mul(0.22)).add(0.45), T.float(0), T.cos(ph.mul(0.8)).mul(0.3)).mul(G.wind).mul(lift.mul(lift).add(lift.mul(0.35))).mul(tone.w.abs());
   const c0 = T.attribute('ic', 'vec2'), foot = turn(g).mul(a.w).toVar();
@@ -191,8 +191,8 @@ export function paint({ rough = 0.86, metal = 0, glow = 0, cut = false, snow = 1
   const fade = T.smoothstep(0.05, 0.012, P.fwidth().length()).toVar(), photo = bark || grain === 2, own = bark && !leaf ? isBark.oneMinus() : T.float(photo ? 0 : 1), h = leaf || grain === 2 ? T.float(0) : relief(g, grain, isBark).mul(own).mul(fade).toVar(); let look: any = T.vec3(1), face = n.normalize();
   // Rock and bark are photographed; the rest is made of noise.
   if (photo) { const q = g.mul(a.w).toVarying('vSkinAt'), m0 = T.normalGeometry.toVarying('vSkinN').normalize(), s = grain === 2 ? wrap(skin, q.div(GRAIN.rock), m0) : wrap(card.x.negate().sub(1 + BARK).round().clamp(SKIN.rock, SKIN.damp), q.div(T.vec3(GRAIN.bark, GRAIN.tall, GRAIN.bark)), m0, !leaf), /* Birch is smooth. */ much = grain === 2 ? T.float(1) : isBark.mul(T.smoothstep(0.55, 0.85, tone.rgb.toVarying('vTone').g).mul(0.65).oneMinus()); look = T.mix(T.vec3(1), hueOf(s.s), much); face = turn(m0.add(s.tilt.mul(GRAIN.deep).mul(much))).normalize(); }
-  m.normalNode = leaf || grain === 2 ? T.transformNormalToView(face) : T.transformNormalToView(bumped(P, face, h.mul(0.012))).normalize();
-  let c = tone.rgb.toVarying('vTone').mul(b.z.toVarying('vTint')).mul(spot.mul(0.1).add(1)).mul(h.mul(0.45).add(1).clamp(0.45, 1.4)).mul(look);
+  m.normalNode = leaf || cast || grain === 2 ? T.transformNormalToView(face) : T.transformNormalToView(bumped(P, face, h.mul(0.012))).normalize();
+  let c = tone.rgb.toVarying('vTone').mul(b.z.toVarying('vTint')).mul(spot.mul(0.1).add(1)).mul(h.mul(cast ? 0.15 : 0.45).add(1).clamp(0.45, 1.4)).mul(look);
   if (leaf) {
     // Broken horizontal lenticels lie flush with the pale bark.
     const pale = T.smoothstep(0.55, 0.85, tone.rgb.toVarying('vTone').g).mul(isBark);

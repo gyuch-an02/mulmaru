@@ -1,7 +1,9 @@
 // The island: height, regions, lakes, ruins and everything that grows. A pure function of the seed, so the
 // server and every player build the same land and only changes to it travel over the network.
-import { DEEP, LANDING, LAY, LEDGES, MAX_WOODS, MINE, PROPS, PROP_TRIES, REGIONS, RELIEF, RIVERS, SIGHT, STANDS, ISLES, type Isle, type Stand } from './data.ts';
+import { DEEP, LANDING, LAY, LEDGES, MAX_WOODS, MINE, PROPS, PROP_TRIES, REGIONS, RELIEF, RESORT, RIVERS, SIGHT, STANDS, ISLES, type Isle, type Stand } from './data.ts';
+import { beyond, lift } from './resort.ts';
 import { clamp, hash, lerp, noise2, rng, step } from './rng.ts';
+import { into, outOf } from './turn.ts';
 import { deepAt, DEEPS, floorAt, LEVELS, lodes } from './deep.ts';
 
 export const SIZE = 3072, CHUNK = 64, /** Squares of the map a side, by which it is uncovered. */ CELLS = SIZE / SIGHT.cell;
@@ -183,13 +185,22 @@ export class Land {
   /** How far below the dry floor the water in the mine stands. */ flood = MINE.water.brim;
   private base?: Land; private pads: { x: number; z: number; y: number; flat: number; rim: number }[] = [];
   /** The same island to build on: only the ground levelled on it is its own. */
-  own(): Land { const l = Object.create(this) as Land; l.base = this; l.pads = []; return l; }
+  own(): Land { const l = Object.create(this) as Land; l.base = this; l.pads = []; l.yard = null; l.cleared = new Map(); return l; }
+  /** The terrace of the resort, if it stands here, and how high the ground under it lies. */ yard: { x: number; z: number; ry: number; y: number } | null = null; private cleared = new Map<string, PropAt[]>();
   /** Levels the ground under these houses, and lets it go wherever a house no longer stands. */
-  level(roofed: { k: string; x: number; z: number }[]) { const of = (hut: boolean) => roofed.filter((o) => (o.k === 'hut') === hut).map(({ x, z }) => ({ x, z, y: this.wild(x, z), ...(hut ? PAD : PATCH) })); /* houses last, so that nothing bends their floor */ this.pads = [...of(false), ...of(true)]; }
+  level(roofed: { k: string; x: number; z: number; ry?: number }[]) {
+    const r = roofed.find((o) => o.k === 'resort'), [a, b, c, d] = RESORT.flat; this.cleared.clear(); this.yard = r ? { x: r.x, z: r.z, ry: r.ry ?? 0, y: 0 } : null; if (this.yard) { let y = 0; for (let i = 0; i < 20; i++) { const q = outOf(this.yard, lerp(a, c, (i % 5) / 4), lerp(b, d, Math.floor(i / 5) / 3)); y += this.wild(q.x, q.z) / 20; } this.yard.y = y; }
+    const of = (hut: boolean) => roofed.filter((o) => o !== r && (o.k === 'hut') === hut).map(({ x, z }) => ({ x, z, y: this.laid(x, z), ...(hut ? PAD : PATCH) })); /* houses last, so that nothing bends their floor */ this.pads = [...of(false), ...of(true)]; }
   /** How near the closest levelled place is, in metres. */
   padAt(x: number, z: number) { return this.pads.reduce((m, p) => Math.min(m, Math.hypot(p.x - x, p.z - z)), Infinity); }
   /** Ground height in metres; the calm sea is at 0. */
-  at(x: number, z: number): number { const deep = deepAt(x, z); if (deep) return floorAt(deep, x, z); let y = this.wild(x, z); for (const p of this.pads) { const d = Math.hypot(p.x - x, p.z - z); if (d < p.rim) y = lerp(p.y, y, step(p.flat, p.rim, d)); } return y; }
+  at(x: number, z: number): number { return this.soil(x, z) + this.raised(x, z); }
+  /** How high the terrace of the resort stands over the ground here. */
+  raised(x: number, z: number) { const o = this.yard; if (!o || Math.abs(o.x - x) > 30 || Math.abs(o.z - z) > 30) return 0; const q = into(o, { x, z }); return lift(q.x, q.z); }
+  /** The ground with what lies level for the resort. */
+  private laid(x: number, z: number) { const y = this.wild(x, z), o = this.yard; if (!o || Math.abs(o.x - x) > 46 || Math.abs(o.z - z) > 46) return y; const q = into(o, { x, z }), d = beyond(q.x, q.z); return d < RESORT.rim ? lerp(o.y, y, step(0, RESORT.rim, d)) : y; }
+  /** The earth itself, under the terrace as well. */
+  soil(x: number, z: number): number { const deep = deepAt(x, z); if (deep) return floorAt(deep, x, z); let y = this.laid(x, z); for (const p of this.pads) { const d = Math.hypot(p.x - x, p.z - z); if (d < p.rim) y = lerp(p.y, y, step(p.flat, p.rim, d)); } return y; }
   /** Where a spot is on the island: the mouth of the cave for whoever is deep inside it. */
   outside<T extends { x: number; z: number }>(p: T): T { const d = deepAt(p.x, p.z), q = d && this.places.find((c) => c.id === (d.of ?? d.id)); return q ? { ...p, x: q.x, z: q.z } : p; }
   /** The ground as it was before anyone built. */
@@ -221,7 +232,8 @@ export class Land {
   /** The kind of woodland here. */
   standAt(x: number, z: number, id: string): Stand | null { if (this.lay < 3) return null; const v = this.nz.fbm(x * 0.0085 + 520, z * 0.0085, 3); return STANDS.find((s) => s.in === id && v < s.upTo) ?? null; }
   /** What grows or lies in one chunk. */
-  props(cx: number, cz: number): PropAt[] { if (this.base) return this.base.props(cx, cz);
+  props(cx: number, cz: number): PropAt[] {
+    if (this.base) { const all = this.base.props(cx, cz), o = this.yard; if (!o || Math.abs((cx + 0.5) * CHUNK - o.x) > 80 || Math.abs((cz + 0.5) * CHUNK - o.z) > 80) return all; /* nothing grows through the resort, and what stands round it stands on its level ground */ const k = `${cx}_${cz}`; let l = this.cleared.get(k); if (!l) this.cleared.set(k, (l = all.filter((p) => { const q = into(o, p); return beyond(q.x, q.z) > 0.5; }).map((p) => ({ ...p, y: this.soil(p.x, p.z) })))); return l; }
     const key = `${cx}_${cz}`, had = this.chunks.get(key); if (had) return had; const out: PropAt[] = [], r = rng(hash(this.seed, cx, cz, 77)), taken: [number, number, number][] = [];
     for (let i = 0; i < PROP_TRIES + MAX_WOODS; i++) {
       const x = (cx + r()) * CHUNK, z = (cz + r()) * CHUNK, pick = r(), ry = r() * 6.283, s = 0.8 + r() * 0.45, y = this.at(x, z); if (y < 0.55 || deepAt(x, z)) continue;
