@@ -7,10 +7,11 @@ export interface Look { tips: number; pants: number; boots: number; natural: boo
 export const TALL = { min: 150, max: 200, m: 176, f: 164 };
 /** Sliders of the face by part: key, name, what it is at the low end and at the high end. */
 export const FEATURES: { part: string; list: [key: string, name: string, low: string, high: string][] }[] = [
-  { part: '얼굴', list: [['jaw', '턱 너비', '갸름함', '각짐'], ['chin', '턱 끝', '짧음', '긺'], ['fat', '볼살', '홀쭉함', '통통함'], ['bones', '광대', '낮음', '높음'], ['age', '주름', '없음', '깊음']] },
-  { part: '눈', list: [['eyes', '크기', '작음', '큼'], ['tilt', '눈매 기울기', '처짐', '올라감'], ['apart', '사이', '좁음', '넓음'], ['brow', '눈썹 높이', '낮음', '높음']] },
-  { part: '코', list: [['nose', '너비', '좁음', '넓음'], ['bridge', '콧대', '낮음', '높음'], ['long', '길이', '짧음', '긺']] },
-  { part: '입', list: [['mouth', '너비', '좁음', '넓음'], ['lips', '두께', '얇음', '도톰함']] },
+  { part: '얼굴', list: [['jaw', '턱 너비', '갸름함', '각짐'], ['narrow', '턱 끝 너비', '뾰족함', '넓음'], ['chin', '턱 길이', '짧음', '긺'], ['fat', '볼살', '홀쭉함', '통통함'], ['bones', '광대 높이', '낮음', '높음'], ['cheek', '광대 너비', '좁음', '넓음'], ['ears', '귀 크기', '작음', '큼'], ['age', '주름', '없음', '깊음']] },
+  { part: '눈', list: [['eyes', '눈 크기', '작음', '큼'], ['wide', '눈 길이', '짧음', '긺'], ['apart', '눈 간격', '좁음', '넓음'], ['tilt', '눈 기울기', '처짐', '올라감'], ['corner', '눈꼬리 각도', '처짐', '올라감']] },
+  { part: '눈썹', list: [['brow', '눈썹 높이', '낮음', '높음'], ['slant', '눈썹 기울기', '처짐', '올라감'], ['between', '눈썹 간격', '좁음', '넓음'], ['thick', '눈썹 두께', '얇음', '두꺼움']] },
+  { part: '코', list: [['nose', '코 너비', '좁음', '넓음'], ['bridge', '코 높이', '낮음', '높음'], ['long', '코 길이', '짧음', '긺'], ['wing', '콧볼 폭', '좁음', '넓음'], ['tip', '코끝 방향', '내려감', '올라감']] },
+  { part: '입', list: [['mouth', '입 너비', '좁음', '넓음'], ['lips', '입술 두께', '얇음', '도톰함'], ['upper', '윗입술', '얇음', '도톰함'], ['lower', '아랫입술', '얇음', '도톰함'], ['curl', '입꼬리', '내려감', '올라감'], ['philtrum', '인중 길이', '짧음', '긺']] },
 ];
 const EDGES = FEATURES.flatMap((f) => f.list.map(([k]) => k));
 /** What a face is built on, from 0 to 1; only whole faces set these. */
@@ -74,7 +75,7 @@ const REACH: Record<string, number> = { chin: 0.6, african: 0.3 };
 const LOW: Record<string, number> = { chin: 0.45, nose: 0.55, bridge: 0.5, long: 0.5, mouth: 0.6, lips: 0.7, fat: 0.6, jaw: 0.7 };
 /** How far each sculpted shape of the model is taken for a look. The skin is painted for the fitted face (`asian`), so every face starts from that one: on any other, mouth and nostrils lie beside their picture. */
 export function shapesOf(l: Look): Record<string, number> {
-  const up = (v: number) => Math.max(0, v); return { ...Object.fromEntries(Object.entries(l.face).map(([k, v]) => [k, v * ((v < 0 ? LOW : REACH)[k] ?? 1)])), asian: 1, female: l.sex === 'f' ? 1 : 0, asian_f: l.sex === 'f' ? 1 : 0, heavy: up(l.heavy), thin: up(-l.heavy), strong: up(l.strong), weak: up(-l.strong), young: 0, age: 0, tilt: 0, eyeSlope: l.face.tilt ?? 0 };
+  const up = (v: number) => Math.max(0, v); return { ...Object.fromEntries(Object.entries(l.face).map(([k, v]) => [k, v * ((v < 0 ? LOW : REACH)[k] ?? 1)])), asian: 1, female: l.sex === 'f' ? 1 : 0, smile: 0.8 + (l.face.curl ?? 0) * (l.face.curl! < 0 ? 1.3 : 0.9), lid: (l as any).lid ?? 0, gaze: (l as any).gaze ?? 0, asian_f: l.sex === 'f' ? 1 : 0, heavy: up(l.heavy), thin: up(-l.heavy), strong: up(l.strong), weak: up(-l.strong), young: 0, age: 0, tilt: 0, eyeSlope: l.face.tilt ?? 0 };
 }
 
 /** Always derive from the saved original. No extra growth after rejoining. */
