@@ -42,7 +42,7 @@ const HOMES: Record<string, Solid[]> = { hut: LODGE, burrow: [[-0.8, -1.2, -0.8,
 const FIELD_WALL: Solid[] = [[-1, 0, 1, 0, 0.26]], OLD_WALL: Solid[] = [[-0.75, 0, 0.75, 0, 0.26]], RUINS: Record<string, Solid[]> = {
   old_wall: OLD_WALL, old_wall_vine: OLD_WALL, old_wall_low: [[-0.75, 0, 0.75, 0, 0.2]], old_pole: [[0, 0, 0, 0, 0.17]], old_tiller: [[0, -1.9, 0, 1.5, 0.5]], old_gate: [[-1, 0, -1, 0, 0.12], [1, 0, 1, 0, 0.12]], old_flagpole: [[0, 0, 0, 0, 0.3]],
   field_wall: FIELD_WALL, field_wall_low: FIELD_WALL, field_wall_vine: FIELD_WALL, farm_gate: [[-1.72, 0, -1.72, 0, 0.14], [1.72, 0, 1.72, 0, 0.14]], burst_jars: [[-0.25, 0, 0.3, 0, 0.3]],
-  old_greenhouse: [-4, -2, 0, 2, 4].flatMap((z): Solid[] => [[-1.9, z, -1.9, z, 0.07], [1.9, z, 1.9, z, 0.07]]), old_piles: [-1, 1].flatMap((s): Solid[] => [0, 2.2, 4.4].map((z) => [s * 0.95, z, s * 0.95, z, 0.15])),
+  old_bollard: [[0, 0, 0, 0, 0.17]], old_boat: [[0, -1.5, 0, 1.5, 0.75]], old_greenhouse: [-4, -2, 0, 2, 4].flatMap((z): Solid[] => [[-1.9, z, -1.9, z, 0.07], [1.9, z, 1.9, z, 0.07]]), old_piles: [-1, 1].flatMap((s): Solid[] => [0, 2.2, 4.4].map((z) => [s * 0.95, z, s * 0.95, z, 0.15])),
 };
 /** What stands about the bath, after client/gfx/bath.ts. Its wall is low enough to step over. */
 const BATHS: Record<string, Solid[]> = { bath_pipe: [[-0.2, 0.05, 0.2, 0.05, 0.42]], bath_arbor: [0, 2.1].flatMap((z) => [-2.9, -0.95, 0.95, 2.9].map((x): Solid => [x, z, x, z, 0.22])) };

@@ -6,7 +6,7 @@ import type { Isle } from './data.ts';
 import { fallowClears, fallowPlants, fallowRuins, fallowTall, fallowWild, shapeFallow, spotOfFallow } from './fallow.ts';
 import type { Lake, Land, Place } from './land.ts';
 import { settleResort } from './spring.ts';
-import { settleVillage, type Ruin } from './village.ts';
+import { settleVillage, villageWild, type Ruin } from './village.ts';
 
 /** What a shape may touch. It must be a pure function of the seed: no `Math.random`, no clock. */
 export interface Ground {
@@ -45,6 +45,6 @@ export const RUINS_OF: Record<string, (land: Land, o: Isle) => Ruin[]> = { fallo
 /** Whether nothing may grow at a spot of an isle; `solid` is the radius of a tree or boulder, 0 for grass and what is picked. By the isle's `id`. */
 export const CLEARS: Record<string, (land: Land, o: Isle, x: number, z: number, solid: number) => boolean> = { fallow: fallowClears };
 /** How thick tall grass stands at a spot of an isle, 0 to 1, besides the great reed fields. By the isle's `id`. */
-export const WILDS: Record<string, (land: Land, o: Isle, x: number, z: number) => number> = { fallow: fallowWild, camellia: camelliaWild };
+export const WILDS: Record<string, (land: Land, o: Isle, x: number, z: number) => number> = { fallow: fallowWild, camellia: camelliaWild, village: villageWild };
 /** How tall that grass is against the great reed fields; 1 where nothing is said. By the isle's `id`. */
 export const TALLS: Record<string, (land: Land, x: number, z: number) => number> = { fallow: fallowTall };

@@ -674,6 +674,7 @@ export const PROPS: Record<string, Prop> = {
   mosip: { name: '모시풀', r: 0, regrow: 90, hand: { secs: 1.6, gives: [['mosip', 2, 4]] } },
   flax: { name: '삼', r: 0, regrow: 100, hand: { secs: 1.6, gives: [['flax', 2, 4], ['seed_f', 1, 2, 0.5]] } },
   nest: { name: '바닷새 둥지', r: 0, regrow: 96, hand: { secs: 1.6, gives: [['egg', 1, 3], ['feather', 2, 5]] } },
+  haesong: { name: '곰솔', r: 0.34, regrow: 260, hand: { secs: 2.5, gives: [['stick', 2, 3], ['resin', 1, 1, 0.45]] }, tool: { kind: 'axe', secs: 7, gives: [['log', 2, 3], ['stick', 2, 4], ['resin', 1, 2, 0.6]] } },
 };
 
 export interface Region {

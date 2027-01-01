@@ -10,6 +10,7 @@ import './isle-things.ts';
 import { bearing, inSeason, seasonAt } from '../../sim/weather.ts';
 import { paved, thaw } from '../../sim/spring.ts';
 import { floorSeason, isleFloor } from './isle-floor.ts';
+import { villageFloor } from './village-floor.ts';
 import { MODELS } from './models.ts';
 import { camelliaFall, camelliaFloor } from '../../sim/camellia-isle.ts';
 import { basin } from './works.ts';
@@ -44,7 +45,7 @@ const MIRROR = { steps: 18, grow: 1.32, high: 0.34, low: 0.6, sky: 0.15 };
 /** Reeds: how many of the places are filled, how tall they stand, and the room in metres they leave around what can be picked up. */
 const FIELD = { thick: 0.72, tall: 0.85, clear: 1.5, reed: 0.9, seen: 70 };
 export const FALL = { down: 1200, lie: 900, sink: 900, angle: 1.5 };
-const TN = SIZE / 8, TREES = new Set(['pine', 'birch', 'apple', 'persimmon', 'ginkgo', 'palm', 'camellia', 'yuzu', 'willow', 'mangrove', 'dead', 'oak', 'bamboo']), /** what is left standing where one was cut */ STUMPS: Record<string, string> = { bamboo: 'bamboo_stump' };
+const TN = SIZE / 8, TREES = new Set(['pine', 'haesong', 'birch', 'apple', 'persimmon', 'ginkgo', 'palm', 'camellia', 'yuzu', 'willow', 'mangrove', 'dead', 'oak', 'bamboo']), /** what is left standing where one was cut */ STUMPS: Record<string, string> = { bamboo: 'bamboo_stump' };
 
 /** Long storm waves as [height, x, z, speed]; the ship rides the same ones the sea is drawn with. */
 const SWELL: [number, number, number, number][] = [[1, 0.085, 0.03, 1.05], [0.7, -0.035, 0.12, 1.3], [0.32, 0.16, 0.1, 1.9]];
@@ -119,10 +120,11 @@ export class Ground {
       const A = this.land.avenue, q = p.xz.sub(T.vec2(A.x, A.z)), t = q.x.mul(A.dx).add(q.y.mul(A.dz)), o = q.x.mul(A.dz).sub(q.y.mul(A.dx)).abs(), near = T.smoothstep(AVENUE.long / 2 + 5, AVENUE.long / 2 - 3, t.abs()).mul(T.smoothstep(AVENUE.side + 5, AVENUE.side - 1, o)).toVar(), a = fanTile(p.xz.div(1.45)), b = fanTile(T.vec2(p.x.mul(0.8).sub(p.z.mul(0.6)), p.x.mul(0.6).add(p.z.mul(0.8))).div(1.13).add(0.37)), top = T.step(0.42, a.a), leaf = T.mix(b.r, a.r, top), some = T.step(0.42, a.a.max(b.a)), thick = near.mul(G.lie).mul(1.5).add(mid.mul(0.55)).add(big.mul(0.3)).sub(0.28), on = T.smoothstep(0, 0.35, thick).mul(T.mix(some, T.float(1), T.smoothstep(0.5, 1.1, thick).mul(0.35))).mul(near.mul(G.lie).greaterThan(0.01).select(1, 0)).toVar();
       c = T.mix(c, T.color('#e2ae06').mul(leaf.mul(1.3).add(0.1)).mul(mid.mul(0.12).add(1)), on.mul(0.94)); }
     const grove = this.land.isles.find((o) => o.id === 'camellia'); if (grove) c = isleFloor(grove, this.land, c, p, mid, beach.max(steep).max(white).oneMinus());
+    let pool: any = T.float(0); if (this.land.village) { const f = villageFloor(this.land, c, p, up, mid, white); c = f.c; pool = f.pool; }
     c = c.mul(fine.mul(0.075).add(1)); const wet = T.smoothstep(G.sea.add(0.55), G.sea.add(0.08), y.add(mid.mul(0.12))).toVar(); c = c.mul(T.mix(T.float(1), T.float(0.66), wet.max(G.wet.mul(0.6).mul(white.oneMinus()))));
     // Feet press it down: earth and wet sand darken in the print, snow turns blue in the shade of its walls and stands up around it.
     const foot = this.prints.read(p), takes = T.smoothstep(0.76, 0.88, up).mul(T.smoothstep(0.2, 0.08, p.fwidth().length())).toVar(), trod = foot.press.mul(takes).toVar(), heap = foot.rim.mul(takes); c = c.mul(T.mix(trod.mul(0.42).oneMinus().add(heap.mul(0.1)), T.float(1), white)); c = T.mix(c, c.mul(T.vec3(0.5, 0.62, 0.82)), trod.mul(white)).mul(heap.mul(white).mul(0.05).add(1));
-    m.colorNode = c; m.roughnessNode = T.mix(T.float(0.95), T.float(0.42), wet.max(G.wet.mul(0.45))); const lift = T.vec3(foot.slope.x, 0, foot.slope.y).mul(T.mix(T.float(TRACK.deep[0]), T.float(TRACK.deep[1]), white)).mul(takes); m.normalNode = T.bumpMap(mid.mul(0.1).add(strata.mul(T.smoothstep(0.86, 0.7, up)).mul(0.5)), 1).add(T.cameraViewMatrix.mul(T.vec4(tilt.sub(lift), 0)).xyz).normalize(); return m;
+    m.colorNode = c; m.roughnessNode = T.mix(T.mix(T.float(0.95), T.float(0.42), wet.max(G.wet.mul(0.45))), T.float(0.1), pool); const lift = T.vec3(foot.slope.x, 0, foot.slope.y).mul(T.mix(T.float(TRACK.deep[0]), T.float(TRACK.deep[1]), white)).mul(takes); m.normalNode = T.bumpMap(mid.mul(0.1).add(strata.mul(T.smoothstep(0.86, 0.7, up)).mul(0.5)), 1).add(T.cameraViewMatrix.mul(T.vec4(tilt.sub(lift), 0)).xyz).normalize(); return m;
   }
   /** Blades take the colour of the ground they grow from, lean with the wind and part around whoever walks through. */
   private bladeMat(read: (k: number, p: any) => any, far: any, tall: number) {
