@@ -171,6 +171,7 @@ The user asked for these on 2026-12-27.
 - To find hidden faults and prove that a faster rule is the same rule, let four people do everything at random in the old and the new tree with one seed and compare the saves (`fuzz.mjs` in `/mnt/project-files/pre-release/`).
 - A start builds nothing that a build can prepare: the models (`stock.ts`) and the pictures of things (`assets/pictures`) are made when the game is packed. A model that is drawn as a crowd must be in the lists of `stock.ts` (the console says `no packed shape`), and after changing or adding things run `tools/ui/sheet.mjs`, or each player's machine photographs them anew. An update fetches only the files that changed (`patch` in `update.ts`): keep what changes often out of large files.
 - What is drawn on the ground to be read (the way of the first day, `trace.ts`) is drawn nearer to the eye by `lift`, or grass hides it, and never white: the first day lies under snow. The steps of the first day must leave what a later step needs (the one can is the dog's).
+- Work done ahead during play asks how much time is left and stops in the middle (`inkAhead`), and a large canvas stays off the graphics card, in squares (`paint` in `map.ts`): one of 4608 stopped the game half a second, 15 seconds after each start, and made the pacer shrink the picture. Long frames that follow the clock, not the place, are such work: stand still and time them too.
 
 ## Look After Every Change
 
