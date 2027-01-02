@@ -62,7 +62,7 @@ function ashore(w: World, o: Obj): Spot {
 /** Gets out of the canoe. */
 export function debark(w: World, p: Player) { const o = w.objs.get(p.ride?.id ?? -1); p.ride = null; p.busy = null; p.pose = 'idle'; if (!o) return; Object.assign(p, ashore(w, o)); w.changed(o); w.emit(p.id, { e: 'put', x: p.x, z: p.z }); }
 /** What cannot be done from a canoe. */
-export const landOnly = (p: Player, m: Command) => ['roll', 'grab', 'build', 'lead', 'prop', 'pull', 'dog'].includes(m.c) || (m.c === 'obj' && m.id !== p.ride!.id);
+export const landOnly = (p: Player, m: Command) => ['roll', 'grab', 'build', 'shift', 'lead', 'prop', 'pull', 'dog'].includes(m.c) || (m.c === 'obj' && m.id !== p.ride!.id);
 /** A word from the page of someone aboard: whoever steers brings the canoe along, the other only paddles and looks about. */
 export function rowTo(w: World, p: Player, m: Command) {
   const o = w.objs.get(p.ride!.id), x = Number(m.x), z = Number(m.z), ry = Number(m.ry), way = Number(m.way); if (!o || !Number.isFinite(ry)) return; p.ry = ry; p.pose = m.pose === 'row' ? 'row' : 'ride'; p.aim = m.aim === true;

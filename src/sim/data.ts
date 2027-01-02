@@ -576,6 +576,8 @@ export const AFTER: Record<string, string[]> = {
 /** One length of a dry-stone wall in metres: how long and how high it is, from how near to an end the next one joins on, and how close the middles of two may come where the wall turns; from how far off a beast leaps over it. */
 export const DOLDAM = { long: 1.5, high: 0.95, joins: 1.4, turns: 0.7, leap: 1.9 };
 /** The steepest ground, in metres of rise a metre, a building stands on. Those with a roof level it; a bed lies as the ground does. */
+/** What was set up and can be taken elsewhere whole: which kinds, seconds it takes bare and laden, how many metres from where it stands a laden one goes (so that the sled keeps its worth), and how far off hands still place it. */
+export const SHIFT = { kinds: ['fire', 'bedroll', 'box', 'onggi1', 'onggi2', 'onggi3', 'catcher', 'rack', 'snare', 'trap', 'still', 'mortar', 'mulle', 'beteul', 'press', 'hive', 'scarecrow', 'loader', 'bench', 'tilt', 'cans'], secs: { bare: 1.5, laden: 2.5 }, laden: 5, reach: 8 };
 export const STEEPEST: Record<string, number> = { any: 0.8, pen: 0.35, leanto: 0.6, hut: 0.45, burrow: 0.6, bedroll: 0.45 };
 /** Where people lie on each bed: right, up and forward of its middle, pillow to the left unless a turn is given. As many can sleep there as there are places. */
 export const BEDS: Record<string, [x: number, y: number, z: number, turn?: number][]> = { bedroll: [[0, 0.16, 0]], cot: [[0, 0.46, 0]], leanto: [[0, 0.2, 0.42], [0, 0.2, -0.44]], hut: [[-1.02, 0.16, -1.2], [1.02, 0.16, -1.2]], burrow: [[0, 0.16, -0.05, -Math.PI / 2]] };
