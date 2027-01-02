@@ -483,7 +483,7 @@ def beard(name,skin):
     """A moustache or a beard, grown in whiskers.py on the head as it was sculpted."""
     from whiskers import grow
     P,F,D=skin; X=P+sum(D[k] for k in WORN['m']); c,R,off=place('m',X); V,T,uv,g=grow(name); V=c*np.stack([V[:,0],V[:,2],-V[:,1]],1)@R.T+off; a=g[...,0].astype(float)/255; k=g[...,3]>200; a*=(.4**2.2/np.mean(a[k]**2.2))**(1/2.2); out=np.dstack([np.clip(a*255,0,255),0*a,0*a,g[...,3]]).round().astype(np.uint8); Image.fromarray(out,'RGBA').save(f'assets/models/hair/{name}.webp',quality=88,alpha_quality=90,exact=True,method=6); pack(name,V,T,uv,out,X,D,-9)
-LONG=dict(f_long=8,f_wave=8,f_hush=8,m_long=8,f_twins=2,f_ponytail=1,f_daenggi=1,m_chonggak=1); TAIL={'f_twins','f_ponytail','f_daenggi','m_chonggak'}; JOINTS=5
+LONG=dict(f_bob=8,f_long=8,f_wave=8,f_hush=8,m_long=8,f_twins=2,f_ponytail=1,f_daenggi=1,m_chonggak=1); TAIL={'f_twins','f_ponytail','f_daenggi','m_chonggak'}; JOINTS=5
 def chains(name,V,E,X,c,off,neck,run=None):
     """Small bones for long hair, the way games do it: chains of joints down the locks. Joint 0 is where the lock is held. Gives the joints (x, y, z, how much they go with the chest), and for each spot four bones (0 the head) and their weights."""
     from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import dijkstra

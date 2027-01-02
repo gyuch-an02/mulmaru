@@ -27,3 +27,8 @@ test('sway_a_sudden_stop_never_folds_a_tail_up', () => {
 });
 test('sway_a_slow_picture_rate_gives_the_same_hair', () => { const a = new Locks([BACK]), b = new Locks([BACK]), za = play(a, 3, 5, CALM, 0, 0, 120), zb = play(b, 3, 5, CALM, 0, 0, 24); expect(Math.abs(tip(a, za)[2] - tip(b, zb)[2])).toBeLessThan(0.05); });
 test('sway_a_leap_to_another_place_starts_anew', () => { const l = new Locks([BACK]); play(l, 1, 6); play(l, 1 / 60, 0, CALM, 400); expect(Math.abs(tip(l, 400)[2] + 0.135)).toBeLessThan(0.01); });
+test('sway_a_tail_bends_in_one_bow_and_never_in_a_zigzag', () => {
+  const TAIL: Joint[] = [[0, 1.7, -0.14, 0], [0, 1.62, -0.145, 0], [0, 1.54, -0.15, 0], [0, 1.46, -0.15, 0], [0, 1.38, -0.15, 0]], l = new Locks([TAIL]), m = new THREE.Matrix4(), a = new THREE.Vector3(), b = new THREE.Vector3(); let z = 0, worst = 0;
+  for (let i = 0; i < 180; i++) { z += (i > 30 && i < 110 ? 6 : 0) / 60; m.makeTranslation(0, 0.03 * Math.cos(i / 60 * 31), z); l.step(m, m, CALM, 1 / 60); const P = l.at[0]!; for (let k = 2; k < 5; k++) worst = Math.max(worst, a.subVectors(P[k]!, P[k - 1]!).angleTo(b.subVectors(P[k - 1]!, P[k - 2]!))); }
+  expect(worst).toBeLessThan(0.4);
+});

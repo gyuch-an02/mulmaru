@@ -57,3 +57,11 @@ closed surface with the hairs drawn on it, loose strips and single hairs over it
 - Sliders (`STRANDS` in `look.ts`): `fringe`, `sheer`, `flat` and `grow` are shapes in the `.bin`; more volume and shorter hair are reckoned in `maned` (`hero.ts`) for every style.
 - Limit: 30,000 triangles a style (`tests/unit/hero.test.ts`).
 - Compare enlarged, reference beside ours, front, 3/4 and side, before calling it done: flaws that a small picture hides are plain at 500 px a head.
+
+### The side of the head, and how it moves (2027-01-02)
+
+- A style is laid over its sheet from the side in metres (nose tip, eye and chin as fixed points), not by eye. The bob reads its front edge, its back and its width height by height from `BOB` in `groom.py`; the edge lies on the cheek, and the hair swells out over the ear from there.
+- The crown of tied hair starts at the height of the fringe and rises 9 mm, not 20, or a step shows behind the fringe. Locks at the temple sag on their way to the band.
+- The bob hangs on eight chains from the height of the eyes. Hung lower, only its hem flapped.
+- In `sway.ts` each piece may turn only a little beyond the piece above it (`bow`), so a tail bends in one bow. What is held back must lose that speed too, or the ends shake. Short locks are springier (`firm`), plaits are heavy (`plait`).
+- Look at motion with a person who really travels: a runner on the spot has no wind and no stop.
