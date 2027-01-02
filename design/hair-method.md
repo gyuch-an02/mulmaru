@@ -41,3 +41,19 @@ where hair is seen, takes off what is narrower than two faces, closes small hole
 Hair over the brow (`FRINGED`), a parting (`PARTED`) and shaved sides, which fade out by themselves, are left alone.
 Where no picture showed the hair the carving left spots of one tone on the crown: `grain` lays the hair beside them
 over them. The game looks down on people, so look at every style from above as well as from the six sides.
+
+
+## Hair laid in cards (`tools/hero/groom.py`)
+
+The five see-through styles (`f_ponytail`, `f_bun`, `f_twins`, `f_bob`, `f_long`) are no longer carved by `comb.py`, which skips them. Each is one
+closed surface with the hairs drawn on it, loose strips and single hairs over it, and a fringe of its own. Run `python tools/hero/groom.py <names>` (4 s each).
+
+- The surface: `comb` runs from the whole hairline to the band (ponytail, bun), `drape` from the parting over the ways of `parted` (plaits, bob, long).
+  Hundreds of closed strips instead of a surface showed every end: patches, steps and a dark arch over the brow. The comb and the fan began as Codex's ponytail.
+- The ways of a surface must not cross. Blend between the foremost and the last one (`between`), or the side of the head folds into patches.
+- The fringe (`fan`) is a fan out of one spot of the parting. Its guide lines stand in mm in `guides` and must be spaced evenly, or the hairs gather in dark clumps.
+- Roots stand 2 to 6 mm off the skin. At 20 mm the front edge of the hair stood over the face like a visor. The volume rises behind them.
+- The scalp under a parting stays below the surface, or it shows through in spots.
+- Sliders (`STRANDS` in `look.ts`): `fringe`, `sheer`, `flat` and `grow` are shapes in the `.bin`; more volume and shorter hair are reckoned in `maned` (`hero.ts`) for every style.
+- Limit: 30,000 triangles a style (`tests/unit/hero.test.ts`).
+- Compare enlarged, reference beside ours, front, 3/4 and side, before calling it done: flaws that a small picture hides are plain at 500 px a head.
