@@ -55,7 +55,7 @@ const KEYS: [hour: number, sun: string, power: number, sky: string, ground: stri
 
 /** What of three.js's backend is reached into. */
 interface Maker { isWebGPUBackend?: boolean; gl?: WebGL2RenderingContext; draw?: unknown; createRenderPipeline?: unknown; pipelineUtils?: { createRenderPipeline?: unknown }; get(o: unknown): { pipeline?: unknown; error?: boolean; programGPU?: WebGLProgram; sound?: boolean }; device?: GPUDevice }
-interface Drawn { pipeline: unknown; material: THREE.Material }
+interface Drawn { pipeline: unknown; material: THREE.Material & { id: number } }
 /** ms without one more shader after which the start goes on without the rest. */
 const PATIENCE = 120_000; /** Things whose shaders are planned between two looks at the page. */ const FEW = 8;
 /** Who is told how getting ready goes: the shaders are planned and now built, so many of them are done, and the first picture is drawn. */
@@ -71,16 +71,18 @@ export class Stage {
     this.cover = new Uint8Array(CELLS * CELLS); this.coverNow = new Float32Array(CELLS * CELLS); this.coverTex = new THREE.DataTexture(new Uint8Array(CELLS * CELLS), CELLS, CELLS, THREE.RedFormat); this.coverTex.magFilter = this.coverTex.minFilter = THREE.LinearFilter; this.coverTex.needsUpdate = true;
     this.rains = this.drops(2600, 0.022, 1.1, vec(-2.5, -26, 1), '#cfe0ee', this.rainI.mul(0.42), 0); this.snows = this.drops(3200, 0.1, 0.1, vec(-1.6, -2.6, 0.7), '#ffffff', this.snowI.mul(0.9), 0.6); this.motes = this.drops(700, 0.085, 0.085, vec(-1.1, 0.05, 0.25), '#ffe9b0', this.moteI.mul(0.85), 0.9); this.scene.children.forEach((o) => this.own.add(o));
   }
-  /** What to paint with instead, should the graphics card refuse a material. */ plainer = new Map<THREE.Material, () => THREE.Material>(); private refused = new Set<THREE.Material>();
-  /** Puts the plainer material wherever one was refused. */
-  private giveWay() { for (const m of this.refused) { const to = this.plainer.get(m)?.(); if (!to) continue; this.plainer.delete(m); console.warn('the graphics card refused a material, a plainer one takes its place'); this.scene.traverse((o) => { if ((o as THREE.Mesh).material === m) (o as THREE.Mesh).material = to; }); } this.refused.clear(); }
+  /** Called once for each picture in which the card newly refused something: which materials, and why. */ onRefused: (names: string[], why: string) => void = () => {}; private refused = new Map<number, string>(); private reasons = new Map<number, string>(); private newly = false;
+  /** Notes what three.js says of a shader that failed, by the number of its material. */
+  private listen() { THREE.setConsoleFunction((type, message, ...more) => { console[type](message, ...more); const m = type === 'error' && /pipeline creation failed \(renderPipeline_.*_(\d+)\): ([^]*)/.exec(message); if (m) this.reasons.set(Number(m[1]), m[2]!); else if (type === 'error' && /Shader Error/.test(message)) this.reasons.set(-1, `${message} ${more.join(' ')}`.replace(/\s+/g, ' ')); }); }
+  /** Tells what was refused in the last picture. */
+  private tellRefused() { this.newly = false; const [id] = [...this.refused.keys()].slice(-1); this.onRefused([...this.refused.values()], this.reasons.get(id!) ?? this.reasons.get(-1) ?? [...this.reasons.values()].at(-1) ?? ''); }
   /** What the graphics card says of itself. */
   get card(): { vendor?: string; architecture?: string } | undefined { return (this.renderer.backend as unknown as { device?: { adapterInfo?: { vendor?: string; architecture?: string } } }).device?.adapterInfo; }
   /** Called when the graphics card has stopped and nothing is drawn any more. */
   onLost: (why: string) => void = (why) => { this.gone = why; }; /** Why the card stopped before anybody listened. */ gone = '';
-  async start() { const told = this.renderer.onDeviceLost; this.renderer.onDeviceLost = (i) => { told.call(this.renderer, i); this.onLost(i.message); }; await this.renderer.init();
-    /* what has no shader yet is left out, for to draw it is an error; one that the card refused gives way to its plainer one */ const b = this.renderer.backend as unknown as Maker, draw = b.draw as (o: Drawn, i: unknown) => void, gl = b.gl;
-    b.draw = (o: Drawn, i: unknown) => { const q = b.get(o.pipeline); if (q.error || (gl && q.programGPU && !(q.sound ??= !!gl.getProgramParameter(q.programGPU, gl.LINK_STATUS)))) { this.refused.add(o.material); return; } if (gl || q.pipeline) draw.call(b, o, i); };
+  async start() { this.listen(); const told = this.renderer.onDeviceLost; this.renderer.onDeviceLost = (i) => { told.call(this.renderer, i); this.onLost(i.message); }; await this.renderer.init();
+    /* what has no shader yet is left out, for to draw it is an error; one that the card refused is told */ const b = this.renderer.backend as unknown as Maker, draw = b.draw as (o: Drawn, i: unknown) => void, gl = b.gl;
+    b.draw = (o: Drawn, i: unknown) => { const q = b.get(o.pipeline); if (q.error || (gl && q.programGPU && !(q.sound ??= !!gl.getProgramParameter(q.programGPU, gl.LINK_STATUS)))) { const { id, name, type } = o.material; if (!this.refused.has(id)) { this.refused.set(id, name || type); this.newly = true; } return; } if (gl || q.pipeline) draw.call(b, o, i); };
     this.grain(); this.resize(); addEventListener('resize', () => this.resize()); this.finish(); }
   /** The height of the land, so the view can climb over a hill that stands before the player. */
   hill: ((x: number, z: number) => number) | null = null;
@@ -105,7 +107,7 @@ export class Stage {
   /** Waits for shaders. A card that answers no more must not hold the start for ever: what is not ready then is left out of the picture until it is. */
   private async built(wait: Promise<void>[], count?: Told['count']) {
     let n = 0, last = performance.now(), over = false; count?.(0, wait.length); const all = Promise.all(wait.map((w) => w.then(() => { last = performance.now(); count?.(++n, wait.length); }))).then(() => { over = true; });
-    while (!over && performance.now() - last < PATIENCE) { let t = 0; await Promise.race([all, new Promise((r) => { t = window.setTimeout(r, 1000); })]); clearTimeout(t); } if (!over) console.warn(`${wait.length - n} of ${wait.length} shaders are not ready`);
+    while (!over && performance.now() - last < PATIENCE) { let t = 0; await Promise.race([all, new Promise((r) => { t = window.setTimeout(r, 1000); })]); clearTimeout(t); } if (!over) this.onRefused([...Array<string>(wait.length - n)].map(() => 'late'), `${PATIENCE / 1000}초 동안 준비되지 않은 셰이더: ${wait.length}개 가운데 ${wait.length - n}개`);
   }
   /** Has all shaders of a picture ready before it is drawn. */
   async ahead(picture: () => void) { const wait: Promise<void>[] = []; this.plan(picture, wait); await this.built(wait); }
@@ -221,7 +223,7 @@ export class Stage {
   }
   /** Frames the player and draws. */
   draw(time: number, dt: number, hero: THREE.Vector3) {
-    if (this.refused.size) this.giveWay();
+    if (this.newly) this.tellRefused();
     if (this.coverMoving) { const d = this.coverTex.image.data as Uint8Array; this.coverMoving = false; for (let i = 0; i < this.cover.length; i++) if (this.cover[i] && this.coverNow[i]! < 1) { this.coverNow[i] = Math.min(1, this.coverNow[i]! + dt * 0.9); d[i] = this.coverNow[i]! * 255; if (this.coverNow[i]! < 1) this.coverMoving = true; } else if (this.coverNow[i] === 1) d[i] = 255; this.coverTex.needsUpdate = true; }
     this.zoom += (this.goal - this.zoom) * Math.min(1, dt * 7); const dt2 = this.turnGoal - this.turn; this.turn += this.steady && !this.pitch ? clamp(dt2 * (1 - Math.exp(-dt * 12)), -dt * 2.1, dt * 2.1) : dt2 * Math.min(1, dt * 8); if (this.fixed) this.fixed = false; else { const oldY = this.focus.y;
       this.focus.lerp(vec(hero.x, hero.y + lerp(1.35, 1, step(3, 9, this.zoom)), hero.z), Math.min(1, dt * 9));

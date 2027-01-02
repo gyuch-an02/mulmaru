@@ -174,7 +174,8 @@ The user asked for these on 2026-12-27.
 - Work done ahead during play asks how much time is left and stops in the middle (`inkAhead`), and a large canvas stays off the graphics card, in squares (`paint` in `map.ts`): one of 4608 stopped the game half a second, 15 seconds after each start, and made the pacer shrink the picture. Long frames that follow the clock, not the place, are such work: stand still and time them too.
 - A start must always end, in the title or in words: a lost graphics card left a laptop on the loading screen for ever (`stage.onLost`, `Loading.failed`, `log.txt` beside the saves). Try it by killing the GPU process in each part of a start. three.js draws the scene once in each of its frames: begin a new one by hand (`nodeFrame.update()`) when several pictures are planned in a row.
 - On some computers the graphics process dies before the first picture (a laptop with an old Intel driver: `getSupportedExtensions` of null). The app then opens itself again by the next of `WAYS` (`graphics.ts`) and keeps the one that works in `graphics` beside the saves.
-- A material that a graphics card refuses is simply missing and nobody is told: the ground has a plainer one to fall back on (`stage.plainer`), tried by spoiling its shader. Whoever makes a name out of parts (`looks`) must be able to read each such name back (`read`), or a photograph becomes a flag.
+- Nothing fails or gives way in silence (the user, 2027-01-03): a fallback that hides the fault is what they dislike most. Say on the screen what does not work and why, in the card's own words (`tell` in `trouble.ts`): a shader that is refused, another graphics way, a restart. Try the ground by spoiling its shader.
+- Whoever makes a name out of parts (`looks`) must be able to read each such name back (`read`), or a photograph becomes a flag.
 
 ## Look After Every Change
 
