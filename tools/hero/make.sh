@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Makes assets/models/hero.glb: hero.py (body and face), shapes.py (how bodies and faces differ; fit.py and cast.py give the head the face in faces/), dress.py (skin, clothes),
 # finish.py (worn cloth, rolled sleeves), export.py (pack, hats, game pose, 15 bones).
+# Her figure is laid on afterwards, once on each fresh export: `python tools/hero/figure_rig.py .scratch/body rigged.npz` and
+# `python tools/hero/figure.py rigged.npz fresh.glb assets/models/hero.glb`.
 # Hair is not in it: after a new body, `python tools/hero/wig.py <style>` carves a style from its sheet in cuts/ and
 # `python tools/hero/comb.py <style>` lays it on the body into assets/models/hair/ (design/hair-method.md).
 #   bash tools/hero/make.sh [1|2|3]    start at 1 the body, 2 the finish, 3 the export

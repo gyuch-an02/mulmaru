@@ -14,7 +14,7 @@ const furTrim = (k: string) => { const q = partsOf(k); return !!q && (q[0] === '
 export function garb(o: Worn): Set<string> {
   const on = new Set<string>(), body = base(o.body), under = base(o.under ?? ''), feet = base(o.feet ?? ''), robe = ROBES.has(body);
   if (robe) on.add('durumagi'); if (robe && furTrim(o.body)) on.add('durumagi_fur'); if (body === 'dorongi') on.add('dorongi');
-  if (!robe && body !== 'scale_vest') { if (under === 'sweater') on.add('jeogori'); if (under === 'hide_vest') on.add('baeja'); }
+  if (!robe) { if (under === 'sweater') on.add('jeogori'); if (under === 'hide_vest' && body !== 'scale_vest') on.add('baeja'); }
   if (base(o.legs ?? '') === 'hide_trousers' && partsOf(o.legs)?.[0] !== 'scale') on.add('baji'); if (sleeve(o.hands)) on.add('tosi');
   if (feet === 'jipsin' || (feet === 'seolpi' && partsOf(o.feet)?.[0] === 'fibre')) on.add('jipsin'); if (feet === 'seolpi') on.add('seolpi');
   const hat = base(o.head); if (hat === 'palm_hat' || hat === 'fur_hat') on.add(hat); return on;
