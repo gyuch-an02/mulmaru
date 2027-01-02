@@ -10,6 +10,7 @@ import './isle-things.ts';
 import { MODELS } from './models.ts';
 import { modelOf } from './raised.ts';
 import { THREE, weld } from './shape.ts';
+import { broke } from '../trouble.ts';
 import { TIDE_MODELS } from './tideland.ts';
 import { VILLAGE_MODELS } from './village.ts';
 import { LEADS } from './ways.ts';
@@ -79,5 +80,5 @@ function aside(e: Entry, z: Uint8Array): Promise<Corners> {
 }
 /** Fetches the files the game was packed with. Without one, every model is built when it is asked for. */
 export async function loadStock(urls: string[]): Promise<void> {
-  await Promise.all(urls.map(async (url) => { try { const r = await fetch(url); if (!r.ok) throw new Error(String(r.status)); unpack(await r.arrayBuffer()); } catch (e) { console.warn('these models are built anew:', e); } }));
+  await Promise.all(urls.map(async (url) => { try { const r = await fetch(url); if (!r.ok) throw new Error(String(r.status)); unpack(await r.arrayBuffer()); } catch (e) { broke('stock', e); } }));
 }

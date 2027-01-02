@@ -2,9 +2,9 @@
 // together live on the computer that hosts them, and here only what is needed to list them.
 
 /** One line of the list. `key` is an island played alone, `code` one played together. */
-export interface Isle { key?: string; code?: string; /** 0 when nothing but the code is known */ day: number; diff: string; /** when it was last played, in ms */ at: number; seed?: number; lay?: number; /** the others who play there */ with: string[]; /** this computer hosts it */ here?: boolean; /** one's own person is already there */ mine?: boolean; /** the address the player typed to reach it */ host?: string }
+export interface Isle { key?: string; code?: string; /** 0 when nothing but the code is known */ day: number; diff: string; /** when it was last played, in ms */ at: number; seed?: number; lay?: number; /** the others who play there */ with: string[]; /** this computer hosts it */ here?: boolean; /** one's own person is already there */ mine?: boolean; /** the address the player typed to reach it */ host?: string; /** why it cannot be read */ broken?: string }
 /** What a host tells about a room it keeps. */
-export interface Saved { code: string; day: number; diff: string; at: number; with: string[]; mine: boolean }
+export interface Saved { code: string; day: number; diff: string; at: number; with: string[]; mine: boolean; /** why its file cannot be read */ broken?: string }
 
 // The first island was saved under the bare name, before there could be several. It stays there.
 const ALONE = 'mulmaru.save', ROOM = 'mulmaru.room.', ROOMS = 'mulmaru.rooms', MOST = 20;
@@ -28,7 +28,7 @@ export function forget(i: Isle) { if (i.key) localStorage.removeItem(i.key); if 
 /** Every island to go on with, the last played first. `saved` are the rooms this computer hosts. */
 export function isles(saved: Saved[] = []): Isle[] {
   const out: Isle[] = [], been = beenIn();
-  for (let n = 0; n < localStorage.length; n++) { const key = localStorage.key(n)!; if (key !== ALONE && !key.startsWith(`${ALONE}.`)) continue; const d = read<{ at?: number; hour: number; diff: string; seed: number; lay?: number }>(key); if (d) out.push({ key, day: dayOf(d.hour), diff: d.diff, at: d.at ?? 0, seed: d.seed, lay: d.lay ?? 1, with: [] }); }
+  for (let n = 0; n < localStorage.length; n++) { const key = localStorage.key(n)!; if (key !== ALONE && !key.startsWith(`${ALONE}.`)) continue; let d: { at?: number; hour: number; diff: string; seed: number; lay?: number }; try { d = JSON.parse(localStorage.getItem(key)!) as typeof d; if (!Number.isFinite(d?.hour)) throw new Error('the hour is missing'); } catch (e) { /* listed all the same, or it would seem to have vanished */ console.error(`island ${key} cannot be read`, e); out.push({ key, day: 0, diff: '', at: 0, with: [], broken: String(e) }); continue; } out.push({ key, day: dayOf(d.hour), diff: d.diff, at: d.at ?? 0, seed: d.seed, lay: d.lay ?? 1, with: [] }); }
   for (const code of new Set([...been, ...saved.map((s) => s.code)])) { const here = saved.find((s) => s.code === code); out.push({ day: 0, diff: '', at: 0, with: [], mine: true, ...read<Partial<Isle>>(ROOM + code), ...here, here: !!here, code }); }
   return out.sort((a, b) => b.at - a.at);
 }

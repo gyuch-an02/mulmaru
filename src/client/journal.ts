@@ -29,8 +29,8 @@ type Kept = { blob: Blob; line: string; rank: number };
 export class Journal {
   private pages = new Map<number, Page>(); private wish: { day: number; line: string; rank: number; from: number; to: number; tries: number; best?: Shot & { share: number } } | null = null; private making = { day: 0, rank: 0 }; private busy = false; private next = 0; private over = false;
   /** `camp` tells islands and people apart; `fresh` is called when a new page is dry. */
-  constructor(private camp: string, private fresh: (day: number) => void) { void this.load(); }
-  private async load() { try { const db = await open(), s = db.transaction('journal').objectStore('journal'), range = IDBKeyRange.bound(`${this.camp}/`, `${this.camp}/~`), keys = s.getAllKeys(range), all = s.getAll(range); all.onsuccess = () => { if (this.over) return; (all.result as Kept[]).forEach((p, i) => { const day = Number(String(keys.result[i]).split('/').at(-1)); if (!this.pages.has(day)) this.put(day, p); }); db.close(); }; } catch (e) { console.warn('journal pictures not read', e); } }
+  constructor(private camp: string, private fresh: (day: number) => void, /** tells the player that a picture could not be read or kept */ private lost: (e: unknown) => void = (e) => console.warn('journal picture lost', e)) { void this.load(); }
+  private async load() { try { const db = await open(), s = db.transaction('journal').objectStore('journal'), range = IDBKeyRange.bound(`${this.camp}/`, `${this.camp}/~`), keys = s.getAllKeys(range), all = s.getAll(range); all.onsuccess = () => { if (this.over) return; (all.result as Kept[]).forEach((p, i) => { const day = Number(String(keys.result[i]).split('/').at(-1)); if (!this.pages.has(day)) this.put(day, p); }); db.close(); }; } catch (e) { this.lost(e); } }
   private put(day: number, p: Kept) { const old = this.pages.get(day); if (old) URL.revokeObjectURL(old.url); this.pages.set(day, { line: p.line, rank: p.rank, url: URL.createObjectURL(p.blob) }); }
   /** The picture of a day. */
   of(day: number): Page | undefined { return this.pages.get(day); }
@@ -43,7 +43,7 @@ export class Journal {
       const s = await take(w.tries++); if (this.over || this.wish !== w) return; if (s) { let all = 0, seen = 0; for (let i = 0; i < s.who.length; i += 7) if (s.who[i]! > 0) { all++; if (s.who[i]! <= s.far[i]! + 0.06) seen++; } const share = all * 7 / s.who.length > 0.006 ? seen / all : 0; if (share > (w.best?.share ?? 0)) w.best = { ...s, share }; }
       const good = w.best && (w.best.share >= SKETCH.seen || ((t > w.to || w.tries >= SKETCH.from.length) && w.best.share >= SKETCH.least)); if (!good) { if (t > w.to) this.wish = null; return; }
       this.wish = null; this.making = { day: w.day, rank: w.rank }; const { share: _, ...shot } = w.best!, blob = await this.draw({ ...shot, seed: w.day * 7919 + w.rank }); if (this.over) return; const p = { blob, line: w.line, rank: w.rank }; this.put(w.day, p); this.fresh(w.day); const db = await open(); const x = db.transaction('journal', 'readwrite'); x.objectStore('journal').put(p, `${this.camp}/${w.day}`); x.oncomplete = () => db.close();
-    } catch (e) { console.warn('journal picture not made', e); this.wish = null; } finally { this.busy = false; this.making = { day: 0, rank: 0 }; }
+    } catch (e) { this.lost(e); this.wish = null; } finally { this.busy = false; this.making = { day: 0, rank: 0 }; }
   }
   private draw(f: Shot & { seed: number }) { return new Promise<Blob>((ok, no) => { const hand = new Coal(); hand.onmessage = (e: MessageEvent<Blob>) => { hand.terminate(); ok(e.data); }; hand.onerror = (e) => { hand.terminate(); no(new Error(e.message)); }; hand.postMessage(f, [f.rgb.buffer, f.far.buffer, f.who.buffer, f.soil.buffer] as Transferable[]); }); }
   /** The island is left. */

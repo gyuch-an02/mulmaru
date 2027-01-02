@@ -33,3 +33,14 @@ export function tell(key: string, t: Trouble) {
 }
 /** Tells by which way the app runs, if it is not the usual one. */
 export async function tellWay() { const w = await desktop?.way?.(); if (w?.way) tell('way', detour(w.way, w.why, () => desktop!.usual!())); }
+
+/** What can fail beside the play, which would otherwise only be missing: what is told of it, and what the player can do. */
+export const FAULTS: Record<string, [told: string, help: string]> = {
+  lan: ['친구가 들어올 통로를 열지 못했습니다', '다른 프로그램이 통로를 쓰고 있거나 방화벽이 막았을 수 있습니다. 게임을 완전히 끝낸 뒤 다시 켜 주십시오. 지금은 혼자만 놀 수 있습니다'],
+  sound: ['동물의 소리를 읽지 못해 들리지 않습니다', '다시 켜 주십시오. 그래도 같으면 아래 글을 보내 주십시오'],
+  stock: ['미리 만들어 둔 모형을 읽지 못해 새로 만들고 있습니다', '모습은 같지만 켜는 시간이 길어집니다. 계속 그러면 게임을 다시 받아 주십시오'],
+  photos: ['물건 사진을 읽지 못해 새로 찍고 있습니다', '모습은 같지만 켜는 시간이 길어집니다. 계속 그러면 게임을 다시 받아 주십시오'],
+  journal: ['일지의 그림을 읽거나 저장하지 못했습니다', '저장 공간이 가득 찼을 수 있습니다. 섬의 기록은 그대로입니다'],
+};
+/** Tells one of `FAULTS` with the reason the computer gave. */
+export function broke(k: string, e: unknown) { const [told, help] = FAULTS[k]!; tell(k, { told, help, why: e instanceof Error ? `${e.name}: ${e.message}` : String(e) }); }

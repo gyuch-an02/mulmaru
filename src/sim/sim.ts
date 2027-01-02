@@ -227,7 +227,7 @@ export class World {
     if (m.c === 'say') { const text = String(m.text ?? '').trim().slice(0, 120); if (text) this.emit(null, { e: 'say', id, name: p.name, text }); return; }
     if (m.c === 'ping') { const x = num(m.x), z = num(m.z); if (x === x && z === z) this.emit(null, { e: 'ping', id, x, z, k: String(m.k ?? '').slice(0, 12) }); return; }
     if (m.c === 'wave') { this.emit(null, { e: 'wave', id, k: String(m.k ?? 'wave').slice(0, 6) }); return; }
-    if (m.c === 'mark') { const x = num(m.x), z = num(m.z); if (x !== x || z !== z) return; const i = this.marks.findIndex((k) => Math.hypot(k.x - x, k.z - z) < 22); if (i >= 0) this.marks.splice(i, 1); else if (this.marks.length < 60) this.marks.push({ x, z, by: p.id, k: String(m.k ?? 'x').slice(0, 8) }); this.emit(null, { e: 'marks', marks: this.marks }); return; }
+    if (m.c === 'mark') { const x = num(m.x), z = num(m.z); if (x !== x || z !== z) return; const i = this.marks.findIndex((k) => Math.hypot(k.x - x, k.z - z) < 22); if (i >= 0) this.marks.splice(i, 1); else if (this.marks.length >= 60) return this.no(p, 'marks'); else this.marks.push({ x, z, by: p.id, k: String(m.k ?? 'x').slice(0, 8) }); this.emit(null, { e: 'marks', marks: this.marks }); return; }
     if (m.c === 'giveup' && p.down) { p.down = 0.01; return; }
     if (p.down || p.over) return;
     if (m.c === 'wake') { this.wake(p); return; } if (p.asleep) return;
@@ -272,7 +272,7 @@ export class World {
       case 'tear': return this.tear(p, int(m.i, SLOTS), m.all === true);
       case 'join': { const i = int(m.i, SLOTS), t = i >= 0 ? p.bag[i] : null; if (!t || !joins(p.bag, i)) return; return this.start(p, 'make', JOIN.secs, () => { const q = p.bag[i] === t ? joins(p.bag, i) : null; if (!q) return; t.d = q.d; p.bag[q.j] = null; this.did(p, 'fix', t.k); }, false); }
       case 'fix': return this.fix(p, int(m.i, SLOTS), m.slot);
-      case 'off': { const s = String(m.slot) as Slot, w = Object.hasOwn(p.wear, s) ? p.wear[s] : null; if (w && add(p.bag, w) === 0) p.wear[s] = null; return; }
+      case 'off': { const s = String(m.slot) as Slot, w = Object.hasOwn(p.wear, s) ? p.wear[s] : null; if (!w) return; if (add(p.bag, w) === 0) p.wear[s] = null; else this.no(p, 'pack'); return; }
       case 'help': { const q = this.players.get(String(m.id)); if (q?.down && dist(p, q) < REACH) this.start(p, 'help', TOGETHER.raise.secs * (knows(p, 'healer') ? KNOW.healer : 1), () => { if (!q.down) return; q.down = 0; q.pose = 'idle'; comesRound(this, q); bond(this, p, q, 'raise'); q.wounds.bleed = 0; q.body.water = Math.max(q.body.water, 12); q.body.food = Math.max(q.body.food, 12); this.emit(null, { e: 'up', id: q.id, by: p.id }); }); return; }
     }
   }

@@ -9,6 +9,8 @@ export const TALK = 41;
 export const apart = (guest: unknown, host: unknown): 'old' | 'new' | 'gone' | null => (guest === host ? null : typeof guest !== 'number' ? 'gone' : typeof host !== 'number' || guest > host ? 'new' : 'old');
 export const TICK_MS = 100;
 export const MAX_PLAYERS = 4;
+/** A fault in few words, for the screen. */
+export const faultOf = (e: unknown) => (e instanceof Error ? `${e.name}: ${e.message}` : String(e)).slice(0, 200);
 export class Room {
   world: World; private seats = new Map<string, Send>(); paused = false;
   constructor(world: World) { this.world = world; }
@@ -19,6 +21,8 @@ export class Room {
     const p = this.world.join(key, name, made); this.flush(); this.seats.set(p.id, send); send(JSON.stringify({ e: 'hello', v: TALK, ...this.world.hello(p.id) })); this.world.emit(null, { e: 'came', id: p.id, name: p.name }); return { id: p.id };
   }
   exit(id: string) { if (!this.seats.delete(id)) return; const p = this.world.players.get(id); this.world.leave(id); if (p) this.world.emit(null, { e: 'left', id, name: p.name }); }
+  /** Tells everybody here of something that is no part of the game: a save that failed, a fault in the rules. */
+  tell(k: 'save' | 'rule', e: unknown) { const text = JSON.stringify({ e: 'trouble', k, why: faultOf(e) }); for (const send of this.seats.values()) send(text); }
   hear(id: string, m: Command) { this.world.act(id, m); this.flush(); }
   private flush() { for (const { to, ev } of this.world.drain()) { const text = JSON.stringify(ev); for (const [id, send] of this.seats) if (to === null || to === id) send(text); } }
   tick(dt: number) { if (!this.seats.size || this.paused) return; this.world.tick(Math.min(dt, 0.5)); this.flush(); for (const [id, send] of this.seats) send(JSON.stringify({ e: 'view', ...this.world.view(id) })); }
