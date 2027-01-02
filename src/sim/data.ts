@@ -557,9 +557,27 @@ export const RECIPES: Recipe[] = [
 
 /** Things that stand in the world, made of what is usual; `sites.ts` tells what else they can be made of. `r` blocks walking; `roof` is the sheltered radius. */
 export interface Build { name: string; /** the tab it stands under on the page of buildings */ tab: 'home' | 'work' | 'food' | 'guard'; in: Record<string, number>; secs: number; r: number; roof?: number; box?: number; wet?: boolean; hp?: number; /** made of snow: stands only where it lies deep, and melts */ snow?: boolean; /** a jar of fired clay (`JAR`): it comes back whole, and what lies in it keeps and ferments */ jar?: boolean }
+/** What one has to have had or met before a way of making is of any use: one of each list is enough (`opened.ts`). A word is a thing, `b:` a
+ *  building that stood on this island, `#` a group of things, `@` a group of creatures. What is not named here waits for its materials alone. */
+export const AFTER: Record<string, string[]> = {
+  // Jars, and what is kept in them.
+  'b:jangdok': ['jar1', 'jar2', 'jar3', '#ferments'], nuruk_r: ['bap', 'rice', 'byeo'], gori: ['nuruk', 'mak_r', 'makgeolli'],
+  // Fields, and the water led to them.
+  compost: ['#seed', 'sulfur'], 'b:plot': ['#seed'], 'b:paddy': ['byeo'], 'b:scarecrow': ['b:plot', 'b:paddy'], 'b:hive': ['honey', 'b:plot', 'b:hut'],
+  'b:tank': ['b:catcher', 'b:plot', 'b:paddy', 'b:pen'], 'b:trough': ['b:plot', 'b:paddy', 'b:tank', 'b:pen'], 'b:gate': ['b:trough'], 'b:tilt': ['b:trough', 'b:tank'],
+  // Work that waits for what is worked on.
+  'b:mortar': ['byeo', 'bap', 'dotori'], 'b:mulle': ['flax', 'mosip'], 'b:beteul': ['samsil', 'mosisil'], 'b:press': ['sesame', 'sesame_c', 'dongbaek_s'], 'b:rack': ['#dries'],
+  'b:furnace': ['ore', 'lead_ore', 'iron'], 'b:sled': ['b:bench', 'b:hut'], slab: ['b:leanto', 'b:hut'], hanji: ['b:leanto', 'b:hut'],
+  // Hunting and fishing.
+  arrow: ['bow', 'pulley_bow'], bait: ['rod'], bitchang: ['tewak', 'jeonbok'], nitre: ['sulfur'], round: ['rifle'], bullet: ['pistol'], powder: ['rifle', 'pistol'], 'b:loader': ['rifle', 'pistol'],
+  // Animals.
+  'b:pen': ['@flock'], saddle: ['@steed'], panniers: ['@steed'], 'b:spikes': ['@beast'], 'b:doldam': ['@beast', 'b:plot', 'b:paddy'], 'b:signal': ['@beast'], 'b:cans': ['b:spikes', 'b:snare', 'b:trap', 'b:trough'],
+};
 /** One length of a dry-stone wall in metres: how long and how high it is, from how near to an end the next one joins on, and how close the middles of two may come where the wall turns; from how far off a beast leaps over it. */
 export const DOLDAM = { long: 1.5, high: 0.95, joins: 1.4, turns: 0.7, leap: 1.9 };
 /** The steepest ground, in metres of rise a metre, a building stands on. Those with a roof level it; a bed lies as the ground does. */
+/** What was set up and can be taken elsewhere whole: which kinds, seconds it takes bare and laden, how many metres from where it stands a laden one goes (so that the sled keeps its worth), and how far off hands still place it. */
+export const SHIFT = { kinds: ['fire', 'bedroll', 'box', 'onggi1', 'onggi2', 'onggi3', 'catcher', 'rack', 'snare', 'trap', 'still', 'mortar', 'mulle', 'beteul', 'press', 'hive', 'scarecrow', 'loader', 'bench', 'tilt', 'cans'], secs: { bare: 1.5, laden: 2.5 }, laden: 5, reach: 8 };
 export const STEEPEST: Record<string, number> = { any: 0.8, pen: 0.35, leanto: 0.6, hut: 0.45, burrow: 0.6, bedroll: 0.45 };
 /** Where people lie on each bed: right, up and forward of its middle, pillow to the left unless a turn is given. As many can sleep there as there are places. */
 export const BEDS: Record<string, [x: number, y: number, z: number, turn?: number][]> = { bedroll: [[0, 0.16, 0]], cot: [[0, 0.46, 0]], leanto: [[0, 0.2, 0.42], [0, 0.2, -0.44]], hut: [[-1.02, 0.16, -1.2], [1.02, 0.16, -1.2]], burrow: [[0, 0.16, -0.05, -Math.PI / 2]] };

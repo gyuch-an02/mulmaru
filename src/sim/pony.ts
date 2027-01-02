@@ -81,7 +81,7 @@ export function dismount(w: World, p: Player) {
 /** What cannot be done from its back. Bow, gun and stone work, for it stands while one aims. */
 export function groundOnly(w: World, p: Player, m: Command): boolean {
   if (m.c === 'hit') { const s = w.held(p), kind = s?.it.tool?.kind; return !(kind === 'bow' || kind === 'gun' || s?.s.k === 'stone'); }
-  return ['roll', 'grab', 'build', 'lead', 'prop', 'pull', 'dog', 'beast', 'fish', 'fill', 'sip', 'boil'].includes(m.c) || (m.c === 'obj' && m.id !== mountOf(w, p)?.tame?.load);
+  return ['roll', 'grab', 'build', 'shift', 'lead', 'prop', 'pull', 'dog', 'beast', 'fish', 'fill', 'sip', 'boil'].includes(m.c) || (m.c === 'obj' && m.id !== mountOf(w, p)?.tame?.load);
 }
 /** A word from the page of a rider: they bring it along. */
 export function rideTo(w: World, p: Player, m: Command) {
