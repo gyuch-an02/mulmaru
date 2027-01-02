@@ -14,6 +14,7 @@ export const TREADS: Record<string, Tread> = {
   croc: { shape: 'web', size: 0.28, stride: 0.5, side: 0.28, hind: 0.5 }, old_croc: { shape: 'web', size: 0.36, stride: 0.62, side: 0.36, hind: 0.6 }, seal: { shape: 'web', size: 0.32, stride: 0.4, side: 0.26 }, crab: { shape: 'dot', size: 0.12, stride: 0.16, side: 0.1 },
   ...Object.fromEntries(['pony', 'pony_chestnut', 'pony_black', 'pony_pied'].map((k) => [k, { shape: 'round', size: 0.17, stride: 0.72, side: 0.11, hind: 0.2 }])),
   otter: { shape: 'paw', size: 0.13, stride: 0.34, side: 0.08, hind: 0.11 }, crane: { shape: 'bird', size: 0.24, stride: 0.42, side: 0.04 },
+  ...Object.fromEntries(['cheese', 'mackerel', 'calico', 'tuxedo', 'kitten'].map((k) => [`cat_${k}`, { shape: 'paw', size: k === 'kitten' ? 0.035 : 0.05, stride: 0.2, side: 0.025, hind: 0.03 }])),
   tiger: { shape: 'paw', size: 0.27, stride: 0.75, side: 0.13, hind: 0.12 },
   hen: { shape: 'bird', size: 0.11, stride: 0.2, side: 0.035 },
 };

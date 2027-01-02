@@ -6,7 +6,9 @@ import { clamp, lerp, rng } from '../../sim/rng.ts';
 import { Manners } from './dog.ts';
 import { cadence, foot, glance, keys, leg, paw } from './gait.ts';
 import { skinMat, type Rig } from './flesh.ts';
-import { creature, GAPE, KINDS, loadBeasts, portrait, skinOf } from './beasts.ts';
+import { rest as restCat } from './cat.ts';
+import { fish } from './fish.ts';
+import { creature, GAPE, KINDS, KITTEN, loadBeasts, portrait, skinOf } from './beasts.ts';
 import { PERCH, tack } from './tack.ts';
 import type { Kit } from '../../sim/pony.ts';
 import { G } from './shape.ts';
@@ -323,7 +325,9 @@ export class Person implements Actor {
 
 // ---- four legs -----------------------------------------------------------------------------------
 /** Variants move like the animal they come from. */
-const LIKE: Record<string, string> = { white_wolf: 'wolf', fox: 'wolf', old_bear: 'bear', old_croc: 'croc', nanny: 'goat', ...Object.fromEntries(KINDS.filter((k) => k.startsWith('pony_')).map((k) => [k, 'pony'])), tiger: 'cat' };
+const LIKE: Record<string, string> = { white_wolf: 'wolf', fox: 'wolf', old_bear: 'bear', old_croc: 'croc', nanny: 'goat', ...Object.fromEntries(KINDS.filter((k) => k.startsWith('pony_')).map((k) => [k, 'pony'])), tiger: 'cat', ...Object.fromEntries(KINDS.filter((k) => k.startsWith('cat_')).map((k) => [k, 'cat'])), cat_kitten: 'cat' };
+/** Where a cat holds what it carries, height and depth, and the fish it holds there. */ const MUZZLE = [0.262, 0.262] as const, CATCH = fish({ back: '#4c5d66', side: '#a7b3b3', belly: '#dcded6', fin: '#67747a', deep: 0.95 }, 0.5).scale(0.17, 0.17, 0.17);
+/** The bones a resting cat draws together. */ const FOLDS = ['upFL', 'upFR', 'loFL', 'loFR', 'upBL', 'upBR', 'loBL', 'loBR', 'loin', 'neck', 'head'], ONE: V3 = [1, 1, 1];
 /** The gallop, in leg lengths and radians: how far a paw reaches either way, how the body rocks, how far the back bends, how high it leaps and how low it runs. */
 const HOUND = { reach: 0.62, rock: 0.1, bend: 0.3, leap: 0.09, crouch: 0.1, duty: 0.19, BR: 0.07, FL: 0.54, FR: 0.64 };
 /** A pony's back is stiff: it canters in three beats, a hind foot, the other with a forefoot, the last forefoot, and hangs in the air a moment. */
@@ -347,7 +351,8 @@ const LUNGE = { secs: 0.46, stop: 0.38, more: 0.45 };
 
 export class Beastie implements Actor {
   root: THREE.Group = new THREE.Group(); private r: Rig; private phase = Math.random() * 6; private gait = 0; private a: { h: number; flop: boolean; mass: boolean; paws: boolean; d: number }; private cur: Record<string, V3> = {}; private y = 0; wag = 0; private kind: string; private was = ''; private since = 0; private side: number; private lunge: Lunge; private maw: THREE.Object3D | undefined;
-  constructor(kind: string) { this.kind = LIKE[kind] ?? kind; this.r = creature(kind); this.maw = this.r.root.getObjectByName('maw'); this.lunge = new Lunge(kind, this.r); if (kind === 'dog') shade(this.r.root, '#d9a45c'); const { upFL, upBL } = this.r.rest; this.a = { h: upFL!.y + this.r.rest.body!.y, flop: kind === 'dog', mass: this.kind === 'bear', paws: ['dog', 'wolf', 'bear', 'cat'].includes(this.kind), d: -upBL!.z - this.r.rest.loin!.z }; this.side = flank(this.r); this.root.add(this.r.root); if (kind === 'dog') this.manners = new Manners(this.r); }
+  private puss: boolean; /** a fish in its mouth */ private prey: THREE.Mesh | null = null; private fold: Record<string, V3> = {}; private lid = 0; private skull = 1;
+  constructor(kind: string) { this.kind = LIKE[kind] ?? kind; this.r = creature(kind); this.puss = kind.startsWith('cat_'); if (kind === 'cat_kitten') { this.r.root.scale.setScalar(KITTEN.size); this.skull = KITTEN.head; } this.maw = this.r.root.getObjectByName('maw'); this.lunge = new Lunge(kind, this.r); if (kind === 'dog') shade(this.r.root, '#d9a45c'); const { upFL, upBL } = this.r.rest; this.a = { h: upFL!.y + this.r.rest.body!.y, flop: kind === 'dog', mass: this.kind === 'bear', paws: ['dog', 'wolf', 'bear', 'cat'].includes(this.kind), d: -upBL!.z - this.r.rest.loin!.z }; this.side = flank(this.r); this.root.add(this.r.root); if (kind === 'dog') this.manners = new Manners(this.r); }
   private worn: Record<'halter' | 'saddle' | 'baskets' | 'goods', THREE.Mesh> | null = null;
   /** Puts on what a pony wears, or takes it off. */
   wear(o: Kit) {
@@ -362,9 +367,12 @@ export class Beastie implements Actor {
   ring(side: number, out: THREE.Vector3) { const { rest: R, bones } = this.r, [x, y, z] = tack(skinOf('pony')).ring; bones.head!.updateWorldMatrix(true, false); return bones.head!.localToWorld(out.set(x * side, y - R.body!.y - R.neck!.y - R.head!.y, z - R.neck!.z - R.head!.z)); }
   /** Where a rope lies round its neck. */
   collar(out: THREE.Vector3) { return this.r.bones.head!.getWorldPosition(out).lerp(this.r.bones.neck!.getWorldPosition(SPOT), 0.55); }
+  /** A cat with a fish across its mouth. */
+  private bears(on: boolean) { if (on && !this.prey) { const m = new THREE.Mesh(CATCH.clone(), propMat()), R = this.r.rest; m.castShadow = true; m.position.set(0, MUZZLE[0] - R.body!.y - R.neck!.y - R.head!.y, MUZZLE[1] - R.neck!.z - R.head!.z); this.r.bones.head!.add(m); this.prey = m; } if (this.prey) this.prey.visible = on; }
   /** The dog's bearing when she stands still. */ manners?: Manners; /** the head of whoever she knows is near, and the hour */ heed: THREE.Vector3 | null = null; hour = 12;
   private yaw = 0; private spin = 0; private wet = 0; private seed = Math.random() * 9;
-  update(t: number, dt: number, { speed: going, pose: bearing, wade = 0 }: Frame) {
+  update(t: number, dt: number, { speed: going, pose: told, wade = 0 }: Frame) {
+    const bearing = told === 'carry' ? 'walk' : told === 'dash' ? 'run' : told === 'look' ? 'idle' : told; if (this.puss) this.bears(told !== bearing);
     // The dog walks here and does everything else in dog.ts; turning on the spot she steps round.
     const { manners, lunge } = this, aside = manners ? 0 : lunge.update(t, dt, bearing, this.root.rotation.y, this.r.root), biting = lunge.at >= 0, pose = manners ? 'walk' : biting ? 'bite' : bearing, speed = biting ? 0 : manners && !/lie|belly/.test(bearing) ? Math.max(going, Math.abs(this.spin) > 0.9 ? Math.min(1, Math.abs(this.spin) * 0.32) : 0) : going;
     if (pose !== this.was) { this.was = pose; this.since = t; } const at = t - this.since, { a } = this, b = this.r.bones, P: Record<string, V3> = {}, set = (n: string, x: number, y = 0, z = 0) => { P[n] = [x, y, z]; }, add = (n: string, x: number, y = 0, z = 0) => { const q = P[n]!; q[0] += x; q[1] += y; q[2] += z; }, dog = this.kind === 'dog', w = this.wag, ry = this.root.rotation.y, turned = ((ry - this.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; this.yaw = ry; this.spin = ease(this.spin, clamp(turned / Math.max(dt, 1e-3), -8, 8), Math.min(1, dt * 7));
@@ -402,11 +410,16 @@ export class Beastie implements Actor {
     // The mouth: teeth bared as it makes ready, wide as it springs, shut on what it reaches, slack when dead.
     if (this.maw) { const open = dead ? 0.1 : biting ? keys(lunge.at / LUNGE.secs, [[0, 0.56], [0.16, 0.46], [0.32, 0.1], [0.7, 0.13], [1, 0]])[0]! : pose === 'ready' ? (a.mass ? 0.42 + Math.sin(t * 5) * 0.06 : 0.24 + Math.sin(t * 7) * 0.03) + Math.sin(t * 41) * 0.008 : pose === 'hurt' ? 0.4 * Math.exp(-at * 4) : pose === 'run' && speed > 6.5 ? 0.24 : 0; set('jaw', open); if (!dead) add('head', -open * 0.4); }
     /* An otter lies flat in the water, back and head awash, and drives itself with body and tail. */ if (this.kind === 'otter' && wade > 0.16 && !dead) { const w = t * lerp(3, 9, mv), far = Math.min(wade, 0.42); y = far - this.r.rest.body!.y - 0.015 + Math.sin(t * 2) * 0.006; set('body', -0.07 + Math.sin(w) * 0.05 * mv, Math.sin(w * 0.5) * 0.06); if (P.loin) set('loin', 0.05 - Math.sin(w + 0.8) * 0.12 * mv); set('neck', -0.3); set('head', 0.32, look * 0.5); set('tail', 0.02 + Math.sin(w - 1.4) * 0.16 * mv, Math.sin(w * 0.5 - 1) * 0.2); for (const [n, o] of [['FL', 0], ['FR', Math.PI], ['BL', Math.PI], ['BR', 0]] as const) { const c = w + o; set(`up${n}`, (n[0] === 'F' ? 0.55 : 0.75) + Math.sin(c) * 0.35); set(`lo${n}`, 0.3 + Math.max(0, Math.cos(c)) * 0.4); } this.wet = 1.5; }
+    if (this.puss && !dead) { let S: Record<string, V3> = {};
+      /* A cat walks with its tail up, runs with it stretched out behind, and creeps with it low. */ const up = speed > 0.1 && pose === 'walk' ? 1 : 0, sway = Math.sin(t * 1.3 + this.seed); set('tail', up * 1.5 + ga * 0.75 + (pose === 'stalk' ? 0.35 : 0.1) - bend * 0.5, 0, sway * 0.12); set('tail2', up * 0.45 + ga * 0.1, 0, sway * 0.14); set('tail3', up * 0.1 - ga * 0.1, 0, sway * 0.18); set('tail4', -up * 0.5, 0, Math.sin(t * 2.1 + this.seed) * 0.3);
+      const q = restCat(pose, this.r, P, (S = {}), t, this.seed, look), blink = Math.max(0, Math.sin(t * 0.9 + this.seed * 5)) ** 160; if (q) y = q.y; this.lid = ease(this.lid, q ? q.lid : 0, Math.min(1, dt * 3)); this.r.mesh.userData.lid = Math.max(this.lid, blink);
+      for (const n of FOLDS) { const to = S[n] ?? ONE, e = (this.fold[n] ??= [1, 1, 1]); for (let i = 0; i < 3; i++) e[i] = ease(e[i]!, to[i]!, Math.min(1, dt * 9)); b[n]!.scale.set(e[0], e[1], e[2]).multiplyScalar(n === 'head' ? this.skull : 1); }
+    }
     // Water: paddling when it floats, and a good shake once ashore.
     if (wade > (this.kind === 'pony' ? PONY.wades + 0.2 : 0.42) && this.kind !== 'otter') { // A dog's paddle: nose high, rump low; each forepaw reaches out, presses down and back, and folds on its way forward again.
       const w = lerp(5.5, 8.5, mv); y = -a.h * 0.32 + Math.sin(t * 2) * 0.015; set('body', -0.24, Math.sin(t * w) * 0.03, Math.sin(t * w) * 0.035); if (P.loin) set('loin', 0.12); set('neck', -0.18 + Math.sin(t * w * 2) * 0.02); set('head', 0.12); set('tail', 0.25, Math.sin(t * w * 0.5) * 0.3);
       for (const [n, o] of [['FL', 0], ['FR', Math.PI], ['BL', Math.PI], ['BR', 0]] as const) { const c = t * w + o, fold = Math.max(0, Math.cos(c)); if (n[0] === 'F') { set(`up${n}`, -0.45 - Math.sin(c) * 0.6); set(`lo${n}`, 0.25 + fold * 1.0); } else { set(`up${n}`, -0.3 - Math.sin(c) * 0.45); set(`lo${n}`, 0.35 + fold * 0.7); } } } if (wade > 0.3) this.wet = 1.5; else if (this.wet > 0 && speed < 1.2 && !manners) { this.wet -= dt; if (this.wet < 1.2) { const k = Math.sin(t * 46), m = Math.sin(clamp(this.wet / 1.2) * Math.PI); add('body', 0, 0, k * 0.24 * m); add('neck', 0.1 * m, 0, -k * 0.3 * m); add('head', 0, 0, k * 0.5 * m); add('tail', 0, k * 0.5 * m); add('earL', 0, 0, 0.7 * m); add('earR', 0, 0, -0.7 * m); } }
-    const k = Math.min(1, dt * (biting || (this.wet > 0 && this.wet < 1.2) ? 45 : 14 + 12 * mv + 90 * ga * mv)); /* A gallop is too quick to be eased: the legs would lag and hardly move. */ for (const [n, q] of Object.entries(P)) { const e = (this.cur[n] ??= [0, 0, 0]); const j = pose === 'idle' && !mv && this.wet <= 0 && (n === 'neck' || n === 'head') ? Math.min(1, dt * 5) : k; for (let i = 0; i < 3; i++) e[i] = ease(e[i]!, q[i]!, j); b[n]!.rotation.set(e[0], e[1], e[2]); } if (this.maw) this.maw.visible = this.cur.jaw![0] > 0.015; this.y = ease(this.y, y, Math.min(1, dt * (biting ? 45 : 18 + 90 * ga * mv))); this.r.root.position.y = this.y; if (manners) { manners.update(t, dt, { pose: bearing, speed, wag: w, wade, heed: this.heed, hour: this.hour }); GAPE.value = clamp(this.r.bones.jaw!.rotation.x / 0.06); }
+    const k = Math.min(1, dt * (biting || (this.wet > 0 && this.wet < 1.2) ? 45 : 14 + 12 * mv + 90 * ga * mv)); /* A gallop is too quick to be eased: the legs would lag and hardly move. */ for (const [n, q] of Object.entries(P)) { const e = (this.cur[n] ??= [0, 0, 0]); const j = pose === 'idle' && !mv && this.wet <= 0 && (n === 'neck' || n === 'head') ? Math.min(1, dt * 5) : k; for (let i = 0; i < 3; i++) e[i] = ease(e[i]!, q[i]!, j); b[n]!.rotation.set(e[0], e[1], e[2]); } if (this.maw) this.maw.visible = this.cur.jaw![0] > 0.015; this.y = ease(this.y, y, Math.min(1, dt * (biting ? 45 : 18 + 90 * ga * mv))); this.r.root.position.y = this.y * this.r.root.scale.y; if (manners) { manners.update(t, dt, { pose: bearing, speed, wag: w, wade, heed: this.heed, hour: this.hour }); GAPE.value = clamp(this.r.bones.jaw!.rotation.x / 0.06); }
   }
 }
 

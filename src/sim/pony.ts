@@ -1,5 +1,6 @@
 // The ponies of the reeds: shy, won over with apples and cabbages, then saddled and ridden, one to each.
 // The page of the rider and the server move it by the same rule. Rules in design/gdd/pony.md.
+import { puss } from './cats.ts';
 import { count, make, take, weight, type Bag } from './bag.ts';
 import { crew, place } from './canoe.ts';
 import { MOBS, PEN, PONY, SLED, SPAWN, STOCK } from './data.ts';
@@ -24,7 +25,7 @@ export const SEATED = { idle: 'mount', walk: 'trot', run: 'gallop' } as const;
 /** Whether a beast of this kind is ridden. */
 export const steed = (k: string) => !!STOCK[k]?.steed;
 /** Beasts that no blow, shot or trap harms: those that know people, and every pony. */
-export const spared = (m: { k: string; tame?: unknown }) => !!m.tame || steed(m.k);
+export const spared = (m: { k: string; tame?: unknown }) => !!m.tame || steed(m.k) || puss(m.k);
 /** The pony somebody sits on. */
 export const mountOf = (w: World, p: Player): MobAt | undefined => { const m = p.ride ? w.mobs.get(p.ride.id) : undefined; return m && steed(m.k) ? m : undefined; };
 /** Where its rider is. */

@@ -212,25 +212,29 @@ def coat(p, n, w):
     """The colour of the coat (sRGB) and its dullness at points of the skin."""
     X, Y, O = pic(p); f = flow(p, n, w); hd = np.clip(wh(w) * 1.3, 0, 1); strand = (hair(p, f, 330, .018) * .6 + hair(p, f, 120, .04) * .6) * (1 - hd) + hair(p, f, 620, .009) * .5 * hd
     if SHEET is not None:
-        u, v = X - A['sheet'][0], Y - A['sheet'][1]; face = step(.18, .62, np.abs(n[:, 0]))[:, None]; c = lerp(bilinear(SOFT, u, v), bilinear(SHEET, u, v), face)
+        # an animal whose sides differ takes its far side from another place of the picture
+        XS, YS = A['swap'](X, Y, p, noise(p * 9) + .5 * noise(p * 23)) if 'swap' in A else (X, Y); u, v = XS - A['sheet'][0], YS - A['sheet'][1]; face = step(.18, .62, np.abs(n[:, 0]))[:, None]; c = lerp(bilinear(SOFT, u, v), bilinear(SHEET, u, v), face)
         for x, y, rx, ry, dx, dy, o in A.get('clone', []): k = step(1.35, .75, np.hypot((X - x) / rx, (Y - y) / ry)) * step(o - 2, o, O); g = k > 0; c[g] = lerp(c[g], bilinear(SHEET, u[g] + dx, v[g] + dy), k[g, None])
         c = c * (1 + strand[:, None] * lerp(A.get('strand', .15), .05, face))
     else: c = np.tile(np.array(A['base'], float), (len(p), 1)) * (1 + strand[:, None] * A.get('strand', .12))
     if PROFILE is not None:
         g = A['profile']; u = g['eye'][0] + (X - g['at'][0]) / g['k']; v = g['eye'][1] + (Y - g['at'][1]) / g['k']; k = step(g['back'][1], g['back'][0], X) * step(1010, 930, v); c = lerp(c, lerp(bilinear(PROSOFT, u, v), bilinear(PROFILE, u, v), step(.12, .5, np.abs(n[:, 0]))[:, None]), k[:, None])
     if FACE is not None:
-        g = A['face']; u = g['mid'][0] - p[:, 0] / K / g['k']; v = g['mid'][1] + (Y - g['at']) / g['k']; on = np.clip(w[:, IDS['head']] + w[:, IDS['earL']] + w[:, IDS['earR']] + .8 * w[:, IDS['neck']], 0, 1); k = on * step(*g.get('turn', (.2, .55)), n[:, 2]) * step(g['back'] + 40, g['back'], X) * step(1020, 960, v) * step(*g.get('tip', (-2, -1)), X) * step(g['wide'] + 60, g['wide'], np.abs(u - g['mid'][0])); c = lerp(c, bilinear(FACE, u, v), k[:, None])
+        g = A['face']; u = g['mid'][0] - p[:, 0] * A.get('mirror', 1) / K / g['k']; v = g['mid'][1] + (Y - g['at']) / g['k']; on = np.clip(w[:, IDS['head']] + w[:, IDS['earL']] + w[:, IDS['earR']] + .8 * w[:, IDS['neck']], 0, 1); k = on * step(*g.get('turn', (.2, .55)), n[:, 2]) * step(g['back'] + 40, g['back'], X) * step(1020, 960, v) * step(*g.get('tip', (-2, -1)), X) * step(g['wide'] + 60, g['wide'], np.abs(u - g['mid'][0])); c = lerp(c, bilinear(FACE, u, v), k[:, None])
         if 'crown' in g:  # between the ears the side picture shows an ear: the hair of the brow goes on over the crown instead
             x0, x1 = g['crown']; k = np.clip(1 - 1.6 * w[:, IDS['earL']] - 1.6 * w[:, IDS['earR']], 0, 1) * step(.4, .7, n[:, 1]) * step(x0 - 8, x0 + 4, X) * step(x1 + 22, x1, X); c = lerp(c, bilinear(FACE, u, 330 - (X - x0) * 2.6), k[:, None])
     dull = np.ones(len(p)); return A['paint'](c, dull, dict(X=X, Y=Y, O=O, x=p[:, 0], y=p[:, 1], z=p[:, 2], n=n, w=lambda b: w[:, IDS[b]], noise=lambda s: noise(p * s), strand=strand))
-SIZE = A.get('size', 1024); tex = np.zeros((SIZE, SIZE, 4), np.float32); hit = np.zeros((SIZE, SIZE), bool); TP, TN, TW, AT = [], [], [], []
+SIZE = A.get('size', 1024); tex = np.zeros((SIZE, SIZE, 4), np.float32); hit = np.zeros((SIZE, SIZE), bool); TP, TN, TW, AT, OUTSIDE = [], [], [], [], []  # what lies a little outside its triangle is laid first, so slivers thinner than a pixel have a colour too
 for t, uv in zip(T, UV):
     q = uv * SIZE - .5; a = np.floor(q.min(0)).astype(int); b = np.ceil(q.max(0)).astype(int) + 1; y, x = np.mgrid[a[1]:b[1], a[0]:b[0]]; d = (q[1, 0] - q[0, 0]) * (q[2, 1] - q[0, 1]) - (q[2, 0] - q[0, 0]) * (q[1, 1] - q[0, 1])
     if abs(d) < 1e-9: continue
-    s = ((x - q[0, 0]) * (q[2, 1] - q[0, 1]) - (q[2, 0] - q[0, 0]) * (y - q[0, 1])) / d; r = ((q[1, 0] - q[0, 0]) * (y - q[0, 1]) - (x - q[0, 0]) * (q[1, 1] - q[0, 1])) / d; m = (s > -.02) & (r > -.02) & (s + r < 1.02) & (x >= 0) & (y >= 0) & (x < SIZE) & (y < SIZE); s, r = s[m][:, None], r[m][:, None]; k = 1 - s - r
+    s = ((x - q[0, 0]) * (q[2, 1] - q[0, 1]) - (q[2, 0] - q[0, 0]) * (y - q[0, 1])) / d; r = ((q[1, 0] - q[0, 0]) * (y - q[0, 1]) - (x - q[0, 0]) * (q[1, 1] - q[0, 1])) / d; tol = float(np.clip(.8 * max(np.ptp(q, 0)) / abs(d), .02, 3)); m = (s > -tol) & (r > -tol) & (s + r < 1 + tol) & (x >= 0) & (y >= 0) & (x < SIZE) & (y < SIZE); s, r = s[m][:, None], r[m][:, None]; out_ = np.maximum(np.maximum(-s, -r), s + r - 1)[:, 0]; s, r = np.clip(s, 0, 1), np.clip(r, 0, 1); k = np.maximum(0, 1 - s - r); z_ = s + r + k; s, r, k = s / z_, r / z_, k / z_; OUTSIDE.append(out_ > .02)
     TP.append(P[t[0]] * k + P[t[1]] * s + P[t[2]] * r); TN.append(NR[t[0]] * k + NR[t[1]] * s + NR[t[2]] * r); TW.append(W[t[0]] * k + W[t[1]] * s + W[t[2]] * r); AT.append(np.stack([y[m], x[m]], 1))
-TP, TN, TW, AT = map(np.concatenate, (TP, TN, TW, AT)); c, dull = coat(TP, unit(TN), TW); tex[AT[:, 0], AT[:, 1]] = np.concatenate([c, dull[:, None]], 1); hit[AT[:, 0], AT[:, 1]] = 1
+TP, TN, TW, AT = map(np.concatenate, (TP, TN, TW, AT)); by_ = np.argsort(~np.concatenate(OUTSIDE), kind='stable'); TP, TN, TW, AT = TP[by_], TN[by_], TW[by_], AT[by_]; c, dull = coat(TP, unit(TN), TW); tex[AT[:, 0], AT[:, 1]] = np.concatenate([c, dull[:, None]], 1); hit[AT[:, 0], AT[:, 1]] = 1
 rgba = spread(tex[..., :3], hit.astype(np.float32)); al = spread(np.repeat(tex[..., 3:], 3, 2), hit.astype(np.float32))[..., :1]; tex = np.dstack([rgba, np.maximum(al, .1)])
+MI = np.array([IDS[n[:-1] + {'L': 'R', 'R': 'L'}[n[-1]]] if n[-1] in 'LR' else i for n, i in IDS.items()]); BOTH = A.get('both'); FAR = None
+if BOTH:  # the right side gets a picture of its own, beside the left one
+    c, dull = coat(TP * [-1, 1, 1], unit(TN) * [-1, 1, 1], TW[:, MI]); far = np.zeros_like(tex); far[AT[:, 0], AT[:, 1]] = np.concatenate([c, dull[:, None]], 1); FAR = np.dstack([spread(far[..., :3], hit.astype(np.float32)), np.maximum(spread(np.repeat(far[..., 3:], 3, 2), hit.astype(np.float32))[..., :1], .1)])
 # the eye keeps a corner of the picture: ball seen from its front, white to pupil outwards in
 E_ = int(SIZE * .04); y, x = np.mgrid[0:E_, 0:E_]; rad = np.hypot(x - E_ / 2 + .5, y - E_ / 2 + .5) / (E_ / 2); iris = np.array([int(A['iris'][i:i + 2], 16) / 255 for i in (1, 3, 5)]); ang = np.arctan2(y - E_ / 2, x - E_ / 2); eye = np.where(rad[..., None] < A.get('pupil', .3), .02, np.where(rad[..., None] < .86, iris * (1 + .25 * np.sin(ang * 17)[..., None] * .6) * lerp(1.15, .55, np.clip((rad - .3) / .56, 0, 1))[..., None], np.array([.05, .035, .03]))); 
 if A.get('glint'):  # the sky in a wet eye: a bright window above, a faint one below, and the iris lit through from under it
@@ -242,13 +246,13 @@ SW = int(SIZE * .02); swat = A.get('swatch', []);
 for i, h in enumerate(swat): g = np.array([[int(c[q:q + 2], 16) / 255 for q in (1, 3, 5)] for c in h.split('|')]); tex[-E_:, i * SW:(i + 1) * SW, :3] = np.stack([np.interp(np.linspace(0, 1, E_), np.linspace(0, 1, len(g)), g[:, c]) for c in range(3)], 1)[:, None]; tex[-E_:, i * SW:(i + 1) * SW, 3] = .55
 
 # ---------- both sides, eyes, horns
-MI = np.array([IDS[n[:-1] + {'L': 'R', 'R': 'L'}[n[-1]]] if n[-1] in 'LR' else i for n, i in IDS.items()])
+if BOTH: tex = np.concatenate([tex, FAR], 1)
 parts = dict(P=[], N=[], W=[], UV=[], T=[]); count = 0
 def put(p, n, w, uv, t):
     global count; parts['P'].append(p); parts['N'].append(n); parts['W'].append(w); parts['UV'].append(uv); parts['T'].append(np.asarray(t) + count); count += len(p)
 flipx = np.array([-1, 1, 1])
 cp, cn, cw, cu, ct = P[T].reshape(-1, 3), NR[T].reshape(-1, 3), W[T].reshape(-1, len(IDS)), UV.reshape(-1, 2), np.arange(len(T) * 3).reshape(-1, 3)
-put(cp, cn, cw, cu, ct); put(cp * flipx, cn * flipx, cw[:, MI], cu, ct[:, ::-1])
+put(cp, cn, cw, cu, ct); put(cp * flipx, cn * flipx, cw[:, MI], cu + [1, 0] if BOTH else cu, ct[:, ::-1])
 one = lambda b, n: np.tile(np.eye(len(IDS))[IDS[b]], (n, 1))
 def ball(at, r, look, bone, seg=12, rows=8):
     """An eyeball looking along `look`, with the iris in the middle of its picture."""
@@ -292,6 +296,7 @@ if A.get('collar'):
     if np.dot(np.cross(pp[1][1] - pp[1][0], pp[2][0] - pp[1][0]), nn_[1][0]) < 0: tr = [t[::-1] for t in tr]
     p = np.concatenate(pp); put(p, np.concatenate(nn_), one('neck', len(p)), np.tile([[((sw + .5) * SW) / SIZE, .98]], (len(p), 1)), tr)
 B = {k: np.concatenate(v) for k, v in parts.items()}
+if BOTH: B['UV'] = B['UV'] * [.5, 1]
 
 # ---------- fur: tufts rooted in the skin, coloured by the coat under them
 area = np.linalg.norm(np.cross(HP2[HT[:, 1]] - HP2[HT[:, 0]], HP2[HT[:, 2]] - HP2[HT[:, 0]]), axis=1) / 2; L3 = HL[HT].mean(1); dens = np.where(L3 > .008, area / np.maximum(L3, .015) ** A.get('spare', 1.5), 0)
@@ -305,12 +310,14 @@ if dens.sum() > 0 and tufts:
         if len(keep) and (((kept - rp[i]) ** 2).sum(1) < (r0 * rl[i]) ** 2 * .35).any() and i < tufts * 5: continue
         keep.append(i); kept = rp[keep]
         if len(keep) >= tufts: break
-    rp, rn, rw, rl = rp[keep], rn[keep], rw[keep], rl[keep] * rng.uniform(.75, 1.25, len(keep)); n = len(keep); rf = flow(rp, rn, rw); rf = unit(rf + np.cross(rn, rf) * rng.normal(0, .22, n)[:, None]); rc, _ = coat(rp, rn, rw); rc = lin(np.clip(rc, 0, 1)); rc = rc * .25 + np.array([rc[((rp - q) ** 2).sum(1).argsort()[:12]].mean(0) for q in rp]) * .78
+    rp, rn, rw, rl = rp[keep], rn[keep], rw[keep], rl[keep] * rng.uniform(.75, 1.25, len(keep)); n = len(keep); rf = flow(rp, rn, rw); rf = unit(rf + np.cross(rn, rf) * rng.normal(0, .22, n)[:, None]); near12 = [((rp - q) ** 2).sum(1).argsort()[:12] for q in rp]
+    def dye(x): c = lin(np.clip(x, 0, 1)); return c * .25 + np.array([c[q].mean(0) for q in near12]) * .78
+    rc = dye(coat(rp, rn, rw)[0]); rc2 = dye(coat(rp * flipx, rn * flipx, rw[:, MI])[0]) if BOTH else rc
     lift = A.get('lift', .38); wide = A.get('wide', .24); sd = unit(np.cross(rf, rn)); roll = rng.normal(0, .55, n)[:, None]; sd = unit(sd * np.cos(roll) + rn * np.sin(roll)); hang = np.array([0, -1., 0]) * A.get('hang', .35)
     d1 = unit(rf + rn * lift); d2 = unit(rf + rn * lift * .15 + hang * step(.03, .09, rl)[:, None]); a = rp - rn * .004; b = a + d1 * rl[:, None] * .5; c_ = b + d2 * rl[:, None] * .55; h = sd * np.maximum(rl * wide, .009)[:, None]; tile = rng.integers(0, 4, n)
-    V = np.stack([a - h * .8, a + h * .8, b - h, b + h, c_], 1); nv = unit(rn * 1.0 + d1 * .25); u0 = tile / 4 + .01; u1 = u0 + .23; fl = rng.random(n) < .5; u0, u1 = np.where(fl, u1, u0), np.where(fl, u0, u1); uv = np.stack([np.stack([u, np.full(n, v)], 1) for u, v in ((u0, 0.), (u1, 0.), (u0, .5), (u1, .5), ((u0 + u1) / 2, .99))], 1); C = np.stack([rc * s for s in (1, 1, 1.06, 1.06, 1.2)], 1) * rng.uniform(.93, 1.1, n)[:, None, None]
+    V = np.stack([a - h * .8, a + h * .8, b - h, b + h, c_], 1); nv = unit(rn * 1.0 + d1 * .25); u0 = tile / 4 + .01; u1 = u0 + .23; fl = rng.random(n) < .5; u0, u1 = np.where(fl, u1, u0), np.where(fl, u0, u1); uv = np.stack([np.stack([u, np.full(n, v)], 1) for u, v in ((u0, 0.), (u1, 0.), (u0, .5), (u1, .5), ((u0 + u1) / 2, .99))], 1); shade = rng.uniform(.93, 1.1, n)[:, None, None]; C, C2 = (np.stack([q * s for s in (1, 1, 1.06, 1.06, 1.2)], 1) * shade for q in (rc, rc2))
     q = np.arange(n)[:, None, None] * 5; t = (np.array([[0, 1, 2], [1, 3, 2], [2, 3, 4]])[None] + q).reshape(-1, 3); f = lambda V: V.reshape(-1, V.shape[-1]); fp, fnn, fw, fu, fc = f(V), np.repeat(nv, 5, 0), np.repeat(rw, 5, 0), f(uv), f(C)
-    fur = dict(P=np.concatenate([fp, fp * flipx]), N=np.concatenate([fnn, fnn * flipx]), W=np.concatenate([fw, fw[:, MI]]), UV=np.concatenate([fu, fu]), T=np.concatenate([t, t[:, ::-1] + len(fp)]), C=np.concatenate([fc, fc]))
+    fur = dict(P=np.concatenate([fp, fp * flipx]), N=np.concatenate([fnn, fnn * flipx]), W=np.concatenate([fw, fw[:, MI]]), UV=np.concatenate([fu, fu]), T=np.concatenate([t, t[:, ::-1] + len(fp)]), C=np.concatenate([fc, f(C2)]))
 def strands(n=256):
     """Four tufts side by side: strands that start together at the bottom and part towards their tips."""
     o = np.zeros((n, n, 2), np.float32); y = np.arange(n) / n; r = np.random.default_rng(5)
@@ -324,6 +331,9 @@ def strands(n=256):
     a = o[..., 1:]; rgb = spread(np.repeat(o[..., :1] / np.maximum(a, 1e-3), 3, 2), a[..., 0]); return np.dstack([rgb, a])
 
 # ---------- out to the game
+if 'out' in A:  # a small animal is sculpted large, so that grain and fur keep their measure, and leaves small
+    K *= A['out']; BONES = {n: (np.array(p) * A['out'], u) for n, (p, u) in BONES.items()}; B['P'] = B['P'] * A['out']
+    if fur: fur['P'] = fur['P'] * A['out']
 def image(name, a):
     im = bpy.data.images.new(name, a.shape[1], a.shape[0], alpha=True); im.alpha_mode = 'CHANNEL_PACKED'; im.pixels.foreach_set(np.clip(a, 0, 1).astype(np.float32).ravel()); im.filepath_raw = f'{WORK}/{KIND}_{name}.png'; im.file_format = 'PNG'; im.save(); im.pack(); return im
 arm = bpy.data.armatures.new('game'); ao = bpy.data.objects.new('game', arm); col.objects.link(ao); bpy.context.view_layer.objects.active = ao; bpy.ops.object.mode_set(mode='EDIT'); toB = lambda p: Vector((p[0], -p[2], p[1]))
@@ -355,7 +365,7 @@ def glb(path, meshes):
         acc.append(d); return len(acc) - 1
     texs = []
     for name, D, png in meshes:
-        key = np.round(np.c_[D['P'] * 1e4, D['UV'] * 4096, D['N'] * 40, D['W'] * 16], 0).astype(np.int32); _, first, back = np.unique(key, axis=0, return_index=True, return_inverse=True); g = lambda k: D[k][first]; T_ = back.ravel()[np.asarray(D['T'])]; T_ = T_[(T_[:, 0] != T_[:, 1]) & (T_[:, 1] != T_[:, 2]) & (T_[:, 0] != T_[:, 2])]
+        key = np.round(np.c_[D['P'] * 1e4 / A.get('out', 1), D['UV'] * 4096, D['N'] * 40, D['W'] * 16], 0).astype(np.int32); _, first, back = np.unique(key, axis=0, return_index=True, return_inverse=True); g = lambda k: D[k][first]; T_ = back.ravel()[np.asarray(D['T'])]; T_ = T_[(T_[:, 0] != T_[:, 1]) & (T_[:, 1] != T_[:, 2]) & (T_[:, 0] != T_[:, 2])]
         w = g('W'); top = np.argsort(-w, 1)[:, :4]; v = np.take_along_axis(w, top, 1); v = np.pad(v, ((0, 0), (0, 4 - v.shape[1]))); top = np.pad(top, ((0, 0), (0, 4 - top.shape[1]))); v = np.floor(v / v.sum(1, keepdims=True) * 255 + .5).astype(int); v[:, 0] += 255 - v.sum(1); top = np.where(v > 0, top, 0); n8 = np.pad(np.round(unit(g('N')) * 127), ((0, 0), (0, 1))).astype(np.int8)
         a = dict(POSITION=attr(g('P').astype(np.float32), 'VEC3', 5126, box=1), TEXCOORD_0=attr(np.round(np.clip(g('UV') * [1, -1] + [0, 1], 0, 1) * 65535).astype(np.uint16), 'VEC2', 5123, 1), JOINTS_0=attr(top.astype(np.uint8), 'VEC4', 5121), WEIGHTS_0=attr(v.astype(np.uint8), 'VEC4', 5121, 1)); d = dict(bufferView=view(n8.tobytes()), componentType=5120, count=len(n8), type='VEC3', normalized=True); views[d['bufferView']]['byteStride'] = 4; acc.append(d); a['NORMAL'] = len(acc) - 1
         if 'C' in D: a['COLOR_0'] = attr(np.pad(np.round(np.clip(g('C'), 0, 1) * 255), ((0, 0), (0, 1)), constant_values=255).astype(np.uint8), 'VEC4', 5121, 1)
@@ -373,7 +383,7 @@ os.makedirs(OUT, exist_ok=True); glb(f'{WORK}/{KIND}.glb', [('coat', B, webp(ski
 # ---------- test pictures: side, three-quarter, front, back, head
 def light(rot, e, c): l = bpy.data.lights.new('s', 'SUN'); l.energy = e; l.color = c; l.angle = .1; l.use_shadow = True; o = bpy.data.objects.new('s', l); o.rotation_euler = [math.radians(a) for a in rot]; col.objects.link(o)
 light((50, 0, -40), 3.2, (1, .92, .82)); light((60, 0, 130), .9, (.7, .8, 1)); s = bpy.context.scene; w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.22, .24, .25, 1)
-cam = bpy.data.cameras.new('c'); co = bpy.data.objects.new('c', cam); col.objects.link(co); s.camera = co; s.render.engine = 'BLENDER_EEVEE_NEXT'; s.render.resolution_x = 800; s.render.resolution_y = 600; s.eevee.taa_render_samples = 16; s.view_settings.view_transform = 'Standard'
+cam = bpy.data.cameras.new('c'); co = bpy.data.objects.new('c', cam); col.objects.link(co); s.camera = co; s.render.engine = 'BLENDER_EEVEE_NEXT' if bpy.app.version < (5, 0) else 'CYCLES'; s.cycles.samples = 12; s.cycles.use_denoising = False; s.render.resolution_x = 800; s.render.resolution_y = 600; s.eevee.taa_render_samples = 16; s.view_settings.view_transform = 'Standard'
 box = B['P'].min(0), B['P'].max(0); mid = (box[0] + box[1]) / 2; big = float(np.linalg.norm(box[1] - box[0])); hd = spot(A.get('portrait', [*(A['eye'][:2] if A.get('eye') else [MID, GND])])); hs = A.get('headsize', 90) * K; shots = []
 def shot(name, az, el, at, d, lens):
     a, e = math.radians(az), math.radians(el); v = np.array([math.sin(a) * math.cos(e), math.sin(e), math.cos(a) * math.cos(e)]); p = toB(at + v * d); co.location = p; co.rotation_euler = (toB(at) - p).to_track_quat('-Z', 'Y').to_euler(); cam.lens = lens; s.render.filepath = f'{WORK}/{KIND}_{name}.png'; bpy.ops.render.render(write_still=True); shots.append(load(s.render.filepath))

@@ -297,7 +297,7 @@ const MIXED: Record<string, (p: string[], plain: string) => Build | THREE.Buffer
 /** Only what every shape has, so shapes from different makers can be joined. */
 const bare = (g: THREE.BufferGeometry) => { const q = g.index ? g.toNonIndexed() : g.clone(); for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'tone'].includes(k)) q.deleteAttribute(k); return q; };
 /** Every picture there is: items, buildings and what lies about. */
-const NAMES = [...new Set([...Object.keys(ITEMS), ...Object.keys(BUILDS), 'crate', 'barrel', 'suitcase', 'driftwood', 'net', 'stove', 'cot', 'nest', 'dog', 'boat', 'ferry', 'cave', 'mound', 'pool', 'meteor', ...KINDS.filter((k) => k !== 'dog').map((k) => `beast_${k}`)])];
+const NAMES = [...new Set([...Object.keys(ITEMS), ...Object.keys(BUILDS), 'crate', 'barrel', 'suitcase', 'driftwood', 'net', 'stove', 'cot', 'nest', 'dog', 'boat', 'ferry', 'cave', 'mound', 'pool', 'meteor', ...KINDS.filter((k) => k !== 'dog').map((k) => `beast_${k}`), 'beast_cat_kitten'])];
 /** A snake lies in bends for its picture: straight it would be a thread. */
 function winding(g: THREE.BufferGeometry) {
   g = g.clone(); g.computeBoundingBox(); const P = g.attributes.position!, N = g.attributes.normal!, { min, max } = g.boundingBox!, L = max.z - min.z, n = 200, way = (i: number) => 1.75 * Math.sin(i / n * 9.2), X = [0], Z = [0]; for (let i = 0; i < n; i++) { X.push(X[i]! - Math.sin(way(i)) * L / n); Z.push(Z[i]! - Math.cos(way(i)) * L / n); }
