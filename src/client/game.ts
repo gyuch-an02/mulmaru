@@ -11,7 +11,7 @@ import { budget, closest, cordOf, iced, mendOf, sluice, sources, targets, tiedTo
 import { count, damp, inside, nock, quiver, room, water, type Stack } from '../sim/bag.ts';
 import { boilable } from '../sim/hearth.ts';
 import type { Day, Hearth } from './book.ts';
-import { base, bondsOf, BREWS, learned, likes, MIXES } from '../sim/mix.ts';
+import { base, bondsOf, BREWS, kindOf, learned, likes } from '../sim/mix.ts';
 import { lasts, readOf, span } from '../sim/reading.ts';
 import { puss } from '../sim/cats.ts';
 import { VILLAGE } from '../sim/village.ts';
@@ -250,7 +250,7 @@ export class Game {
       case 'lungs': ui.say('bow', '급소에 맞았습니다. 핏자국을 따라가십시오'); return;
       case 'stood': ui.say('claw', '이를 악물고 버텼습니다', true); return;
       case 'deed': { const line = { fire: '첫 불을 피웠습니다', dog: '보리와 친구가 되었습니다', house: '이 섬에 내 집을 지었습니다' }[String(e.k)]; if (line) this.note(e.k === 'fire' ? 6 : 9, line, 1.2); } ui.deed(String(e.k)); sound.play('friend'); return;
-      case 'tried': { const k = String(e.k), { mix, parts } = BREWS[k]!, knew = learned(ui.tried); ui.tried.add(k); ui.proud(mix, e.by === this.id ? `처음 만든 ${MIXES[mix]!.name}` : `${this.nameOf(e.by)}님이 처음 만든 ${MIXES[mix]!.name}`, `${josa(ITEMS[k]!.name, '을를')} 책에 적었습니다`); for (const { b } of bondsOf(mix, parts)) if (!knew.has(b.tell)) ui.proud(mix, '새로 알게 된 궁합', b.tell); sound.play('friend'); return; }
+      case 'tried': { const k = String(e.k), { mix, parts } = BREWS[k]!, knew = learned(ui.tried); ui.tried.add(k); ui.proud(mix, e.by === this.id ? `처음 만든 ${kindOf(mix, parts)}` : `${this.nameOf(e.by)}님이 처음 만든 ${kindOf(mix, parts)}`, `${josa(ITEMS[k]!.name, '을를')} 책에 적었습니다`); for (const { b } of bondsOf(mix, parts)) if (!knew.has(b.tell)) ui.proud(mix, '새로 알게 된 궁합', b.tell); sound.play('friend'); return; }
       case 'made': ui.made(String(e.k), Number(e.q)); if (e.q) sound.play('friend'); return;
       case 'heat': ui.say('heat', '더위에 몸이 늘어집니다. 그늘이나 물에서 식히고 얇은 옷으로 갈아입으십시오'); break;
       case 'drunk': ui.say('makgeolli', Number(e.n) > DRINK.sick ? '너무 많이 마셨습니다. 속이 뒤집힙니다' : Number(e.n) > 0.55 ? '취기가 올라 손이 흔들립니다. 추위를 조심하십시오' : '속이 뜨끈해지고 취기가 오릅니다', Number(e.n) > 0.55); return;

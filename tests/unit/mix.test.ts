@@ -1,11 +1,10 @@
-import { sleeve } from '../../src/client/gfx/garb.ts';
 import { STUFF } from '../../src/client/gfx/shape.ts';
 // Things made of materials one picks: numbers, discovery, saving, and everything that reads a thing by its name.
 import { beforeEach, expect, it } from 'vitest';
 import { add, alike, count, make, nock, quiver, sort } from '../../src/sim/bag.ts';
 import { DISHES, ITEMS, MOBS, RECIPES, WORTH } from '../../src/sim/data.ts';
 import { price } from '../../src/sim/trade.ts';
-import { base, bondsOf, BREWS, common, fitted, learned, likes, MIXES, nameOf, treats } from '../../src/sim/mix.ts';
+import { base, bondsOf, BREWS, common, fitted, kindOf, learned, likes, MIXES, nameOf, sleeve, treats } from '../../src/sim/mix.ts';
 import { burden, carry, scraps, spread } from '../../src/sim/skills.ts';
 import { SITES } from '../../src/sim/sites.ts';
 import { fittingsOn, shapeOf } from '../../src/client/gfx/wares.ts';
@@ -101,3 +100,6 @@ it('test_rare_materials_have_many_uses_and_a_thing_of_them_is_rare', () => {
   expect(claw.tool!.fix).toBe('bone'); expect(claw.tool!.bleed).toBe(18); expect(ITEMS['knife-obsidian-bone-leather']!.rare).toBeUndefined();
 });
 it('test_any_tool_of_star_iron_earns_the_deed', () => { const k = nameOf('knife', ['star', 'stick', 'leather']); w.put({ k: 'bench', x: p.x, z: p.z + 1.5, ry: 0, by: p.id }); fill(BREWS[k]!.r.in); w.act(p.id, { c: 'craft', k }); run(30); expect(count(p.bag, k)).toBe(1); expect(p.deeds.star).toBe(1); });
+it('test_what_covers_the_hands_is_called_by_what_it_is', () => {
+  for (const k of Object.keys(BREWS).filter((q) => BREWS[q]!.mix === 'wraps')) { const word = sleeve(k) ? '토시' : '장갑'; expect(ITEMS[k]!.name, k).toContain(word); expect(kindOf('wraps', BREWS[k]!.parts), k).toBe(word); }
+});
