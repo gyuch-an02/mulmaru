@@ -513,7 +513,7 @@ CAT = dict(scale=.0016, out=.29, mid=700, ground=814, iris='#c9a24a', thick=5, l
     + [T([[140,245,13],[150,246,23],[172,245,32]], [15,19,15], .01, bone='head'), T([[144,260,0],[168,265,0]], [12,14], .014, bone='head', flat=(1.7,.9,1)), T([[188,179,37],[197,179,44]], [13,15], .014, bone='head'), T([[131,229,0],[144,216,0],[166,178,0]], [8,12,16], .01, bone='head', flat=(1.25,.8,1))]
     + [T([[178,150,30],[200,148,54]], [9,10], .03, bone='head'), T([[206,222,58],[238,232,70]], [24,28], .035, bone='head'), T([[505,330,66],[500,430,64]], [48,44], .09, bone='upFL'), T([[985,330,62],[965,440,68]], [64,56], .09, bone='upBL')],
   ears=[dict(base=[280,142,64], tip=[264,48,88], w=41, d=13, face=36, prof=[1.02,1.03,.97,.82,.55,.2])],
-  paint=cat, key=.2, fringe=9, inset=4, strand=.05, cell=.006, faces=7000, headkeep=.6, cards=900, spare=1.2, gap=.3, lift=.12, wide=.22, clump=.3, portrait=[215,185], headsize=165, swatch=['#e9e6de'],
+  paint=cat, key=.2, fringe=9, inset=4, strand=.05, cell=.006, faces=7000, headkeep=.6, cards=0, spare=1.2, gap=.3, lift=.12, wide=.22, clump=.3, portrait=[215,185], headsize=165, swatch=['#e9e6de'],
   horn=[dict(at=[[150,240+i*6,26],[142-i*5,240+i*13,70],[152-i*6,248+i*22,118]], r=(.55,.12), seg=3) for i in (-1,0,1)] + [dict(at=[[186,154,34],[168,132,46],[158,112,62]], r=(.5,.12), seg=3)],
   fur=dict(body=.022,neck=.028,head=0,tail=.024,upF=.014,upB=.016,lo=0), tufts=[(330,330,60,80,.036),(700,490,220,22,.034)])
 for k_, o_ in dict(cheese={}, mackerel={}, calico=dict(both=True, swap=other_side, mirror=-1), tuxedo={}).items():

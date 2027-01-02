@@ -1,5 +1,6 @@
 // The animals' bodies: sculpted, painted and furred in Blender (tools/beasts), posed here on the game's own skeleton.
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { coatOf, dressed, EYES, gaze, groom, plump, thin } from './fluff.ts';
 import { rig, tinted, type BoneDef, type Rig } from './flesh.ts';
 import { MOUTHS, openMouth, wet } from './maw.ts';
 import { G, T, THREE, type V3 } from './shape.ts';
@@ -12,16 +13,16 @@ const bodies = new Map<string, Body>();
 /** How far the dog's mouth is open, 0 to 1: what lies between her lips is dark then. */
 export const GAPE = T.uniform(0);
 /** Where a cat's eyes are as it was sculpted, in metres: how far from the middle, how high, half their width and height. */
-const EYES = { x: 0.0197, y: 0.2945, w: 0.0092, h: 0.0078, z: 0.2 };
+
 /** How far over its eyes, in the picture of its coat, lies the fur that its lids are made of: left and right. */
 function brow(g: THREE.BufferGeometry): [THREE.Vector2, THREE.Vector2] {
   const p = g.attributes.position!, uv = g.attributes.uv!, near = (x: number, y: number) => { let best = 1e9, k = 0; for (let i = 0; i < p.count; i++) { const d = Math.hypot(p.getX(i) - x, p.getY(i) - y) + (p.getZ(i) < EYES.z ? 1 : 0); if (d < best) { best = d; k = i; } } return [new THREE.Vector2(uv.getX(k), uv.getY(k)), p.getY(k)] as const; };
-  return [1, -1].map((s) => { const [a, y] = near(EYES.x * s, EYES.y), [b, z] = near(EYES.x * s, EYES.y + EYES.h * 2.1); return b.clone().sub(a).multiplyScalar(EYES.h * 1.9 / Math.max(1e-4, z - y)); }) as [THREE.Vector2, THREE.Vector2];
+  return [1, -1].map((s) => { const [a, y] = near(EYES.x * s, EYES.y), [b, z] = near(EYES.x * s, EYES.y + EYES.h * 2.5); return b.clone().sub(a).multiplyScalar(EYES.h * 2.5 / Math.max(1e-4, z - y)); }) as [THREE.Vector2, THREE.Vector2];
 }
 /** The eyes of a cat are painted on, so its lids are too: fur comes down over them, to a dark line when they are shut. Each cat shuts its own (`lid` of the mesh, 0 to 1). */
-function lids(m: THREE.MeshStandardNodeMaterial, map: THREE.Texture, [l, r]: [THREE.Vector2, THREE.Vector2]) {
-  const p = T.positionGeometry.toVarying('vEye'), shut = (T.uniform(0) as any).onObjectUpdate(({ object }: { object: THREE.Object3D }) => object.userData.lid ?? 0), u = p.x.abs().sub(EYES.x).div(EYES.w), v = p.y.sub(EYES.y).div(EYES.h), eye = T.smoothstep(1.12, 0.96, u.mul(u).add(v.mul(v)).sqrt()).mul(T.step(EYES.z, p.z)), low = T.mix(T.float(1.05), u.mul(u).mul(0.35).sub(0.55), shut), over = T.smoothstep(low.sub(0.06), low.add(0.06), v).mul(eye), line = T.smoothstep(0.24, 0.08, v.sub(low).abs()).mul(eye).mul(T.smoothstep(0, 0.1, shut)), to = T.mix(T.vec2(r.x, r.y), T.vec2(l.x, l.y), T.step(0, p.x));
-  const fur = T.texture(map, T.uv().add(to)).rgb.mul(0.94), on = (c: any) => T.mix(T.mix(c, fur, over), T.vec3(0.012, 0.01, 0.009), line), most = T.max(over, line); m.colorNode = on(m.colorNode); m.roughnessNode = T.mix(m.roughnessNode as any, T.float(0.9), most); m.emissiveNode = (m.emissiveNode as any).mul(most.oneMinus()); return m;
+function lids(kind: string, m: THREE.MeshStandardNodeMaterial, map: THREE.Texture, [l, r]: [THREE.Vector2, THREE.Vector2]) {
+  const p = T.positionGeometry.toVarying('vEye'), shut = (T.uniform(0) as any).onObjectUpdate(({ object }: { object: THREE.Object3D }) => object.userData.lid ?? 0), u = p.x.abs().sub(EYES.x).div(EYES.w), v = p.y.sub(EYES.y).div(EYES.h), eye = T.smoothstep(1.06, 0.97, u.mul(u).add(v.mul(v)).sqrt()).mul(T.step(EYES.z, p.z)), low = T.mix(T.float(1.15), u.mul(u).mul(0.35).sub(0.5), shut), over = T.max(T.smoothstep(low.sub(0.06), low.add(0.06), v), T.smoothstep(0.75, 0.93, shut)).mul(eye), line = T.smoothstep(0.24, 0.08, v.sub(low).abs()).mul(eye).mul(T.smoothstep(0, 0.1, shut)), to = T.mix(T.vec2(r.x, r.y), T.vec2(l.x, l.y), T.step(0, p.x));
+  const ball = gaze(kind, u, v, p.x.sub(T.sign(p.x).mul(EYES.x)).div(EYES.w)), fur = T.texture(map, T.uv().add(to)).rgb.mul(0.94), on = (c: any) => T.mix(T.mix(T.mix(c, ball, eye), fur, over), T.vec3(0.012, 0.01, 0.009), line), most = T.max(over, line); m.roughnessNode = T.mix(m.roughnessNode as any, T.float(0.14), eye); m.emissiveNode = T.mix(m.emissiveNode as any, ball.mul(T.mix(T.float(0.12), T.float(0.03), G.night)), eye); m.colorNode = on(m.colorNode); m.roughnessNode = T.mix(m.roughnessNode as any, T.float(0.9), most); m.emissiveNode = (m.emissiveNode as any).mul(most.oneMinus()); return m;
 }
 /** The coat as painted; the alpha of the picture says how dull it is, so eyes and noses shine. */
 function coat(map: THREE.Texture, mouth = false, relief = 0, lips = '' as '' | 'furred' | 'bare'): THREE.MeshStandardNodeMaterial {
@@ -63,9 +64,10 @@ export async function loadBeasts(kinds: readonly string[]): Promise<void> {
     const s = found.coat!, map = (m: THREE.SkinnedMesh) => { const t = (m.material as THREE.MeshStandardMaterial).map!; t.anisotropy = 4; return t; }, defs = s.skeleton.bones.map((b): BoneDef => ({ name: b.name, at: b.getWorldPosition(at).toArray() as V3, ...((b.parent as THREE.Bone).isBone ? { up: b.parent!.name } : {}) }));
     if (!/seal|croc|crab|hen|crane|snake|imugi/.test(k)) limber(defs, [s.geometry, ...(found.fur ? [found.fur.geometry] : [])]);
     if (k === 'dog') { const all = [s.geometry, ...(found.fur ? [found.fur.geometry] : [])], from = defs.find((d) => d.name === 'tail')!.at, [, dy, dz] = DOG.tip.map((v, i) => v - from[i]!) as V3, l = Math.hypot(dy, dz); joint(defs, all, 'tail', 'tip', DOG.tip, (_x, y, z) => step(((y - from[1]) * dy + (z - from[2]) * dz) / l, l - DOG.bend, l + DOG.bend)); joint(defs, all, 'head', 'jaw', DOG.jaw, (_x, y, z) => jawed(y, z)); const p = s.geometry.attributes.position!; s.geometry.setAttribute('maw', new THREE.BufferAttribute(Float32Array.from({ length: p.count }, (_, i) => jawed(p.getY(i), p.getZ(i))), 1)); }
-    if (k.startsWith('cat_')) { const all = [s.geometry, ...(found.fur ? [found.fur.geometry] : [])]; let up = 'tail', from = defs.find((d) => d.name === 'tail')!.at; TAIL.at.forEach((to, i) => { const a = from, dy = to[1] - a[1], dz = to[2] - a[2], l = Math.hypot(dy, dz), name = `tail${i + 2}`; joint(defs, all, up, name, to, (_x, y, z) => step(((y - a[1]) * dy + (z - a[2]) * dz) / l, l - TAIL.soft, l + TAIL.soft)); up = name; from = to; }); }
+    if (k.startsWith('cat_')) { found.fur = undefined!; const all = [s.geometry]; let up = 'tail', from = defs.find((d) => d.name === 'tail')!.at; TAIL.at.forEach((to, i) => { const a = from, dy = to[1] - a[1], dz = to[2] - a[2], l = Math.hypot(dy, dz), name = `tail${i + 2}`; joint(defs, all, up, name, to, (_x, y, z) => step(((y - a[1]) * dy + (z - a[2]) * dz) / l, l - TAIL.soft, l + TAIL.soft)); up = name; from = to; }); }
+    let fluff: THREE.BufferGeometry | null = null; if (k.startsWith('cat_')) { fluff = groom(s.geometry, defs); for (const d of defs) d.at = plump(d.at); }
     const maw = MOUTHS[k] ? openMouth(k, s.geometry, found.fur?.geometry ?? null, defs) : undefined;
-    bodies.set(k, { ...(maw && { maw }), skin: s.geometry, fur: found.fur?.geometry ?? null, defs, mat: k.startsWith('cat_') ? lids(coat(map(s)), map(s), brow(s.geometry)) : coat(map(s), k === 'dog', k === 'snake' ? 0.006 : k === 'imugi' ? 0.022 : 0, !maw ? '' : /wolf/.test(k) ? 'furred' : 'bare'), pelt: found.fur ? pelt(map(found.fur)) : null, map: map(s) });
+    bodies.set(k, { ...(maw && { maw }), skin: s.geometry, fur: fluff ?? found.fur?.geometry ?? null, defs, mat: k.startsWith('cat_') ? lids(k, coat(map(s)), map(s), brow(s.geometry)) : coat(map(s), k === 'dog', k === 'snake' ? 0.006 : k === 'imugi' ? 0.022 : 0, !maw ? '' : /wolf/.test(k) ? 'furred' : 'bare'), pelt: fluff ? coatOf(map(s)) : found.fur ? pelt(map(found.fur)) : null, map: map(s) });
   }));
 }
 /** The dog's tongue, out over the front teeth and hanging: it lies along the jaw and is drawn in by making it shorter. */
@@ -84,14 +86,14 @@ let flesh: THREE.Material | undefined;
 /** A posable animal of this kind. */
 export function creature(kind: string): Rig {
   const b = bodies.get(BODY[kind] ?? kind)!, r = rig(b.skin, b.defs, b.mat);
-  if (b.fur) { const m = new THREE.SkinnedMesh(b.fur, b.pelt!); m.bind(r.mesh.skeleton, r.mesh.bindMatrix); m.receiveShadow = true; m.frustumCulled = false; r.root.add(m); }
+  if (b.fur) { const m = new THREE.SkinnedMesh(b.fur, b.pelt!); m.bind(r.mesh.skeleton, r.mesh.bindMatrix); m.receiveShadow = true; m.frustumCulled = false; if (b.fur.userData.layer) thin(m); r.root.add(m); }
   if (b.maw) { const m = new THREE.SkinnedMesh(b.maw, (flesh ??= wet())); m.bind(r.mesh.skeleton, r.mesh.bindMatrix); m.name = 'maw'; m.receiveShadow = true; m.frustumCulled = false; m.visible = false; r.root.add(m); }
   else if (r.bones.jaw) r.bones.jaw.add(tongue()); return r;
 }
 /** Part of an animal for its picture: the triangles on the bones whose names match, tinted, cut off smoothly a little (`cut[2]`) behind the collar at height and depth `cut`. */
 export function portrait(kind: string, bones: RegExp, [r, g, b] = [1, 1, 1], cut?: V3): THREE.BufferGeometry {
   const q = bodies.get(BODY[kind] ?? kind)!, si = q.skin.attributes.skinIndex!, at = q.skin.attributes.position!, NY = -0.534, NZ = -0.846, past = (y: number, z: number) => (cut ? (y - cut[0]) * NY + (z - cut[1]) * NZ - cut[2] : -1);
-  const geo = tinted([[q.skin, q.map, '#ffffff', (i) => bones.test(q.defs[si.getX(i)]!.name) && past(at.getY(i), at.getZ(i)) < 0.12]]), t = geo.attributes.tone!, p = geo.attributes.position!;
-  if (kind === 'cat_kitten') { const o = new THREE.Vector3(...q.defs.find((d) => d.name === 'head')!.at), at = new THREE.Vector3(), w = q.skin.attributes.skinWeight!; for (let i = 0; i < p.count; i++) { let k = 0; for (let j = 0; j < 4; j++) if (w.getComponent(i, j) > 0 && /head|ear/.test(q.defs[si.getComponent(i, j)]!.name)) k += w.getComponent(i, j); at.fromBufferAttribute(p, i).sub(o).multiplyScalar(1 + (KITTEN.head - 1) * k).add(o); p.setXYZ(i, at.x, at.y, at.z); } }
+  /* a kitten's head is bigger for its body, as its bones make it in the game */ const o = new THREE.Vector3(...(q.defs.find((d) => d.name === 'head')?.at ?? [0, 0, 0])), sw = q.skin.attributes.skinWeight!, head = (v: THREE.Vector3, i: number) => { if (kind !== 'cat_kitten') return v; let k = 0; for (let j = 0; j < 4; j++) if (sw.getComponent(i, j) > 0 && /head|ear/.test(q.defs[si.getComponent(i, j)]!.name)) k += sw.getComponent(i, j); return v.sub(o).multiplyScalar(1 + (KITTEN.head - 1) * k).add(o); }, cat = kind.startsWith('cat_');
+  const geo = cat ? dressed(BODY[kind] ?? kind, q.map, q.skin, head) : tinted([[q.skin, q.map, '#ffffff', (i) => bones.test(q.defs[si.getX(i)]!.name) && past(at.getY(i), at.getZ(i)) < 0.12]]); const t = geo.attributes.tone!, p = geo.attributes.position!;
   for (let i = 0; i < t.count; i++) { t.setXYZ(i, t.getX(i) * r!, t.getY(i) * g!, t.getZ(i) * b!); const d = past(p.getY(i), p.getZ(i)); if (d > 0) p.setXYZ(i, p.getX(i), p.getY(i) - d * NY, p.getZ(i) - d * NZ); } return geo;
 }
