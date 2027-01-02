@@ -36,7 +36,7 @@ export function rest(pose: string, r: Rig, P: Record<string, V3>, S: Record<stri
     const wash = pose === 'wash', Y = H * 0.77, lean = -0.9; P.body = [lean + breath * 0.006, 0, 0]; P.loin = [-0.12, 0, 0]; for (const n of ['BL', 'BR'] as const) fold(r, P, S, n, Y, 0.034, 1, 0.64, 1, 0.22, 0.12); for (const n of ['FL', 'FR'] as const) plant(r, P, n, Y, [-0.01, 0.085]); S.loin = [1.12, 1, 0.95];
     P.neck = [0.42, look * 0.7, 0]; P.head = [0.44, look * 0.5, slow * 0.2]; wrap(P, [1.15, 0.7, 0.45, 0.4], side, [0.9, 0.9, 0.8], flick);
     if (wash) { const lap = Math.sin(t * 8.5), up = Math.max(0, Math.sin(t * 0.55 + seed)) > 0.5 ? 1 : 0, n = side > 0 ? 'FL' : 'FR'; P[`up${n}`] = [-0.42 - up * 0.1 + lap * 0.04, 0, 0]; P[`lo${n}`] = [-1.75 - up * 0.35 + lap * 0.08, 0, -side * 0.35]; P.neck = [0.85 - up * 0.15, side * 0.22, 0]; P.head = [0.5 + lap * 0.1 - up * 0.25, side * 0.12, -side * up * (0.3 + lap * 0.12)]; }
-    return { y: Y - H, x: 0, lid: wash ? 0.75 : slow };
+    return { y: Y - H, x: 0, lid: wash ? 1 : slow };
   }
   if (pose === 'loaf') {
     const Y = H * 0.36; P.body = [-0.06 + breath * 0.008, 0, 0]; P.loin = [0.06, 0, 0]; huddle(S, 0.8, 0.78); for (const n of ['FL', 'FR'] as const) fold(r, P, S, n, Y, 0.02, -1, 0.8, 0.72, 0, 0.05); for (const n of ['BL', 'BR'] as const) fold(r, P, S, n, Y, 0.03, 1, 0.72, 0.5, 0.05, 0.35);
