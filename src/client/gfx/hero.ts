@@ -357,7 +357,7 @@ export interface Strung { id: string; locks: Locks; bones: THREE.Bone[]; skeleto
 function strung(r: Rig, id: string, joints: Joint[][], brow = 0): THREE.Skeleton {
   id = id.replace('~', ''); const had = r.root.userData.strung as Strung | undefined; if (had?.id === id) return had.skeleton; unstring(r);
   const puff = +id.split('|')[2]!, out = ([x, y, z, w]: Joint): Joint => { const k = puff * Math.min(1, w * 1.8), l = Math.hypot(x * 0.5, z - SPINE_Z) || 1; return [x + x * 0.5 / l * k, y, z + (z - SPINE_Z) / l * k, w]; }, lies = joints.map((l) => l.map(out)), bones = lies.flatMap((l) => l.slice(1).map(([x, y, z]) => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; b.matrix.makeTranslation(x, y, z); r.mesh.add(b); return b; })), old = r.mesh.skeleton;
-  const s: Strung = { id, locks: new Locks(lies, puff, brow, /_twins|_daenggi/.test(id)), bones, skeleton: new THREE.Skeleton([...old.bones, ...bones], [...old.boneInverses, ...bones.map((b) => b.matrix.clone().invert())]) }; r.root.userData.strung = s; return s.skeleton;
+  const s: Strung = { id, locks: new Locks(lies, puff, brow, /_twins|_daenggi|_chonggak/.test(id)), bones, skeleton: new THREE.Skeleton([...old.bones, ...bones], [...old.boneInverses, ...bones.map((b) => b.matrix.clone().invert())]) }; r.root.userData.strung = s; return s.skeleton;
 }
 /** Takes the small bones away. */
 function unstring(r: Rig) { const s = r.root.userData.strung as Strung | undefined; if (!s) return; for (const b of s.bones) b.removeFromParent(); s.skeleton.dispose(); delete r.root.userData.strung; }
