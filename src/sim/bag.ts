@@ -73,7 +73,8 @@ export function sort(b: Bag, from: number, hour = 0, by: Order = 'kind') {
   const order = Object.keys(ITEMS), at = (s: Stack) => { const k = base(s.k); return PARTS.indexOf(partOf(s.k)) * 1e4 + order.indexOf(ITEMS[k]!.as ?? k) + (ITEMS[k]!.as ? order.indexOf(k) / 1e4 : 0); };
   const rank = (s: Stack) => (by === 'heavy' ? weight([s]) : by === 'rare' ? rarity(s) : 0), cmp = (a: Stack, c: Stack) => rank(c) - rank(a) || at(a) - at(c) || (a.k < c.k ? -1 : +(a.k > c.k));
   const l = b.slice(from).filter((s): s is Stack => !!s).sort(cmp); b.fill(null, from); const rest = b.slice(from);
-  for (const s of l) if (s.d !== undefined && !ITEMS[s.k]!.lasts) rest[rest.indexOf(null)] = s; else { const left = add(rest, s, hour); /* an old stack over the limit stays over it when there is no room to split it */ if (left) rest.find((q) => q?.k === s.k)!.n += left; }
+  const fill = () => l.every((s) => { if (s.d === undefined || ITEMS[s.k]!.lasts) return add(rest, s, hour) === 0; const j = rest.indexOf(null); if (j < 0) return false; rest[j] = s; return true; });
+  /* a stack over the limit is split only while there is room for all: otherwise every stack stays as it was, for something would be lost */ if (!fill()) { rest.fill(null); l.forEach((s, i) => { rest[i] = s; }); }
   rest.sort((a, c) => (a && c ? cmp(a, c) : +!a - +!c)); rest.forEach((s, i) => { b[from + i] = s; });
 }
 /** Whether every stack goes in. It fills the bag it is given, so pass a copy. */

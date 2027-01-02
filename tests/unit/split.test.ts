@@ -10,6 +10,7 @@ beforeEach(() => { w = new World(4, 'story'); w.nextEvent = 1e9; p = w.join('a',
 describe('boxes people keep', () => {
   const box = (dx: number, k = 'box') => w.put({ k, x: p.x + dx, z: p.z, ry: 0, bag: Array(12).fill(null) });
   it('carries_a_name_everyone_sees_and_a_blank_one_takes_it_off', () => { const o = box(1); w.act(p.id, { c: 'label', name: '훔친 이름' }); expect(o.name).toBeUndefined(); w.act(p.id, { c: 'obj', id: o.id, how: 'open' }); w.drain(); w.act(p.id, { c: 'label', name: `  먹을   것 ${'가'.repeat(40)}` }); expect(o.name!.startsWith('먹을 것 가')).toBe(true); expect([...o.name!].length).toBe(STORE.name); expect(w.drain().some((q) => q.to === null && q.ev.e === 'obj')).toBe(true); expect(World.load(w.save()).objs.get(o.id)!.name).toBe(o.name); w.act(p.id, { c: 'label', name: ' ' }); expect(o.name).toBeUndefined(); });
+  it('loses_nothing_when_a_full_pack_holds_a_stack_over_the_limit', () => { const over = make('axe', 1, 0), b = [{ ...make('log', 1, 0), n: ITEMS.log!.stack * 3 }, make('stone', 1, 0), over]; sort(b, 0, 0); expect(b.every((s) => !!s)).toBe(true); expect([count(b, 'log'), count(b, 'stone'), count(b, 'axe')]).toEqual([ITEMS.log!.stack * 3, 1, 1]); });
   it('is_put_in_order_without_touching_the_pack', () => { const o = box(1); o.bag![3] = make('stone', 2, 0); o.bag![7] = make('stone', 3, 0); p.bag[9] = make('stone', 1, 0); w.act(p.id, { c: 'obj', id: o.id, how: 'open' }); w.act(p.id, { c: 'sort', box: true }); expect(o.bag![0]!.n).toBe(5); expect(o.bag!.filter(Boolean)).toHaveLength(1); expect(p.bag[9]!.n).toBe(1); });
 });
 
