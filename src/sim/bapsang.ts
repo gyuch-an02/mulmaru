@@ -9,7 +9,7 @@ const SIDES: Record<string, Bit> = {
 };
 /** The table: rice, one or two side dishes and a cold broth. */
 export const BAPSANG: Mix = {
-  name: '밥상', law: '불 없이 차리고, 효능이 가장 오래가며 반찬이 효능을 정함', plain: { bapsang: 'bap-kimchi-0-0' },
+  name: '밥상', law: '', plain: { bapsang: 'bap-kimchi-0-0' },
   seats: [
     { name: '밥', spot: [0.14, 0.82, 0.4, 0.6], of: { bap: { n: 1, tell: '든든함', food: 34, warm: 8 } } },
     { name: '반찬', spot: [0.14, 0.14, 0.38, 0.42], of: SIDES },
@@ -17,5 +17,5 @@ export const BAPSANG: Mix = {
     { name: '국물', free: true, spot: [0.86, 0.82, 0.6, 0.6], of: { dong: { n: 1, tell: '시원함, 입맛 돋움, 배탈에 좋음', food: 8, water: 32, rest: 6, cures: ['poison'] } } },
   ],
   call: ([, a, b, c]) => `${[...new Set([a!, b!])].filter((q) => q !== '0').map((q) => SIDE[q]).join(' ')}${c === 'dong' ? ' 동치미' : ''} 밥상`,
-  about: ([, a, b, c]) => `갓 푼 밥에 ${[...new Set([a!, b!])].filter((q) => q !== '0').map((q) => SIDE[q]).join(', ')}${c === 'dong' ? ', 동치미' : ''} 반찬을 놓았다. ${c === 'dong' ? '찬 국물 한 모금에 속이 트인다.' : b !== '0' && b !== a ? '젓가락 갈 곳이 많다.' : a === 'jeot' ? '짭짤해서 밥이 금세 사라진다.' : '숟가락을 놓고 나면 한나절이 거뜬하다.'}`,
+  about: ([, a, b, c]) => `밥에 ${[...new Set([a!, b!])].filter((q) => q !== '0').map((q) => SIDE[q]).join(', ')}${c === 'dong' ? ', 동치미' : ''} 반찬을 갖추어 차린 상. ${c === 'dong' ? '동치미 국물이 시원하다.' : b !== '0' && b !== a ? '' : a === 'jeot' ? '' : ''}`.trim(),
 };
