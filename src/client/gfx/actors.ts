@@ -13,7 +13,7 @@ import { creature, GAPE, KINDS, KITTEN, loadBeasts, portrait, skinOf } from './b
 import { PERCH, tack } from './tack.ts';
 import type { Kit } from '../../sim/pony.ts';
 import { G } from './shape.ts';
-import { clothing, redress, shed, survivor, swing, type Outfit } from './hero.ts';
+import { clothing, redress, shed, survivor, flap, swing, type Outfit } from './hero.ts';
 import { LOCK } from './sway.ts';
 import { base, BREWS } from '../../sim/mix.ts';
 import { REACH, tool } from './tools.ts';
@@ -97,7 +97,7 @@ export class Person implements Actor {
   /** how much of the wind reaches the hair: none in a picture */ breeze = 1;
   /** Long hair hangs, swings after every step and flies in the wind. */
   private breathe(t: number, dt: number) {
-    if (!this.r.root.userData.strung) return; const puff = 0.72 + 0.34 * Math.sin(t * 0.9 + this.seed) * Math.sin(t * 0.37) + 0.12 * Math.sin(t * 3.1 + this.seed), v = LOCK.wind * G.wind.value * puff * (1 - G.indoors.value) * this.breeze, turn = Math.sin(t * 1.3 + this.seed) * 0.25, [x, z] = LOCK.way as [number, number];
+    flap(this.r); if (!this.r.root.userData.strung) return; const puff = 0.72 + 0.34 * Math.sin(t * 0.9 + this.seed) * Math.sin(t * 0.37) + 0.12 * Math.sin(t * 3.1 + this.seed), v = LOCK.wind * G.wind.value * puff * (1 - G.indoors.value) * this.breeze, turn = Math.sin(t * 1.3 + this.seed) * 0.25, [x, z] = LOCK.way as [number, number];
     this.root.updateWorldMatrix(true, true); swing(this.r, vec((x - z * turn) * v, 0, (z + x * turn) * v), dt, this.root.position.y + 0.02);
   }
   /** How high the hips are, standing. */
