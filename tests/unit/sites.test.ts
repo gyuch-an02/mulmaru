@@ -20,7 +20,7 @@ describe('the table', () => {
   it('every material exists, has a character and is worth something no other in its place is', () => { for (const [k, s] of Object.entries(SITES)) s.seats.forEach((q, i) => { const all = Object.entries(q.of).map(([m, b]) => { expect(ITEMS[m], `${k} ${m}`).toBeTruthy(); expect(b.tell).toBeTruthy(); const of = [...s.plain]; of[i] = m; return JSON.stringify([worth(k, of), needs(k, of)]); }); expect(new Set(all).size, `${k} ${q.name}`).toBe(all.length); }); });
   it('refuses parts that do not belong', () => { for (const of of [['fibre'], ['fibre', 'gold', 'plank', '0', '0'], ['0', 'log', 'plank', '0', '0'], ['constructor', 'log', '0', '0', '0'], 'fibre', null]) expect(fits('hut', of)).toBe(false); expect(fits('fire', [])).toBe(false); });
   it('what is rare comes back whole when a building is taken down', () => { const o = stand('leanto', ['fibre', '0', 'white_pelt']); ask(o, { how: 'break' }); expect(w.objs.has(o.id)).toBe(false); expect(count(p.bag, 'white_pelt')).toBe(1); expect(count(p.bag, 'fibre')).toBe(7); });
-  it('a look can be read back', () => { const of = ['sail', 'stone', '0', 'plank', 'clay']; expect(read(looks('hut', of))).toEqual(['hut', of]); expect(looks('hut', SITES.hut!.plain)).toBe('hut'); expect(called('hut', of)).toBe('돌집'); });
+  it('a look can be read back', () => { const of = ['sail', 'stone', '0', 'plank', 'clay']; expect(read(looks('hut', of))).toEqual(['hut', [...of, '0']]); expect(looks('hut', SITES.hut!.plain)).toBe('hut'); expect(called('hut', of)).toBe('돌집'); });
   it('a change asks only for the difference and gives the rest back', () => { expect(swap('leanto', ['fibre', '0', '0'], ['sail', '0', '0'])).toEqual({ need: { sail: 3 }, back: { fibre: 14 } }); });
 });
 describe('a shelter where it stands', () => {
@@ -50,3 +50,4 @@ describe('the plan of a building', () => {
   it('leaves_out_what_may_be_left_out_and_is_not_at_hand', () => { const S = SITES.hut!.seats, empty = usualSite('hut', []); S.forEach((s, i) => expect(empty[i] === '0', s.name).toBe(!!s.free)); });
   it('takes_the_usual_floor_when_there_is_enough_of_it', () => { const i = SITES.hut!.seats.findIndex((s) => s.name === '바닥'); expect(usualSite('hut', [make('plank', 10, 0)])[i]).toBe('plank'); });
 });
+it('test_every_look_of_a_building_is_read_back_as_parts_that_fit', () => { for (const [k, S] of Object.entries(SITES)) S.seats.forEach((s, i) => { for (const q of [...Object.keys(s.of), ...(s.free ? ['0'] : [])]) { const of = S.plain.map((p, j) => (j === i ? q : p)), name = looks(k, of), [kind, parts] = read(name); expect(kind).toBe(k); expect(fits(k, parts), name).toBe(true); expect(looks(k, parts)).toBe(name); } }); });
