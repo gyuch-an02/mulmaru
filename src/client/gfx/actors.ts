@@ -8,7 +8,7 @@ import { cadence, foot, glance, keys, leg, paw } from './gait.ts';
 import { skinMat, type Rig } from './flesh.ts';
 import { rest as restCat } from './cat.ts';
 import { fish } from './fish.ts';
-import { plump } from './fluff.ts';
+import { LIPS } from './fluff.ts';
 import { creature, GAPE, KINDS, KITTEN, loadBeasts, portrait, skinOf } from './beasts.ts';
 import { PERCH, tack } from './tack.ts';
 import type { Kit } from '../../sim/pony.ts';
@@ -327,7 +327,7 @@ export class Person implements Actor {
 // ---- four legs -----------------------------------------------------------------------------------
 /** Variants move like the animal they come from. */
 const LIKE: Record<string, string> = { white_wolf: 'wolf', fox: 'wolf', old_bear: 'bear', old_croc: 'croc', nanny: 'goat', ...Object.fromEntries(KINDS.filter((k) => k.startsWith('pony_')).map((k) => [k, 'pony'])), tiger: 'cat', ...Object.fromEntries(KINDS.filter((k) => k.startsWith('cat_')).map((k) => [k, 'cat'])), cat_kitten: 'cat' };
-/** Where a cat holds what it carries, height and depth, and the fish it holds there. */ const [, my, mz] = plump([0, 0.2575, 0.262]), MUZZLE = [my, mz] as const, CATCH = fish({ back: '#4c5d66', side: '#a7b3b3', belly: '#dcded6', fin: '#67747a', deep: 0.95 }, 0.5).scale(0.17, 0.17, 0.17);
+/** Where a cat holds what it carries, height and depth, and the fish it holds there. */ const MUZZLE = LIPS, CATCH = fish({ back: '#4c5d66', side: '#a7b3b3', belly: '#dcded6', fin: '#67747a', deep: 0.95 }, 0.5).scale(0.17, 0.17, 0.17);
 /** The bones a resting cat draws together. */ const FOLDS = ['upFL', 'upFR', 'loFL', 'loFR', 'upBL', 'upBR', 'loBL', 'loBR', 'loin', 'neck', 'head'], ONE: V3 = [1, 1, 1];
 /** The gallop, in leg lengths and radians: how far a paw reaches either way, how the body rocks, how far the back bends, how high it leaps and how low it runs. */
 const HOUND = { reach: 0.62, rock: 0.1, bend: 0.3, leap: 0.09, crouch: 0.1, duty: 0.19, BR: 0.07, FL: 0.54, FR: 0.64 };
