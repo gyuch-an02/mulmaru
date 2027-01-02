@@ -13,6 +13,7 @@ import { THREE, weld } from './shape.ts';
 import { TIDE_MODELS } from './tideland.ts';
 import { VILLAGE_MODELS } from './village.ts';
 import { LEADS } from './ways.ts';
+import { corners, long, Q, ROWS, sign, sizeOf, type Corners, type Entry } from './unpack.ts';
 import { WORKSHOP } from './works.ts';
 import { YARD } from './yard.ts';
 
@@ -25,8 +26,6 @@ export const COVER = ['grass', 'reeds', 'sedge', 'flower', 'fallen', 'lily', 'fe
 /** All that people, the sea and the old times have put there. */
 export const STANDING: string[] = ['crate', 'barrel', 'suitcase', 'cupboard', 'toolbox', 'hiker', 'driftwood', 'net', 'bottle', 'sailcloth', 'petals', 'well_rocks', 'well_ferns', 'well_blooms', 'drywall', 'shell', 'clam', 'clam_up', 'octo', 'bundle', 'lost', ...new Set([...Object.keys(BUILDS), ...Object.keys(LEADS)]), 'hut_roof', 'burrow_roof', /* whatever else is picked is drawn with one of these surfaces, so nothing is built during play */ 'leanto__sail-0-0', 'hut_roof__sail-log-plank-0-0', 'hearth', 'hides', 'hung_fish', 'hung_meat', 'stranded', 'sled_rope', 'sled_logs1', 'sled_logs2', 'sled_logs3', 'sled_logs4', 'sled_logs5', 'sled_logs6', 'sled_sacks1', 'sled_sacks2', 'sled_sacks3', 'pen_feed', 'pen_water', 'pen_eggs', 'pen_dung', 'rainwater', 'cabin', 'cabin_roof', 'stove', 'cot', 'wreck', 'icewreck', 'tower', 'mine', 'camp', 'bones', 'cave', 'cave_roof', 'crag0', 'crag1', 'crag2', ...DEEPS.map((d) => `floor_${d.id}`), ...Object.keys(WORKSHOP).filter((k) => k !== 'rotor'), ...Object.keys(VILLAGE_MODELS), ...Object.keys(YARD), ...Object.keys(BATH_MODELS), ...Object.keys(TIDE_MODELS), ...Object.keys(FARM_MODELS), 'spire', 'spire_ice', 'gravel', 'crack', 'crack_lit', 'pool', 'mound', 'arrow', 'iron_arrow', 'boat', 'ferry', 'meteor', 'struck', 'vent', 'vent_bare', 'whale', 'resort', 'resort_rooms', 'resort_roof', 'resort_rain', 'resort_palm', 'sheet', 'sign', 'lens', 'oil', 'packet', 'onggi1_in', 'onggi2_in', 'onggi3_in', 'onggi1_open', 'onggi2_open', 'onggi3_open', 'hung_meju_r', 'hung_gal_r', 'hung_nuruk_r', 'hung_goguma', 'hung_seaweed', 'hung_gim_r', 'hung_jogi_s', 'hive_torn', 'hung_haesam', 'tewak_some', 'tewak_full', ...Object.keys(MODELS).filter((k) => k.startsWith('reef_')), 'paddy_water', ...Object.keys(CROPS).flatMap((k) => [0, 1, 2, 3].map((i) => `${k}_${i}`))];
 
-/** A model in the file: its name, seed, whether it is the plain one for far away, its corners and indices, its box, the numbers its stuffs and its cards are made of, and the bytes it takes. */
-type Entry = [name: string, seed: number, far: 0 | 1, corners: number, indices: number, box: number[], stuffs: number[], cards: number[], zipped: number];
 const keyOf = (name: string, seed: number, far: boolean | 0 | 1) => `${name}:${seed}${far ? ':far' : ''}`;
 const made = (name: string, seed: number, far: boolean) => { const m = far ? MODELS[name]! : modelOf(name); return weld((far ? m.far! : m.make)(seed).geo()); };
 
@@ -35,14 +34,10 @@ function asked(): [string, number, boolean][] {
   const all = new Map<string, [string, number, boolean]>(), ask = (k: string, seed: number, far = false) => all.set(keyOf(k, seed, far), [k, seed, far]), kinds = (k: string) => [...Array(MODELS[k]!.n ?? 1).keys()];
   for (const k of COVER) for (const i of kinds(k)) ask(k, i * 13 + 3); for (const k of GROWING) for (const i of kinds(k)) { ask(k, i * 17 + 5); if (MODELS[k]!.far) ask(k, i * 17 + 5, true); } for (const k of [...STANDING, 'cabin_glow', 'farmhouse_glow']) ask(k, 7); return [...all.values()];
 }
-/* Places are kept to a 65535th of the shape's size, directions folded onto a square, colours as half floats: none of it can be seen. What tells a stuff or a bark (`tone.w`, `uv`) is kept exactly, for the shaders ask for thresholds there: the few numbers that occur are in a list, and a corner holds which. */
-const Q = 65535, sign = (v: number) => (v < 0 ? -1 : 1), up4 = (n: number) => (n + 3) & ~3;
+const up4 = (n: number) => (n + 3) & ~3;
 const fold = (x: number, y: number, z: number): [number, number] => { const l = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1, a = x / l, b = y / l; return z < 0 ? [(1 - Math.abs(b)) * sign(a), (1 - Math.abs(a)) * sign(b)] : [a, b]; };
-/** How many numbers stand for a corner: 3 places, 2 directions, 3 colours, its stuff and 2 of its card. */
-const ROWS = 11, /** how many such numbers stand for a triangle's corner */ long = (n: number) => (n > Q ? 2 : 1), sizeOf = ([, , , n, t]: Entry) => (n * ROWS + t * long(n)) * 2;
 /** Each row of numbers as steps from one to the next, low bytes before high ones: that is a quarter of the size once it is zipped. */
 function steps(v: Uint16Array, out: Uint8Array, at: number) { let was = 0; for (let i = 0; i < v.length; i++) { const d = ((v[i]! - was) << 16) >> 16, z = ((d << 1) ^ (d >> 31)) & 0xffff; was = v[i]!; out[at + i] = z & 255; out[at + v.length + i] = z >> 8; } }
-function row(from: Uint8Array, at: number, n: number): Uint16Array { const v = new Uint16Array(n); let was = 0; for (let i = 0; i < n; i++) { const z = from[at + i]! | (from[at + n + i]! << 8); was = (was + ((z >> 1) ^ -(z & 1))) & 0xffff; v[i] = was; } return v; }
 
 /** Writes the shapes down: the length of the list, the list, then the rows of each shape and its triangles. */
 export function pack(list = asked()): Uint8Array<ArrayBuffer> {
@@ -65,21 +60,22 @@ export const packs = () => { const all: [string, number, boolean][][] = Array.fr
 export function unpack(b: ArrayBuffer) { const n = new Uint32Array(b, 0, 1)[0]!; let o = up4(4 + n); for (const e of JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as Entry[]) { places.set(keyOf(e[0], e[1], e[2]), [e, new Uint8Array(b, o, e[8])]); o += e[8]; } }
 /** Shapes that were not in the file and had to be built during the game. */
 export const missed: string[] = [];
-/** Lets shapes come a moment later, unzipped beside the game and not in its way. Pictures taken step by step need them at once. */
+/** Whether shapes may come a moment later, unpacked beside the game and not in its way. The first pictures of a place, and those taken step by step, need them at once. */
 export const stock = { later: false };
 const waiting = new Map<string, Promise<THREE.BufferGeometry>>();
 /** The shape of a model, the same one for all who ask. */
 export function model(name: string, seed: number, far = false): THREE.BufferGeometry | Promise<THREE.BufferGeometry> {
   const key = keyOf(name, seed, far), had = ready.get(key) ?? waiting.get(key); if (had) return had; const at = places.get(key), keep = (g: THREE.BufferGeometry) => { ready.set(key, g); waiting.delete(key); return g; }; if (!at) { missed.push(key); if (places.size) console.warn(`no packed shape for ${key}`); return keep(made(name, seed, far)); }
-  const [e, z] = at; if (!stock.later) return keep(read(e, unzlibSync(z))); const soon = new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer().then((b) => keep(read(e, new Uint8Array(b)))); waiting.set(key, soon); return soon;
+  const [e, z] = at; if (!stock.later) return keep(shaped(corners(e, unzlibSync(z)))); const soon = aside(e, z).then((c) => keep(shaped(c))); waiting.set(key, soon); return soon;
 }
-function read([, , , n, t, box, stuffs, cards]: Entry, from: Uint8Array): THREE.BufferGeometry {
-  const whole = THREE.DataUtils.fromHalfFloat, rows = Array.from({ length: ROWS }, (_, k) => row(from, k * n * 2, n)), [X, Y, Z, A, B, R, G, H, S, U, V] = rows as [Uint16Array, Uint16Array, Uint16Array, Uint16Array, Uint16Array, Uint16Array, Uint16Array, Uint16Array, Uint16Array, Uint16Array, Uint16Array], p = new Float32Array(n * 3), d = new Float32Array(n * 3), c = new Float32Array(n * 4), u = new Float32Array(n * 2);
-  for (let i = 0; i < n; i++) {
-    const a = i * 3, q = i * 4; p[a] = box[0]! + X[i]! / Q * box[3]!; p[a + 1] = box[1]! + Y[i]! / Q * box[4]!; p[a + 2] = box[2]! + Z[i]! / Q * box[5]!; c[q] = whole(R[i]!); c[q + 1] = whole(G[i]!); c[q + 2] = whole(H[i]!); c[q + 3] = stuffs[S[i]!]!; u[i * 2] = cards[U[i]!]!; u[i * 2 + 1] = cards[V[i]!]!;
-    let x = ((A[i]! << 16) >> 16) / 32767, y = ((B[i]! << 16) >> 16) / 32767; const z = 1 - Math.abs(x) - Math.abs(y); if (z < 0) { const was = x; x = (1 - Math.abs(y)) * sign(x); y = (1 - Math.abs(was)) * sign(y); } const l = Math.hypot(x, y, z); d[a] = x / l; d[a + 1] = y / l; d[a + 2] = z / l;
-  }
-  const g = new THREE.BufferGeometry(); for (const [k, v, s] of [['position', p, 3], ['normal', d, 3], ['tone', c, 4], ['uv', u, 2]] as const) g.setAttribute(k, new THREE.BufferAttribute(v, s)); const low = row(from, ROWS * n * 2, t); let idx: Uint16Array | Uint32Array = low; if (long(n) > 1) { const high = row(from, (ROWS * n + t) * 2, t); idx = Uint32Array.from(low, (v, i) => v + high[i]! * 65536); } return g.setIndex(new THREE.BufferAttribute(idx, 1));
+/** A shape out of its numbers. */
+const shaped = (c: Corners) => { const g = new THREE.BufferGeometry(); for (const [k, v, s] of [['position', c.p, 3], ['normal', c.d, 3], ['tone', c.c, 4], ['uv', c.u, 2]] as const) g.setAttribute(k, new THREE.BufferAttribute(v, s)); return g.setIndex(new THREE.BufferAttribute(c.idx, 1)); };
+/** Unpacks beside the game: a large shape takes longer than a picture may. */
+let helper: Worker | null = null, asks = 0, lost = false; const told = new Map<number, (c: Corners | null) => void>();
+/** From now on shapes come a moment later; the helper is called ahead, for it takes a while to wake. */
+export function comeLater() { if (lost) return; stock.later = true; if (!helper) { helper = new Worker(new URL('./unpack-aside.ts', import.meta.url), { type: 'module' }); helper.onmessage = (m: MessageEvent<[number, Corners]>) => { told.get(m.data[0])?.(m.data[1]); told.delete(m.data[0]); }; helper.onerror = () => { lost = true; stock.later = false; for (const f of told.values()) f(null); told.clear(); }; } }
+function aside(e: Entry, z: Uint8Array): Promise<Corners> {
+  return new Promise((ok) => { const n = asks++; told.set(n, (c) => ok(c ?? corners(e, unzlibSync(z)))); /* its own copy: a part of a file would be sent as the whole file */ const own = z.slice(); helper!.postMessage([n, e, own], [own.buffer as ArrayBuffer]); });
 }
 /** Fetches the files the game was packed with. Without one, every model is built when it is asked for. */
 export async function loadStock(urls: string[]): Promise<void> {

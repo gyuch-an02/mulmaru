@@ -330,7 +330,7 @@ async function laidOut(COLS: number, { url, names }: { url: string; names: (stri
 export const sheet = async () => ({ names: NAMES, url: (await shoot(NAMES, Math.ceil(Math.sqrt(NAMES.length)))).toDataURL('image/webp', 0.95) });
 /** What each picture hangs on, as a number: the shape, how it is laid and lit. Runs where the game is packed, without a page; what needs the sculpted bodies is left out there and always photographed by the player's own machine. */
 export function prints(): Record<string, string> {
-  const way = [shoot, light, roughen, madeOf, worn, relief, bumped, fractal, grainOf].map(String).join(), out: Record<string, string> = {};
+  const way = [shoot, light, roughen, madeOf, worn, relief, bumped, fractal, grainOf].map(String).join().replace(/__vi\w*_import_\d+__/g, '') /* the packer numbers what is imported, and one import more would shift them all */, out: Record<string, string> = {};
   for (const k of NAMES) { let g: THREE.BufferGeometry; try { g = shapeOf(k); } catch { continue; } let h = 2166136261; const add = (v: number) => { h = Math.imul(h ^ v, 16777619); }, plain = base(k); for (const c of `${way}${[SOFT.has(plain), GLAZED.has(plain), standing.has(plain), STUFF[k], !!LOOK[plain], !!LOOK[k], !!inHand(k)].join()}`) add(c.charCodeAt(0)); for (const n of ['position', 'normal', 'tone', 'uv']) { const a = g.attributes[n]?.array as Float32Array | undefined; if (a) new Int32Array(a.buffer, a.byteOffset, a.length).forEach(add); } out[k] = (h >>> 0).toString(36); } return out;
 }
 /** A rough, a soft and a shining thing. */
