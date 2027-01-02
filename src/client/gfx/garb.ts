@@ -1,7 +1,7 @@
 // The clothes sewn on the island, as hero.ts wears them: which pieces go with what, and the cloth, straw and fur they are drawn with.
 // tools/hero/garments.py cuts them. A corner says what it is of by the tens of its v, and how far it lies round and down the cloth in metres.
 import { ITEMS } from '../../sim/data.ts';
-import { base, BREWS } from '../../sim/mix.ts';
+import { base, BREWS, sleeve } from '../../sim/mix.ts';
 import { WOVEN } from './loom.ts';
 import { bumped, G, madeOf as grained, noise, STUFF, T, THREE } from './shape.ts';
 
@@ -9,8 +9,6 @@ import { bumped, G, madeOf as grained, noise, STUFF, T, THREE } from './shape.ts
 interface Worn { body: string; head: string; feet?: string; legs?: string; hands?: string; under?: string }
 export const GARB = new Set(['durumagi', 'durumagi_fur', 'jeogori', 'baeja', 'baji', 'tosi', 'palm_hat', 'fur_hat', 'dorongi', 'jipsin', 'seolpi']);
 const ROBES = new Set(['coat', 'raincoat', 'fur_coat', 'white_cloak']), partsOf = (k?: string) => (k ? BREWS[k]?.parts : undefined);
-/** Sleeves for the wrists leave the hand bare; what has a palm sewn on is a glove. */
-export const sleeve = (k?: string) => !!k && base(k) in { wraps: 1, mitts: 1 } && (partsOf(k)?.[1] ?? '0') === '0' && ['cloth', 'fur'].includes(partsOf(k)?.[0] ?? '');
 const furTrim = (k: string) => { const q = partsOf(k); return !!q && (q[0] === 'fur' || q[0] === 'white_pelt' || q[1] === 'fur'); };
 /** The pieces of the island's make that are on. */
 export function garb(o: Worn): Set<string> {

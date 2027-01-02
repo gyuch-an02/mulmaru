@@ -1,10 +1,10 @@
 // The survivor's body: a sculpted, textured model made in Blender (tools/hero), worn in parts on the game's own skeleton.
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { letDown } from './hem.ts'; import { sneakerMat, sneakers } from './sneakers.ts'; import { mane, PACKS, TROUSERS, TIPS, FABRIC, DYES, IRISES, SEATS, shapesOf, SHIRTS, SKINS, type Look } from '../../sim/look.ts';
-import { base, BREWS } from '../../sim/mix.ts';
+import { base, BREWS, sleeve } from '../../sim/mix.ts';
 import { PhysicalLightingModel } from 'three/webgpu';
 import { rig, tinted, type BoneDef, type Rig } from './flesh.ts';
-import { dyeOf, GARB, garb, garbMat, only, past, PICTURED, short, SLEEVE, sleeve } from './garb.ts';
+import { dyeOf, GARB, garb, garbMat, only, past, PICTURED, short, SLEEVE } from './garb.ts';
 import { Locks, type Joint } from './sway.ts';
 import { fractal, noise, bumped, dyed, madeOf as grained, STUFF, G, T, THREE, type V3 } from './shape.ts';
 

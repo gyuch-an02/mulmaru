@@ -33,7 +33,7 @@ export interface Mix {
   name: string; seats: Seat[]; /** what each plain thing is made of */ plain: Record<string, string>; /** what a thing found but never made is counted as made of */ like?: Record<string, string>; /** mixtures everybody knew before */ known?: string[]; /** nothing about it has to be found out */ open?: boolean;
   /** The seat whose material mends it. */ fix?: number; /** goes in every time */ with?: Record<string, number>;
   /** The rule of this kind, in a line. */ law: string; /** what follows from the materials together */ rule?(p: string[], it: Item): void;
-  call(p: string[]): string; about(p: string[]): string;
+  call(p: string[]): string; about(p: string[]): string; /** what these parts make, where the name of the mixture holds two kinds */ kind?(p: readonly string[]): string;
 }
 
 const HEADS: Record<string, [string, string]> = { stone: ['돌도끼', ''], flint: ['부싯돌 도끼', '돌보다 날카롭지만 조금 무르다.'], obsidian: ['흑요석 도끼', '잘 들지만 쉽게 깨진다.'], iron: ['쇠도끼', '날이 오래간다.'], star: ['별쇠 도끼', '좀처럼 무뎌지지 않는다.'] };
@@ -56,6 +56,8 @@ const CUT: Record<string, string> = { fibre: '풀', cloth: '천', leather: '가�
 /** What stands before the name of a tool with this haft. */
 const GRIP: Record<string, string> = { bone: '뼈 자루 ', boltwood: '벼락나무 ' };
 
+/** Cloth or fur sewn for the wrists alone leaves the hand bare; what has a palm sewn on, or is of hide or scales, is a glove. */
+const bare = ([a, b]: readonly string[]) => b === '0' && (a === 'cloth' || a === 'fur');
 export const MIXES: Record<string, Mix> = {
   axe: { name: '도끼', fix: 0, law: '', plain: { axe: 'stone-stick-rope', iron_axe: 'iron-stick-leather', star_axe: 'star-stick-leather' },
     bonds: { 'obsidian+bone': SHOCK, 'flint+gut': { tell: SPRING, cut: 1.12 }, 'iron+bone': { tell: '묵직하게 맞물린 쇠와 뼈', hurt: 1.15 }, 'star+gut': { tell: '가볍게 튕기는 별쇠', cut: 1.15 }, 'star+boltwood': SKYFALL },
@@ -261,14 +263,14 @@ export const MIXES: Record<string, Mix> = {
       { name: '실', spot: AT.se, of: THREAD(1) },
     ],
     call: ([a, b]) => `${b === '0' ? '' : `${CUT[b!]} 누빈 `}${a === 'cloth' ? '저고리' : a === 'gal' ? '갈적삼' : a === 'sambe' || a === 'mosi' ? `${CUT[a]} 적삼` : a === 'leather' ? '가죽 배자' : '털배자'}`, about: ([a, b, t]) => `${eul(CUT[a!]!)} 꿰매 겉옷 안에 받쳐 입는 옷. ${b === '0' && a === 'sambe' ? '성긴 올 사이로 바람이 드나들어 땀이 금방 마른다.' : b === '0' && a === 'mosi' ? '잠자리 날개처럼 얇아 한여름에도 살갗에 붙지 않는다.' : b === 'feather' ? '깃털을 넣어 입은 줄도 모르게 가볍다.' : b === 'moss' ? '이끼가 비와 땀을 빨아들인다.' : b === 'fibre' ? '걸을 때마다 풀이 버석거린다.' : t === 'rope' ? '굵은 솔기가 살갗에 쓸린다.' : '한 겹이 꽤 든든하다.'}` },
-  wraps: { name: '장갑', fix: 0, law: '', plain: { wraps: 'cloth-0-0', mitts: 'fur-0-gut' },
+  wraps: { name: '토시와 장갑', kind: (p) => (bare(p) ? '토시' : '장갑'), fix: 0, law: '', plain: { wraps: 'cloth-0-0', mitts: 'fur-0-gut' },
     bonds: { 'leather+resin': { tell: '손에 착 붙는 가죽', grip: 0.06 }, 'cloth+resin': { tell: STIFF, tough: 0.75, bad: true }, 'fur+resin': { tell: MATTED, grip: -0.05, bad: true } },
     seats: [
       { name: '감', spot: AT.nw, of: { cloth: { n: 2, tell: '얇음', warm: 1, kg: 0.1 }, leather: { n: 1, tell: '질김', warm: 1.5, dry: 0.1, guard: 0.03, kg: 0.2 }, fur: { n: 1, tell: '아주 따뜻함', warm: 3, dry: 0.1, kg: 0.3, out: 'mitts' }, scale: { n: 1, tell: '이빨이 안 들어감', warm: 1.2, dry: 0.2, guard: 0.12, kg: 0.6 } } },
       { name: '손바닥', free: true, spot: AT.ne, of: { leather: { n: 1, tell: '미끄럽지 않음', grip: 0.18, kg: 0.1 }, resin: { n: 1, tell: '끈끈함', grip: 0.1 }, cloth: { n: 1, tell: '포근함', warm: 0.6, kg: 0.05 } } },
       { name: '실', free: true, spot: AT.se, of: { gut: { n: 1, tell: '질김', tough: 1.4 } } },
     ],
-    call: ([a, b]) => `${b === '0' ? '' : `${CUT[b!]} 손바닥 `}${b === '0' && a === 'cloth' ? '천 토시' : b === '0' && a === 'fur' ? '털토시' : a === 'cloth' ? '천 손싸개' : a === 'leather' ? '가죽 장갑' : a === 'scale' ? '비늘 장갑' : '모피 장갑'}`, about: ([a, b]) => `${eul(CUT[a!]!)} ${b === '0' && (a === 'cloth' || a === 'fur') ? '팔뚝에 끼우게 꿰맨 토시' : a === 'cloth' ? '손에 감은 싸개' : '손에 맞춰 꿰맨 장갑'}. ${b === 'leather' ? '활도 총도 손에서 미끄러지지 않는다.' : b === 'resin' ? '송진이 묻어 무엇이든 착 붙는다.' : '손가락이 곱지 않는다.'}` },
+    call: ([a, b]) => `${b === '0' ? '' : `${CUT[b!]} 손바닥 `}${b === '0' && a === 'cloth' ? '천 토시' : b === '0' && a === 'fur' ? '털토시' : a === 'cloth' ? '천 장갑' : a === 'leather' ? '가죽 장갑' : a === 'scale' ? '비늘 장갑' : '모피 장갑'}`, about: ([a, b]) => `${eul(CUT[a!]!)} ${bare([a!, b!]) ? '팔뚝에 끼우게 꿰맨 토시' : '손에 맞춰 꿰맨 장갑'}. ${bare([a!, b!]) ? '소매로 드는 바람을 막는다.' : b === 'leather' ? '활도 총도 손에서 미끄러지지 않는다.' : b === 'resin' ? '송진이 묻어 무엇이든 착 붙는다.' : '손가락이 곱지 않는다.'}` },
   hide_trousers: { name: '바지', fix: 0, law: '', plain: { hide_trousers: 'leather-0-gut' },
     bonds: { 'leather+leather': { tell: '두 겹으로 맞선 가죽', guard: 0.04 }, 'sail+cloth': { tell: '버석임이 죽은 돛천', quiet: 0.04 }, 'cloth+bone': { tell: '뼈에 당겨지는 천', tough: 0.75, speed: -0.02, bad: true } },
     seats: [
@@ -284,7 +286,7 @@ export const MIXES: Record<string, Mix> = {
       { name: '안감', free: true, spot: AT.ne, of: { fur: { n: 1, tell: '아주 따뜻함', warm: 3, dry: 0.1, kg: 0.3, out: 'fur_boots' }, white_pelt: { n: 1, tell: '눈밭에서도 조용함', warm: 5, dry: 0.15, quiet: 0.12, kg: 0.3, out: 'fur_boots' }, feather: { n: 8, tell: '가볍고 따뜻함', warm: 1.8, kg: 0.03 }, fibre: { n: 8, tell: '푹신함', warm: 0.8, kg: 0.1 } } },
       { name: '밑창', free: true, spot: AT.se, of: { rope: { n: 2, tell: '소리가 안 남', quiet: 0.12, kg: 0.2 }, nails: { n: 10, tell: '땅에 박힘, 가파른 곳도 오름', speed: 0.04, quiet: -0.05, climb: 0.5, kg: 0.2 }, iron: { n: 1, tell: '바위에 박히는 징, 무거움', speed: -0.02, quiet: -0.1, climb: 1.3, tough: 1.5, kg: 0.5 }, plank: { n: 1, tell: '단단함', guard: 0.04, tough: 1.5, kg: 0.4 }, stick: { n: 6, tell: '눈에 빠지지 않음', snow: 0.18, kg: 0.4, out: 'seolpi' } } },
     ],
-    call: ([a, b, c]) => `${c === 'stick' ? '설피 맨 ' : c === 'iron' ? '쇠징 박은 ' : c === 'nails' ? '못 박은 ' : c === 'rope' ? '밧줄 밑창 ' : c === 'plank' ? '나무 밑창 ' : ''}${a === 'fibre' ? (b === '0' ? '짚신' : `${CUT[b!]} 넣은 짚신`) : `${CUT[a!]} ${b === 'white_pelt' ? '흰 늑대 털신' : b === 'fur' ? '털신' : '신발'}`}`, about: ([a, b, c]) => `${eul(CUT[a!]!)} 발에 맞춰 ${a === 'fibre' ? '삼은' : '꿰맨'} 신발. ${c === 'stick' ? '나무 테에 얽은 끈이 눈 위에 발을 띄운다.' : c === 'rope' ? '밧줄 밑창이 발소리를 삼킨다.' : c === 'iron' ? '쇠징이 바위를 물어 절벽 같은 비탈도 오른다.' : c === 'nails' ? '못이 땅에 박혀 웬만한 비탈은 오른다.' : c === 'plank' ? '돌밭을 걸어도 발바닥이 멀쩡하다.' : b !== '0' ? '안을 채워 발가락이 시리지 않다.' : ''}`.trim() },
+    call: ([a, b, c]) => `${c === 'stick' ? '설피 맨 ' : c === 'iron' ? '쇠징 박은 ' : c === 'nails' ? '못 박은 ' : c === 'rope' ? '밧줄 밑창 ' : c === 'plank' ? '나무 밑창 ' : ''}${a === 'fibre' ? (b === '0' ? '짚신' : `${CUT[b!]} 넣은 짚신`) : `${CUT[a!]} ${b === 'white_pelt' ? '흰 늑대 털장화' : b === 'fur' ? '털장화' : '신발'}`}`, about: ([a, b, c]) => `${eul(CUT[a!]!)} 발에 맞춰 ${a === 'fibre' ? '삼은' : '꿰맨'} 신발. ${c === 'stick' ? '나무 테에 얽은 끈이 눈 위에 발을 띄운다.' : c === 'rope' ? '밧줄 밑창이 발소리를 삼킨다.' : c === 'iron' ? '쇠징이 바위를 물어 절벽 같은 비탈도 오른다.' : c === 'nails' ? '못이 땅에 박혀 웬만한 비탈은 오른다.' : c === 'plank' ? '돌밭을 걸어도 발바닥이 멀쩡하다.' : b !== '0' ? '안을 채워 발가락이 시리지 않다.' : ''}`.trim() },
   pack: { name: '배낭', open: true, law: '멘 배낭에 하나씩 바꿔 달며 키워 감', plain: { pack: 'cloth-0-rope-0-0', knapsack: 'knapsack-0-rope-0-0' },
     seats: [
       { name: '몸통', spot: [0.14, 0.5, 0.42, 0.56], of: { fibre: { n: 10, tell: '흔함, 작음', carry: -2, tough: 0.6, kg: -0.1 }, cloth: { n: 4, tell: '가벼움' }, leather: { n: 4, tell: '질김', carry: 2, tough: 1.6, dry: 0.03, kg: 0.7 }, sail: { n: 3, tell: '크고 물이 덜 스밈', carry: 3, tough: 1.3, dry: 0.05, kg: 0.5 }, knapsack: { n: 1, tell: '아주 큼', out: 'knapsack' } } },
@@ -319,6 +321,10 @@ export const likes = (k: string) => DOG.likes[base(k)] ?? 0;
 export const treats = (b: Bag) => [...new Set(b.flatMap((s) => (s && likes(s.k) ? [s.k] : [])))].sort((a, c) => likes(a) - likes(c));
 /** The name of what these materials make. */
 export const nameOf = (mix: string, parts: readonly string[]): string => { const M = MIXES[mix]!, at = parts.join('-'), plain = Object.entries(M.plain).find(([, q]) => q === at)?.[0]; return plain ?? `${M.seats.reduce((s, q, i) => q.of[parts[i]!]?.out ?? s, mix)}-${at}`; };
+/** What is made of these parts, in one word: a mixture may hold two kinds of things. */
+export const kindOf = (mix: string, parts: readonly string[]): string => MIXES[mix]!.kind?.(parts) ?? MIXES[mix]!.name;
+/** Whether what is on the hands leaves them bare, as sleeves for the wrists do. */
+export const sleeve = (k?: string): boolean => { const q = BREWS[k ?? '']; return q?.mix === 'wraps' && bare(q.parts); };
 /** Whether everybody knows this one from the start. */
 export const common = (k: string) => { const M = MIXES[BREWS[k]?.mix ?? '']; return !k.includes('-') || !!M?.open || !!M?.known?.includes(k); };
 /** The making `r` of a pack by somebody who wears the pack `on`: only the parts that differ are asked for, and those taken off come back. Any other making stays as it is. */
