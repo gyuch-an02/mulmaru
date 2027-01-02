@@ -213,7 +213,7 @@ export class World {
   /** Someone as they look by now. */
   lookOf(p: Player) { return islandLook(p.look, this.hour - p.born, p.shaved === undefined ? undefined : this.hour - p.shaved, p.trimmed && { hair: p.trimmed.hair, hours: this.hour - p.trimmed.at }); }
   /** Cuts or ties the hair into a style it is long enough for. */
-  private trim(p: Player, i: number, hair: unknown) { const t = i >= 0 ? p.bag[i] : null; if (!t || ITEMS[t.k]!.tool?.kind !== 'knife' || p.busy || p.asleep || typeof hair !== 'string' || !trims(this.lookOf(p)).includes(hair)) return; this.start(p, 'shave', SHAVE, () => { if (p.bag[i] !== t) return; p.trimmed = { hair, at: this.hour }; this.wearDown(p, t); this.did(p, 'trim', t.k); }, true, undefined, t.k); }
+  private trim(p: Player, i: number, hair: unknown, swept: unknown) { const t = i >= 0 ? p.bag[i] : null; if (!t || ITEMS[t.k]!.tool?.kind !== 'knife' || p.busy || p.asleep || typeof hair !== 'string') return; const now = this.lookOf(p), comb = typeof swept === 'boolean' && swept !== !!now.swept, cut = trims(now).includes(hair); if (!cut && !(comb && hair === now.hair)) return; this.start(p, 'shave', SHAVE, () => { if (p.bag[i] !== t) return; if (comb) p.look = { ...p.look, swept }; if (cut) { p.trimmed = { hair, at: this.hour }; this.wearDown(p, t); } this.did(p, 'trim', t.k); }, true, undefined, t.k); }
   /** Cuts off the beard with a knife. */
   private shave(p: Player, i: number) { const t = i >= 0 ? p.bag[i] : null; if (!t || ITEMS[t.k]!.tool?.kind !== 'knife' || p.busy || p.asleep || this.lookOf(p).beard === 'none') return; this.start(p, 'shave', SHAVE, () => { if (p.bag[i] !== t) return; p.shaved = this.hour; this.wearDown(p, t); this.did(p, 'shave', t.k); }, true, undefined, t.k); }
   /** Tells whoever did something that it is done: what, with which thing, and what came of it. */
@@ -266,7 +266,7 @@ export class World {
       case 'fish': return this.fish(p);
       case 'beast': return husband(this, p, num(m.id), String(m.how), String(m.k ?? ''));
       case 'dog': return this.dogDo(p, String(m.how), String(m.k ?? ''));
-      case 'trim': return this.trim(p, int(m.i, SLOTS), m.hair);
+      case 'trim': return this.trim(p, int(m.i, SLOTS), m.hair, m.swept);
       case 'shave': return this.shave(p, int(m.i, SLOTS));
       case 'decant': { const i = int(m.i, SLOTS), s = p.bag[i], n = topped(p.bag, i)[1]; if (n < 1) return; return this.start(p, 'pour', WATER.pour[0] + n * WATER.pour[1], () => { if (p.bag[i] !== s) return; const empty = decant(p.bag, i); if (!empty) return; this.give(p, [make('bottle', empty, this.hour)]); this.did(p, 'decant', s!.k); }); }
       case 'tear': return this.tear(p, int(m.i, SLOTS), m.all === true);

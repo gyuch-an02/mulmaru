@@ -46,6 +46,7 @@ describe('petting the dog', () => {
   });
 });
 describe('a haircut', () => {
+  it('lets_the_fringe_be_combed_back_and_down_again_without_cutting', () => { p.look = { ...p.look, sex: 'f', hair: 'f_bob', natural: true }; p.sel = 0; p.bag[0] = make('knife', 1, 0); const comb = (swept: boolean) => { w.act(p.id, { c: 'trim', i: 0, hair: 'f_bob', swept }); for (let i = 0; i < 60; i++) w.tick(0.1); }; comb(true); expect(w.lookOf(p)).toMatchObject({ hair: 'f_bob', swept: true }); expect([...World.load(w.save()).players.values()][0]!.look.swept).toBe(true); comb(false); expect(w.lookOf(p).swept).toBeFalsy(); expect(w.lookOf(p).hair).toBe('f_bob'); });
   it('goes_only_shorter_grows_on_from_there_and_is_kept', () => { p.look = { ...p.look, sex: 'm', hair: 'm_wolf', natural: true }; p.sel = 0; p.bag[0] = make('knife', 1, 0); const cut = (hair: string) => { w.act(p.id, { c: 'trim', i: 0, hair }); for (let i = 0; i < 60; i++) w.tick(0.1); }; cut('m_long'); expect(w.lookOf(p).hair).toBe('m_wolf'); cut('f_pixie'); expect(w.lookOf(p).hair).toBe('m_wolf'); cut('m_buzz'); expect(w.lookOf(p).hair).toBe('m_buzz'); w.hour += 7 * 24; expect(w.lookOf(p).hair).toBe('m_sports'); expect([...World.load(w.save()).players.values()][0]!.trimmed?.hair).toBe('m_buzz'); });
 });
 describe('a shoal at the beach', () => {

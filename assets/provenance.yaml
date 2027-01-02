@@ -17,7 +17,7 @@
   licence: {id: CC0-1.0}
   date: 2026-12-27
   ships: true
-- path: assets/models/hair/    # 24 haircuts and 4 beards (whiskers.py), .bin hen tiger otter crane snake imugi and .webp each
+- path: assets/models/hair/    # 24 haircuts, five of them also with the fringe combed back (*_swept, groom.py), and 4 beards (whiskers.py), .bin hen tiger otter crane snake imugi and .webp each
   origin: ai
   tool: "cut by our code (tools/hero/wig.py, comb.py) out of our own AI pictures of invented people (tools/hero/cuts/, Codex CLI image generation)"
   model: "claude-opus-5-6 wrote the code"

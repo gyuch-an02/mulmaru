@@ -1,6 +1,6 @@
 // Making one's own person before a new island: body, face, hair, beard and shirt, with the person standing on the beach beside
 // the choices. Rules in design/gdd/people.md.
-import { islandLook, TROUSERS, TIPS, FABRIC, anyone, BEARDS, CUTS, DYES, FACES, FEATURES, STRANDS, strandsOf, IRISES, looks, SEATS, SHIRTS, SKINS, TALL, type Look } from '../sim/look.ts';
+import { GROOMED, islandLook, TROUSERS, TIPS, FABRIC, anyone, BEARDS, CUTS, DYES, FACES, FEATURES, STRANDS, strandsOf, IRISES, looks, SEATS, SHIRTS, SKINS, TALL, type Look } from '../sim/look.ts';
 import { icon } from './icons.ts';
 
 /** The person in the scene behind the choices. */
@@ -18,6 +18,8 @@ type Head = [id: string, name: string, on: boolean, look: Look, cold?: boolean];
 /** Small pictures to choose from. `named` writes the name under each. */
 const heads = (k: string, list: Head[], named = false) => `<div class="heads${named ? ' named' : ''}">${list.map(([id, name, on, look, cold]) => { const key = JSON.stringify(look), had = shots.get(k + key); return `<button data-${k}="${id}" class="${on ? 'on' : ''}${cold ? ' cold' : ''}" aria-pressed="${on}" aria-label="${name}" title="${cold ? '머리가 더 길어야 합니다' : name}" data-look='${key}'><i>${had ? `<img src="${had}" alt="">` : ''}</i>${named ? `<span>${name}</span>` : ''}</button>`; }).join('')}</div>`;
 /** All cuts of this sex by kind, each as a picture of this very person. `can` tells which are to be had. */
+/** Whether the fringe hangs or is combed back, for hair that has one. */
+export const fringe = (l: Look) => (GROOMED.includes(l.hair) ? `<h4>앞머리</h4><div class="look-options">${([[0, '내림'], [1, '넘김']] as const).map(([v, n]) => `<button data-swept="${v}" class="${!!l.swept === !!v ? 'on' : ''}" aria-pressed="${!!l.swept === !!v}">${n}</button>`).join('')}</div>` : '');
 export function cutHeads(l: Look, can: (hair: string) => boolean = () => true): string {
   return CUTS[l.sex].map(([group, list]) => `<h4>${group}</h4>${heads('hair', list.map((h): Head => [h, HAIR[h]!, h === l.hair, looks({ ...l, hair: h, tall: TALL.m, heavy: 0, strong: 0 }), !can(h)]), true)}`).join('');
 }
@@ -36,7 +38,7 @@ export function mirror(el: HTMLElement, model: Model, done: (l: Look) => void, b
     body: () => `<h4>성별</h4><div class="two">${([['f', '여자'], ['m', '남자']] as const).map(([k, n]) => `<button data-sex="${k}" class="${l.sex === k ? 'on' : ''}" aria-pressed="${l.sex === k}">${n}</button>`).join('')}</div><h4>체형</h4>${slide('tall', '키', '', '', l.tall, TALL.min, TALL.max, 1, 'cm')}${slide('heavy', '몸집', '마름', '통통함', l.heavy)}${slide('strong', '근육', '적음', '많음', l.strong)}${dots('skin', '피부색', SKINS.map((s) => s[0]), l.skin)}`,
     face: () => `${heads('face', FACES.map((f, i) => [String(i), `얼굴 ${i + 1}`, looks({ ...l, face: f }).face === l.face || JSON.stringify(looks({ ...l, face: f }).face) === JSON.stringify(l.face), looks({ ...l, face: f, tall: TALL.m, heavy: 0, strong: 0, beard: 'none' })]))}${dots('eyes', '눈 색', IRISES.map((s) => s[0]), l.eyes)}
       <details><summary>세부 조정</summary>${FEATURES.map((f) => `<h4>${f.part}</h4>${f.list.map(([k, n, lo, hi]) => slide(k, n, lo, hi, l.face[k] ?? 0)).join('')}`).join('')}</details>`,
-    hair: () => `${cutHeads(l)}${strandsOf(l.hair).map(([k, n, lo, hi]) => slide(k, n, lo, hi, l.strand?.[k] ?? 0)).join('')}${dots('dye', '머리색', DYES, l.dye)}${dots('tips', '끝머리 색', TIPS, l.tips)}`,
+    hair: () => `${cutHeads(l)}${fringe(l)}${strandsOf(l.hair, l.swept).map(([k, n, lo, hi]) => slide(k, n, lo, hi, l.strand?.[k] ?? 0)).join('')}${dots('dye', '머리색', DYES, l.dye)}${dots('tips', '끝머리 색', TIPS, l.tips)}`,
     beard: () => heads('beard', BEARDS.map((b) => [b, BEARD[b]!, l.beard === b, looks({ ...l, beard: b, tall: TALL.m, heavy: 0, strong: 0 })])),
     wear: () => `${dots('shirt', '셔츠 색', SHIRTS.map((s) => s[0]), l.shirt)}${dots('pants', '바지 색', FABRIC.concat(TROUSERS.slice(1).map(t => t[0])), l.legs ? FABRIC.length + l.legs - 1 : l.pants)}${dots('boots', '운동화 색', FABRIC, l.boots)}`,
   };
@@ -53,6 +55,7 @@ export function mirror(el: HTMLElement, model: Model, done: (l: Look) => void, b
     const b = (e.target as HTMLElement).closest('button'), d = b?.dataset; if (!d) return; e.stopPropagation(); const [k, v] = Object.entries(d).find(([q]) => q !== 'look')!;
     if (k === 'back' || k === 'next') { leave(); localStorage.setItem(KEPT, JSON.stringify(l)); return k === 'back' ? back() : done(l); }
     if (k === 'preview') { preview = [0,3,7,21][Number(v)] ?? 0; draw(); return; }
+    if (k === 'swept') l = looks({ ...l, swept: v === '1' });
     if (k === 'natural') { l = { ...l, natural: !l.natural }; preview = 0; draw(); return; }
     if (k === 'tab') { tab = v!; near = TABS.find((t) => t[0] === tab)![3]; }
     if (k === 'any') { l = { ...anyone(Math.random), natural: l.natural }; preview = 0; } if (k === 'sex' && v !== l.sex) { other[l.sex] = l; l = other[v as Look['sex']] ?? looks({ ...SEATS[v === 'f' ? 1 : 0]!, skin: l.skin, dye: l.dye, eyes: l.eyes, shirt: l.shirt, legs: l.legs, pack: l.pack, pants: l.pants, boots: l.boots, tips: l.tips, natural: l.natural, heavy: l.heavy, strong: l.strong }); }
