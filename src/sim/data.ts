@@ -18,14 +18,14 @@ export type ToolKind = 'knife' | 'axe' | 'pick' | 'spear' | 'bow' | 'rod' | 'fir
 /** The parts of a body that can be hurt. */
 export type Part = 'head' | 'body' | 'armR' | 'armL' | 'legR' | 'legL';
 export type Buff = 'fed' | 'hot' | 'brisk' | 'quench' | 'mend' | 'shared' | 'zest';
-/** Kimchi of every kind. Whoever eats it gets an appetite, beside the good of the dish it is in. */
+/** Kimchi of every kind. Whoever eats it gets an appetite, with which the goods of food last longer. */
 export const PICKLED = new Set(['kimchi', 'kimchi_o', 'kkak', 'dong', 'yeol']);
 /** What each material gives the dish it goes into. All others only fill, and cure as ever. A dish has one: that of the last seat with any (seasoning, then what goes beside, then the main thing). */
 export const GOODS: Record<string, Buff> = { barley: 'fed', potato: 'fed', cheese: 'fed', sancho: 'hot', pumpkin: 'hot', noodles: 'hot', choco: 'brisk', cabbage: 'quench', apple: 'quench', berry: 'quench', seaweed: 'mend', snapper: 'mend', chili: 'hot', gochu: 'hot', doen: 'fed', napa: 'quench', naeng: 'brisk', dallae: 'brisk', deodeok: 'mend', bap: 'fed', namul: 'brisk', gulbi: 'fed', tofu: 'fed', sora: 'fed', sora_c: 'fed', seonggye: 'mend', jeonbok: 'mend', meongge: 'brisk' };
 /** Hours it lasts, by the way of cooking. */
 export const LASTS: Record<string, number> = { jerky: 4, skewer: 5, namul: 5, bibim: 8, soup: 7, porridge: 7, bread: 7, ramen: 7, saute: 9, fries: 9, hotpot: 12, braise: 12, bapsang: 14, gimbap: 8 };
 /** Hours salt adds; how much fuller a dish is than its materials cooked one by one; times hunger, weariness, thirst and healing; degrees; times the pace of breath. */
-export const MEAL = { salt: 3, fuller: 1.15, fed: 0.45, tire: 0.8, quench: 0.8, mend: 1.2, hot: 6, brisk: 1.5, /** how much more other food fills after kimchi, and for how many hours */ zest: 1.2, zestLasts: 6, /** times as long a good lasts in season */ season: 1.5 };
+export const MEAL = { salt: 3, fuller: 1.15, fed: 0.45, tire: 0.8, quench: 0.8, mend: 1.2, hot: 6, brisk: 1.5, /** times as long a good lasts with the appetite from kimchi, and the hours of that appetite */ zest: 1.5, zestLasts: 6, /** times as long a good lasts in season */ season: 1.5 };
 export interface Item {
   name: string; kg: number; /** How many go into one slot: 1, or 10 heavy or wet things, 20 materials and dry food, 50 small ones. Weight is what limits a pack. */ stack: number;
   /** What eating or drinking it gives; `sick` is the chance of food poisoning. */
