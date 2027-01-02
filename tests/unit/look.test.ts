@@ -24,6 +24,10 @@ describe('how one looks', () => {
     const l = looks({ sex: 'f', hair: 'f_long', face, strand }); expect(l.face).toMatchObject(face); expect(l.strand).toEqual(strand); expect(looks(JSON.parse(JSON.stringify(l)))).toEqual(l);
     expect(looks({ strand: { fringe: 9, evil: 1, lift: 'x' } }).strand).toEqual({ fringe: 1 }); expect(looks({ strand: {} })).not.toHaveProperty('strand');
   });
+  it('has a thick fringe unless told otherwise, and one chosen earlier looks as it did', () => {
+    const of = (strand?: Record<string, number>) => shapesOf(looks({ sex: 'f', hair: 'f_bob', strand })).sheer!; expect(of()).toBe(1); expect(of({ dense: -1 })).toBe(-1); expect(of({ dense: 1 })).toBe(2);
+    for (const old of [-1, -0.5, 0, 0.5, 1]) { expect(of({ sheer: old })).toBeCloseTo(old); const l = looks({ sex: 'f', hair: 'f_bob', strand: { sheer: old } }); expect(looks(l)).toEqual(l); expect(l.strand ?? {}).not.toHaveProperty('sheer'); }
+  });
   it('names each slider once, the face and the hair together', () => { const all = [...FEATURES.flatMap((f) => f.list.map(([k]) => k)), ...STRANDS.map(([k]) => k)]; expect(new Set(all).size).toBe(all.length); });
   it('takes the two ends of the volume and of the length from shapes of their own', () => {
     const of = (strand: Record<string, number>) => shapesOf({ ...SEATS[1]!, strand }); expect(of({ lift: -0.5, fall: 0.5 })).toMatchObject({ flat: 0.5, grow: 0.5 }); expect(of({ lift: 0.5, fall: -0.5 })).toMatchObject({ flat: 0, grow: 0 });

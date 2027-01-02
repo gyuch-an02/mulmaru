@@ -5,12 +5,13 @@ import { deepAt } from './deep.ts';
 import { noted } from './dex.ts';
 import { bottom } from './flats.ts';
 import { SIZE, type Land } from './land.ts';
+import { sleeve } from './mix.ts';
 import { hash, lerp, rng } from './rng.ts';
 import type { Obj, Player, World } from './sim.ts';
 import { practise, quick } from './skills.ts';
 import { daylight, seasonAt, winter } from './weather.ts';
 
-const D = DIVE;
+const D = DIVE, /** sleeves for the wrists keep no spine out */ bare = (p: Player) => !p.wear.hands || sleeve(p.wear.hands.k);
 /** One creature on a rock. `id` goes into `World.gone` while the rock is bare of it. */
 export interface Clinger { id: string; k: string; x: number; z: number; /** anemones sit beside it */ nettle?: true }
 /** A heap of rock under the sea and what clings to it; `y` is the height of the bottom there. */
@@ -73,8 +74,8 @@ export function plunge(w: World, p: Player, dt: number) {
   if (d.way === 'down') { d.y = under ? Math.min(deep, d.y + dt * D.sinks) : deep; if (d.y >= deep) d.way = 'at'; return; } d.y = deep;
   const l = left(w.gone, o, w.hour); let c = l.find((q) => q.id === d.of); if (!c) { /* nobody takes what a friend has in hand */ const held = new Set(w.here().filter((q) => q !== p).map((q) => q.dive?.of)); c = l.filter((q) => !held.has(q.id)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (!c) { d.way = 'up'; return; } d.of = c.id; d.left = takes(p, c.k); }
   d.left -= dt; if (d.left > 0) return; d.of = undefined; const of = D.of[c.k]!, iron = of.pried ? pry(p) : null, [a, b] = FISH[c.k]!.cm; w.gone.set(c.id, w.hour + of.regrow * (1 + winter(w.hour) * SEASON.regrow)); w.emit(null, { e: 'cut', id: c.id });
-  if (iron) w.wearDown(p, iron); if (of.pricks && !p.wear.hands && w.rand() < of.pricks) { w.sore(p, 'armR', D.prick); w.emit(p.id, { e: 'pricked' }); }
-  if (c.nettle && !p.wear.hands) { w.sore(p, 'armR', D.nettle.stings); w.emit(p.id, { e: 'stung' }); }
+  if (iron) w.wearDown(p, iron); if (of.pricks && bare(p) && w.rand() < of.pricks) { w.sore(p, 'armR', D.prick); w.emit(p.id, { e: 'pricked' }); }
+  if (c.nettle && bare(p)) { w.sore(p, 'armR', D.nettle.stings); w.emit(p.id, { e: 'stung' }); }
   const [few, many] = of.bunch ?? [1, 1], n = few + Math.floor(w.rand() * (many - few + 1) * 0.999);
   noted(w, p, c.k, Math.round(a + (b - a) * w.rand() ** 1.8), n); practise(w, p, 'forage', of.learns); w.tally(p, 'dive'); keepIn(w, p, make(c.k, n, w.hour));
 }

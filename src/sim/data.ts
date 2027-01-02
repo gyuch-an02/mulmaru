@@ -355,7 +355,7 @@ export const ITEMS: Record<string, Item> = {
   panniers: { name: '짐바구니', kg: 2.5, stack: 1 },
   frame: { name: '지게', kg: 1.5, stack: 1, wear: { slot: 'back', warm: 0, dry: 0, fix: 'rope', carry: 8, bulk: 0.5, speed: -0.06 } },
   palm_hat: { name: '삿갓', kg: 0.2, stack: 1, wear: { cool: 2, slot: 'head', warm: 0.5, dry: 0.25, fix: 'fibre' } },
-  wool_hat: { name: '털모자', kg: 0.2, stack: 1, wear: { slot: 'head', warm: 2.5, dry: 0, fix: 'cloth' } },
+  wool_hat: { name: '천 모자', kg: 0.2, stack: 1, wear: { slot: 'head', warm: 2.5, dry: 0, fix: 'cloth' } },
   fur_hat: { name: '남바위', kg: 0.5, stack: 1, wear: { slot: 'head', warm: 4.5, dry: 0.15, fix: 'leather' } },
   shirt: { name: '낡은 셔츠', kg: 0.3, stack: 1, wear: { slot: 'body', warm: 1.5, dry: 0, fix: 'cloth' } },
   sweater: { name: '무명 저고리', kg: 0.6, stack: 1, wear: { slot: 'under', warm: 3.5, dry: 0, fix: 'cloth' } },
@@ -371,7 +371,7 @@ export const ITEMS: Record<string, Item> = {
   trousers: { name: '낡은 바지', kg: 0.5, stack: 1, wear: { slot: 'legs', warm: 1.5, dry: 0, fix: 'cloth' } },
   hide_trousers: { name: '가죽 바지', kg: 1.3, stack: 1, wear: { slot: 'legs', warm: 6, dry: 0.25, fix: 'leather', guard: 0.1 } },
   boots: { name: '낡은 장화', kg: 0.9, stack: 1, wear: { slot: 'feet', warm: 2, dry: 0.15, speed: 0.03, fix: 'leather' } },
-  fur_boots: { name: '모피 장화', kg: 1.2, stack: 1, wear: { slot: 'feet', warm: 5, dry: 0.25, speed: 0.05, fix: 'leather' } },
+  fur_boots: { name: '가죽 털장화', kg: 1.2, stack: 1, wear: { slot: 'feet', warm: 5, dry: 0.25, speed: 0.05, fix: 'leather' } },
   jipsin: { name: '짚신', kg: 0.3, stack: 1, wear: { slot: 'feet', warm: 0.3, dry: 0, speed: 0.04, quiet: 0.08, fix: 'fibre', tough: 0.5 } },
   seolpi: { name: '설피', kg: 1.3, stack: 1, wear: { slot: 'feet', warm: 2, dry: 0.15, snow: 0.18, fix: 'leather' } },
 };
