@@ -568,8 +568,10 @@ def rim(H,K,rng,name,swell,neck):
         if not bob:   # the hair of the temple is one surface from the hairline to behind the ear: bent along the face and then back, it had a corner before the ear
             def temple(w): t=np.r_[0,.012,.035,.07,np.linspace(.12,1,11)]; q=1-w; d=way(q,t,side); P=H.at(d,high(d,t,q)-.0050*S(.80,1.,t)); return flip(P),.0*t
             drape(H,K,temple,neck,n=52,bare=True,soft=(250,.0140),join=False)
-        for i in range(330):
+        for i in range(220 if name=='f_twins' else 330):
             q=rng.random()**1.4*.97; t=np.linspace(0,rng.uniform(.10,.30)*(1.5 if bob else 1.),7); d=way(q,t,side,-.050+.130*rng.random()**1.5 if bob else -.045+.100*rng.random()**1.5,rng.uniform(-.08,.26)*(1-q)*(1. if bob else .5)); h=.0009+rng.uniform(.0010,.0042)*S(0,1.,t/t[-1]) if bob else high(d,t,q)+.0004+.0008*rng.random(); P=H.at(d,h); K.lay(flip(P),unit(flip(H.out(d))),rng.uniform(.0009,.0027)*np.array([.6,1,1,1,1,.9,.7]),'few' if i%3 else 'loose',(.03,.60),flip=rng.random()<.5)
+        for i in range(110):   # over the middle of the brow the hair runs along its own edge, which looked cut with scissors: fine hairs come up into it from a little below, more in some places than in others
+            q=.46*rng.random(); r=line(np.array([max(q,.004)]))[0]; down=unit(r*r[1]-np.array([0,1.,0])); low=.008+(.034+.020*np.sin(q*37+side)+.008*np.sin(q*83))*rng.random()**1.3; r=unit(r+down*low); t=np.linspace(0,1,7)[:,None]; long=rng.uniform(.07,.17); go=unit(np.array([-.55-.5*q,.75,-.35])+rng.uniform(-.18,.18,3)); far=unit(r+go*long+np.array([-.35,.02,-.05])*long); c=unit(r+go*long*.55); d=unit((1-t)**2*r+2*t*(1-t)*c+t*t*far); P=H.at(d,.0006+.0052*S(.0,1.,t[:,0])); K.lay(flip(P),unit(flip(H.out(d))),rng.uniform(.0008,.0019)*np.array([.5,.9,1,1,1,.9,.7]),'few' if i%3 else 'loose',(.03,.55),flip=rng.random()<.5)
 PIN=(946,236)   # where the last cell is silver
 RIBBON=(400,740)   # the rows of the last cell that are dyed cloth
 # Combed from the whole hairline and the parting to one spot at the nape: for each root, which way its hair sets out and from where it comes in. The place runs from the nape (0) round the ear (.28 to .38) and the temple to the middle of the brow (.7), then back along the parting to the crown (1).
