@@ -1,7 +1,8 @@
-// Sounds are made here from noise and tones: the air of a place, footsteps, tools, and a few sparse notes. Animals are recordings (`voices.ts`).
+// Sounds are made here from noise and tones: the air of a place, footsteps, tools, and a few sparse notes. Animals are recordings (`voices.ts`, and `cats.ts` for the cats).
 import { audioContext } from '../hook.ts';
 import { clamp } from '../sim/rng.ts';
 import { EAR } from './ear.ts';
+import { CATS } from './cats.ts';
 import { VOICES } from './voices.ts';
 import { moodOf, PLAYS, Score, type Cue, type Mood, type Note } from './music.ts';
 
@@ -10,7 +11,7 @@ export interface Air { shore: number; brook?: number; wind: number; rain: number
 export type Part = 'music' | 'fx' | 'nature';
 export type Mix = Record<Part, number>;
 /** How loud a cry is, which all lie equally loud in the file. */
-const CRY: Record<string, number> = { cluck: 0.45, bleat: 0.6, bark: 1, yip: 0.4, growl: 1.1, bear: 1.5, boar: 1, croc: 1.4, howl: 0.8, deer: 0.6, gull: 0.3, frog: 0.35, whinny: 0.8, nicker: 0.45, snort: 0.4, hoof: 0.45, gallop: 0.6 };
+const CRY: Record<string, number> = { cluck: 0.45, bleat: 0.6, bark: 1, yip: 0.4, growl: 1.1, bear: 1.5, boar: 1, croc: 1.4, howl: 0.8, deer: 0.6, gull: 0.3, frog: 0.35, whinny: 0.8, nicker: 0.45, snort: 0.4, hoof: 0.45, gallop: 0.6, meow: 0.42, mew: 0.3, purr: 0.5 };
 /** Sounds of the island itself; everything else counts as effects. */
 const NATURE = new Set(['gull', 'deer', 'bird', 'cricket', 'frog', 'thunder', 'bolt']);
 /** Where sounds are let in: straight, and into the echo. */
@@ -19,7 +20,7 @@ interface Way { dry: AudioNode; wet: AudioNode }
 export class Sound {
   private ac: AudioContext | null = null; private out!: GainNode; private noise!: AudioBuffer; private bed: Record<string, { g: GainNode; f: BiquadFilterNode; p: StereoPannerNode }> = {}; private parts!: Record<Part, { dry: GainNode; wet: GainNode }>; private to!: Way; private next = 0; private score: Score | null = null; private piece: { dry: GainNode; wet: GainNode } | null = null; private _mix: Mix = { music: 1, fx: 1, nature: 1 }; private _vol = 0.7; private crackle = 0;
   /** Browsers let sound start only after a key or a click. */
-  wake() { if (this.ac && this.ac.state !== 'closed') { if (this.ac.state !== 'running') void this.ac.resume(); return; } const ac = (this.ac = audioContext()), lim = ac.createDynamicsCompressor(); if (ac.state !== 'running') void ac.resume(); this.out = ac.createGain(); this.out.gain.value = this._vol; this.out.connect(lim).connect(ac.destination); void fetch(new URL('../../assets/voices.webm', import.meta.url)).then((q) => q.arrayBuffer()).then((q) => ac.decodeAudioData(q)).then((q) => { this.voices = q; }).catch(() => {}); this.noise = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  wake() { if (this.ac && this.ac.state !== 'closed') { if (this.ac.state !== 'running') void this.ac.resume(); return; } const ac = (this.ac = audioContext()), lim = ac.createDynamicsCompressor(); if (ac.state !== 'running') void ac.resume(); this.out = ac.createGain(); this.out.gain.value = this._vol; this.out.connect(lim).connect(ac.destination); const fetched = (at: URL, to: (b: AudioBuffer) => void) => void fetch(at).then((q) => q.arrayBuffer()).then((q) => ac.decodeAudioData(q)).then(to).catch(() => {}); fetched(new URL('../../assets/voices.webm', import.meta.url), (q) => { this.voices = q; }); fetched(new URL('../../assets/cats.webm', import.meta.url), (q) => { this.cats = q; }); this.noise = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const len = ac.sampleRate * 2.6, ir = ac.createBuffer(2, len, ac.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); for (let i = 0; i < len; i++) q[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3; } const rev = ac.createConvolver(); rev.buffer = ir; const echo = ac.createGain(); echo.gain.value = 0.5; echo.connect(rev).connect(this.out);
     const part = (k: Part) => { const dry = ac.createGain(), wet = ac.createGain(); dry.gain.value = wet.gain.value = this._mix[k]; dry.connect(this.out); wet.connect(echo); return { dry, wet }; }; this.parts = { music: part('music'), fx: part('fx'), nature: part('nature') }; this.to = this.parts.fx; this.score = new Score(Math.random, ac.currentTime);
     for (const [k, type, f, q] of [['sea', 'lowpass', 480, 0.4], ['wind', 'bandpass', 420, 0.7], ['rain', 'highpass', 1900, 0.3], ['leaf', 'bandpass', 2600, 0.5], ['brook', 'bandpass', 900, 0.45]] as const) { const s = ac.createBufferSource(), g = ac.createGain(), b = ac.createBiquadFilter(), p = ac.createStereoPanner(); s.buffer = this.noise; s.loop = true; s.playbackRate.value = 0.8 + Math.random() * 0.2; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b).connect(g).connect(p).connect(this.parts.nature.dry); s.start(0, Math.random() * 2); this.bed[k] = { g, f: b, p }; } }
@@ -45,15 +46,15 @@ export class Sound {
     if (!c.bar) return; if (!this.piece) { this.piece = { dry: ac.createGain(), wet: ac.createGain() }; this.piece.dry.connect(this.parts.music.dry); this.piece.wet.connect(this.parts.music.wet); }
     this.to = this.piece; for (const n of c.bar) this.note(n, c.at!, c.beat!); this.to = this.parts.fx;
   }
-  private voices: AudioBuffer | null = null; private said: Record<string, number> = {};
+  private voices: AudioBuffer | null = null; private cats: AudioBuffer | null = null; private said: Record<string, number> = {};
   /** An animal is heard, never twice running with the same cry. From afar it is duller and rings longer. */
   private cry(k: string, t: number, v: number, r: number) {
-    const l = VOICES[k]!, last = this.said[k], i = last === undefined ? Math.floor(Math.random() * l.length) : (last + 1 + Math.floor(Math.random() * (l.length - 1))) % l.length, [at, secs] = l[i]!; this.said[k] = i; if (!this.voices) return true;
-    const ac = this.ac!, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), w = ac.createGain(); s.buffer = this.voices; s.playbackRate.value = 0.96 + (r - 0.9) * 0.4; f.type = 'lowpass'; f.frequency.value = 1200 + 12000 * v; g.gain.value = CRY[k]! * v; w.gain.value = 0.15 + (1 - v) * 0.6; s.connect(f).connect(g); g.connect(this.to.dry); g.connect(w).connect(this.to.wet); s.start(t, at, secs); return true;
+    const from = k in CATS ? this.cats : this.voices, l = (CATS[k] ?? VOICES[k])!, last = this.said[k], i = last === undefined ? Math.floor(Math.random() * l.length) : (last + 1 + Math.floor(Math.random() * (l.length - 1))) % l.length, [at, secs] = l[i]!; this.said[k] = i; if (!from) return true;
+    const ac = this.ac!, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), w = ac.createGain(); s.buffer = from; s.playbackRate.value = 0.96 + (r - 0.9) * 0.4; f.type = 'lowpass'; f.frequency.value = 1200 + 12000 * v; g.gain.value = CRY[k]! * v; w.gain.value = 0.15 + (1 - v) * 0.6; s.connect(f).connect(g); g.connect(this.to.dry); g.connect(w).connect(this.to.wet); s.start(t, at, secs); return true;
   }
   /** A single sound, `far` 0 near to 1 barely heard. */
   private foley(k: string, t: number, v: number, r: number) {
-    if (k in VOICES) return this.cry(k, t, v, r);
+    if (k in VOICES || k in CATS) return this.cry(k, t, v, r);
     const air = (at: number, length: number, hz: number, end: number, level: number, q = 0.8) =>
       this.hiss(t + at, length, 'bandpass', hz * r, level * v, end * r, q);
     const hit = (at: number, length: number, hz: number, end: number, level: number) =>

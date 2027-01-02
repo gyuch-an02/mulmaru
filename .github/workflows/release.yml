@@ -22,10 +22,14 @@ jobs:
       - run: npm ci
       - name: Number this version and say where updates live
         shell: bash
+        env:
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        # With the key to the open repository the game is handed out there, and the code's own can be closed.
         run: |
-          npm pkg set releases="$GITHUB_REPOSITORY"
+          npm pkg set releases="$([ -n "$RELEASES_TOKEN" ] && echo "$GITHUB_REPOSITORY_OWNER/mulmaru-download" || echo "$GITHUB_REPOSITORY")"
           npm version --no-git-tag-version "$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')").${{ github.run_number }}"
       - run: npm run app
       - run: npm run app:release -- --publish
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
