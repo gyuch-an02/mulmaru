@@ -85,7 +85,7 @@ function told(l: Leaf, x: Making): string {
 export const hours = (n: number, fine = false) => { const m = Math.round(n * 60), h = Math.floor(m / 60), q = m % 60; return !h ? `${q}분` : q < (fine ? 1 : 5) ? `${h}시간` : `${h}시간 ${q}분`; };
 const pct = (v: number) => `${Math.round(v * 100)}%`, signed = (n: number, unit = '') => `${n > 0 ? '+' : ''}${n}${unit}`, bar = (v: number, cls = '') => `<u class="${cls}"><i style="width:${clamp(v) * 100}%"></i></u>`;
 /** Hours of a good: its own first, then in green what the season and the appetite add to them. */
-const lasting = (n: number, by: number) => { const own = Math.round(n * 10) / 10, all = Math.round(n * by * 10) / 10; return `${own}시간${all > own ? ` <i class="extra">+${Math.round((all - own) * 10) / 10}시간</i>` : ''}`; };
+const lasting = (n: number, by: number) => { const own = Math.round(n * 10) / 10, all = Math.round(n * by * 10) / 10; return `${own}${all > own ? `<i class="extra">(+${Math.round((all - own) * 10) / 10})</i>` : ''}시간`; };
 /** Times as long as ever the goods of a food last when this player eats it now. */
 const lastsNow = (l: Leaf, k: string) => ({ buff: longer(k, l.hour, l.v.me.buffs.includes('zest')), zest: inTime(k, l.hour) });
 /** What a thing does, as pictures with a number and a word each. */
