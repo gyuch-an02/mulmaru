@@ -27,7 +27,7 @@ const stock = (v: View, q: string) => count(v.me.bag, q) + (q === 'log' ? v.me.l
 /** The first of these that is missing. */
 export const short = (v: View, need: Record<string, number>) => Object.keys(need).find((q) => stock(v, q) < need[q]!);
 /** What a building is planned of until one picks: what is usual, or what there is enough of instead. */
-export const usualSite = (k: string, bag?: Bag, logs = 0): string[] => SITES[k]!.plain.map((q, i) => { const of = SITES[k]!.seats[i]!.of, enough = (m: string) => count(bag!, m) + (m === 'log' ? logs : 0) >= of[m]!.n; return q === '0' || !bag || enough(q) ? q : Object.keys(of).find((m) => m !== 'slab' && enough(m)) ?? /* what may be left out is never asked for */ (SITES[k]!.seats[i]!.free ? '0' : q); });
+export const usualSite = (k: string, bag?: Bag, logs = 0, known?: ReadonlySet<string>): string[] => SITES[k]!.plain.map((q, i) => { const of = SITES[k]!.seats[i]!.of, enough = (m: string) => count(bag!, m) + (m === 'log' ? logs : 0) >= of[m]!.n; return q === '0' || !bag || enough(q) ? q : Object.keys(of).find((m) => m !== 'slab' && enough(m)) ?? /* what may be left out is never asked for */ (SITES[k]!.seats[i]!.free ? '0' : /* nor is what nobody has seen yet, while there is something else */ !known || known.has(q) ? q : Object.keys(of).find((m) => known.has(m)) ?? q); });
 /** Whether a place has to be filled, beside its name. */
 export const must = (S: { free?: boolean }) => `<span>${S.free ? '선택' : '필수'}</span>`;
 /** The materials for one place in a row; `on` is what is there now and costs nothing. */

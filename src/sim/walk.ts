@@ -44,7 +44,7 @@ const HOMES: Record<string, Solid[]> = { hut: LODGE, burrow: [[-0.8, -1.2, -0.8,
 const FIELD_WALL: Solid[] = [[-1, 0, 1, 0, 0.26]], OLD_WALL: Solid[] = [[-0.75, 0, 0.75, 0, 0.26]], RUINS: Record<string, Solid[]> = {
   old_wall: OLD_WALL, old_wall_vine: OLD_WALL, old_wall_low: [[-0.75, 0, 0.75, 0, 0.2]], old_pole: [[0, 0, 0, 0, 0.17]], /* the keel of the old ship and its frames */ old_ribs: [[0, 5.3, 0, 5.8, 0.2], ...Array.from({ length: 9 }, (_, i): Solid => [1.15, -5 + i * 1.22, 1.45, -5 + i * 1.22, 0.14])], old_tiller: [[0, -1.9, 0, 1.5, 0.5]], old_gate: [[-1, 0, -1, 0, 0.12], [1, 0, 1, 0, 0.12]], old_flagpole: [[0, 0, 0, 0, 0.3]],
   field_wall: FIELD_WALL, field_wall_low: FIELD_WALL, field_wall_vine: FIELD_WALL, farm_gate: [[-1.72, 0, -1.72, 0, 0.14], [1.72, 0, 1.72, 0, 0.14]], burst_jars: [[-0.25, 0, 0.3, 0, 0.3]],
-  old_bollard: [[0, 0, 0, 0, 0.17]], old_boat: [[0, -1.5, 0, 1.5, 0.75]], well_rocks: CAMELLIA.well.rocks.filter(([, , r]) => r > 0.4).map(([a, d, r]): Solid => [Math.sin(a) * d, Math.cos(a) * d, Math.sin(a) * d, Math.cos(a) * d, r * 0.8]),
+  old_bollard: [[0, 0, 0, 0, 0.17]], cat_crates: [[-0.1, 0, 0.82, 0.03, 0.24]], old_boat: [[0, -1.5, 0, 1.5, 0.75]], well_rocks: CAMELLIA.well.rocks.filter(([, , r]) => r > 0.4).map(([a, d, r]): Solid => [Math.sin(a) * d, Math.cos(a) * d, Math.sin(a) * d, Math.cos(a) * d, r * 0.8]),
   old_greenhouse: [-4, -2, 0, 2, 4].flatMap((z): Solid[] => [[-1.9, z, -1.9, z, 0.07], [1.9, z, 1.9, z, 0.07]]), old_piles: [-1, 1].flatMap((s): Solid[] => [0, 2.2, 4.4].map((z) => [s * 0.95, z, s * 0.95, z, 0.15])),
 };
 /** What stands about the bath, after client/gfx/bath.ts. Its wall is low enough to step over. */

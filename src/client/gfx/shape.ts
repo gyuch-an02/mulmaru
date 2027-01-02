@@ -295,11 +295,22 @@ export function foliage(o: PaintOpts) {
   veil.positionNode = skin.positionNode; veil.maskNode = skin.maskNode; skin.depthWrite = false; return (leaves[kind] = { skin, veil });
 }
 
+/** Joins corners that are alike in everything, so each is stored and reckoned once. Not a dot of the picture changes: shapes built from loose triangles hold most corners four to six times. */
+export function weld(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+  if (geo.index) return geo; const parts = Object.entries(geo.attributes).map(([k, a]) => ({ k, size: a.itemSize, from: a.array as Float32Array, bits: new Uint32Array((a.array as Float32Array).buffer, (a.array as Float32Array).byteOffset, a.array.length) })), n = geo.attributes.position!.count;
+  let room = 1024; while (room < n * 2) room *= 2; const table = new Int32Array(room).fill(-1), first = new Uint32Array(n), index = new Uint32Array(n); let kept = 0;
+  for (let i = 0; i < n; i++) {
+    let h = 2166136261; for (const { bits, size } of parts) for (let c = 0, o = i * size; c < size; c++) h = Math.imul(h ^ bits[o + c]!, 16777619) ^ (h >>> 15); h = (h ^ (h >>> 13)) & (room - 1);
+    for (;;) { const at = table[h]!; if (at < 0) { table[h] = kept; first[kept] = i; index[i] = kept++; break; } const j = first[at]!; let same = true; for (const { bits, size } of parts) { for (let c = 0; c < size; c++) if (bits[i * size + c] !== bits[j * size + c]) { same = false; break; } if (!same) break; } if (same) { index[i] = at; break; } h = (h + 1) & (room - 1); }
+  }
+  const out = new THREE.BufferGeometry(); for (const { k, size, from } of parts) { const to = new Float32Array(kept * size); for (let i = 0; i < kept; i++) for (let c = 0, o = first[i]! * size; c < size; c++) to[i * size + c] = from[o + c]!; out.setAttribute(k, new THREE.BufferAttribute(to, size)); }
+  out.setIndex(new THREE.BufferAttribute(kept < 65535 ? Uint16Array.from(index) : index, 1)); return out;
+}
 /** Every copy of one model, drawn together. */
 export class Crowd {
   mesh: THREE.Mesh; private a: THREE.InstancedBufferAttribute; private b: THREE.InstancedBufferAttribute; private c: THREE.InstancedBufferAttribute; private geo: THREE.InstancedBufferGeometry;
   constructor(geo: THREE.BufferGeometry, mat: THREE.Material, readonly max: number, scene: THREE.Object3D, cast = true, veil?: THREE.Material) {
-    this.geo = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'normal', 'tone', 'uv']) this.geo.setAttribute(k, geo.attributes[k]!); this.a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.b = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4);
+    geo = weld(geo); this.geo = new THREE.InstancedBufferGeometry(); this.geo.setIndex(geo.index); for (const k of ['position', 'normal', 'tone', 'uv']) this.geo.setAttribute(k, geo.attributes[k]!); this.a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.b = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4);
     this.c = new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2); this.c.setUsage(THREE.DynamicDrawUsage); this.geo.setAttribute('ic', this.c); this.a.setUsage(THREE.DynamicDrawUsage); this.b.setUsage(THREE.DynamicDrawUsage); this.geo.setAttribute('ia', this.a); this.geo.setAttribute('ib', this.b); this.geo.instanceCount = 0; this.mesh = new THREE.Mesh(this.geo, mat); this.mesh.frustumCulled = false; this.mesh.castShadow = cast; this.mesh.receiveShadow = true; this.mesh.visible = false; scene.add(this.mesh);
     if (veil) { const v = new THREE.Mesh(this.geo, veil); v.frustumCulled = false; v.renderOrder = -1; this.mesh.add(v); }
   }
