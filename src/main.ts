@@ -12,10 +12,11 @@ import { comeLater, loadStock, stock } from './client/gfx/stock.ts';
 import shapes from 'virtual:shapes';
 import { loadFire } from './client/gfx/flame.ts';
 import { vec } from './client/gfx/shape.ts';
+import { Loading } from './client/loading.ts';
 import { inkAhead } from './client/icons.ts';
 import { photograph } from './client/gfx/wares.ts';
 import { Stage } from './client/gfx/stage.ts';
-import { LEVELS, lower, readLevel } from './client/quality.ts';
+import { builtIn, LEVELS, lower, readLevel } from './client/quality.ts';
 import { title, type Choice } from './client/ui.ts';
 import { install, manual, params, seedFrom } from './hook.ts';
 import type { Model } from './client/mirror.ts';
@@ -24,13 +25,13 @@ import { figure } from './client/gfx/figure.ts';
 import { POSE, TIPS } from './sim/data.ts';
 import type { Look } from './sim/look.ts';
 import { isles, keepRoom } from './net/isles.ts';
-import { playAlone, playTogether, type Link } from './net/link.ts';
+import { desktop, playAlone, playTogether, type Link } from './net/link.ts';
 import { FIELDS } from './sim/land.ts';
 
 const kept = JSON.parse(localStorage.getItem('mulmaru.set') ?? '{}') as Partial<Settings>, settings: Settings = { vol: kept.vol ?? 0.7, mix: { music: 1, fx: 1, nature: 1, ...kept.mix }, steady: kept.steady ?? true, level: kept.level || 'low' in kept ? readLevel(kept) : 'mid', auto: kept.auto ?? true, picked: kept.picked === true, guide: kept.guide ?? true }, sound = new Sound(), stage = new Stage(document.getElementById('game') as HTMLCanvasElement), loading = document.querySelector<HTMLElement>('.loading')!, SUNSET = 18.35;
 stage.steady = !!settings.steady;
 const apply = () => { if (stage.steady !== !!settings.steady) { stage.steady = !!settings.steady; stage.lean = 0; } sound.vol = settings.vol; sound.mix = settings.mix; stage.setLevel(settings.level, settings.auto); localStorage.setItem('mulmaru.set', JSON.stringify(settings)); }; sound.vol = settings.vol; sound.mix = settings.mix; stage.setLevel(settings.level, settings.auto);
-const save = isles().find((i) => i.seed !== undefined), seed = seedFrom(save?.seed ?? Math.floor(Math.random() * 2 ** 31)); let scene: Scene, game: Game | null = null, menu: HTMLElement | null = null, frames = 0, /** pictures since the eye came to this place */ here = 0, then = performance.now();
+const save = isles().find((i) => i.seed !== undefined), seed = seedFrom(save?.seed ?? Math.floor(Math.random() * 2 ** 31)); let scene: Scene, game: Game | null = null, menu: HTMLElement | null = null, frames = 0, /** pictures since the eye came to this place */ here = 0, then = performance.now(), /** when the title came */ opened = Infinity;
 
 const sceneFor = (s: number, lay: number) => { if (scene.seed !== s || scene.land.lay !== lay) { stage.clear(); scene = new Scene(stage, s, lay); } return scene; };
 const quit = (why = '') => { game?.close(); if (why) sessionStorage.setItem('mulmaru.why', why); location.href = location.pathname; };
@@ -60,11 +61,17 @@ function frame(now: number, dt: number) {
   }
   const titleTrees = !game && !posing;
   if (scene.ground.titleTrees !== titleTrees) { scene.ground.titleTrees = titleTrees; scene.ground.stale = true; }
-  if (game) { game.frame(dt); } else if (posing) pose(now, dt, posing); else idle(now, dt); if (++frames === 3) open(); if (++here === 4 && !manual) comeLater(); }
+  if (game) { game.frame(dt); } else if (posing) pose(now, dt, posing); else idle(now, dt); if (++frames === 3) { opened = performance.now(); open(); } if (++here === 4 && !manual) comeLater(); }
 
-loading.querySelector('p')!.textContent = TIPS[Math.floor(Math.random() * TIPS.length)]!;
+const bar = new Loading(loading); loading.querySelector('p')!.textContent = TIPS[Math.floor(Math.random() * TIPS.length)]!;
+/** A start that did not come to its end, or whose graphics card stopped, is made again with less at once. */
+const AGAIN = 'mulmaru.again', tried = sessionStorage.getItem(AGAIN) !== null, calm = tried || !!bar.stuck;
+async function ready() {
 /* Building the island holds this thread for seconds. A film that already plays goes on by itself, one that has not begun would wait. */
 if (!manual) { const film = loading.querySelector('video')!; await Promise.race([new Promise((r) => { if (film.currentTime > 0) r(0); film.addEventListener('timeupdate', r, { once: true }); film.play().catch(r); }), new Promise((r) => setTimeout(r, 1500))]); }
-const bodies = warmUp(); await stage.start(); await Promise.all([bodies, loadHero(), loadSurfaces(), loadFire(), loadStock(shapes)]); scene = new Scene(stage, seed, save?.lay); await photograph(stage.renderer); inkAhead(); if (!manual) { const beasts = KINDS.map((k) => animal(k)); beasts.forEach((b) => stage.scene.add(b.root)); scene.things.hero.dress({ tint: 0, body: '', head: '' }); scene.things.hero.hold('bow'); await stage.warm(vec(-43, 2, 725)); beasts.forEach((b) => stage.scene.remove(b.root)); scene.things.hero.hold(''); } stage.reveal(stage.cover.keys(), true);
+await bar.begin('files'); const bodies = warmUp(); await stage.start(); if (stage.gone) throw new Error(stage.gone); if (!settings.picked && settings.level === 'mid' && (builtIn(stage.card) || tried)) { settings.level = 'low'; apply(); } await Promise.all([bodies, loadHero(), loadSurfaces(), loadFire(), loadStock(shapes)]); await bar.begin('island'); scene = new Scene(stage, seed, save?.lay); await bar.begin('things'); await photograph(stage.renderer); inkAhead(); if (!manual) { await bar.begin('plan'); const beasts = KINDS.map((k) => animal(k)); beasts.forEach((b) => stage.scene.add(b.root)); scene.things.hero.dress({ tint: 0, body: '', head: '' }); scene.things.hero.hold('bow'); await stage.warm(vec(-43, 2, 725), { wait: () => bar.begin('shaders'), count: (n, of) => bar.count(n, of), draw: () => bar.begin('light') }, calm); bar.done(); beasts.forEach((b) => stage.scene.remove(b.root)); scene.things.hero.hold(''); } stage.reveal(stage.cover.keys(), true);
+}
+try { await Promise.race([ready(), new Promise<never>((_, no) => { stage.onLost = (why) => { stage.gone = why; no(new Error(`graphics card stopped. ${why}`)); }; })]); sessionStorage.removeItem(AGAIN); stage.onLost = () => quit('card'); }
+catch (e) { console.error('the start failed', e); if (!tried && stage.gone) { sessionStorage.setItem(AGAIN, '1'); location.reload(); } else bar.failed(e instanceof Error ? e.message : String(e), () => { sessionStorage.removeItem(AGAIN); if (desktop?.again) desktop.again(); else location.reload(); }); throw e; }
 install({ get scene() { return game ? 'play' : 'title'; }, get state() { return game?.state ?? null; }, press: (c: string) => game?.press(c), hold: (c: string, on: boolean) => game?.hold(c, on), step: (n = 1, draw = true) => { stage.blind = true; for (let i = 0; i < n; i++) { if (i === n - 1) stage.blind = !draw; frame(performance.now() / 1000, 1 / 60); } stage.blind = false; }, get frames() { return frames; }, get world() { return (game?.link as { world?: unknown } | undefined)?.world; }, get stage() { return stage; }, get game() { return game; } } as never);
-if (!manual) stage.renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.min(0.1, (now - then) / 1000); then = now; /* the first seconds are busy with loading and say nothing about the card */ if (stage.auto && !document.hidden && frames > 240) { stage.pacer.push(dt); /* what the player chose by hand stays */ if (stage.pacer.beaten && !settings.picked && settings.level !== 'low') { settings.level = lower(settings.level); apply(); game?.ui.say('sun', `화면이 느려 화질을 '${LEVELS[settings.level].name}'으로 낮췄습니다`); } } frame(now / 1000, dt); });
+if (!manual) stage.renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.min(0.1, (now - then) / 1000); then = now; /* the first seconds are busy with loading and say nothing about the card */ if (stage.auto && !document.hidden && (frames > 240 || now - opened > 8000)) { stage.pacer.push(dt); /* what the player chose by hand stays */ if (stage.pacer.beaten && !settings.picked && settings.level !== 'low') { settings.level = lower(settings.level); apply(); game?.ui.say('sun', `화면이 느려 화질을 '${LEVELS[settings.level].name}'으로 낮췄습니다`); } } frame(now / 1000, dt); });

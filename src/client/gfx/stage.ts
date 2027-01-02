@@ -53,6 +53,12 @@ const KEYS: [hour: number, sun: string, power: number, sky: string, ground: stri
   [0, '#8fa8e0', 0.95, '#48608f', '#2a3346', 1.05, '#1b2636'], [4.8, '#8fa8e0', 0.85, '#566f9c', '#2d3647', 1.05, '#293647'], [6.2, '#ffc096', 3.4, '#93a4bd', '#5d5550', 1.2, '#c4b0a2'], [8, '#ffdcb4', 4.2, '#9bb0c6', '#55503f', 1.75, '#a3b0ba'], [12.5, '#ffe6c6', 4.6, '#a3b6c9', '#5a5543', 1.9, '#a8b4bc'], [16.5, '#ffd5a2', 4.5, '#9fb3c8', '#584f3f', 1.75, '#abb2b4'], [18.7, '#ffb878', 4.4, '#a4abc4', '#7a6555', 1.8, '#dcb08a'], [19.5, '#ff9468', 2.3, '#8088b0', '#51495f', 1.3, '#a87a80'], [20.3, '#a9a6e0', 0.85, '#56648f', '#2c2d40', 0.85, '#3b3e54'], [24, '#8fa8e0', 0.95, '#48608f', '#2a3346', 1.05, '#1b2636'],
 ];
 
+/** What of three.js's backend is reached into. */
+interface Maker { isWebGPUBackend?: boolean; draw?: unknown; createRenderPipeline?: unknown; pipelineUtils?: { createRenderPipeline?: unknown }; get(o: unknown): { pipeline?: unknown }; device?: GPUDevice }
+/** ms without one more shader after which the start goes on without the rest. */
+const PATIENCE = 120_000; /** Things whose shaders are planned between two looks at the page. */ const FEW = 8;
+/** Who is told how getting ready goes: the shaders are planned and now built, so many of them are done, and the first picture is drawn. */
+export interface Told { wait(): Promise<void>; count(n: number, of: number): void; draw(): Promise<void> }
 export class Stage {
   /** True while a check steps the game without drawing it. */ blind = false;
   renderer: THREE.WebGPURenderer; scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(LENS, 1, 1, 900); sun = new THREE.DirectionalLight('#fff', 3); hemi = new THREE.HemisphereLight('#fff', '#888', 1);
@@ -64,7 +70,13 @@ export class Stage {
     this.cover = new Uint8Array(CELLS * CELLS); this.coverNow = new Float32Array(CELLS * CELLS); this.coverTex = new THREE.DataTexture(new Uint8Array(CELLS * CELLS), CELLS, CELLS, THREE.RedFormat); this.coverTex.magFilter = this.coverTex.minFilter = THREE.LinearFilter; this.coverTex.needsUpdate = true;
     this.rains = this.drops(2600, 0.022, 1.1, vec(-2.5, -26, 1), '#cfe0ee', this.rainI.mul(0.42), 0); this.snows = this.drops(3200, 0.1, 0.1, vec(-1.6, -2.6, 0.7), '#ffffff', this.snowI.mul(0.9), 0.6); this.motes = this.drops(700, 0.085, 0.085, vec(-1.1, 0.05, 0.25), '#ffe9b0', this.moteI.mul(0.85), 0.9); this.scene.children.forEach((o) => this.own.add(o));
   }
-  async start() { await this.renderer.init(); this.grain(); this.resize(); addEventListener('resize', () => this.resize()); this.finish(); }
+  /** What the graphics card says of itself. */
+  get card(): { vendor?: string; architecture?: string } | undefined { return (this.renderer.backend as unknown as { device?: { adapterInfo?: { vendor?: string; architecture?: string } } }).device?.adapterInfo; }
+  /** Called when the graphics card has stopped and nothing is drawn any more. */
+  onLost: (why: string) => void = (why) => { this.gone = why; }; /** Why the card stopped before anybody listened. */ gone = '';
+  async start() { const told = this.renderer.onDeviceLost; this.renderer.onDeviceLost = (i) => { told.call(this.renderer, i); this.onLost(i.message); }; await this.renderer.init();
+    /* what has no shader yet is left out, for to draw it is an error */ const b = this.renderer.backend as unknown as Maker; if (b.isWebGPUBackend) { const draw = b.draw as (o: { pipeline: unknown }, i: unknown) => void; b.draw = (o: { pipeline: unknown }, i: unknown) => { if (b.get(o.pipeline).pipeline) draw.call(b, o, i); }; }
+    this.grain(); this.resize(); addEventListener('resize', () => this.resize()); this.finish(); }
   /** The height of the land, so the view can climb over a hill that stands before the player. */
   hill: ((x: number, z: number) => number) | null = null;
   /** Degrees the eye must rise for the ground not to hide the player. */
@@ -80,13 +92,21 @@ export class Stage {
   private own = new Set<THREE.Object3D>();
   /** Takes the island away and keeps the sky. */
   clear() { for (const o of [...this.scene.children]) if (!this.own.has(o)) this.scene.remove(o); }
-  /** Goes through a picture without drawing it, so the graphics card builds all its shaders at once, side by side, instead of one after another. three.js's own compileAsync waits for each in turn and skips shadows. */
-  async ahead(picture: () => void) {
-    const b = this.renderer.backend as unknown as { isWebGPUBackend?: boolean; draw?: unknown; pipelineUtils: { createRenderPipeline?: unknown } }; if (!b.isWebGPUBackend) return; const u = b.pipelineUtils, make = u.createRenderPipeline as (o: unknown, wait: Promise<void>[]) => void, wait: Promise<void>[] = [];
-    u.createRenderPipeline = (o: unknown) => make.call(u, o, wait); b.draw = () => {}; try { picture(); } finally { delete u.createRenderPipeline; delete b.draw; } await Promise.all(wait);
+  /** Goes through a picture without drawing it, and has the graphics card build its shaders side by side; what is to be waited for goes into `wait`. three.js's own compileAsync waits for each in turn and skips shadows. */
+  private plan(picture: () => void, wait: Promise<void>[]) {
+    const b = this.renderer.backend as unknown as Maker, u = b.isWebGPUBackend ? b.pipelineUtils! : b, draw = b.draw, own = Object.hasOwn(b, 'draw'), make = u.createRenderPipeline as (o: unknown, wait: Promise<void>[]) => void;
+    u.createRenderPipeline = (o: unknown) => make.call(u, o, wait); b.draw = () => {}; try { picture(); } finally { delete u.createRenderPipeline; if (own) b.draw = draw; else delete b.draw; }
   }
-  /** Draws one of everything behind the loading picture, so nothing has to be prepared during play. */
-  async warm(eye: THREE.Vector3) { const undo: (() => void)[] = []; this.scene.traverse((o) => { const v = o.visible, m = o as THREE.Mesh, g = m.geometry as THREE.InstancedBufferGeometry | undefined; if (o.userData.idle) return; if (g?.isInstancedBufferGeometry && g.instanceCount === 0) { g.instanceCount = 1; undo.push(() => { g.instanceCount = 0; }); } o.visible = true; /* also what lies out of sight, or its shader would be built when it is first seen */ const c = o.frustumCulled; o.frustumCulled = false; undo.push(() => { o.visible = v; o.frustumCulled = c; }); }); const both = () => { for (const k of [0.95, 1]) { this.pacer.scale = k; this.draw(0, 0.016, eye); } }; /* and a page of the journal, which has its own camera */ const page = () => { void this.sketch([eye.x + 5, eye.y + 3, eye.z + 4], [eye.x, eye.y, eye.z], [], [], [], 0); }; await this.ahead(both); await this.ahead(page); both(); page(); this.grain(); await (this.renderer.backend as unknown as { device?: GPUDevice }).device?.queue.onSubmittedWorkDone(); undo.reverse().forEach((f) => f()); }
+  /** Waits for shaders. A card that answers no more must not hold the start for ever: what is not ready then is left out of the picture until it is. */
+  private async built(wait: Promise<void>[], count?: Told['count']) {
+    let n = 0, last = performance.now(), over = false; count?.(0, wait.length); const all = Promise.all(wait.map((w) => w.then(() => { last = performance.now(); count?.(++n, wait.length); }))).then(() => { over = true; });
+    while (!over && performance.now() - last < PATIENCE) { let t = 0; await Promise.race([all, new Promise((r) => { t = window.setTimeout(r, 1000); })]); clearTimeout(t); } if (!over) console.warn(`${wait.length - n} of ${wait.length} shaders are not ready`);
+  }
+  /** Has all shaders of a picture ready before it is drawn. */
+  async ahead(picture: () => void) { const wait: Promise<void>[] = []; this.plan(picture, wait); await this.built(wait); }
+  /** Draws one of everything behind the loading picture, so nothing has to be prepared during play. All of it at once is heavy, and Windows stops a card that is busy for two seconds, so the picture is small, one is waited for before the next, and with `calm` nothing is drawn. */
+  async warm(eye: THREE.Vector3, told?: Told, calm = false) { const undo: (() => void)[] = []; this.scene.traverse((o) => { const v = o.visible, m = o as THREE.Mesh, g = m.geometry as THREE.InstancedBufferGeometry | undefined; if (o.userData.idle) return; if (g?.isInstancedBufferGeometry && g.instanceCount === 0) { g.instanceCount = 1; undo.push(() => { g.instanceCount = 0; }); } o.visible = true; /* also what lies out of sight, or its shader would be built when it is first seen */ const c = o.frustumCulled; o.frustumCulled = false; undo.push(() => { o.visible = v; o.frustumCulled = c; }); }); const at = (k: number) => () => { /* three.js draws the scene once in each of its frames, so a new one is begun by hand */ (this.renderer as unknown as { _nodes: { nodeFrame: { update(): void } } })._nodes.nodeFrame.update(); this.pacer.scale = k; this.draw(0, 0.016, eye); }, smaller = at(0.95), whole = at(1); /* and a page of the journal, which has its own camera */ const page = () => { void this.sketch([eye.x + 5, eye.y + 3, eye.z + 4], [eye.x, eye.y, eye.z], [], [], [], 0); }; this.renderer.setPixelRatio(1); this.renderer.setSize(320, 180, false); const wait: Promise<void>[] = [], all: [THREE.Object3D, number][] = []; /* a few things at a time, or the page would stand still for ten seconds and more */ this.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) all.push([o, o.layers.mask]); }); for (const [o] of all) o.layers.mask = 0; for (let i = 0; i < all.length; i += FEW) { const few = all.slice(i, i + FEW); for (const [o, m] of few) o.layers.mask = m; this.plan(smaller, wait); for (const [o] of few) o.layers.mask = 0; told?.count(Math.min(i + FEW, all.length), all.length); await new Promise((r) => setTimeout(r, 0)); }
+    for (const [o, m] of all) o.layers.mask = m; this.plan(() => { whole(); page(); }, wait); await told?.wait(); await this.built(wait, told?.count); await told?.draw(); if (!calm) for (const f of [smaller, whole, page]) { f(); await (this.renderer.backend as unknown as Maker).device?.queue.onSubmittedWorkDone(); } this.grain(); this.resize(); undo.reverse().forEach((f) => f()); }
   /** Marks cells as explored; the cloud then drifts off them. `at once` for a loaded game. */
   reveal(cells: Iterable<number>, atOnce = false) { for (const c of cells) { this.cover[c] = 1; if (atOnce) this.coverNow[c] = 1; } this.coverMoving = true; }
   private drops(n: number, w: number, l: number, v: THREE.Vector3, tint: string, alpha: any, drift: number): THREE.Mesh {
