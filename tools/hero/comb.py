@@ -520,7 +520,7 @@ def chains(name,V,E,X,c,off,neck,run=None):
     R=np.floor(W*255).astype(int); R[np.arange(len(V)),W.argmax(1)]+=255-R.sum(1)
     return [[[*map(lambda v:round(float(v),4),p),round(float(S(neck+.03,neck-.06,p[1:2])[0]),3)] for p in J] for J,_ in L],B.astype('u1'),R.astype('u1')
 EXTRA={}
-COMBED=('f_ponytail','f_bun','f_twins','f_bob','f_long')   # their fringe stands so close on the comb that even the small tilt of the face counts
+COMBED=('f_ponytail','f_bun','f_twins','f_bob','f_long','f_daenggi')   # their fringe stands so close on the comb that even the small tilt of the face counts
 MORE={}   # what groom.py adds to the head of the file
 def pack(name,V,T,uv,out,X,D,neck,free=None):
     """Writes the numbers of one style."""
