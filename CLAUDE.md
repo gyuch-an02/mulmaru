@@ -168,6 +168,7 @@ The user asked for these on 2026-12-27.
 - three.js goes on holding the corners of a shape after `dispose()`: what is drawn once (the picture sheet) empties its arrays by hand, and shapes of loose triangles go through `weld`. The picture sheet is kept between starts under the name of the built script, so a page under `npm run dev` always takes it anew.
 - A shader may read 16 pictures and 16 samplers at most, its shadow and the light's table among them. The ground came to 17 and was missing on every real graphics card, while the WebGL pictures of the cloud looked right: after giving a material one more picture run `tools/ui/slots.mjs`, and put like pictures into one `DataArrayTexture`.
 - To find hidden faults and prove that a faster rule is the same rule, let four people do everything at random in the old and the new tree with one seed and compare the saves (`fuzz.mjs` in `/mnt/project-files/pre-release/`).
+- A start builds nothing that a build can prepare: the models (`stock.ts`) and the pictures of things (`assets/pictures`) are made when the game is packed. A model that is drawn as a crowd must be in the lists of `stock.ts` (the console says `no packed shape`), and after changing or adding things run `tools/ui/sheet.mjs`, or each player's machine photographs them anew. An update fetches only the files that changed (`patch` in `update.ts`): keep what changes often out of large files.
 
 ## Look After Every Change
 

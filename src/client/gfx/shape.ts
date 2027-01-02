@@ -306,13 +306,21 @@ export function weld(geo: THREE.BufferGeometry): THREE.BufferGeometry {
   const out = new THREE.BufferGeometry(); for (const { k, size, from } of parts) { const to = new Float32Array(kept * size); for (let i = 0; i < kept; i++) for (let c = 0, o = first[i]! * size; c < size; c++) to[i * size + c] = from[o + c]!; out.setAttribute(k, new THREE.BufferAttribute(to, size)); }
   out.setIndex(new THREE.BufferAttribute(kept < 65535 ? Uint16Array.from(index) : index, 1)); return out;
 }
-/** Every copy of one model, drawn together. */
+/** One triangle too small to see, with everything a model has: a crowd that nobody has met yet is drawn as this while the shaders are built. */
+const SPECK = (() => { const g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['tone', 4], ['uv', 2]] as const) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 3).fill(k === 'normal' ? 0.577 : 0), n)); return g.setIndex([0, 1, 2]); })();
+/** A model on call: it is there at once or a moment later. */
+export type Form = () => THREE.BufferGeometry | Promise<THREE.BufferGeometry>;
+/** Every copy of one model, drawn together. A model given as a function is asked for when its first copy is to be seen. */
 export class Crowd {
-  mesh: THREE.Mesh; private a: THREE.InstancedBufferAttribute; private b: THREE.InstancedBufferAttribute; private c: THREE.InstancedBufferAttribute; private geo: THREE.InstancedBufferGeometry;
-  constructor(geo: THREE.BufferGeometry, mat: THREE.Material, readonly max: number, scene: THREE.Object3D, cast = true, veil?: THREE.Material) {
-    geo = weld(geo); this.geo = new THREE.InstancedBufferGeometry(); this.geo.setIndex(geo.index); for (const k of ['position', 'normal', 'tone', 'uv']) this.geo.setAttribute(k, geo.attributes[k]!); this.a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.b = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4);
-    this.c = new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2); this.c.setUsage(THREE.DynamicDrawUsage); this.geo.setAttribute('ic', this.c); this.a.setUsage(THREE.DynamicDrawUsage); this.b.setUsage(THREE.DynamicDrawUsage); this.geo.setAttribute('ia', this.a); this.geo.setAttribute('ib', this.b); this.geo.instanceCount = 0; this.mesh = new THREE.Mesh(this.geo, mat); this.mesh.frustumCulled = false; this.mesh.castShadow = cast; this.mesh.receiveShadow = true; this.mesh.visible = false; scene.add(this.mesh);
-    if (veil) { const v = new THREE.Mesh(this.geo, veil); v.frustumCulled = false; v.renderOrder = -1; this.mesh.add(v); }
+  mesh: THREE.Mesh; private a: THREE.InstancedBufferAttribute; private b: THREE.InstancedBufferAttribute; private c: THREE.InstancedBufferAttribute; private geo!: THREE.InstancedBufferGeometry; private made = false; private many = 0;
+  constructor(readonly form: THREE.BufferGeometry | Form, mat: THREE.Material, readonly max: number, scene: THREE.Object3D, cast = true, veil?: THREE.Material) {
+    this.a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.b = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.c = new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2); for (const t of [this.a, this.b, this.c]) t.setUsage(THREE.DynamicDrawUsage);
+    this.mesh = new THREE.Mesh(undefined, mat); this.mesh.frustumCulled = false; this.mesh.castShadow = cast; this.mesh.receiveShadow = true; this.mesh.visible = false; scene.add(this.mesh);
+    if (veil) { const v = new THREE.Mesh(undefined, veil); v.frustumCulled = false; v.renderOrder = -1; this.mesh.add(v); }
+    this.wear(typeof form === 'function' ? SPECK : form); this.made = typeof form !== 'function';
   }
-  set(list: Copy[]) { const n = Math.min(this.max, list.length), a = this.a.array as Float32Array, b = this.b.array as Float32Array, l = this.c.array as Float32Array; for (let i = 0; i < n; i++) { const c = list[i]!, k = i * 4; a[k] = c.x; a[k + 1] = c.y; a[k + 2] = c.z; a[k + 3] = c.s; b[k] = Math.cos(c.ry); b[k + 1] = Math.sin(c.ry); b[k + 2] = c.tint ?? 1; b[k + 3] = c.shake ?? 0; l[i * 2] = c.lean?.[0] ?? 0; l[i * 2 + 1] = c.lean?.[1] ?? 0; } this.a.needsUpdate = this.b.needsUpdate = this.c.needsUpdate = true; this.geo.instanceCount = n; this.mesh.visible = n > 0; }
+  private wear(form: THREE.BufferGeometry) {
+    const geo = weld(form), g = this.geo = new THREE.InstancedBufferGeometry(); g.setIndex(geo.index); for (const k of ['position', 'normal', 'tone', 'uv']) g.setAttribute(k, geo.attributes[k]!); g.setAttribute('ic', this.c); g.setAttribute('ia', this.a); g.setAttribute('ib', this.b); g.instanceCount = this.many; this.mesh.geometry = g; for (const v of this.mesh.children) (v as THREE.Mesh).geometry = g;
+  }
+  set(list: Copy[]) { if (!this.made && list.length) { this.made = true; const g = (this.form as Form)(); if (g instanceof Promise) void g.then((v) => this.wear(v)); else this.wear(g); } const n = Math.min(this.max, list.length), a = this.a.array as Float32Array, b = this.b.array as Float32Array, l = this.c.array as Float32Array; for (let i = 0; i < n; i++) { const c = list[i]!, k = i * 4; a[k] = c.x; a[k + 1] = c.y; a[k + 2] = c.z; a[k + 3] = c.s; b[k] = Math.cos(c.ry); b[k + 1] = Math.sin(c.ry); b[k + 2] = c.tint ?? 1; b[k + 3] = c.shake ?? 0; l[i * 2] = c.lean?.[0] ?? 0; l[i * 2 + 1] = c.lean?.[1] ?? 0; } this.a.needsUpdate = this.b.needsUpdate = this.c.needsUpdate = true; this.geo.instanceCount = this.many = n; this.mesh.visible = n > 0; }
 }

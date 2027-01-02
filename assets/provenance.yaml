@@ -81,3 +81,8 @@
   licence: {id: LicenseRef-US-public-domain}
   date: 2026-12-31
   ships: true
+- path: assets/pictures/things.webp    # every thing of the bag and the book in one sheet; things.json names the cells
+  origin: code
+  tool: "tools/ui/sheet.mjs photographs the game's own models"
+  date: 2027-01-02
+  ships: true

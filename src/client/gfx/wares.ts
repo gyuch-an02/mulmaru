@@ -27,6 +27,7 @@ import { YOUNG } from './kimchi.ts';
 import { brick, JARS, terrace, napaHead, onggi, pepper, radishRoot } from './onggi.ts';
 import { modelOf } from './raised.ts';
 import { fits, read } from '../../sim/sites.ts';
+import { pictures as shipped } from 'virtual:shapes';
 import { Build, bumped, clump, dyed, fractal, grainOf, leafSheet, noise, STUFF, relief, rockGeo, rockShade, madeOf, weld, worn, THREE, T, vec, type V3 } from './shape.ts';
 
 /** The cloth of each trade's books. */
@@ -317,7 +318,20 @@ function roughen(geo: THREE.BufferGeometry) { const p = geo.attributes.position!
 export async function photograph(renderer: THREE.WebGPURenderer) {
   studio ??= { ...light(), renderer }; const COLS = Math.ceil(Math.sqrt(NAMES.length)), mark = import.meta.env.DEV ? '' : import.meta.url.split('/').pop()!.split('?')[0]!, had = mark ? await album(mark) : null;
   /* one thing of each surface is still photographed, or the first mixture would stop the play while its shader is built */ if (had) { pin(NAMES, COLS, URL.createObjectURL(had)); await shoot(SAMPLES, 2); modelAhead(); return; }
-  const cv = await shoot(NAMES, COLS), blob = await new Promise<Blob | null>((ok) => cv.toBlob(ok, 'image/webp', 0.92)); pin(NAMES, COLS, blob ? URL.createObjectURL(blob) : cv.toDataURL('image/webp', 0.92)); if (mark && blob && whole(cv, COLS)) void album(mark, blob);
+  const cv = await laidOut(COLS, mark ? shipped : { url: '', names: [] }), blob = await new Promise<Blob | null>((ok) => cv.toBlob(ok, 'image/webp', 0.92)); pin(NAMES, COLS, blob ? URL.createObjectURL(blob) : cv.toDataURL('image/webp', 0.92)); if (mark && blob && whole(cv, COLS)) void album(mark, blob);
+}
+/** The sheet, its cells taken from the one the game was shipped with where that still shows the thing as it is. Only the others are photographed. */
+async function laidOut(COLS: number, { url, names }: { url: string; names: (string | null)[] }): Promise<HTMLCanvasElement> {
+  let old: ImageBitmap | null = null; if (url) try { const r = await fetch(url); if (!r.ok) throw new Error(String(r.status)); old = await createImageBitmap(await r.blob()); } catch (e) { console.warn('the pictures are taken anew:', e); } if (!old) return shoot(NAMES, COLS);
+  const wide = old.width / PX, at = new Map(names.flatMap((k, i) => (k ? [[k, i] as const] : []))), fresh = NAMES.filter((k) => !at.has(k)), all = [...fresh, ...SAMPLES.filter((k) => !fresh.includes(k))], n = Math.ceil(Math.sqrt(all.length)), now = await shoot(all, n), cv = document.createElement('canvas'), d = cv.getContext('2d')!; cv.width = cv.height = COLS * PX;
+  NAMES.forEach((k, i) => { const j = at.get(k), from = j === undefined ? now : old, [q, w] = j === undefined ? [all.indexOf(k), n] : [j, wide]; d.drawImage(from, (q % w) * PX, Math.floor(q / w) * PX, PX, PX, (i % COLS) * PX, Math.floor(i / COLS) * PX, PX, PX); }); old.close(); return cv;
+}
+/** For `tools/ui/sheet.mjs`: every picture taken now, and the things in their order. */
+export const sheet = async () => ({ names: NAMES, url: (await shoot(NAMES, Math.ceil(Math.sqrt(NAMES.length)))).toDataURL('image/webp', 0.95) });
+/** What each picture hangs on, as a number: the shape, how it is laid and lit. Runs where the game is packed, without a page; what needs the sculpted bodies is left out there and always photographed by the player's own machine. */
+export function prints(): Record<string, string> {
+  const way = [shoot, light, roughen, madeOf, worn, relief, bumped, fractal, grainOf].map(String).join(), out: Record<string, string> = {};
+  for (const k of NAMES) { let g: THREE.BufferGeometry; try { g = shapeOf(k); } catch { continue; } let h = 2166136261; const add = (v: number) => { h = Math.imul(h ^ v, 16777619); }, plain = base(k); for (const c of `${way}${[SOFT.has(plain), GLAZED.has(plain), standing.has(plain), STUFF[k], !!LOOK[plain], !!LOOK[k], !!inHand(k)].join()}`) add(c.charCodeAt(0)); for (const n of ['position', 'normal', 'tone', 'uv']) { const a = g.attributes[n]?.array as Float32Array | undefined; if (a) new Int32Array(a.buffer, a.byteOffset, a.length).forEach(add); } out[k] = (h >>> 0).toString(36); } return out;
 }
 /** A rough, a soft and a shining thing. */
 const SAMPLES = ['stone', 'cloth', 'water'];
