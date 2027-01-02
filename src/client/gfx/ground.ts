@@ -13,6 +13,7 @@ import { paved, thaw } from '../../sim/spring.ts';
 import { floorSeason, isleFloor } from './isle-floor.ts';
 import { villageFloor } from './village-floor.ts';
 import { MODELS } from './models.ts';
+import { GROWING, model, STUMPS } from './stock.ts';
 import { camelliaFall, camelliaFloor } from '../../sim/camellia-isle.ts';
 import { basin } from './works.ts';
 import { onPath } from '../../sim/resort.ts';
@@ -50,7 +51,7 @@ const FOAM = { breaks: 1.6, thins: 3.6, rim: 0.05, round: 0.3 };
 /** Reeds: how many of the places are filled, how tall they stand, and the room in metres they leave around what can be picked up. */
 const FIELD = { thick: 0.72, tall: 0.85, clear: 1.5, reed: 0.9, seen: 70 };
 export const FALL = { down: 1200, lie: 900, sink: 900, angle: 1.5 };
-const TN = SIZE / 8, TREES = new Set(['pine', 'haesong', 'birch', 'apple', 'persimmon', 'ginkgo', 'palm', 'camellia', 'yuzu', 'willow', 'mangrove', 'dead', 'oak', 'bamboo']), /** what is left standing where one was cut */ STUMPS: Record<string, string> = { bamboo: 'bamboo_stump' };
+const TN = SIZE / 8, TREES = new Set(['pine', 'haesong', 'birch', 'apple', 'persimmon', 'ginkgo', 'palm', 'camellia', 'yuzu', 'willow', 'mangrove', 'dead', 'oak', 'bamboo']);
 
 /** Long storm waves as [height, x, z, speed]; the ship rides the same ones the sea is drawn with. */
 const SWELL: [number, number, number, number][] = [[1, 0.085, 0.03, 1.05], [0.7, -0.035, 0.12, 1.3], [0.32, 0.16, 0.1, 1.9]];
@@ -96,9 +97,9 @@ export class Ground {
     setSnow((p) => { const v = this.lying(read(2, p).a); return T.smoothstep(0.25, 0.75, v.add(p.y.sub(40).div(120).max(0).mul(v))).mul(this.dryAt(p, read)); });
     const bed = (p: any) => land.bowls.reduce((y: any, b) => y.sub(T.smoothstep(b.r, b.r * 0.2, p.xz.sub(T.vec2(b.x, b.z)).length()).mul(b.deep)), spline(height, p.xz.add(SIZE / 2).div(4).add(0.5).div(n), n).r);
     this.mat = this.groundMat(read); const grassMat = this.bladeMat(read, this.near, 0.5), reedMat = this.bladeMat(read, this.reedFar, 1), sedgeMat = this.bladeMat(read, this.reedFar, 2);
-    const make = (k: string, max: number, mat: THREE.Material = painted(MODELS[k]!.mat), cast = false) => [...Array(MODELS[k]!.n ?? 1)].map((_, i) => new Crowd(MODELS[k]!.make(i * 13 + 3).geo(), mat, max, stage.scene, cast));
+    const make = (k: string, max: number, mat: THREE.Material = painted(MODELS[k]!.mat), cast = false) => [...Array(MODELS[k]!.n ?? 1)].map((_, i) => new Crowd(() => model(k, i * 13 + 3), mat, max, stage.scene, cast));
     this.grass = make('grass', 7000, grassMat); this.reeds = make('reeds', 6500, reedMat, true); this.sedge = make('sedge', 3600, sedgeMat, true); this.flowers = make('flower', 500); this.fallen = make('fallen', 700); this.lilies = make('lily', 420); this.ferns = make('fern', 700); this.floes = make('floe', 160);
-    for (const k of [...Object.keys(PROPS), 'stump', 'clawed', ...Object.values(STUMPS), ...Object.keys(PROPS).flatMap((k) => MODELS[k]!.dress?.k ?? [])]) { const m = MODELS[k]!, { skin: mat, veil } = m.mat?.leaf ? foliage(m.mat) : { skin: painted(m.mat), veil: undefined }, big = TREES.has(k); this.crowds.set(k, [...Array(m.n ?? 1)].flatMap((_, i) => { const a = new Crowd(m.make(i * 17 + 5).geo(), mat, big ? 700 : 260, stage.scene, m.cast ?? true, veil); return m.far ? [a, new Crowd(m.far(i * 17 + 5).geo(), mat, 1800, stage.scene, true, veil)] : [a]; })); }
+    for (const k of GROWING) { const m = MODELS[k]!, { skin: mat, veil } = m.mat?.leaf ? foliage(m.mat) : { skin: painted(m.mat), veil: undefined }, big = TREES.has(k); this.crowds.set(k, [...Array(m.n ?? 1)].flatMap((_, i) => { const a = new Crowd(() => model(k, i * 17 + 5), mat, big ? 700 : 260, stage.scene, m.cast ?? true, veil); return m.far ? [a, new Crowd(() => model(k, i * 17 + 5, true), mat, 1800, stage.scene, true, veil)] : [a]; })); }
     const water = this.waterMat(bed, read, false); this.sea = new THREE.Mesh(new THREE.PlaneGeometry(900, 900, 90, 90).rotateX(-Math.PI / 2), water); this.sea.frustumCulled = false; this.sea.receiveShadow = true; this.sea.renderOrder = 1; stage.scene.add(this.sea);
     const lakeMat = this.waterMat(bed, read, true), marsh = land.lay >= MARSH.lay ? this.waterMat(bed, () => T.vec4(0.012, 0.017, 0.013, 1), true, false, true) : lakeMat, ice = new THREE.MeshStandardNodeMaterial({ roughness: 0.22 }), p = T.positionWorld, crack = T.smoothstep(0.07, 0.0, cells(T.vec3(p.x.mul(0.25), p.z.mul(0.25), 0)).sub(0.62).abs()); ice.colorNode = T.mix(T.color('#a9d3e6'), T.color('#f2f9fd'), noise(p.mul(0.3)).mul(0.5).add(0.5).mul(0.6).add(crack.mul(0.5)));
     for (const l of land.lakes) { const m = new THREE.Mesh(sheet(l), l.ice ? ice : land.regionAt(l.x, l.z).id === 'marsh' && l.y === MARSH.level ? marsh : lakeMat); m.position.set(l.x, l.y, l.z); m.receiveShadow = true; m.renderOrder = 1; stage.scene.add(m); this.lakes.push(m); }
