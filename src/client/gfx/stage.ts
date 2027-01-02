@@ -77,7 +77,7 @@ export class Stage {
   /** Tells what was refused in the last picture. */
   private tellRefused() { this.newly = false; const [id] = [...this.refused.keys()].slice(-1); this.onRefused([...this.refused.values()], this.reasons.get(id!) ?? this.reasons.get(-1) ?? [...this.reasons.values()].at(-1) ?? ''); }
   /** What the graphics card says of itself. */
-  get card(): { vendor?: string; architecture?: string } | undefined { return (this.renderer.backend as unknown as { device?: { adapterInfo?: { vendor?: string; architecture?: string } } }).device?.adapterInfo; }
+  get card(): { vendor?: string; architecture?: string } | undefined { const b = this.renderer.backend as unknown as { device?: { adapterInfo?: { vendor?: string; architecture?: string } }; gl?: WebGL2RenderingContext }; if (!b.gl) return b.device?.adapterInfo; /* WebGL gives one line such as `ANGLE (Intel, Intel(R) Graphics, OpenGL 4.6)` */ const x = b.gl.getExtension('WEBGL_debug_renderer_info'), name = x ? String(b.gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ''; return { vendor: /^ANGLE \(([^,]+)/.exec(name)?.[1] ?? name, architecture: name }; }
   /** Called when the graphics card has stopped and nothing is drawn any more. */
   onLost: (why: string) => void = (why) => { this.gone = why; }; /** Why the card stopped before anybody listened. */ gone = '';
   async start() { this.listen(); const told = this.renderer.onDeviceLost; this.renderer.onDeviceLost = (i) => { told.call(this.renderer, i); this.onLost(i.message); }; await this.renderer.init();
