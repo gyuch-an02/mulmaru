@@ -15,7 +15,7 @@ import { $ } from './ui.ts';
 const soft = (a: number, b: number, t: number) => step(a, b, t), STORM: Weather = { ...({ kind: 'storm', cloud: 1, rain: 1, fog: 0.1, wind: 1 } as Weather) }, WELL = { hp: 100, warm: 100 };
 
 /** The weather of scenes that are to be seen well. */
-export const CLEAR: Weather = { ...({ kind: 'clear', cloud: 0.18, rain: 0, fog: 0, wind: 0.25 } as Weather) };
+export const CLEAR: Weather = { kind: 'clear', cloud: 0.18, rain: 0, fog: 0, wind: 0.25, chill: 0 };
 
 /** Two dark lids over the picture: 0 shut, 1 wide open. */
 export class Lids { el = $('<div class="lids"></div>'); set(open: number) { const k = clamp(open), e = this.el; e.style.setProperty('--o', String(k)); e.classList.toggle('hide', k >= 1); } }
