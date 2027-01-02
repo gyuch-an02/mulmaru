@@ -103,21 +103,24 @@ def beside(H,y,z,h=0.):
     for _ in range(30): d=np.array([x,y,z])-H.O; r=float(H.far(unit(d)[None])[0])+h; x=np.sqrt(max(1e-8,r*r-d[1]**2-d[2]**2))*.5+x*.5
     return x
 # The locks between the fringe and the ear, by style: how many, the heights their tips end at, how many hang on past the jaw and how far down those go.
-SIDE=dict(f_ponytail=(17,1.606,1.545,3,1.487),f_bun=(17,1.606,1.540,5,1.480),f_twins=(16,1.606,1.552,0,0),f_long=(16,1.606,1.556,0,0),f_bob=(10,1.615,1.580,0,0))
+SIDE=dict(f_ponytail=(17,1.606,1.545,3,1.487),f_bun=(17,1.606,1.540,5,1.480),f_twins=(23,1.606,1.552,0,0),f_long=(23,1.606,1.556,0,0),f_bob=(10,1.615,1.580,0,0))
 def falls(H,K,tuck,name,s):
     "From the side of the fringe down to the lobe: each lock begins under the last of the fringe, sweeps back over the temple and turns down before the ear, the longer the nearer to it."
     from scipy.interpolate import CubicSpline
     n,high,low,far,deep=SIDE[name]; edge=(lambda z:np.interp(z,[.055,.083,.103,.114,.124],[1.600,1.600,1.623,1.646,1.664])) if name in('f_ponytail','f_bun') else (lambda z:np.interp(z,[.061,.068,.0755,.0835,.0915,.101],[1.595,1.611,1.628,1.6455,1.663,1.6765])-.016); rand=np.random.default_rng(140+s).uniform
-    Y=np.array([1.690,1.668,1.644,1.618,1.592,1.566,1.540,1.512,1.480]); fore=np.array([110,107,102,95,86,78,72,71,75])*.001; aft=np.array([101,92,81,69,59.5,54.5,53.5,57,65])*.001; off=np.array([2.5,4.5,6.,6.,5.,4.,4.,5.,6.])*.001
+    # Read off the sheets from the side: down from the parting, a wide sweep back over the temple, then round and down before the ear, the last of it a little forward again. Near straight lines looked like spikes.
+    Y=np.array([1.690,1.665,1.645,1.625,1.608,1.592,1.575,1.555,1.535,1.510,1.480]); fore=np.array([124,126.5,124,115,102,89,79.5,73,71,77,87])*.001; aft=np.array([116,106,97,86,75,67,62.5,60.5,62,69.5,81])*.001; off=np.array([2.5,4.5,6.,6.,5.5,5.,4.,4.,4.,5.,6.])*.001
+    if name in('f_twins','f_long'): aft-=np.array([0,4,8.5,11.5,11,9,6,4,4,4,4])*.001   # the parted hair leaves more of the temple open
+    if name=='f_bob': fore-=.009*S(1.66,1.60,Y); aft-=.009*S(1.66,1.60,Y)   # along the front edge of the bob, not before it
     for i in range(n+far):
         long=i>=n; r=rand(.55,1.) if long else (i+rand(0,1))/n; tip=rand(deep,deep+.03) if long else high+(low-high)*r**1.3+rand(-.016,.010)
         if name=='f_bob': r*=.6
-        z=fore+(aft-fore)*r+rand(-.0015,.0015)+np.linspace(0,1,9)*rand(-.003,.003); pull=(np.round(r*4)/4-r)*(fore-aft)*-1; z+=pull*S(1.63,1.55,Y)*.4   # the ends gather in a few points
+        z=fore+(aft-fore)*r+rand(-.0015,.0015)+np.linspace(0,1,11)*rand(-.003,.003); pull=(np.round(r*4)/4-r)*(fore-aft)*-1; z+=pull*S(1.63,1.55,Y)*.4   # the ends gather in a few points
         if long: z+=S(1.60,1.50,Y)*np.sin((1.60-Y)*rand(42,60)+rand(-.4,.4))*(.0055 if name=='f_bun' else .0025)   # what hangs free waves a little
         rim=edge(z); h=.0003+(off+rand(-.001,.0015))*S(rim+.003,rim-.016,Y)   # out from beneath the combed hair at its edge: laid over it they were a dark patch on the temple
-        x=np.array([beside(H,y,a,b) for y,a,b in zip(Y[:7],z[:7],h)]); x=np.r_[x,x[6]-.001+rand(-.002,.003),x[6]-.003+rand(-.003,.005)]
-        top=edge(z[3])+rand(.014,.022); J=15 if long else 11; y=top+(tip-top)*np.linspace(0,1,J); g=CubicSpline(-Y,np.c_[x*s,z])(-y); p=np.c_[g[:,0],y,g[:,1]]; t=np.linspace(0,1,J)
-        K.lay(p,unit(p-H.O+[0,0,.02]),(rand(.0016,.0026) if long else rand(.0022,.0042))*np.interp(t,[0,.2,.5,.85,1],[.3,1.,1.,.7,.3]),'veil',(.04,1),brow=np.c_[t*0+s,.25+.75*t],flip=rand()<.5)
+        x=np.array([beside(H,y,a,b) for y,a,b in zip(Y[:9],z[:9],h)]); x=np.r_[x,x[8]-.001+rand(-.002,.003),x[8]-.003+rand(-.003,.005)]
+        top=edge(z[3])+rand(.014,.022); J=20 if long else 15; y=top+(tip-top)*np.linspace(0,1,J); g=CubicSpline(-Y,np.c_[x*s,z])(-y); p=np.c_[g[:,0],y,g[:,1]]; t=np.linspace(0,1,J)
+        K.lay(p,unit(p-H.O+[0,0,.02]),(rand(.0016,.0026) if long else rand(.0017,.0032))*np.interp(t,[0,.2,.5,.85,1],[.3,1.,1.,.7,.3]),'veil',(.04,1),brow=np.c_[t*0+s,.25+.75*t],flip=rand()<.5)
 def fan(H,K,tuck,rise=0.,name='f_ponytail'):
     """The see-through fringe: a fan out of one spot of the parting, down to the brows in the middle and along the cheek at the sides."""
     from scipy.interpolate import CubicSpline
@@ -128,13 +131,17 @@ def fan(H,K,tuck,rise=0.,name='f_ponytail'):
       [root,[1,1702,124],[2,1680,144],[2,1652,156],[2,1623,154],[1,1595,151]],
       [root,[4,1702,122],[9,1680,142],[13,1653,155],[16,1622,153],[17,1595,149]],
       [root,[8,1702,122],[18,1681,140],[27,1652,151],[37,1627,145],[48,1600,138]],
-      [root,[13,1703,121],[27,1681,137],[38,1654,141],[50,1631,132],[64,1599,116]],
+      [root,[13,1703,121],[27,1681,137],[38,1654,141],[50,1631,132],[67,1598,113]],
       [root,[17,1704,119],[36,1679,130],[46,1652,131],[61,1624,117],[73,1573,101]],
       [root,[21,1705,118],[42,1682,121],[56,1656,116],[70,1625,101],[77,1560,82]],
       [root,[23,1705,114],[46,1684,113],[64,1660,105],[75,1627,92],[76,1580,72]],
       [root,[24,1706,108],[49,1687,103],[67,1664,95],[76,1634,79],[76,1592,55]]],float)
-    for g in guides:   # out of the parting, standing off the skin more and more, then falling
-        for i,(y,h) in enumerate(((1692+rise,4.6),(g[1,1]-17,7.5),(g[2,1]-8,9.5-g[2,0]*.05),(g[3,1],8.5-g[3,0]*.05))): g[i,1]=y; g[i,2]=1000*front(H,g[i,0]*.001,y*.001,h*.001)
+    for i,w in ((4,((1656,131.5),(1625,119.5),(1597,95))),(5,((1658,121),(1622,104),(1582,77))),(6,((1658,107),(1624,84),(1573,64))),(7,((1658,101),(1626,76),(1580,58)))):   # the sides bend: forward of the temple first, then back over it
+        for k,(y,z) in zip((2,3,4),w): guides[i,k]=[1000*beside(H,y*.001,z*.001,.006 if k<4 else .004),y,z]
+    for n,g in enumerate(guides):   # out of the parting, standing off the skin more and more, then falling
+        for i,(y,h) in enumerate(((1692+rise,4.6),(g[1,1]-17,7.5),(g[2,1]-8,9.5-g[2,0]*.05),(g[3,1],8.5-g[3,0]*.05))):
+            if n>3 and i>1: continue
+            g[i,1]=y; g[i,2]=1000*front(H,g[i,0]*.001,y*.001,h*.001)
     top=guides[0,0]*.001
     ways=Pi([0,.14,.34,.52,.68,.83,.94,1.04],guides,axis=0)
     def roots(t):
@@ -149,7 +156,7 @@ def fan(H,K,tuck,rise=0.,name='f_ponytail'):
         u=K.U[-1][:2*np.searchsorted(t,.39)] if t[-1]==1 else K.U[-1]
         u[:,:,0]+=256
         u[:,:,1]=785+(u[:,:,1]-3)*.20
-    def bang(q,w,end,drift=0.):
+    def bang(q,w,end,drift=0.,cut=1.):
         g=ways(q); g[-1,1]+=end; g[-1,0]+=drift
         g[2:5,0]-=2*S(.92,1.04,q)
         if q<.57:
@@ -157,11 +164,11 @@ def fan(H,K,tuck,rise=0.,name='f_ponytail'):
             g[4:,1]-=extra*np.array([.48,1])
         g[3:5,0]+=np.array([1.5,2.2])*np.sin(q*18+s)*S(.68,.35,q)
         g[1:,2]+=rand(-1,1); g[2:5,0]+=rand(-1.9,1.9); g[4,0]+=rand(-1.9,1.9)
-        t=np.linspace(0,1,26); p=CubicSpline(knots,g)(t)*[s,1,1]*.001
-        width=w*np.interp(t,[0,.25,.62,.88,1],[.65,1.75,1.24,.95,.44])
+        t=np.linspace(0,cut,26); p=CubicSpline(knots,g)(t)*[s,1,1]*.001
+        width=w*np.interp(t/cut,[0,.25,.62,.88,1],[.65,1.75,1.24,.95,.44])
         flip=rand()<.5
         if q>.959: return
-        width*=1-.55*S(.78,.96,q)
+        width*=1-.2*S(.78,.96,q)
         K.lay(p,unit(p-H.O),width,'veil',(.04,1),brow=np.c_[t*0+s*q,t],flip=flip)
         if q>.76:
             tuck(K.V[-1],q)
@@ -186,9 +193,9 @@ def fan(H,K,tuck,rise=0.,name='f_ponytail'):
             p=CubicSpline(knots,g)(t)*[s,1,1]*.001
             K.lay(p,unit(p-H.O),.0055*(1-.68*t),'veil',flip=i%2)
             roots(t)
-        for i in range(27):
-            q=.62+(i+rand(0,1))*.337/27
-            bang(q,rand(.0027,.005),rand(-14,15),rand(-2,2))
+        for i in range(32):
+            q=.60+(i+rand(0,1))*.18/12 if i<12 else .78+(i-12+rand(0,1))*.177/20   # closest over the temple, or bare skin shows from the front like a band
+            bang(q,rand(.002,.004),rand(-3,3),rand(-2,2),cut=rand(.80,1.))
         rand(size=50)   # preserve the other temple's variation
         falls(H,K,tuck,name,s)
         # Single hairs between locks. Leave the very centre open.
