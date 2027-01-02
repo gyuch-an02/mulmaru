@@ -1,5 +1,6 @@
 // The ponies of the reeds: shy, won over with apples and cabbages, then saddled and ridden, one to each.
 // The page of the rider and the server move it by the same rule. Rules in design/gdd/pony.md.
+import { puss } from './cats.ts';
 import { count, make, take, weight, type Bag } from './bag.ts';
 import { crew, place } from './canoe.ts';
 import { MOBS, PEN, PONY, SLED, SPAWN, STOCK } from './data.ts';
@@ -24,7 +25,7 @@ export const SEATED = { idle: 'mount', walk: 'trot', run: 'gallop' } as const;
 /** Whether a beast of this kind is ridden. */
 export const steed = (k: string) => !!STOCK[k]?.steed;
 /** Beasts that no blow, shot or trap harms: those that know people, and every pony. */
-export const spared = (m: { k: string; tame?: unknown }) => !!m.tame || steed(m.k);
+export const spared = (m: { k: string; tame?: unknown }) => !!m.tame || steed(m.k) || puss(m.k);
 /** The pony somebody sits on. */
 export const mountOf = (w: World, p: Player): MobAt | undefined => { const m = p.ride ? w.mobs.get(p.ride.id) : undefined; return m && steed(m.k) ? m : undefined; };
 /** Where its rider is. */
@@ -80,7 +81,7 @@ export function dismount(w: World, p: Player) {
 /** What cannot be done from its back. Bow, gun and stone work, for it stands while one aims. */
 export function groundOnly(w: World, p: Player, m: Command): boolean {
   if (m.c === 'hit') { const s = w.held(p), kind = s?.it.tool?.kind; return !(kind === 'bow' || kind === 'gun' || s?.s.k === 'stone'); }
-  return ['roll', 'grab', 'build', 'lead', 'prop', 'pull', 'dog', 'beast', 'fish', 'fill', 'sip', 'boil'].includes(m.c) || (m.c === 'obj' && m.id !== mountOf(w, p)?.tame?.load);
+  return ['roll', 'grab', 'build', 'shift', 'lead', 'prop', 'pull', 'dog', 'beast', 'fish', 'fill', 'sip', 'boil'].includes(m.c) || (m.c === 'obj' && m.id !== mountOf(w, p)?.tame?.load);
 }
 /** A word from the page of a rider: they bring it along. */
 export function rideTo(w: World, p: Player, m: Command) {

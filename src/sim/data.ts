@@ -557,9 +557,27 @@ export const RECIPES: Recipe[] = [
 
 /** Things that stand in the world, made of what is usual; `sites.ts` tells what else they can be made of. `r` blocks walking; `roof` is the sheltered radius. */
 export interface Build { name: string; /** the tab it stands under on the page of buildings */ tab: 'home' | 'work' | 'food' | 'guard'; in: Record<string, number>; secs: number; r: number; roof?: number; box?: number; wet?: boolean; hp?: number; /** made of snow: stands only where it lies deep, and melts */ snow?: boolean; /** a jar of fired clay (`JAR`): it comes back whole, and what lies in it keeps and ferments */ jar?: boolean }
+/** What one has to have had or met before a way of making is of any use: one of each list is enough (`opened.ts`). A word is a thing, `b:` a
+ *  building that stood on this island, `#` a group of things, `@` a group of creatures. What is not named here waits for its materials alone. */
+export const AFTER: Record<string, string[]> = {
+  // Jars, and what is kept in them.
+  'b:jangdok': ['jar1', 'jar2', 'jar3', '#ferments'], nuruk_r: ['bap', 'rice', 'byeo'], gori: ['nuruk', 'mak_r', 'makgeolli'],
+  // Fields, and the water led to them.
+  compost: ['#seed', 'sulfur'], 'b:plot': ['#seed'], 'b:paddy': ['byeo'], 'b:scarecrow': ['b:plot', 'b:paddy'], 'b:hive': ['honey', 'b:plot', 'b:hut'],
+  'b:tank': ['b:catcher', 'b:plot', 'b:paddy', 'b:pen'], 'b:trough': ['b:plot', 'b:paddy', 'b:tank', 'b:pen'], 'b:gate': ['b:trough'], 'b:tilt': ['b:trough', 'b:tank'],
+  // Work that waits for what is worked on.
+  'b:mortar': ['byeo', 'bap', 'dotori'], 'b:mulle': ['flax', 'mosip'], 'b:beteul': ['samsil', 'mosisil'], 'b:press': ['sesame', 'sesame_c', 'dongbaek_s'], 'b:rack': ['#dries'],
+  'b:furnace': ['ore', 'lead_ore', 'iron'], 'b:sled': ['b:bench', 'b:hut'], slab: ['b:leanto', 'b:hut'], hanji: ['b:leanto', 'b:hut'],
+  // Hunting and fishing.
+  arrow: ['bow', 'pulley_bow'], bait: ['rod'], bitchang: ['tewak', 'jeonbok'], nitre: ['sulfur'], round: ['rifle'], bullet: ['pistol'], powder: ['rifle', 'pistol'], 'b:loader': ['rifle', 'pistol'],
+  // Animals.
+  'b:pen': ['@flock'], saddle: ['@steed'], panniers: ['@steed'], 'b:spikes': ['@beast'], 'b:doldam': ['@beast', 'b:plot', 'b:paddy'], 'b:signal': ['@beast'], 'b:cans': ['b:spikes', 'b:snare', 'b:trap', 'b:trough'],
+};
 /** One length of a dry-stone wall in metres: how long and how high it is, from how near to an end the next one joins on, and how close the middles of two may come where the wall turns; from how far off a beast leaps over it. */
 export const DOLDAM = { long: 1.5, high: 0.95, joins: 1.4, turns: 0.7, leap: 1.9 };
 /** The steepest ground, in metres of rise a metre, a building stands on. Those with a roof level it; a bed lies as the ground does. */
+/** What was set up and can be taken elsewhere whole: which kinds, seconds it takes bare and laden, how many metres from where it stands a laden one goes (so that the sled keeps its worth), and how far off hands still place it. */
+export const SHIFT = { kinds: ['fire', 'bedroll', 'box', 'onggi1', 'onggi2', 'onggi3', 'catcher', 'rack', 'snare', 'trap', 'still', 'mortar', 'mulle', 'beteul', 'press', 'hive', 'scarecrow', 'loader', 'bench', 'tilt', 'cans'], secs: { bare: 1.5, laden: 2.5 }, laden: 5, reach: 8 };
 export const STEEPEST: Record<string, number> = { any: 0.8, pen: 0.35, leanto: 0.6, hut: 0.45, burrow: 0.6, bedroll: 0.45 };
 /** Where people lie on each bed: right, up and forward of its middle, pillow to the left unless a turn is given. As many can sleep there as there are places. */
 export const BEDS: Record<string, [x: number, y: number, z: number, turn?: number][]> = { bedroll: [[0, 0.16, 0]], cot: [[0, 0.46, 0]], leanto: [[0, 0.2, 0.42], [0, 0.2, -0.44]], hut: [[-1.02, 0.16, -1.2], [1.02, 0.16, -1.2]], burrow: [[0, 0.16, -0.05, -Math.PI / 2]] };
@@ -808,7 +826,7 @@ export const STANDS: Stand[] = [
 ];
 export const PROP_TRIES = 125, MAX_WOODS = 150;
 
-export interface Mob { name: string; hp: number; walk: number; run: number; hurt: number; size: number; mind: 'prey' | 'hunter' | 'temper' | 'ambush' | 'crab' | 'thief' | /** fears nobody until it is struck */ 'mild' | /** keeps off from whoever walks up to it, and nothing hurts it */ 'shy'; /** steals up on people first (`tiger.ts`) */ stalks?: boolean; /** lord of a lair: fears no fire, never flees */ lord?: boolean; /** gets over a dry-stone wall */ vaults?: boolean; sees: number; gives: Yield[]; /** how it charges: from how near, how fast and for how long; how well it turns, in radians a second; harm next to a plain bite; seconds dazed once it misses, and between charges */ rush?: { from: number; speed: number; secs: number; turn: number; hurt: number; daze: number; every: number } }
+export interface Mob { name: string; hp: number; walk: number; run: number; hurt: number; size: number; mind: 'prey' | 'hunter' | 'temper' | 'ambush' | 'crab' | 'thief' | /** fears nobody until it is struck */ 'mild' | /** keeps off from whoever walks up to it, and nothing hurts it */ 'shy' | /** a cat, which has its own ways (`cats.ts`) */ 'stray'; /** steals up on people first (`tiger.ts`) */ stalks?: boolean; /** lord of a lair: fears no fire, never flees */ lord?: boolean; /** gets over a dry-stone wall */ vaults?: boolean; sees: number; gives: Yield[]; /** how it charges: from how near, how fast and for how long; how well it turns, in radians a second; harm next to a plain bite; seconds dazed once it misses, and between charges */ rush?: { from: number; speed: number; secs: number; turn: number; hurt: number; daze: number; every: number } }
 export const MOBS: Record<string, Mob> = {
   crab: { name: '게', hp: 4, walk: 0.7, run: 2, hurt: 0, size: 0.4, mind: 'crab', sees: 5, gives: [['crab', 1, 1], ['shell', 0, 1]] },
   rabbit: { name: '토끼', hp: 8, walk: 1, run: 6.6, hurt: 0, size: 0.45, mind: 'prey', sees: 11, gives: [['meat', 1, 1], ['hide', 0, 1], ['gut', 0, 1], ['bone', 1, 1]] },
@@ -833,6 +851,11 @@ export const MOBS: Record<string, Mob> = {
   pony_chestnut: { name: '적다 조랑말', hp: 60, walk: 1.1, run: 8.6, hurt: 0, size: 1.1, mind: 'shy', sees: 18, gives: [] },
   pony_black: { name: '가라 조랑말', hp: 60, walk: 1.1, run: 8.6, hurt: 0, size: 1.1, mind: 'shy', sees: 18, gives: [] },
   pony_pied: { name: '월라 조랑말', hp: 60, walk: 1.1, run: 8.6, hurt: 0, size: 1.1, mind: 'shy', sees: 18, gives: [] },
+  cat_cheese: { name: '치즈 고양이', hp: 10, walk: 0.75, run: 6.6, hurt: 0, size: 0.4, mind: 'stray', sees: 9, gives: [] },
+  cat_mackerel: { name: '고등어 고양이', hp: 10, walk: 0.75, run: 6.6, hurt: 0, size: 0.4, mind: 'stray', sees: 9, gives: [] },
+  cat_calico: { name: '삼색 고양이', hp: 10, walk: 0.75, run: 6.6, hurt: 0, size: 0.4, mind: 'stray', sees: 9, gives: [] },
+  cat_tuxedo: { name: '턱시도 고양이', hp: 10, walk: 0.75, run: 6.6, hurt: 0, size: 0.4, mind: 'stray', sees: 9, gives: [] },
+  cat_kitten: { name: '새끼 고양이', hp: 10, walk: 0.75, run: 6.6, hurt: 0, size: 0.4, mind: 'stray', sees: 9, gives: [] },
   seal: { name: '물범', hp: 36, walk: 0.5, run: 2.1, hurt: 0, size: 0.9, mind: 'prey', sees: 9, gives: [['meat', 3, 4], ['fur', 2, 2], ['fat', 3, 5], ['gut', 1, 2]] },
 };
 /** Beasts of the farm. How many run wild on the isle, feed and bottles of water a day, how many one person leads and with what, and the hours of good feeding for each thing they give. */
@@ -1137,6 +1160,7 @@ export const EVENTS: Record<string, Happening> = {
   fox: { say: '여우가 음식 냄새를 맡고 다가옵니다', icon: 'fox', weight: 2, from: 2 },
   wolves: { say: '늑대 울음이 점점 가까워집니다. 불가로 피하십시오', icon: 'wolf', weight: 2.4, bad: true, night: true, from: 3 },
   bear: { say: '곰이 고기 냄새를 맡고 다가옵니다', icon: 'bear', weight: 1.3, bad: true, from: 5 },
+  cat: { say: '가까이에서 길고양이가 이쪽을 보고 있습니다', icon: 'cat', weight: 1.6 },
   whale: { say: '북쪽 유빙 해안에 고래가 떠밀려 왔습니다', icon: 'whale', weight: 1, from: 3 },
   struck: { say: '깊은 숲에서 벼락 맞은 나무가 연기를 피웁니다', icon: 'storm', weight: 0 },
 };

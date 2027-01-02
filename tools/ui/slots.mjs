@@ -1,10 +1,11 @@
 // Counts the pictures and samplers that each shader of the game reads. WebGPU allows 16 in one stage; a shader with more is
 // never made and its surface is simply missing, while the WebGL pictures taken in the cloud look right.
+// Set CHROME to a browser of your own if Playwright has none.
 //   npm run build && npx vite preview --port 5197 &   then   node tools/ui/slots.mjs http://localhost:5197
 // Runs without a graphics card. Exit code 1 when a shader goes over the limit.
 import { chromium } from '@playwright/test';
 
-const LIMIT = 16, b = await chromium.launch({ args: ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 640, height: 360 } });
+const LIMIT = 16, b = await chromium.launch({ executablePath: process.env.CHROME, args: ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 640, height: 360 } });
 await p.addInitScript(() => {
   window.shaders = []; const make = GPUDevice.prototype.createShaderModule;
   GPUDevice.prototype.createShaderModule = function (d) { const many = (re) => [...d.code.matchAll(re)].length; window.shaders.push({ of: d.label || 'shader', pictures: many(/var \w+ : texture_(?!storage)/g), samplers: many(/var \w+ : sampler/g) }); return make.call(this, d); };

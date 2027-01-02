@@ -485,3 +485,36 @@ def snake(L, thick, skin, iris, plates, lips, **o):
     b = serpent(L, thick); R = thick * .15; e = hide_(.37 * HEAD, .345, L, thick); b.update(eye=q3(float(e[2]), float(e[1])), eyeo=float(e[0] - R * .5) * 100, eyeR=R, iris=iris, pupil=.42, sink=0, lids=0, look=[.96, .1, .2], paint=scaly(L, thick, skin, plates, lips), base=(.2,.18,.14), strand=.0, portrait=q3(L*.5-L*HEAD*.5, thick*.6), headsize=L*HEAD*105, cell=thick*.22, soft=thick); b.update(o); return b
 BEASTS['snake'] = snake(3.0, .056, rat, '#6e4a22', 1, [.5, .42, .24], size=1536)
 BEASTS['imugi'] = snake(10.5, .21, elder, '#8c6c24', .8, [.36, .35, .31], size=2048)
+
+# ---------- the cats of the empty village: one body, and a side and a front picture for each coat
+CE, CN = [193, 179, 40], [131, 230]
+def cat(c, dull, q):
+    """Coat, eyes and nose come from its two pictures; only what is wet shines."""
+    X, Y, O = q['X'], q['Y'], q['O']; wet = step(1.15, .85, np.hypot((O - CE[2]) / 15, (Y - CE[1]) / 13)) * step(222, 206, X); pad = step(1.2, .9, np.hypot(O / 13, (Y - 229) / 9)) * step(142, 136, X); dull[:] = .93 - pad * .4 - wet * .78
+    warm = step(.18, .42, c[:, 0] - c[:, 2]) * (1 - wet); c = mix2(c, (c * .66 + lum(c)[:, :1] * np.array([[.37, .335, .29]])) * .93, warm)  # ginger fur is sandy, and the game's light makes it redder still
+    l = lum(c)[:, 0]; blue = step(.015, .045, c[:, 2] - c[:, 0]) * step(.68, .58, l) * (1 - wet); return mix2(c, np.array([[.105, .1, .1]]) * (1 + .5 * q['strand'][:, None]), blue), dull  # the blue backdrop shows at the edge of black fur
+CATTAIL = [(1030,268),(1062,305),(1086,360),(1108,430),(1130,510),(1158,590),(1196,655),(1244,697),(1290,716),(1318,719)]
+def other_side(X, Y, p, wob):
+    """A calico is not the same on both sides: her far side wears the patches the other way round, and they cross the back."""
+    far = step(.012, -.012, p[:, 0] + wob * .05); body = step(452, 476, X + wob * 26) * step(1046, 1022, X + wob * 26); head = (X > 205) & (X < 385 + wob * 22) & (Y < 232 - (X - 205) * .12 + wob * 16)
+    X2 = np.where(far * body > .5, 1500 - X, X); on = (far > .5) & head; return np.where(on, 930 + (X - 290) * .45, X2), np.where(on, 300 + (Y - 180) * .5, Y)
+CAT = dict(scale=.0016, out=.29, mid=700, ground=814, iris='#c9a24a', thick=5, least=.06, soft=.055, size=1024,
+  sheet=[100,10,1400,840],
+  joint=dict(neck=[395,275], head=[300,185], tail=[1050,285], ear=[278,128,64], fore=[490,330,58], knee=[492,590,54], hind=[985,330,56], hock=[1064,630,58]),
+  forms=[
+    F(['body', [430,209,372,470,74], [480,222,440,506,92], [540,227,535,506,100], [620,221,620,502,106], [700,215,700,497,108], [790,206,790,490,106], [870,203,862,476,102], [940,208,935,455,96], [1000,224,990,430,84], [1040,250,1020,395,62], [1062,285,1045,350,34]], k=.05, e=2.15),
+    F(['body', [450,213,400,490,84], [405,182,338,412,76], 'neck', [366,140,306,322,72], [338,112,286,290,74], 'head', [312,100,276,276,78]], k=.05, e=2.1),
+    F(['head', [318,112,300,262,66], [290,101,272,276,88], [258,100,246,275,97], [228,106,222,273,95], [200,120,198,272,84], [178,136,180,271,68], [162,156,166,271,50], [150,182,156,270,41], [141,202,149,268,36], [134,215,145,264,28], [130,222,140,250,15]], k=.022, e=2.15),
+    F(['upFL', [440,270,590,290,40,54], [438,400,566,410,48,62], [444,480,552,480,42,60], [452,560,536,558,34,57], 'loFL', [456,620,526,620,29,55], [457,690,518,690,26,54], [455,740,512,740,25,54], [448,770,507,770,29,54], [440,800,504,800,31,54]], cap=6, k=.045, e=2.3),
+    F(['upBL', [880,280,1060,330,34,38], [872,390,1052,400,50,54], [900,470,1044,460,46,58], [942,545,1050,530,36,59], [990,596,1078,576,29,59], 'loBL', [1024,640,1092,622,25,59], [1038,690,1091,680,23,59], [1038,740,1088,738,24,59], [1030,772,1087,770,29,59], [1020,800,1085,800,31,59]], cap=6, k=.045, e=2.3),
+  ],
+  blobs=[T([list(p) for p in CATTAIL], [36,34,31,28,25,23,22,21,20,14], .09, bone='tail')]
+    + [T([[x-10,803,y+o*17],[x+6,793,y+o*16.5],[x+34,786,y+o*13]], [9.5,13.5,12], .006, bone=b) for x,y,b in ((440,54,'loFL'),(1022,59,'loBL')) for o in (-1.45,-.48,.48,1.45)]
+    + [T([[140,245,13],[150,246,23],[172,245,32]], [15,19,15], .01, bone='head'), T([[144,260,0],[168,265,0]], [12,14], .014, bone='head', flat=(1.7,.9,1)), T([[188,179,37],[197,179,44]], [13,15], .014, bone='head'), T([[131,229,0],[144,216,0],[166,178,0]], [8,12,16], .01, bone='head', flat=(1.25,.8,1))]
+    + [T([[178,150,30],[200,148,54]], [9,10], .03, bone='head'), T([[206,222,58],[238,232,70]], [24,28], .035, bone='head'), T([[505,330,66],[500,430,64]], [48,44], .09, bone='upFL'), T([[985,330,62],[965,440,68]], [64,56], .09, bone='upBL')],
+  ears=[dict(base=[280,142,64], tip=[264,48,88], w=41, d=13, face=36, prof=[1.02,1.03,.97,.82,.55,.2])],
+  paint=cat, key=.2, fringe=9, inset=4, strand=.05, cell=.006, faces=7000, headkeep=.6, cards=900, spare=1.2, gap=.3, lift=.12, wide=.22, clump=.3, portrait=[215,185], headsize=165, swatch=['#e9e6de'],
+  horn=[dict(at=[[150,240+i*6,26],[142-i*5,240+i*13,70],[152-i*6,248+i*22,118]], r=(.55,.12), seg=3) for i in (-1,0,1)] + [dict(at=[[186,154,34],[168,132,46],[158,112,62]], r=(.5,.12), seg=3)],
+  fur=dict(body=.022,neck=.028,head=0,tail=.024,upF=.014,upB=.016,lo=0), tufts=[(330,330,60,80,.036),(700,490,220,22,.034)])
+for k_, o_ in dict(cheese={}, mackerel={}, calico=dict(both=True, swap=other_side, mirror=-1), tuxedo={}).items():
+    BEASTS['cat_' + k_] = dict(CAT, of=f'cat-side-{k_}.jpg', face=dict(of=f'cat-face-{k_}.jpg', mid=[512,472], at=179, k=.29, back=292, wide=345, crown=(236,318)), **o_)
