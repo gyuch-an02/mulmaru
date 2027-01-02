@@ -1,6 +1,7 @@
 // Pictures of things for the bag and the prompts: each thing is modelled and photographed once, so the icons are
 // the real objects under one light.
 import { tack } from './tack.ts';
+import { broke } from '../trouble.ts';
 import { flowerWare, fruitWare, slices } from './camellia.ts';
 import { billet, BALEEN, HEART, SULFUR } from './finds.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -321,7 +322,7 @@ export async function photograph(renderer: THREE.WebGPURenderer) {
 }
 /** The sheet, its cells taken from the one the game was shipped with where that still shows the thing as it is. Only the others are photographed. */
 async function laidOut(COLS: number, { url, names }: { url: string; names: (string | null)[] }): Promise<HTMLCanvasElement> {
-  let old: ImageBitmap | null = null; if (url) try { const r = await fetch(url); if (!r.ok) throw new Error(String(r.status)); old = await createImageBitmap(await r.blob()); } catch (e) { console.warn('the pictures are taken anew:', e); } if (!old) return shoot(NAMES, COLS);
+  let old: ImageBitmap | null = null; if (url) try { const r = await fetch(url); if (!r.ok) throw new Error(String(r.status)); old = await createImageBitmap(await r.blob()); } catch (e) { broke('photos', e); } if (!old) return shoot(NAMES, COLS);
   const wide = old.width / PX, at = new Map(names.flatMap((k, i) => (k ? [[k, i] as const] : []))), fresh = NAMES.filter((k) => !at.has(k)), all = [...fresh, ...SAMPLES.filter((k) => !fresh.includes(k))], n = Math.ceil(Math.sqrt(all.length)), now = await shoot(all, n), cv = document.createElement('canvas'), d = cv.getContext('2d')!; cv.width = cv.height = COLS * PX;
   NAMES.forEach((k, i) => { const j = at.get(k), from = j === undefined ? now : old, [q, w] = j === undefined ? [all.indexOf(k), n] : [j, wide]; d.drawImage(from, (q % w) * PX, Math.floor(q / w) * PX, PX, PX, (i % COLS) * PX, Math.floor(i / COLS) * PX, PX, PX); }); old.close(); return cv;
 }
