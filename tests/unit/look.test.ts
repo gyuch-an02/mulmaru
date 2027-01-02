@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anyone, BEARDS, DYES, FACES, FEATURES, GROOMED, HAIRS, STRANDS, strandsOf, looks, SEATS, shapesOf, SKINS, TALL } from '../../src/sim/look.ts';
+import { anyone, BEARDS, DYES, FACES, FEATURES, GROOMED, HAIRS, STRANDS, strandsOf, looks, mane, SEATS, shapesOf, SKINS, TALL } from '../../src/sim/look.ts';
 import { rng } from '../../src/sim/rng.ts';
 import { World } from '../../src/sim/sim.ts';
 
@@ -13,6 +13,12 @@ describe('how one looks', () => {
   it('makes only people who pass the same check', () => { const r = rng(9); for (let i = 0; i < 200; i++) { const l = anyone(r); expect(looks(l)).toEqual(l); expect(HAIRS).toContain(l.hair); expect(BEARDS).toContain(l.beard); expect(SKINS[l.skin]).toBeDefined(); expect(DYES[l.dye]).toBeDefined(); } });
   it('fills in trousers and pack for people saved before those could be chosen', () => { const { legs: _l, pack: _p, ...old } = SEATS[1]!; expect(looks(old)).toMatchObject({ legs: 0, pack: 0 }); expect(looks({ ...old, legs: 99, pack: -1 })).toMatchObject({ legs: 0, pack: 0 }); });
   it('turns one slider into two opposite shapes', () => { const s = shapesOf({ ...SEATS[0]!, heavy: -0.5, face: { age: -0.4 } }); expect([s.thin, s.heavy]).toEqual([0.5, 0]); expect(shapesOf({ ...SEATS[0]!, heavy: 0.5 })).toMatchObject({ thin: 0, heavy: 0.5 }); });
+  it('combs the fringe back only on the styles that have one, and keeps the choice', () => {
+    for (const hair of HAIRS) { const sex = hair.startsWith('m_') ? 'm' : 'f'; expect(mane(looks({ sex, hair, swept: true }))).toBe(GROOMED.includes(hair) ? `${hair}_swept` : hair); }
+    expect(mane(looks({ sex: 'f', hair: 'f_bob' }))).toBe('f_bob'); expect(looks({ swept: 'yes' })).not.toHaveProperty('swept');
+    const l = looks({ sex: 'f', hair: 'f_bun', swept: true }); expect(looks(JSON.parse(JSON.stringify(l)))).toEqual(l);
+    expect(strandsOf('f_bob', true).map(([k]) => k)).not.toContain('fringe'); expect(strandsOf('f_bob').map(([k]) => k)).toContain('fringe');
+  });
   it('keeps every slider of the face and of the hair', () => {
     const face = Object.fromEntries(FEATURES.flatMap((f) => f.list.map(([k]) => [k, 0.5]))), strand = Object.fromEntries(STRANDS.map(([k]) => [k, -0.5]));
     const l = looks({ sex: 'f', hair: 'f_long', face, strand }); expect(l.face).toMatchObject(face); expect(l.strand).toEqual(strand); expect(looks(JSON.parse(JSON.stringify(l)))).toEqual(l);
