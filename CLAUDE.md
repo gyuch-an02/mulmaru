@@ -177,6 +177,7 @@ The user asked for these on 2026-12-27.
 - On some computers the graphics process dies before the first picture (a laptop with an old Intel driver: `getSupportedExtensions` of null). The app then opens itself again by the next of `WAYS` (`graphics.ts`) and keeps the one that works in `graphics` beside the saves.
 - Nothing fails or gives way in silence (the user, 2027-01-03): a fallback that hides the fault is what they dislike most. Say on the screen what does not work and why, in the card's own words (`tell` in `trouble.ts`): a shader that is refused, another graphics way, a restart. Try the ground by spoiling its shader.
 - Whoever makes a name out of parts (`looks`) must be able to read each such name back (`read`), or a photograph becomes a flag.
+- Flaps that hang over the thighs turn on bones of their own (`flap` in `hero.ts`), or those behind are dragged through a lifted leg, and where two surfaces meet in `hem` the change is rounded, or the lining comes through at the crease: it showed only on a broad body in the game, not on the two in the studio.
 
 ## Look After Every Change
 
