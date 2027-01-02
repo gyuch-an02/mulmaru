@@ -8,6 +8,7 @@ import { SIZE } from '../../sim/land.ts';
 import { clamp, lerp, step } from '../../sim/rng.ts';
 import { daylight, foliageAt, winter, type Weather } from '../../sim/weather.ts';
 import { LEVELS, Pacer, type LevelId } from '../quality.ts';
+import { Reasons } from '../trouble.ts';
 import { G, T, THREE, vec, fractal, noise } from './shape.ts';
 import { ablaze, FLAME } from './flame.ts';
 
@@ -71,11 +72,13 @@ export class Stage {
     this.cover = new Uint8Array(CELLS * CELLS); this.coverNow = new Float32Array(CELLS * CELLS); this.coverTex = new THREE.DataTexture(new Uint8Array(CELLS * CELLS), CELLS, CELLS, THREE.RedFormat); this.coverTex.magFilter = this.coverTex.minFilter = THREE.LinearFilter; this.coverTex.needsUpdate = true;
     this.rains = this.drops(2600, 0.022, 1.1, vec(-2.5, -26, 1), '#cfe0ee', this.rainI.mul(0.42), 0); this.snows = this.drops(3200, 0.1, 0.1, vec(-1.6, -2.6, 0.7), '#ffffff', this.snowI.mul(0.9), 0.6); this.motes = this.drops(700, 0.085, 0.085, vec(-1.1, 0.05, 0.25), '#ffe9b0', this.moteI.mul(0.85), 0.9); this.scene.children.forEach((o) => this.own.add(o));
   }
-  /** Called once for each picture in which the card newly refused something: which materials, and why. */ onRefused: (names: string[], why: string) => void = () => {}; private refused = new Map<number, string>(); private reasons = new Map<number, string>(); private newly = false;
+  /** Called once for each picture in which the card newly refused something: which materials, and why. */ onRefused: (names: string[], why: string) => void = () => {}; private refused = new Map<number, string>(); private reasons = new Reasons(); private newly = false;
   /** Notes what three.js says of a shader that failed, by the number of its material. */
-  private listen() { THREE.setConsoleFunction((type, message, ...more) => { console[type](message, ...more); const m = type === 'error' && /pipeline creation failed \(renderPipeline_.*_(\d+)\): ([^]*)/.exec(message); if (m) this.reasons.set(Number(m[1]), m[2]!); else if (type === 'error' && /Shader Error/.test(message)) this.reasons.set(-1, `${message} ${more.join(' ')}`.replace(/\s+/g, ' ')); }); }
+  private listen() { THREE.setConsoleFunction((type, message, ...more) => { console[type](message, ...more); if (type !== 'error') return; const id = this.reasons.hear(`${message} ${more.join(' ')}`); /* the fault itself comes after the part was found missing: tell it anew */ if (id !== undefined && (this.refused.has(id) || (id < 0 && this.refused.size))) this.newly = true; }); }
   /** Tells what was refused in the last picture. */
-  private tellRefused() { this.newly = false; const [id] = [...this.refused.keys()].slice(-1); this.onRefused([...this.refused.values()], this.reasons.get(id!) ?? this.reasons.get(-1) ?? [...this.reasons.values()].at(-1) ?? ''); }
+  private tellRefused() { this.newly = false; this.onRefused([...this.refused.values()], this.reasons.why([...this.refused.keys()])); }
+  /** Tells once more what the card refused: a box closed in the title is no reason to enter an island without its ground in silence. */
+  remind() { if (this.refused.size) this.newly = true; }
   /** What the graphics card says of itself. */
   get card(): { vendor?: string; architecture?: string } | undefined { const b = this.renderer.backend as unknown as { device?: { adapterInfo?: { vendor?: string; architecture?: string } }; gl?: WebGL2RenderingContext }; if (!b.gl) return b.device?.adapterInfo; /* WebGL gives one line such as `ANGLE (Intel, Intel(R) Graphics, OpenGL 4.6)` */ const x = b.gl.getExtension('WEBGL_debug_renderer_info'), name = x ? String(b.gl.getParameter(x.UNMASKED_RENDERER_WEBGL)) : ''; return { vendor: /^ANGLE \(([^,]+)/.exec(name)?.[1] ?? name, architecture: name }; }
   /** Called when the graphics card has stopped and nothing is drawn any more. */

@@ -10,6 +10,19 @@ export function refusal(names: readonly string[], why: string): Trouble { const 
 /** What is told when the app runs by another way than the usual one. */
 export const detour = (way: number, why: string, run: () => void): Trouble => ({ told: `보통 방식으로 켜지지 않아 다른 그래픽 방식(${way}번)으로 켰습니다`, why: why || '이유가 적혀 있지 않습니다', help: '화면이 느리거나 빠진 곳이 있을 수 있습니다. 그래픽 드라이버를 바꾸셨으면 보통 방식으로 다시 켜 주십시오', act: ['보통 방식으로 다시 켜기', run] });
 
+/** What three.js says of the shaders that failed. The card first says only that a part "is invalid due to a previous error"; the fault itself (the line of the shader) comes a moment later, and that is the reason worth telling. */
+export class Reasons {
+  private fault = new Map<number, string>(); private after = new Map<number, string>(); private loose = '';
+  /** Takes one error of three.js. Returns the number of the material whose reason it made clearer, -1 when it names none, or undefined when it is about something else. */
+  hear(message: string): number | undefined {
+    const line = /\[renderPipeline_.*?_(\d+) \/ \w+ error\]([^]*)/.exec(message); if (line) { const id = Number(line[1]); if (!this.fault.has(id)) this.fault.set(id, line[2]!.trim()); return id; }
+    const fell = /pipeline creation failed \(renderPipeline_.*?_(\d+)\): ([^]*)/.exec(message); if (fell) { this.after.set(Number(fell[1]), fell[2]!); return Number(fell[1]); }
+    if (!/Shader Error|Uncaptured WebGPU/.test(message) || /due to a previous error/.test(message)) return undefined; this.loose ||= message.replace(/\s+/g, ' '); return -1;
+  }
+  /** Why these materials were refused, the faults themselves first, each once. */
+  why(ids: readonly number[]): string { const faults = ids.flatMap((i) => this.fault.get(i) ?? []), after = ids.flatMap((i) => this.after.get(i) ?? []); return [...new Set(faults.length ? faults : [...(this.loose ? [this.loose] : []), ...after])].join('\n'); }
+}
+
 const open = new Map<string, HTMLElement>();
 /** Shows a fault, or says the one of the same `key` anew. */
 export function tell(key: string, t: Trouble) {

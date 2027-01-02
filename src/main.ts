@@ -37,6 +37,7 @@ const save = isles().find((i) => i.seed !== undefined), seed = seedFrom(save?.se
 const sceneFor = (s: number, lay: number) => { if (scene.seed !== s || scene.land.lay !== lay) { stage.clear(); scene = new Scene(stage, s, lay); } return scene; };
 const quit = (why = '') => { game?.close(); if (why) sessionStorage.setItem('mulmaru.why', why); location.href = location.pathname; };
 function begin(c: Choice) {
+  stage.remind();
   sound.wake(); const g = new Game(stage, sound, settings, apply, () => quit(), sceneFor); g.opens = params.has('film') || (!manual && !params.has('scene')); let link: Link; const hear: typeof g.hear = (e) => { if (e.e === 'refused') { quit(String(e.why)); return; } g.hear(e); if (e.e === 'room') keepRoom(String(e.code)); if (e.e === 'hello' && !game) { game = g; here = 0; stock.later = false; menu?.remove(); menu = null; } };
   const early: Parameters<typeof hear>[0][] = []; let ready = false; const gate: typeof hear = (e) => { if (ready) hear(e); else early.push(e); };
   link = c.how === 'load' ? playAlone({ key: c.key }, gate) : c.how === 'new' ? playAlone({ diff: c.diff, seed: seedFrom(save ? Math.floor(Math.random() * 2 ** 31) : seed), made: c.made }, gate) : playTogether(c.how === 'join' ? { code: c.code, at: c.at, last: c.last } : { diff: c.diff }, c.name, gate, c.made); g.link = link; ready = true; early.forEach(hear);
