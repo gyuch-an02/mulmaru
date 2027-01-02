@@ -175,6 +175,7 @@ The user asked for these on 2026-12-27.
 - Work done ahead during play asks how much time is left and stops in the middle (`inkAhead`), and a large canvas stays off the graphics card, in squares (`paint` in `map.ts`): one of 4608 stopped the game half a second, 15 seconds after each start, and made the pacer shrink the picture. Long frames that follow the clock, not the place, are such work: stand still and time them too.
 - A start must always end, in the title or in words: a lost graphics card left a laptop on the loading screen for ever (`stage.onLost`, `Loading.failed`, `log.txt` beside the saves). Try it by killing the GPU process in each part of a start. three.js draws the scene once in each of its frames: begin a new one by hand (`nodeFrame.update()`) when several pictures are planned in a row.
 - On some computers the graphics process dies before the first picture (a laptop with an old Intel driver: `getSupportedExtensions` of null). The app then opens itself again by the next of `WAYS` (`graphics.ts`) and keeps the one that works in `graphics` beside the saves.
+- Flaps that hang over the thighs turn on bones of their own (`flap` in `hero.ts`), or those behind are dragged through a lifted leg, and where two surfaces meet in `hem` the change is rounded, or the lining comes through at the crease: it showed only on a broad body in the game, not on the two in the studio.
 
 ## Look After Every Change
 
