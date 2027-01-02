@@ -32,7 +32,7 @@ import { into } from '../sim/turn.ts';
 import { SEATED, saddleAt, speedOf, steed, trot } from '../sim/pony.ts';
 import { ROW } from './gfx/actors.ts';
 import type { Mix, Sound } from './audio.ts';
-import { sideOf, threat } from './ear.ts';
+import { mews, purrs, PUSS, sideOf, threat } from './ear.ts';
 import { moodOf } from './music.ts';
 import { fodder } from '../sim/stock.ts';
 import { ahead, bulky, canPull, refuses } from '../sim/together.ts';
@@ -641,6 +641,7 @@ export class Game {
   /** A dangerous beast has its eye on someone near: it circles, winds up, bites, or runs at the player. */
   private hunted() { const { x, z } = this.me; return !this.view!.me.down && this.view!.mobs.some(([, k, mx, mz, ry, mode]) => { const d = Math.hypot(mx - x, mz - z); return d < HUNTED.near && ['hunter', 'temper', 'ambush'].includes(MOBS[k]!.mind) && (mode === 'stalk' || mode === 'ready' || mode === 'bite' || (mode === 'run' && (Math.sin(ry) * (x - mx) + Math.cos(ry) * (z - mz)) / (d || 1) > HUNTED.facing)); }); }
   /** Whether a crane near by is in the air. */ private flushed = false;
+  /** Seconds until a cat may mew again, and until its next piece of purring. */ private mewAt = 1.5; private purrAt = 0;
   private hearAir(dt: number, sea: number) {
     const { land, things, weather: w } = this.scene, { x, z } = this.me, v = this.view!, round = (reach: number[], full: number, is: (x: number, z: number) => boolean) => { let most = 0, dx = 0, dz = 0; for (let i = 0; i < 8; i++) for (const r of reach) { const sx = Math.sin(i * 0.785), sz = Math.cos(i * 0.785); if (is(x + sx * r, z + sz * r)) { const q = 1 - r / full; most = Math.max(most, q); dx += sx * q; dz += sz * q; } } /* water all round has no side */ const all = Math.hypot(dx, dz); return [most, all ? this.side(x + dx / all * 20, z + dz / all * 20) * Math.min(1, all) : 0] as const; };
     const [shore, seaSide] = round([12, 30, 55], 75, (px, pz) => land.at(px, pz) < sea), [brook, brookSide] = round([2, 9, 20], 28, (px, pz) => !!land.streamAt(px, pz)); let fire = 0, fireSide = 0; for (const o of things.objs.values()) if (o.lit) { const near = 1 - Math.hypot(o.x - x, o.z - z) / 12; if (near > fire) { fire = near; fireSide = this.side(o.x, o.z); } }
@@ -649,6 +650,7 @@ export class Game {
     if (w.kind === 'storm' && (this.thunder -= dt) < 0) { this.thunder = 9 + Math.random() * 22; this.stage.zap(); setTimeout(() => this.sound.play('thunder', Math.random() * 0.5, Math.random() * 1.4 - 0.7), 400 + Math.random() * 2200); }
     if (v.me.body.hp < 25 && !v.me.down && (this.beatAt -= dt) < 0) { this.beatAt = 1.1; this.sound.play('beat'); }
     /* cranes trumpet as they fly up, and now and then by day */ { const l = v.mobs.filter((q) => q[1] === 'crane' && Math.hypot(q[2] - x, q[3] - z) < 60), up = l.find((q) => q[5] === 'run'); if (up ? !this.flushed : l.length > 0 && Math.random() < dt / 25 && daylight(this.hour) > 0.3) { const m = up ?? l[0]!; this.sound.play('crane', Math.hypot(m[2] - x, m[3] - z) / 90, this.side(m[2], m[3])); } this.flushed = !!up; }
+    /* a cat mews at whoever has come, and purrs beside one who keeps quiet */ { const l = v.mobs.filter((q) => puss(q[1])).map((q) => ({ m: q, d: Math.hypot(q[2] - x, q[3] - z) })).sort((a, b) => a.d - b.d); this.purrAt -= dt; if (l.length && l[0]!.d < PUSS.mews) { if ((this.mewAt -= dt) < 0) { const c = l.filter((q) => mews(q.m[5], q.d)), q = c[Math.floor(Math.random() * Math.min(c.length, 3))]; this.mewAt = lerp(...PUSS.every, Math.random()); if (q) this.sound.play(q.m[1] === 'cat_kitten' ? 'mew' : 'meow', q.d / 34, this.side(q.m[2], q.m[3])); } const near = this.purrAt < 0 && l.find((q) => purrs(q.m[5], q.d, ['idle', 'sit', 'sneak'].includes(this.me.pose))); if (near) { this.purrAt = PUSS.piece; this.sound.play('purr', 0.1 + near.d / 4, this.side(near.m[2], near.m[3])); } } else this.mewAt = Math.min(this.mewAt, 1.5); }
     /* a goat or a hen nearby is heard now and then, by day */ if (Math.random() < dt / 7 && daylight(this.hour) > 0.3) { const l = v.mobs.filter((q) => STOCK[q[1]] && (!steed(q[1]) || Math.random() < 0.3) && Math.hypot(q[2] - x, q[3] - z) < 26), m = l[Math.floor(Math.random() * l.length)]; if (m) this.sound.play(steed(m[1]) ? (Math.random() < 0.4 ? 'nicker' : 'snort') : m[1] === 'hen' ? 'cluck' : 'bleat', 0.25 + Math.hypot(m[2] - x, m[3] - z) / 40, this.side(m[2], m[3])); }
     if (Math.random() < dt / 9) { const m = v.mobs.find((q) => q[1] === 'wolf'); if (m) { const d = Math.hypot(m[2] - x, m[3] - z); this.sound.play(d < 30 ? 'growl' : daylight(this.hour) < 0.5 ? 'howl' : '', clamp(d / 180, 0, 0.8), this.side(m[2], m[3])); } }
   }
