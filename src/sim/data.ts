@@ -808,7 +808,7 @@ export const STANDS: Stand[] = [
 ];
 export const PROP_TRIES = 125, MAX_WOODS = 150;
 
-export interface Mob { name: string; hp: number; walk: number; run: number; hurt: number; size: number; mind: 'prey' | 'hunter' | 'temper' | 'ambush' | 'crab' | 'thief' | /** fears nobody until it is struck */ 'mild' | /** keeps off from whoever walks up to it, and nothing hurts it */ 'shy'; /** steals up on people first (`tiger.ts`) */ stalks?: boolean; /** lord of a lair: fears no fire, never flees */ lord?: boolean; /** gets over a dry-stone wall */ vaults?: boolean; sees: number; gives: Yield[]; /** how it charges: from how near, how fast and for how long; how well it turns, in radians a second; harm next to a plain bite; seconds dazed once it misses, and between charges */ rush?: { from: number; speed: number; secs: number; turn: number; hurt: number; daze: number; every: number } }
+export interface Mob { name: string; hp: number; walk: number; run: number; hurt: number; size: number; mind: 'prey' | 'hunter' | 'temper' | 'ambush' | 'crab' | 'thief' | /** fears nobody until it is struck */ 'mild' | /** keeps off from whoever walks up to it, and nothing hurts it */ 'shy' | /** a cat, which has its own ways (`cats.ts`) */ 'stray'; /** steals up on people first (`tiger.ts`) */ stalks?: boolean; /** lord of a lair: fears no fire, never flees */ lord?: boolean; /** gets over a dry-stone wall */ vaults?: boolean; sees: number; gives: Yield[]; /** how it charges: from how near, how fast and for how long; how well it turns, in radians a second; harm next to a plain bite; seconds dazed once it misses, and between charges */ rush?: { from: number; speed: number; secs: number; turn: number; hurt: number; daze: number; every: number } }
 export const MOBS: Record<string, Mob> = {
   crab: { name: '게', hp: 4, walk: 0.7, run: 2, hurt: 0, size: 0.4, mind: 'crab', sees: 5, gives: [['crab', 1, 1], ['shell', 0, 1]] },
   rabbit: { name: '토끼', hp: 8, walk: 1, run: 6.6, hurt: 0, size: 0.45, mind: 'prey', sees: 11, gives: [['meat', 1, 1], ['hide', 0, 1], ['gut', 0, 1], ['bone', 1, 1]] },
@@ -833,6 +833,11 @@ export const MOBS: Record<string, Mob> = {
   pony_chestnut: { name: '적다 조랑말', hp: 60, walk: 1.1, run: 8.6, hurt: 0, size: 1.1, mind: 'shy', sees: 18, gives: [] },
   pony_black: { name: '가라 조랑말', hp: 60, walk: 1.1, run: 8.6, hurt: 0, size: 1.1, mind: 'shy', sees: 18, gives: [] },
   pony_pied: { name: '월라 조랑말', hp: 60, walk: 1.1, run: 8.6, hurt: 0, size: 1.1, mind: 'shy', sees: 18, gives: [] },
+  cat_cheese: { name: '치즈 고양이', hp: 10, walk: 0.75, run: 6.6, hurt: 0, size: 0.4, mind: 'stray', sees: 9, gives: [] },
+  cat_mackerel: { name: '고등어 고양이', hp: 10, walk: 0.75, run: 6.6, hurt: 0, size: 0.4, mind: 'stray', sees: 9, gives: [] },
+  cat_calico: { name: '삼색 고양이', hp: 10, walk: 0.75, run: 6.6, hurt: 0, size: 0.4, mind: 'stray', sees: 9, gives: [] },
+  cat_tuxedo: { name: '턱시도 고양이', hp: 10, walk: 0.75, run: 6.6, hurt: 0, size: 0.4, mind: 'stray', sees: 9, gives: [] },
+  cat_kitten: { name: '새끼 고양이', hp: 10, walk: 0.75, run: 6.6, hurt: 0, size: 0.4, mind: 'stray', sees: 9, gives: [] },
   seal: { name: '물범', hp: 36, walk: 0.5, run: 2.1, hurt: 0, size: 0.9, mind: 'prey', sees: 9, gives: [['meat', 3, 4], ['fur', 2, 2], ['fat', 3, 5], ['gut', 1, 2]] },
 };
 /** Beasts of the farm. How many run wild on the isle, feed and bottles of water a day, how many one person leads and with what, and the hours of good feeding for each thing they give. */
@@ -1137,6 +1142,7 @@ export const EVENTS: Record<string, Happening> = {
   fox: { say: '여우가 음식 냄새를 맡고 다가옵니다', icon: 'fox', weight: 2, from: 2 },
   wolves: { say: '늑대 울음이 점점 가까워집니다. 불가로 피하십시오', icon: 'wolf', weight: 2.4, bad: true, night: true, from: 3 },
   bear: { say: '곰이 고기 냄새를 맡고 다가옵니다', icon: 'bear', weight: 1.3, bad: true, from: 5 },
+  cat: { say: '가까이에서 길고양이가 이쪽을 보고 있습니다', icon: 'cat', weight: 1.6 },
   whale: { say: '북쪽 유빙 해안에 고래가 떠밀려 왔습니다', icon: 'whale', weight: 1, from: 3 },
   struck: { say: '깊은 숲에서 벼락 맞은 나무가 연기를 피웁니다', icon: 'storm', weight: 0 },
 };

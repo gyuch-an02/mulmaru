@@ -1,6 +1,7 @@
 // The island's own ideas: a boat washed in, a falling star, wolves in the night. Rules in design/gdd/events-and-luck.md.
 import { is } from './bag.ts';
 import { DIFFICULTY, EVENT, EVENTS, SHOAL } from './data.ts';
+import { CATS, stray } from './cats.ts';
 import { deepAt } from './deep.ts';
 import { netted } from './dex.ts';
 import { befall } from './finds.ts';
@@ -36,6 +37,7 @@ export function happen(w: World, k: string, p: Player): boolean {
   else if (k === 'whale' || k === 'struck') { at = befall(w, k, p); if (!at) return false; }
   else if (k === 'shoal') { const s = shoreNear(w, p, 0); if (s.d > 250) return false; at = beach(w, s.s); }
   else if (k === 'crabs') { const s = shoreNear(w, p, 12); if (s.d > 140) return false; at = s.s; for (let i = 0; i < 9 + friends * 3; i++) w.addMob('crab', at.x + (w.rand() - 0.5) * 14, at.z + (w.rand() - 0.5) * 14); }
+  else if (k === 'cat') { at = spotNear(w, p.x, p.z, CATS.met.near, CATS.met.far); if (!at) return false; stray(w, at, p); }
   else {
     at = near(); if (!at) return false;
     if (k === 'deer') { const m = w.addMob('deer', at.x, at.z); m.hp *= 0.4; m.bleed = 1e9; }
