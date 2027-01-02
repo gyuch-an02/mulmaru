@@ -1,5 +1,5 @@
 // What is in season: each food has its time of the year, and eaten then its good lasts longer. Rules in design/gdd/items-and-crafting.md.
-import { ITEMS, MEAL, PICKLED, RECIPES } from './data.ts';
+import { ITEMS, MEAL, RECIPES } from './data.ts';
 import { base, BREWS } from './mix.ts';
 import { seasonAt } from './weather.ts';
 
@@ -21,7 +21,7 @@ export function seasonsOf(k: string): Season[] {
 }
 /** Whether a food, raw or cooked, is in season at this hour of the world. */
 export const ripeNow = (k: string, hour: number) => seasonsOf(k).includes(seasonAt(hour).k);
-/** Times as long as ever the good of a food lasts when it is eaten now. */
-export const longer = (k: string, hour: number) => (ripeNow(k, hour) ? MEAL.season : 1);
-/** Times as filling as ever a food is to somebody whose appetite kimchi has woken. Kimchi itself fills as before. */
-export const relish = (k: string, zest: boolean) => (zest && !PICKLED.has(k) ? MEAL.zest : 1);
+/** Times as long as ever the appetite from kimchi lasts when it is eaten now. */
+export const inTime = (k: string, hour: number) => (ripeNow(k, hour) ? MEAL.season : 1);
+/** Times as long as ever the good of a food lasts when it is eaten now: in season, and with kimchi in it or eaten a while before (`zest`). The two are added, not multiplied. */
+export const longer = (k: string, hour: number, zest = false) => inTime(k, hour) + (zest || ITEMS[k]?.eat?.zest ? MEAL.zest - 1 : 0);
