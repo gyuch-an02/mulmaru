@@ -520,7 +520,7 @@ def chains(name,V,E,X,c,off,neck,run=None):
     R=np.floor(W*255).astype(int); R[np.arange(len(V)),W.argmax(1)]+=255-R.sum(1)
     return [[[*map(lambda v:round(float(v),4),p),round(float(S(neck+.03,neck-.06,p[1:2])[0]),3)] for p in J] for J,_ in L],B.astype('u1'),R.astype('u1')
 EXTRA={}
-COMBED=('f_ponytail','f_bun','f_twins','f_bob','f_long','f_daenggi')   # their fringe stands so close on the comb that even the small tilt of the face counts
+COMBED=('f_ponytail','f_bun','f_twins','f_bob','f_long','f_daenggi','f_jjok','f_eonjun','m_chonggak')   # their fringe stands so close on the comb that even the small tilt of the face counts
 MORE={}   # what groom.py adds to the head of the file
 def pack(name,V,T,uv,out,X,D,neck,free=None):
     """Writes the numbers of one style."""
@@ -534,7 +534,7 @@ def pack(name,V,T,uv,out,X,D,neck,free=None):
         for _ in range(2): M[q]=.5*M[q]+.5*np.where((deg>1),even(M[q]),M[q])
     W=W-sum(M[k][at] for k in WORN[s]); buf=bytearray(); rows=[]
     def put(a): o=len(buf); buf.extend(a.tobytes()); buf.extend(b'\0'*(-len(buf)%4)); return o
-    head=dict(n=len(W),tris=len(T),tall=out.shape[0],wide=out.shape[1]); head['pos']=put(W.astype('<f4')); head['uv']=put(UV.astype('<f4')); head['chest']=put((S(neck+.03,neck-.06,(W+sum(M[k][at] for k in WORN[s]))[:,1])).astype('<f4')); locks=free and free(E); free and head.update(locks=locks[0],bones=put(locks[1][at]),weights=put(locks[2][at]),**(dict(brow=BROW['chains']) if name in SHEER else {}),**MORE); head['index']=put(inv.astype('<u2' if len(W)<65536 else '<u4'))
+    head=dict(n=len(W),tris=len(T),tall=out.shape[0],wide=out.shape[1]); head['pos']=put(W.astype('<f4')); head['uv']=put(UV.astype('<f4')); head['chest']=put((S(neck+.03,neck-.06,(W+sum(M[k][at] for k in WORN[s]))[:,1])).astype('<f4')); locks=free and free(E); free and head.update(locks=locks[0],bones=put(locks[1][at]),weights=put(locks[2][at]),**(dict(brow=BROW['chains']) if name in SHEER else {}),**MORE); free or head.update(**MORE); head['index']=put(inv.astype('<u2' if len(W)<65536 else '<u4'))
     for k,q in M.items():
         q=q[at]; on=np.nonzero(np.abs(q).max(1)>(1e-5 if k in WORN[s] or (k=='tilt' and name in COMBED) else 8e-4))[0]
         if len(on): b=2 if k in WORN[s] else 1; st=np.abs(q).max()/(32767 if b==2 else 127); rows.append([k,st,put(np.frombuffer(on.astype('<u2').tobytes()+(q[on]/st).round().astype('<i2' if b==2 else 'i1').tobytes(),np.uint8)),len(on),b])
@@ -544,4 +544,4 @@ def pack(name,V,T,uv,out,X,D,neck,free=None):
     head['shapes']=rows; js=json.dumps(head,separators=(',',':')).encode(); js+=b' '*(-(len(js)+4)%4); open(f'assets/models/hair/{name}.bin','wb').write(struct.pack('<I',len(js))+js+bytes(buf)); print('COMB',name,'corners',len(W),'faces',len(T),'picture',out.shape[1],'x',out.shape[0],'kB',(len(js)+len(buf))//1024,os.path.getsize(f'assets/models/hair/{name}.webp')//1024,flush=True)
 if __name__=='__main__':
     B=read('skin','top')
-    for n in sys.argv[1:] or ['beard_short','beard_lip','beard_chin','beard_full',*sorted(os.path.basename(f)[:-4] for f in glob.glob('.scratch/wigs/[mf]_*.npz'))]: beard(n,B[0]) if n.startswith('beard') else print('SKIP',n,'is laid by groom.py') if n in SHEER else comb(n,*B)
+    for n in sys.argv[1:] or ['beard_short','beard_lip','beard_chin','beard_full',*sorted(os.path.basename(f)[:-4] for f in glob.glob('.scratch/wigs/[mf]_*.npz'))]: beard(n,B[0]) if n.startswith('beard') else print('SKIP',n,'is laid by groom.py') if n in SHEER or n in COMBED else comb(n,*B)
