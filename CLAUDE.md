@@ -173,6 +173,7 @@ The user asked for these on 2026-12-27.
 - What is drawn on the ground to be read (the way of the first day, `trace.ts`) is drawn nearer to the eye by `lift`, or grass hides it, and never white: the first day lies under snow. The steps of the first day must leave what a later step needs (the one can is the dog's).
 - Work done ahead during play asks how much time is left and stops in the middle (`inkAhead`), and a large canvas stays off the graphics card, in squares (`paint` in `map.ts`): one of 4608 stopped the game half a second, 15 seconds after each start, and made the pacer shrink the picture. Long frames that follow the clock, not the place, are such work: stand still and time them too.
 - A start must always end, in the title or in words: a lost graphics card left a laptop on the loading screen for ever (`stage.onLost`, `Loading.failed`, `log.txt` beside the saves). Try it by killing the GPU process in each part of a start. three.js draws the scene once in each of its frames: begin a new one by hand (`nodeFrame.update()`) when several pictures are planned in a row.
+- On some computers the graphics process dies before the first picture (a laptop with an old Intel driver: `getSupportedExtensions` of null). The app then opens itself again by the next of `WAYS` (`graphics.ts`) and keeps the one that works in `graphics` beside the saves.
 
 ## Look After Every Change
 

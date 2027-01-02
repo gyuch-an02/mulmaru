@@ -29,11 +29,13 @@ export class Loading {
   /** So many of a part are done. */
   count(n: number, of: number) { if (!this.step || !of || this.over) return; const [a, b] = span(this.step, this.old ?? {}); if (this.told) this.told.textContent = `${STEPS[this.step][0]}. ${n} / ${of}`; this.to(a + (b - a) * (n / of), 0.3); }
   /** The start has failed: says so and offers to try again. */
-  failed(why: string, again: () => void) { this.over = true; this.root.classList.add('failed'); if (this.told) this.told.textContent = FAILED.told; const s = this.root.querySelector('.going small'); if (s) { s.textContent = FAILED.help; const w = document.createElement('code'), b = document.createElement('button'); w.textContent = `${this.step ?? ''}: ${why}`.slice(0, 300); b.textContent = FAILED.again; b.onclick = again; s.after(w, b); } }
+  failed(why: string, again: () => void, card = false) { this.over = true; this.root.classList.add('failed'); if (this.told) this.told.textContent = FAILED.told; const s = this.root.querySelector('.going small'); if (s) { s.textContent = card ? FAILED.card : FAILED.help; const w = document.createElement('code'), b = document.createElement('button'); w.textContent = `${this.step ?? ''}: ${why}`.slice(0, 300); b.textContent = FAILED.again; b.onclick = again; s.after(w, b); } }
+  /** The app closes and opens again by another way to the graphics card. */
+  another() { this.over = true; if (this.told) this.told.textContent = '그래픽카드를 다른 방식으로 다시 켜는 중입니다'; }
   /** All is ready; how long each part took is kept for the next start. */
   done() { this.close(); this.step = null; this.store.removeItem(TRYING); this.to(1, 0.2); this.store.setItem(KEY, JSON.stringify(this.now)); }
 }
 /** What is told when the game cannot be opened, and how to go on. */
-export const FAILED = { told: '게임을 열지 못했습니다', help: '그래픽 드라이버를 최신으로 바꾼 뒤 다시 켜 주십시오. 그래도 같으면 아래 글을 보내 주십시오', again: '다시 시도' };
+export const FAILED = { told: '게임을 열지 못했습니다', help: '그래픽 드라이버를 최신으로 바꾼 뒤 다시 켜 주십시오. 그래도 같으면 아래 글을 보내 주십시오', card: '그래픽카드를 쓸 수 없습니다. 그래픽 드라이버를 최신으로 바꾸고 컴퓨터를 다시 켠 뒤 실행해 주십시오', again: '다시 시도' };
 /** Waits until the page has drawn itself; a hidden page draws nothing, so not for long. */
 const shown = () => new Promise<void>((ok) => { const t = setTimeout(ok, 120); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); ok(); }, 0)); });
