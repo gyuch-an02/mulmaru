@@ -1,6 +1,6 @@
 // The Windows app: a window on the game and the co-op server behind it.
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, screen, shell } from 'electron';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startHost, type Host } from './host.ts';
 import { look, settled, type Fresh } from './update.ts';
@@ -32,6 +32,7 @@ async function open() {
   win.webContents.setWindowOpenHandler(({ url: to }) => { if (to.startsWith('https://')) void shell.openExternal(to); return { action: 'deny' }; }); win.webContents.on('will-navigate', (e, to) => { if (!to.startsWith(url)) e.preventDefault(); }); win.webContents.session.setPermissionRequestHandler((_, __, ok) => ok(false));
   win.webContents.on('before-input-event', (e, k) => { if (k.type === 'keyDown' && (k.key === 'F11' || (k.key === 'Enter' && k.alt))) { win!.setFullScreen(!win!.isFullScreen()); e.preventDefault(); } });
   win.on('enter-full-screen', () => writeFileSync(filled, '')); win.on('leave-full-screen', () => rmSync(filled, { force: true }));
+  /* what the page and the graphics card said at this start, for when a player's game does not open */ const log = join(app.getPath('userData'), 'log.txt'); let room = 400; const note = (t: string) => { if (room-- > 0) try { appendFileSync(log, `${new Date().toISOString()} ${t.slice(0, 1000)}\n`); } catch { /* a full disk must not stop the game */ } }; try { writeFileSync(log, ''); } catch { /* as above */ } note(`version ${me.version}, graphics ${JSON.stringify(app.getGPUFeatureStatus())}`); void app.getGPUInfo('basic').then((i) => note(JSON.stringify(i)), () => {}); win.webContents.on('console-message', (e) => { if (e.level !== 'debug' && (e.level !== 'info' || e.message.startsWith('start:'))) note(`${e.level} ${e.message}`); }); win.webContents.on('render-process-gone', (_, d) => note(`page gone: ${d.reason}`)); app.on('child-process-gone', (_, d) => note(`${d.type} gone: ${d.reason} ${d.exitCode}`));
   if (left) exact([left.box.width, left.box.height], () => win!.getSize(), (w, h) => win!.setSize(w, h));
   win.on('resized', keep); win.on('moved', keep); win.on('maximize', keep); win.on('unmaximize', keep); win.on('close', keep);
   /* shown before the page is there, in the page's own colour, so that one sees at once that the game is opening */ if (!env.MULMARU_HIDDEN) { if (left?.max ?? true) win.maximize(); win.show(); if (existsSync(filled)) win.setFullScreen(true); } await win.loadURL(url + (env.MULMARU_QUERY ?? '')); settled(updates(), me.version);
