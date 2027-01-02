@@ -25,6 +25,7 @@ import { figure } from './client/gfx/figure.ts';
 import { POSE, TIPS } from './sim/data.ts';
 import type { Look } from './sim/look.ts';
 import { isles, keepRoom } from './net/isles.ts';
+import { faultOf } from './net/room.ts';
 import { desktop, playAlone, playTogether, type Link } from './net/link.ts';
 import { FIELDS } from './sim/land.ts';
 
@@ -38,7 +39,8 @@ const quit = (why = '') => { game?.close(); if (why) sessionStorage.setItem('mul
 function begin(c: Choice) {
   sound.wake(); const g = new Game(stage, sound, settings, apply, () => quit(), sceneFor); g.opens = params.has('film') || (!manual && !params.has('scene')); let link: Link; const hear: typeof g.hear = (e) => { if (e.e === 'refused') { quit(String(e.why)); return; } g.hear(e); if (e.e === 'room') keepRoom(String(e.code)); if (e.e === 'hello' && !game) { game = g; here = 0; stock.later = false; menu?.remove(); menu = null; } };
   const early: Parameters<typeof hear>[0][] = []; let ready = false; const gate: typeof hear = (e) => { if (ready) hear(e); else early.push(e); };
-  link = c.how === 'load' ? playAlone({ key: c.key }, gate) : c.how === 'new' ? playAlone({ diff: c.diff, seed: seedFrom(save ? Math.floor(Math.random() * 2 ** 31) : seed), made: c.made }, gate) : playTogether(c.how === 'join' ? { code: c.code, at: c.at, last: c.last } : { diff: c.diff }, c.name, gate, c.made); g.link = link; ready = true; early.forEach(hear);
+  if (c.how === 'load') try { link = playAlone({ key: c.key }, gate); } catch (e) { console.error('the island could not be opened', e); quit('broken'); return; }
+  else link = c.how === 'new' ? playAlone({ diff: c.diff, seed: seedFrom(save ? Math.floor(Math.random() * 2 ** 31) : seed), made: c.made }, gate) : playTogether(c.how === 'join' ? { code: c.code, at: c.at, last: c.last } : { diff: c.diff }, c.name, gate, c.made); g.link = link; ready = true; early.forEach(hear);
 }
 // Behind the title the dog sits in the reeds at sunset, waiting.
 const [fx, fz] = FIELDS[0]!, wait = vec(fx, 0, fz); function idle(t: number, dt: number) { const { land, things } = scene; wait.y = land.at(fx, fz); things.hero.root.visible = false; things.dogTo(fx, fz, 2.75 + Math.sin(t * 0.1) * 0.3, 'sit'); stage.goal = 11; stage.pitch = 5.5; stage.turnGoal = 2.1 + (stage.steady ? 0 : Math.sin(t * 0.05) * 0.12); scene.draw(t, dt, SUNSET, vec(fx + 1.1, wait.y + 0.55, fz + 1.9), { hp: 100, warm: 100 }, 0.5, 200); }
@@ -54,6 +56,9 @@ function open() { /* what is left to paint goes on in a hurry, then the picture 
 let breeze = 0;
 window.addEventListener('pointerdown', () => { sound.wake(); if (!game) sound.play('click'); }, true);
 window.addEventListener('keydown', e => { if (!e.repeat) sound.wake(); }, true);
+/** A fault of the page during play is told like one of the rules; before play the loading screen tells of it. */
+const stumbled = (e: unknown) => game?.hear({ e: 'trouble', k: 'rule', why: faultOf(e) });
+window.addEventListener('error', e => { /* a notice of the browser, not a fault */ if (!/^ResizeObserver/.test(e.message)) stumbled(e.error ?? e.message); }); window.addEventListener('unhandledrejection', e => stumbled(e.reason));
 function frame(now: number, dt: number) {
   if (!game && now >= breeze) {
     breeze = now + 0.25;

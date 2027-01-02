@@ -1,9 +1,9 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { TALK } from '../../src/net/room.ts';
 import { attachCoop } from '../../src/net/server.ts';
@@ -24,6 +24,7 @@ it('friends_share_one_world_by_code_and_come_back_to_their_own_body', async () =
   const again = dial({ c: 'enter', code: room.code, key: 'aaaaaaaaaa', name: '가람' }); expect((await again.until(is('hello'))).id).toBe(hello.id); again.ws.close();
 }, 20000);
 it.each([['none', 'ZZZZ'], ['none', '../..'], ['none', '']])('a_wrong_code_is_refused_%s_%s', async (why, code) => { const c = dial({ c: 'enter', code, key: 'cccccccccc', name: 'x' }); expect((await c.until(is('refused'))).why).toBe(why); c.ws.close(); });
+it('a_room_whose_file_is_broken_says_so_and_stays_in_the_list', async () => { writeFileSync(join(dir, 'BRKN.json'), '{"hour":'); const log = vi.spyOn(console, 'error').mockImplementation(() => {}), c = dial({ c: 'enter', code: 'BRKN', key: 'cccccccccc', name: 'x' }); expect((await c.until(is('refused'))).why).toBe('broken'); c.ws.close(); expect(coop.list('cccccccccc').find((r) => r.code === 'BRKN')!.broken).toContain('SyntaxError'); rmSync(join(dir, 'BRKN.json')); log.mockRestore(); });
 it('a_fifth_player_is_refused', async () => { const a = dial({ c: 'host', diff: 'normal', key: 'host000000', name: 'a' }), { code } = await a.until(is('room')), all = [a]; for (let i = 0; i < 3; i++) { const c = dial({ c: 'enter', code, key: `guest00000${i}`, name: 'g' }); await c.until(is('hello')); all.push(c); } const five = dial({ c: 'enter', code, key: 'guest000009', name: 'g' }); expect((await five.until(is('refused'))).why).toBe('full'); [...all, five].forEach((c) => c.ws.close()); }, 20000);
 it.each([['an_older_guest', TALK - 1, 'old'], ['a_newer_guest', TALK + 1, 'new'], ['a_guest_from_before_versions', null, 'gone']])('%s_is_told_why_it_cannot_join', async (_, v, why) => { const a = dial({ c: 'host', diff: 'normal', key: 'host000001', name: 'a' }), { code } = await a.until(is('room')), b = dial({ c: 'enter', code, key: 'guest00001', name: 'b', v }); expect((await b.until((m) => m.e === 'refused' || m.e === 'hello')).why).toBe(why); [a, b].forEach((c) => c.ws.close()); });
 it('a_host_says_its_version_first', async () => { const a = dial({ c: 'host', diff: 'normal', key: 'host000002', name: 'a' }); expect((await a.until(is('hello'))).v).toBe(TALK); a.ws.close(); });
