@@ -108,8 +108,8 @@ export class Person implements Actor {
   /** Where a hand is now. */
   fist(out: THREE.Vector3, left = false) { return this.r?.bones[left ? 'handL' : 'handR']!.getWorldPosition(out) ?? null; }
   eyes(out: THREE.Vector3) { return this.r ? this.r.bones.head!.getWorldPosition(out) : /* not dressed yet, in the first frame */ null; }
-  /** Looks straight ahead. */
-  still() { this.r.bones.head!.rotation.set(0, 0, 0); }
+  /** Looks straight ahead, and the hair has come to rest there: left where the head was before, a fringe stood half inside the brow. */
+  still() { this.r.bones.head!.rotation.set(0, 0, 0); for (let i = 0; i < 40; i++) this.breathe(0, 1 / 30); }
   /** Frees the body. */
   shed() { shed(this.r); }
   /** The two halves of the bowstring and the arrow on it, which follow the drawing hand. */
