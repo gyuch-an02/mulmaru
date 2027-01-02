@@ -97,7 +97,28 @@ def tucked(H,seam):
         height=((p-seam[idx])*n).sum(1)
         p-=n*(np.maximum(0,height+.0006)*S(.75,.86,q)*S(.010,.004,distance))[:,None]
     return tuck
-def fan(H,K,tuck,rise=0.):
+def beside(H,y,z,h=0.):
+    "How far out to the side the skin lies at `y`, `z`, or what stands `h` off it."
+    x=.07
+    for _ in range(30): d=np.array([x,y,z])-H.O; r=float(H.far(unit(d)[None])[0])+h; x=np.sqrt(max(1e-8,r*r-d[1]**2-d[2]**2))*.5+x*.5
+    return x
+# The locks between the fringe and the ear, by style: how many, the heights their tips end at, how many hang on past the jaw and how far down those go.
+SIDE=dict(f_ponytail=(17,1.606,1.545,3,1.487),f_bun=(17,1.606,1.540,5,1.480),f_twins=(16,1.606,1.552,0,0),f_long=(16,1.606,1.556,0,0),f_bob=(10,1.615,1.580,0,0))
+def falls(H,K,tuck,name,s):
+    "From the side of the fringe down to the lobe: each lock begins under the last of the fringe, sweeps back over the temple and turns down before the ear, the longer the nearer to it."
+    from scipy.interpolate import CubicSpline
+    n,high,low,far,deep=SIDE[name]; edge=(lambda z:np.interp(z,[.055,.083,.103,.114,.124],[1.600,1.600,1.623,1.646,1.664])) if name in('f_ponytail','f_bun') else (lambda z:np.interp(z,[.061,.068,.0755,.0835,.0915,.101],[1.595,1.611,1.628,1.6455,1.663,1.6765])-.016); rand=np.random.default_rng(140+s).uniform
+    Y=np.array([1.690,1.668,1.644,1.618,1.592,1.566,1.540,1.512,1.480]); fore=np.array([110,107,102,95,86,78,72,71,75])*.001; aft=np.array([101,92,81,69,59.5,54.5,53.5,57,65])*.001; off=np.array([2.5,4.5,6.,6.,5.,4.,4.,5.,6.])*.001
+    for i in range(n+far):
+        long=i>=n; r=rand(.55,1.) if long else (i+rand(0,1))/n; tip=rand(deep,deep+.03) if long else high+(low-high)*r**1.3+rand(-.016,.010)
+        if name=='f_bob': r*=.6
+        z=fore+(aft-fore)*r+rand(-.0015,.0015)+np.linspace(0,1,9)*rand(-.003,.003); pull=(np.round(r*4)/4-r)*(fore-aft)*-1; z+=pull*S(1.63,1.55,Y)*.4   # the ends gather in a few points
+        if long: z+=S(1.60,1.50,Y)*np.sin((1.60-Y)*rand(42,60)+rand(-.4,.4))*(.0055 if name=='f_bun' else .0025)   # what hangs free waves a little
+        rim=edge(z); h=.0003+(off+rand(-.001,.0015))*S(rim+.003,rim-.016,Y)   # out from beneath the combed hair at its edge: laid over it they were a dark patch on the temple
+        x=np.array([beside(H,y,a,b) for y,a,b in zip(Y[:7],z[:7],h)]); x=np.r_[x,x[6]-.001+rand(-.002,.003),x[6]-.003+rand(-.003,.005)]
+        top=edge(z[3])+rand(.014,.022); J=15 if long else 11; y=top+(tip-top)*np.linspace(0,1,J); g=CubicSpline(-Y,np.c_[x*s,z])(-y); p=np.c_[g[:,0],y,g[:,1]]; t=np.linspace(0,1,J)
+        K.lay(p,unit(p-H.O+[0,0,.02]),(rand(.0016,.0026) if long else rand(.0022,.0042))*np.interp(t,[0,.2,.5,.85,1],[.3,1.,1.,.7,.3]),'veil',(.04,1),brow=np.c_[t*0+s,.25+.75*t],flip=rand()<.5)
+def fan(H,K,tuck,rise=0.,name='f_ponytail'):
     """The see-through fringe: a fan out of one spot of the parting, down to the brows in the middle and along the cheek at the sides."""
     from scipy.interpolate import CubicSpline
     rand=np.random.default_rng(91).uniform
@@ -165,18 +186,11 @@ def fan(H,K,tuck,rise=0.):
             p=CubicSpline(knots,g)(t)*[s,1,1]*.001
             K.lay(p,unit(p-H.O),.0055*(1-.68*t),'veil',flip=i%2)
             roots(t)
-        for i in range(34):
-            q=.62+(i+rand(0,1))*.337/34
+        for i in range(27):
+            q=.62+(i+rand(0,1))*.337/27
             bang(q,rand(.0027,.005),rand(-14,15),rand(-2,2))
         rand(size=50)   # preserve the other temple's variation
-        for i in range(2):
-            g=np.array([[65,1655,98],[72,1630,91],[76,1600,79],[78,1569,73],[74,1534,77],[65,1505,85],[67,1480,84]],float)
-            g[:,2]+=i*1.8; g[-3:,0]+=i*2.7
-            t=np.linspace(0,1-.14*i,30); p=CubicSpline(np.linspace(0,1,7),g)(t)*[s,1,1]*.001
-            K.lay(p,unit(p-H.O+[0,0,.035+.09*i]),(.0036-.00155*i)*(1-.57*t),'veil',(.04,1),brow=np.c_[t*0+s,t],flip=i)
-            tuck(K.V[-1][:8],.9)
-            p=K.V[-1].reshape(-1,2,3)
-            p-=unit(p-H.O)*(.0035*S(.27,.11,t))[:,None,None]
+        falls(H,K,tuck,name,s)
         # Single hairs between locks. Leave the very centre open.
         fine=np.random.default_rng(56+s).uniform
         for i,q in enumerate([.094,.185,.247,.31,.386,.482,.584]):
@@ -271,7 +285,7 @@ def comb(H,K,rng,neck,knot=None):
     seam=((np.c_[13-r,r-h,h]/13)@tri).reshape(-1,3)
     tuck=tucked(H,seam)
     # Lift fine strips sideways without changing their profiles.
-    for count,kind,J in [(66,'loose',25),(42,'few',22),(44,'wisp',19)]:
+    for count,kind,J in [(66,'loose',20),(42,'few',18),(44,'wisp',16)]:
         for i in range(count):
             a=(i+rand(.1,.9))*34/count; t=np.linspace(0,1,J)
             p=flow(a,t,rand(.0004,.0017)*np.sin(np.pi*a/17)**2)
@@ -295,7 +309,7 @@ def comb(H,K,rng,neck,knot=None):
     # Keep the original tail sequence independent of the comb.
     rng=np.random.default_rng(11); rng.bit_generator.advance(2116)
     tail_rand=rng.uniform
-    fan(H,K,tuck)
+    fan(H,K,tuck,0.,'f_bun' if knot else 'f_ponytail')
     if knot: return knot(base)
     rand=tail_rand
     # A flattened elastic around the shared neck of the bundle.
@@ -426,7 +440,7 @@ def drape(H,K,ways,neck,n=64,bare=False):
     if (nr*(z[f].mean(1)-H.O)).sum(1).mean()<0: f,uv=f[:,::-1],uv[:,::-1]
     K.mesh(z,f,uv,R.ravel()); return P
 # The bob from the side, read off the sheet in metres: how far forward its front edge lies and how far back its outline, height by height, and from the front how far out its side. The edge sweeps back over the temple to the ear and comes forward again at the jaw; the back is fullest at the mouth and turns in under it.
-BOB=dict(y=[1.478,1.486,1.495,1.51,1.53,1.55,1.57,1.59,1.61,1.63,1.66,1.69],edge=[.078,.070,.062,.055,.0555,.063,.073,.084,.096,.106,.118,.118],back=[-.029,-.041,-.050,-.060,-.0655,-.0665,-.065,-.062,-.058,-.053,-.042,-.030],side=[.063,.078,.092,.102,.107,.107,.105,.103,.099,.092,.081,.068])
+BOB=dict(y=[1.478,1.486,1.495,1.51,1.53,1.55,1.57,1.59,1.61,1.63,1.66,1.69],edge=[.071,.066,.061,.055,.0555,.063,.073,.084,.096,.106,.118,.118],back=[-.029,-.041,-.050,-.060,-.0655,-.0665,-.065,-.062,-.058,-.053,-.042,-.030],side=[.063,.078,.092,.102,.107,.107,.105,.103,.099,.092,.081,.068])
 def bobbed(old,zc,reach,X):
     """Turns the ways of a bob round the head, each at its own height, until the foremost runs down the edge in `BOB`; how far out the hair lies there stays as it was."""
     ys=np.linspace(1.47,1.70,47); az=np.radians(np.arange(0,181,3.)); B=np.array([np.interp(ys,P[::-1,1],np.arctan2(-P[::-1,0],P[::-1,2]-zc)) for P in old]); R=np.array([np.interp(ys,P[::-1,1],np.hypot(P[::-1,0],P[::-1,2]-zc)) for P in old])
@@ -512,7 +526,7 @@ def parted(name,H,K,rng,A,neck,X,D,F,c,off,line,edge,swell,burn):
         for i in range(9): r=mid(np.array([p0+np.radians(rng.uniform(2,75))]))[0]; t=np.linspace(0,1,7); d=unit(r+t[:,None]*(np.array([-.55,-.02,rng.uniform(-.10,.22)])*rng.uniform(.6,1.))); P=H.at(d,swell(d)*.9+.0012+.0042*np.sin(np.pi*t*.9)**.8*rng.uniform(.5,1.)); put(P,H.out(d),'wisp',.005,(0,1),side)
     dense=[]
     for P in seam: a=P[:10,:16]; b=np.linspace(0,1,5)[:,None,None,None]; c_=a[:-1]*(1-b)+a[1:]*b; dense.append((c_[:,:,:-1,None]*(1-np.linspace(0,1,5)[:,None])+c_[:,:,1:,None]*np.linspace(0,1,5)[:,None]).reshape(-1,3))
-    fan(H,K,tucked(H,np.concatenate(dense)),0.); done(name,K,X,D,c,off,neck,H,A)
+    fan(H,K,tucked(H,np.concatenate(dense)),0.,name); done(name,K,X,D,c,off,neck,H,A)
 def plait(K,rng,A,knot,neck,side):
     """Three strands laid over each other, from behind the ear over the shoulder onto the chest, tied near the end."""
     M=np.array([-1,1,1]) if side<0 else np.array([1,1,1]); t=cKDTree(A); ctl=np.array([knot,knot+[-.004,-.022,.004],knot+[-.008,-.048,.017],[-.066,neck-.020,.064],[-.066,neck-.075,.095],[-.065,neck-.130,.105],[-.064,neck-.165,.108]]); w=np.r_[0,np.cumsum(np.linalg.norm(np.diff(ctl,axis=0),axis=1))]; w/=w[-1]; n=90; L=np.stack([Pi(w,ctl[:,k])(np.linspace(0,1,n)) for k in range(3)],1)

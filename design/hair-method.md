@@ -65,3 +65,4 @@ closed surface with the hairs drawn on it, loose strips and single hairs over it
 - The bob hangs on eight chains from the height of the eyes. Hung lower, only its hem flapped.
 - In `sway.ts` each piece may turn only a little beyond the piece above it (`bow`), so a tail bends in one bow. What is held back must lose that speed too, or the ends shake. Short locks are springier (`firm`), plaits are heavy (`plait`).
 - Look at motion with a person who really travels: a runner on the spot has no wind and no stop.
+- Between the fringe and the ear lies one fall of locks (`falls`, numbers by style in `SIDE`): they leave the temple with the last of the fringe, sweep back, and turn down before the ear, the longer the nearer to it. Two lone hairs hung there looked like wires, with bare skin beside them (the user saw it).
