@@ -132,12 +132,12 @@ def fan(H,K,tuck,rise=0.,name='f_ponytail'):
       [root,[1,1702,124],[2,1680,144],[2,1652,156],[2,1623,154],[1,1595,151]],
       [root,[4,1702,122],[9,1680,142],[13,1653,155],[16,1622,153],[17,1595,149]],
       [root,[8,1702,122],[18,1681,140],[27,1652,151],[37,1627,145],[48,1600,138]],
-      [root,[13,1703,121],[27,1681,137],[38,1654,141],[50,1631,132],[67,1598,113]],
+      [root,[13,1703,121],[27,1681,137],[38,1654,141],[50,1631,132],[64,1590,117]],
       [root,[17,1704,119],[36,1679,130],[46,1652,131],[61,1624,117],[73,1573,101]],
       [root,[21,1705,118],[42,1682,121],[56,1656,116],[70,1625,101],[77,1560,82]],
       [root,[23,1705,114],[46,1684,113],[64,1660,105],[75,1627,92],[76,1580,72]],
       [root,[24,1706,108],[49,1687,103],[67,1664,95],[76,1634,79],[76,1592,55]]],float)
-    for i,w in ((4,((1656,131.5),(1625,119.5),(1597,95))),(5,((1658,121),(1622,104),(1582,77))),(6,((1658,107),(1624,84),(1573,64))),(7,((1658,101),(1626,76),(1580,58)))):   # the sides bend: forward of the temple first, then back over it
+    for i,w in ((4,((1656,131.5),(1625,122),(1586,102))),(5,((1658,121),(1622,106),(1578,82))),(6,((1658,107),(1624,84),(1573,64))),(7,((1658,101),(1626,76),(1580,58)))):   # the sides bend: forward of the temple first, then back over it
         for k,(y,z) in zip((2,3,4),w): guides[i,k]=[1000*beside(H,y*.001,z*.001,.006 if k<4 else .004),y,z]
     for n,g in enumerate(guides):   # out of the parting, standing off the skin more and more, then falling
         for i,(y,h) in enumerate(((1692+rise,4.6),(g[1,1]-17,7.5),(g[2,1]-8,9.5-g[2,0]*.05),(g[3,1],8.5-g[3,0]*.05))):
@@ -157,15 +157,17 @@ def fan(H,K,tuck,rise=0.,name='f_ponytail'):
         u=K.U[-1][:2*np.searchsorted(t,.39)] if t[-1]==1 else K.U[-1]
         u[:,:,0]+=256
         u[:,:,1]=785+(u[:,:,1]-3)*.20
-    def bang(q,w,end,drift=0.,cut=1.):
-        g=ways(q); g[-1,1]+=end; g[-1,0]+=drift
+    def bang(q,w,end,drift=0.,cut=1.,to=None):
+        g=ways(q)
+        if to is not None: g=g+(ways(to)-g)*np.array([0,.1,.35,.7,.95,1])[:,None]; g[3:,0]+=np.array([2.0,2.6,-1.5])*S(.03,.2,q)*S(.74,.5,q)   # the tips gather, each lock bows outward and turns in at its end
+        g[-1,1]+=end; g[-1,0]+=drift
         g[2:5,0]-=2*S(.92,1.04,q)
         if q<.57:
             extra=np.interp(q,[0,.115,.175,.264,.345,.457,.54,.57],[6,0,7,7,6,7,5,0])
             g[4:,1]-=extra*np.array([.48,1])
         g[3:5,0]+=np.array([1.5,2.2])*np.sin(q*18+s)*S(.68,.35,q)
         g[1:,2]+=rand(-1,1); g[2:5,0]+=rand(-1.9,1.9); g[4,0]+=rand(-1.9,1.9)
-        t=np.linspace(0,cut,26); p=CubicSpline(knots,g)(t)*[s,1,1]*.001
+        t=np.linspace(0,cut,23); p=CubicSpline(knots,g)(t)*[s,1,1]*.001
         width=w*np.interp(t/cut,[0,.25,.62,.88,1],[.65,1.75,1.24,.95,.44])
         flip=rand()<.5
         if q>.959: return
@@ -177,9 +179,10 @@ def fan(H,K,tuck,rise=0.,name='f_ponytail'):
             p-=unit(p-H.O)*(.003*S(.79,.87,q)*S(.22,.39,t)*S(.91,.74,t))[:,None,None]
         roots(t)
     for s in (-1,1):
-        for q,w,end in [(.022,1.7,9),(.115,2.2,-5),(.185,1.5,5),(.275,1.7,9),(.36,2.2,5),(.457,1.7,2),(.54,3.6,-1),(.616,3.2,-4)]:
-            bang(q+rand(-.023,.023),w*.001,end+rand(-3,3),drift=rand(-4,4))
-        for q in (.02,.06,.095,.14,.155,.215,.245,.31,.33,.40,.43,.50): bang(q+rand(-.015,.015),rand(.0012,.0021),rand(-9,9),rand(-6,6))   # between them, so that the middle is not bare
+        # One even row from the middle to the temple, the locks a little closer and longer the farther out: a gap over the outer brow made a comb in the middle and a dark wedge beside it.
+        for i in range(39):
+            q=.012+.765*((i+rand(.2,.8))/39)**.86; n=round(q*16+.35*np.sin(i*2.3+s))/16
+            bang(q,rand(.0011,.0021)*(1+.35*S(.35,.7,q)),rand(-7,7)*S(.75,.3,q),rand(-3,3),to=max(.012,q+(n-q)*rand(.25,.7)),cut=rand(.9,1.) if q<.5 else rand(.84,1.04))
         # Vary the depth of the fine hair at the roots.
         for i in range(15):
             q=(i+rand(0,1))*.069; g=ways(q); t=np.linspace(0,rand(.34,.59)+.17*q,10)
@@ -194,9 +197,9 @@ def fan(H,K,tuck,rise=0.,name='f_ponytail'):
             p=CubicSpline(knots,g)(t)*[s,1,1]*.001
             K.lay(p,unit(p-H.O),.0055*(1-.68*t),'veil',flip=i%2)
             roots(t)
-        for i in range(32):
-            q=.60+(i+rand(0,1))*.18/12 if i<12 else .78+(i-12+rand(0,1))*.177/20   # closest over the temple, or bare skin shows from the front like a band
-            bang(q,rand(.002,.004),rand(-3,3),rand(-2,2),cut=rand(.80,1.))
+        for i in range(22):
+            q=.765+(i+rand(0,1))*.192/22   # closest over the temple, or bare skin shows from the front like a band
+            bang(q,rand(.0018,.0036),rand(-3,3),rand(-2,2),cut=rand(.80,1.))
         rand(size=50)   # preserve the other temple's variation
         falls(H,K,tuck,name,s)
         # Single hairs between locks. Leave the very centre open.
