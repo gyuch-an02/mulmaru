@@ -19,17 +19,17 @@ export function timesIn(text: string | null): Times | null { try { const t = JSO
 
 /** The line and the bar on the loading screen. */
 export class Loading {
-  private told: HTMLElement | null; private bar: HTMLElement | null; private old: Times | null; private now: Times = {}; private step: Step | null = null; private since = 0;
+  private told: HTMLElement | null; private bar: HTMLElement | null; private old: Times | null; private now: Times = {}; private step: Step | null = null; private since = 0; /** it has failed, and what still runs must not write over that */ private over = false;
   /** The part in which the last start ended before the title came, or null. */ readonly stuck: string | null;
   constructor(private root: HTMLElement, private store: Storage = localStorage) { this.told = root.querySelector('.going span'); this.bar = root.querySelector('.going b'); this.stuck = store.getItem(TRYING); this.old = timesIn(store.getItem(KEY)); if (!this.old) root.classList.add('first'); }
   private to(share: number, secs: number) { if (this.bar) { this.bar.style.transitionDuration = `${secs}s`; this.bar.style.transform = `scaleX(${share.toFixed(4)})`; } }
   private close() { if (this.step) console.info(`start: ${this.step} ${(this.now[this.step] = (performance.now() - this.since) / 1000).toFixed(1)} s`); this.since = performance.now(); }
   /** Goes on to a part, once the screen has shown it. */
-  async begin(step: Step) { this.close(); this.step = step; this.store.setItem(TRYING, step); const [a, b] = span(step, this.old ?? {}), secs = this.old?.[step] ?? STEPS[step][1]; if (this.told) this.told.textContent = STEPS[step][0]; this.to(a, 0.2); await shown(); /* it never quite arrives, for the part may take longer than last time */ this.to(a + (b - a) * 0.9, secs * 1.5); await shown(); }
+  async begin(step: Step) { if (this.over) return new Promise<void>(() => {}); this.close(); this.step = step; this.store.setItem(TRYING, step); const [a, b] = span(step, this.old ?? {}), secs = this.old?.[step] ?? STEPS[step][1]; if (this.told) this.told.textContent = STEPS[step][0]; this.to(a, 0.2); await shown(); /* it never quite arrives, for the part may take longer than last time */ this.to(a + (b - a) * 0.9, secs * 1.5); await shown(); }
   /** So many of a part are done. */
-  count(n: number, of: number) { if (!this.step || !of) return; const [a, b] = span(this.step, this.old ?? {}); if (this.told) this.told.textContent = `${STEPS[this.step][0]}. ${n} / ${of}`; this.to(a + (b - a) * (n / of), 0.3); }
+  count(n: number, of: number) { if (!this.step || !of || this.over) return; const [a, b] = span(this.step, this.old ?? {}); if (this.told) this.told.textContent = `${STEPS[this.step][0]}. ${n} / ${of}`; this.to(a + (b - a) * (n / of), 0.3); }
   /** The start has failed: says so and offers to try again. */
-  failed(why: string, again: () => void) { this.root.classList.add('failed'); if (this.told) this.told.textContent = FAILED.told; const s = this.root.querySelector('.going small'); if (s) { s.textContent = FAILED.help; const w = document.createElement('code'), b = document.createElement('button'); w.textContent = `${this.step ?? ''}: ${why}`.slice(0, 300); b.textContent = FAILED.again; b.onclick = again; s.after(w, b); } }
+  failed(why: string, again: () => void) { this.over = true; this.root.classList.add('failed'); if (this.told) this.told.textContent = FAILED.told; const s = this.root.querySelector('.going small'); if (s) { s.textContent = FAILED.help; const w = document.createElement('code'), b = document.createElement('button'); w.textContent = `${this.step ?? ''}: ${why}`.slice(0, 300); b.textContent = FAILED.again; b.onclick = again; s.after(w, b); } }
   /** All is ready; how long each part took is kept for the next start. */
   done() { this.close(); this.step = null; this.store.removeItem(TRYING); this.to(1, 0.2); this.store.setItem(KEY, JSON.stringify(this.now)); }
 }
