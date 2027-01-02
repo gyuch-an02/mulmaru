@@ -1,6 +1,6 @@
 // The survivor's body: a sculpted, textured model made in Blender (tools/hero), worn in parts on the game's own skeleton.
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { letDown } from './hem.ts'; import { sneakerMat, sneakers } from './sneakers.ts'; import { PACKS, TROUSERS, TIPS, FABRIC, DYES, IRISES, SEATS, shapesOf, SHIRTS, SKINS, type Look } from '../../sim/look.ts';
+import { letDown } from './hem.ts'; import { sneakerMat, sneakers } from './sneakers.ts'; import { mane, PACKS, TROUSERS, TIPS, FABRIC, DYES, IRISES, SEATS, shapesOf, SHIRTS, SKINS, type Look } from '../../sim/look.ts';
 import { base, BREWS } from '../../sim/mix.ts';
 import { PhysicalLightingModel } from 'three/webgpu';
 import { rig, tinted, type BoneDef, type Rig } from './flesh.ts';
@@ -42,7 +42,7 @@ const GREEN = new THREE.Color('#5c5c3c');
 const PLAIN_GLOVE: Record<string, string> = { wraps: 'cloth', mitts: 'fur', gloves: 'gloves' };
 /** Which parts are on for these clothes. */
 function worn(part: string, o: Outfit): boolean {
-  const { body, head } = o, l = lookOf(o), own = garb(o); if (GARB.has(part)) return own.has(part); if (part === 'skin_f' || part === 'skin') return false; if (part.startsWith('hair_')) return part.slice(5) === l.hair; if (part.startsWith('beard_')) return part === `beard_${l.beard}`;
+  const { body, head } = o, l = lookOf(o), own = garb(o); if (GARB.has(part)) return own.has(part); if (part === 'skin_f' || part === 'skin') return false; if (part.startsWith('hair_')) return part.slice(5) === mane(l); if (part.startsWith('beard_')) return part === `beard_${l.beard}`;
   if (['pack', 'straps', 'straps_c'].includes(part) && (!o.back || (part === 'pack' && base(o.back) === 'frame'))) return false;
   const coat = base(body) in COATS && !own.has('durumagi'), over = own.has('durumagi') || own.has('jeogori'), thick = coat || over || own.has('baeja'); if (part.endsWith('_hat')) return part === base(head); if (part === 'collar') return coat && furred(body); if (part === 'coat' || part === 'inner') return coat; if (part === 'top') return !coat && !over; if (part === 'legs') return !own.has('baji'); if (part.startsWith('straps')) return !own.has('dorongi') && (part === 'straps_c') === thick; return true;
 }
@@ -260,7 +260,7 @@ function cloth(name: string, o: Outfit, soft = false): THREE.Material {
       { /* The scalp is never bare skin: the roots stand in it. A little of their colour lies under the hair, so that no pale skin shines between the locks, and a shaved head is grey with stubble. */
         const bald = l.hair === 'none', edge = HAIRLINE.slice(1).reduce((v: any, [z, h], i) => v.add(pos.z.sub(HAIRLINE[i]![0]).div(z - HAIRLINE[i]![0]).clamp(0, 1).mul(h - HAIRLINE[i]![1])), T.float(HAIRLINE[0]![1]));
         const over = pos.y.sub(edge).add(noise(p3.mul(1100)).sub(0.5).mul(0.004)), ear = T.smoothstep(0.0745, 0.0775, x).mul(T.smoothstep(1.625, 1.615, pos.y)).oneMinus(), roots = T.smoothstep(0.3, 0.7, noise(p3.mul(1700))).mul(0.3).add(0.9);
-        c = T.mix(c, T.uniform(new THREE.Color(DYES[l.dye]!)).add(c.mul(bald ? T.vec3(0.20, 0.27, 0.36) : T.vec3(0.15))), T.smoothstep(-0.006, 0.027, over).mul(roots).mul(bald ? SCALP[l.sex] : SCALP.under).min(0.94).mul(ear));
+        c = T.mix(c, T.uniform(new THREE.Color(DYES[l.dye]!)).add(c.mul(bald ? T.vec3(0.20, 0.27, 0.36) : T.vec3(0.15))), T.smoothstep(-0.006, bald ? 0.027 : 0.016, over).mul(roots).mul(bald ? SCALP[l.sex] : SCALP.under).min(0.94).mul(ear));
       }
       const grow = l.hair === 'none' ? 0 : 1; if (grow) {
         /* in front of the ear, down to its middle: hair gets thinner there and does not end at a cut */ const wob = noise(T.vec3(pos.x.mul(300), pos.y.mul(190), pos.z.mul(1500))).sub(0.5).mul(0.016), y0 = pos.y.add(wob), z0 = pos.z.add(wob.mul(0.8)), band = T.smoothstep(0.046, 0.053, z0).mul(T.smoothstep(her ? 0.066 : 0.066, her ? 0.078 : 0.084, z0.sub(T.smoothstep(1.575, 1.6, y0).mul(0.012))).oneMinus()), drop = T.smoothstep(her ? 1.574 : 1.562, her ? 1.604 : 1.586, y0), burn = band.mul(drop).mul(T.smoothstep(0.052, 0.058, x)).mul(T.smoothstep(1.598, 1.614, y0).oneMinus()).pow(0.7);
@@ -382,7 +382,7 @@ function sock(g: THREE.BufferGeometry): THREE.BufferGeometry {
 /** Changes only the clothes that differ on a body of the same look: a whole new body stood the game still for a second. */
 export function redress(r: Rig, o: Outfit) {
   const by = shapesOf(lookOf(o)), on = (r.root.userData.on ??= new Map<string, THREE.SkinnedMesh>()) as Map<string, THREE.SkinnedMesh>, left = new Set(on.keys());
-  comb(lookOf(o).hair); comb(`beard_${lookOf(o).beard}`); let hat = Infinity; if (base(o.head).endsWith('_hat')) for (const [k, p] of parts) if (k.replace(/_\d+$/, '') === base(o.head)) { p.geo.computeBoundingBox(); hat = base(o.head) === 'fur_hat' ? NAMBAWI : Math.min(hat, p.geo.boundingBox!.min.y + (base(o.head) === 'palm_hat' ? 0.055 : 0.03)); }
+  comb(mane(lookOf(o))); comb(`beard_${lookOf(o).beard}`); let hat = Infinity; if (base(o.head).endsWith('_hat')) for (const [k, p] of parts) if (k.replace(/_\d+$/, '') === base(o.head)) { p.geo.computeBoundingBox(); hat = base(o.head) === 'fur_hat' ? NAMBAWI : Math.min(hat, p.geo.boundingBox!.min.y + (base(o.head) === 'palm_hat' ? 0.055 : 0.03)); }
   const put = (id: string, mat: THREE.Material, geo: () => THREE.BufferGeometry, shadow = true) => {
     left.delete(id); const had = on.get(id); if (had) { had.material = mat; return; }
     const m = new THREE.SkinnedMesh(geo(), mat), long = id.startsWith('hair_') && parts.get(id.split('|')[0]!)!.locks; m.bind(long ? strung(r, id, long, parts.get(id.split('|')[0]!)!.brow) : r.mesh.skeleton, r.mesh.bindMatrix); m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false; r.root.add(m); on.set(id, m);
