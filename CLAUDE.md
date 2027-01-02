@@ -165,6 +165,7 @@ The user asked for these on 2026-12-27.
 - Sky: pale heaped clouds on fair and dry grey days, dark ones only when rain comes within `BREW.lead` hours, so the sky can be read. Lightning strikes without any warning and never harms the dog; hair never stands on end (it rose as one lump, the user hated it).
 - What one choice adds to a page of the book (a bond, a good) stands in the free room over `.still`, so that the numbers and the button never move. Only `main.ts` loads the game's font: a page of its own for pictures must load it too, or widths and looks are wrong.
 - three.js goes on holding the corners of a shape after `dispose()`: what is drawn once (the picture sheet) empties its arrays by hand, and shapes of loose triangles go through `weld`. The picture sheet is kept between starts under the name of the built script, so a page under `npm run dev` always takes it anew.
+- A shader may read 16 pictures and 16 samplers at most, its shadow and the light's table among them. The ground came to 17 and was missing on every real graphics card, while the WebGL pictures of the cloud looked right: after giving a material one more picture run `tools/ui/slots.mjs`, and put like pictures into one `DataArrayTexture`.
 - To find hidden faults and prove that a faster rule is the same rule, let four people do everything at random in the old and the new tree with one seed and compare the saves (`fuzz.mjs` in `/mnt/project-files/pre-release/`).
 
 ## Look After Every Change
