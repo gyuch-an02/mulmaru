@@ -8,6 +8,8 @@ export const LEVELS: Record<LevelId, { name: string; scale: number; least: numbe
   mid: { name: '보통', scale: 0.8, least: 0.5, shadow: 2048, ao: true, grass: 1.12 },
   high: { name: '높음', scale: 1, least: 0.6, shadow: 3072, ao: true, grass: 1 },
 };
+/** True for graphics built into the processor, as far as the card names itself: those begin at the lowest level. Intel's cards of their own are the `hpg` ones; AMD gives both kinds the same names, so there the pacer finds out. */
+export const builtIn = (card: { vendor?: string; architecture?: string } | undefined): boolean => !!card && /^intel/i.test(card.vendor ?? '') && !/hpg/i.test(card.architecture ?? '');
 /** The next level, round and round. */
 export const nextLevel = (l: LevelId): LevelId => (({ low: 'mid', mid: 'high', high: 'low' }) as const)[l];
 /** The level below, or the same at the bottom. */

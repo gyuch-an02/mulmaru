@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEVELS, lower, PACE, Pacer, readLevel } from '../../src/client/quality.ts';
+import { builtIn, LEVELS, lower, PACE, Pacer, readLevel } from '../../src/client/quality.ts';
 
 /** Plays for some seconds on a card that needs `fixed` ms plus `area` ms at full size, on a screen of `hz`. */
 function play(p: Pacer, secs: number, fixed: number, area: number, hz = 60) { let changes = 0; for (let t = 0; t < secs;) { const need = fixed + area * p.scale ** 2, ms = Math.max(1000 / hz, need), was = p.scale; p.push(ms / 1000); if (p.scale !== was) changes++; t += ms / 1000; } return changes; }
@@ -21,3 +21,4 @@ describe('the level that was saved', () => {
   it('keeps_the_choice_of_the_old_switch', () => { expect([readLevel({ low: true }), readLevel({ low: false }), readLevel({ level: 'mid', low: true }), readLevel({ level: 'nonsense' })]).toEqual(['low', 'high', 'mid', 'high']); });
   it('high_is_the_whole_picture', () => { expect([LEVELS.high.scale, LEVELS.high.ao, LEVELS.high.grass]).toEqual([1, true, 1]); });
 });
+it('test_only_graphics_inside_the_processor_begin_at_the_lowest_level', () => { expect(builtIn({ vendor: 'intel', architecture: 'xe-lpg' })).toBe(true); expect(builtIn({ vendor: 'intel', architecture: 'gen-12lp' })).toBe(true); for (const c of [undefined, {}, { vendor: 'nvidia', architecture: 'turing' }, { vendor: 'intel', architecture: 'xe-hpg' }]) expect(builtIn(c)).toBe(false); });
