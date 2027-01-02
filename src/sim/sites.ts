@@ -84,8 +84,8 @@ export function worth(k: string, of?: readonly string[]): Worth {
 export const airIn = (air: number, k?: string) => (k && BUILDS[k]?.snow ? Math.max(air, SNOW.inside - (SITES[k]?.base?.warm ?? 0)) : air);
 /** The name of what a building looks like, for its shape and its picture: `hut__sail-log-plank-0-0`, or the plain name. */
 export const looks = (k: string, of?: readonly string[]) => (!SITES[k] || !of || shown(k, of) === shown(k, SITES[k]!.plain) ? k : `${k}__${shown(k, of)}`);
-/** Its kind and parts again from that name. */
-export const read = (name: string): [string, readonly string[]] => { const [k, p] = name.split('__'); return [k!, p?.split('-') ?? SITES[k!]?.plain ?? []]; };
+/** Its kind and parts again from that name; what stands beside it is not in the name and counts as left out. */
+export const read = (name: string): [string, readonly string[]] => { const [k, p] = name.split('__'), S = SITES[k!]; if (!p) return [k!, S?.plain ?? []]; const of = p.split('-'); return [k!, S ? S.seats.map((s) => (s.apart ? '0' : of.shift() ?? '0')) : of]; };
 /** What people call a building of these parts. */
 export const called = (k: string, of?: readonly string[]) => SITES[k]?.call?.(of ?? SITES[k]!.plain) ?? BUILDS[k]!.name;
 

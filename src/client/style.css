@@ -192,3 +192,8 @@ p.tie { display: flex; align-items: center; gap: 4px; margin: 8px 0 0; font-size
 /* the first day: the next thing to press */
 .guide.calls kbd, .panel .lit { animation: calls 1.5s ease-in-out infinite; } @keyframes calls { 0%, 100% { box-shadow: 0 0 0 1px #d8402a, 0 0 4px #d8402a88; } 50% { box-shadow: 0 0 0 3px #e2482f, 0 0 16px 3px #e2482fcc; } }
 .panel button[data-go].lit { animation-name: urges; } @keyframes urges { 0%, 100% { background-color: var(--ink); } 50% { background-color: #e2684f; } }
+
+/* What went wrong with the graphics card, over everything until it is closed. */
+.fault { position: fixed; right: 24px; bottom: 24px; z-index: 60; width: min(460px, 88vw); padding: 16px 20px; box-sizing: border-box; pointer-events: auto; color: #efe6d2; background: #1b1512f2; border-left: 4px solid #d8593c; font-size: 15px; line-height: 1.5; }
+.fault + .fault { bottom: 300px; } .fault b { font-size: 17px; } .fault p { margin: 6px 0; } .fault code { display: block; max-height: 96px; overflow: auto; margin: 8px 0 12px; font-size: 12px; color: #d9c9a8; overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; }
+.fault button { margin-right: 8px; padding: 7px 16px; border: 0; color: #1b1512; background: #efe6d2; font: inherit; cursor: pointer; }
