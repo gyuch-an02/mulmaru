@@ -10,7 +10,7 @@ import type { Dex } from '../sim/dex.ts';
 import { count, has, inside, joins, partOf, topped, water, weight, type Bag, type Stack } from '../sim/bag.ts';
 import { lore, readOf, readOut, span, tinderOf } from '../sim/reading.ts';
 import { FERMENT, standsAs, BONDS, BOOK, BUILDS, DEEDS, DOG, FIGHT, FIRE, FISH, FISHING, GOODS, HOTBAR, ITEMS, LAIRS, LASTS, LAY, LINES, LUCK, PARTS_OF_BODY, PERKS, PICKLED, STOCK, RECIPES, REGIONS, MOBS, SECONDS_PER_HOUR, SKILL, SKILLS, TOGETHER, type Item, type Part, type Recipe, type Skill, type Slot } from '../sim/data.ts';
-import { inTime, longer, ripeNow, seasonsOf } from '../sim/season.ts';
+import { addsTo, ripeNow, seasonsOf } from '../sim/season.ts';
 import { ABOUT } from './about.ts';
 import { smells } from '../sim/dog.ts';
 import { bondsOf, BREWS, common, fitted, learned, likes, MIXES, nameOf, treats, type Bond, type Mix } from '../sim/mix.ts';
@@ -84,12 +84,14 @@ function told(l: Leaf, x: Making): string {
 /** A stretch of game hours in words: `2시간 30분`. */
 export const hours = (n: number, fine = false) => { const m = Math.round(n * 60), h = Math.floor(m / 60), q = m % 60; return !h ? `${q}분` : q < (fine ? 1 : 5) ? `${h}시간` : `${h}시간 ${q}분`; };
 const pct = (v: number) => `${Math.round(v * 100)}%`, signed = (n: number, unit = '') => `${n > 0 ? '+' : ''}${n}${unit}`, bar = (v: number, cls = '') => `<u class="${cls}"><i style="width:${clamp(v) * 100}%"></i></u>`;
-/** Hours of a good: its own first, then in green what the season and the appetite add to them. */
-const lasting = (n: number, by: number) => { const own = Math.round(n * 10) / 10, all = Math.round(n * by * 10) / 10; return `${own}${all > own ? `<i class="extra">(+${Math.round((all - own) * 10) / 10})</i>` : ''}시간`; };
-/** Times as long as ever the goods of a food last when this player eats it now. */
-const lastsNow = (l: Leaf, k: string) => ({ buff: longer(k, l.hour, l.v.me.buffs.includes('zest')), zest: inTime(k, l.hour) });
+type Adds = ReturnType<typeof addsTo>;
+const WHYS = { season: '제철', within: '음식에 든 김치의 입맛', before: '먼저 먹은 김치의 입맛' } as const, tenth = (n: number) => Math.round(n * 10) / 10;
+/** Hours of a good: its own first, then in green what is added to them, and under the mouse a list of what adds it. */
+const lasting = (n: number, by: Adds) => { const more = tenth(by.reduce((q, [, share]) => q + n * share, 0)); return `${tenth(n)}${more > 0 ? `<i class="extra" data-whys="${by.map(([w, share]) => `${WHYS[w]}=+${tenth(n * share)}시간`).join('|')}">(+${more})</i>` : ''}시간`; };
+/** What makes the goods of a food last longer when this player eats it now. Appetite itself is stretched by the season alone. */
+const lastsNow = (l: Leaf, k: string) => { const buff = addsTo(k, l.hour, l.v.me.buffs.includes('zest')); return { buff, zest: buff.filter(([w]) => w === 'season') }; };
 /** What a thing does, as pictures with a number and a word each. */
-export function effects(it: Item, by = { buff: 1, zest: 1 }): [string, string, string][] {
+export function effects(it: Item, by: { buff: Adds; zest: Adds } = { buff: [], zest: [] }): [string, string, string][] {
   const q: [string, string, string][] = [], e = it.eat, w = it.wear; if (e) { if (e.food) q.push(['food', signed(e.food), '배고픔']); if (e.water) q.push(['thirst', signed(e.water), '목마름']); if (e.warm) q.push(['warm', signed(e.warm), '체온']); if (e.rest) q.push(['rest', signed(e.rest), '기운']); if (e.sick) q.push(['poison', pct(e.sick), '배탈 날 확률']); if (e.buff) q.push([e.buff[0], lasting(e.buff[1], by.buff), GOOD[e.buff[0]]!]); if (e.zest) q.push(['zest', lasting(e.zest, by.zest), '입맛. 음식의 효능이 절반 더 오래감']); }
   for (const c of it.cures ?? []) q.push([c, '', `${ILLS[c]?.[0] ?? '상처'} 치료`]); if (w) { if (w.warm) q.push(['warm', signed(w.warm, '도'), '따뜻함']); if (w.dry) q.push(['brolly', pct(w.dry), '비 막이']); if (w.guard) q.push(['fang', pct(w.guard), '이빨 막이']); if (w.carry) q.push(['pack', `+${w.carry}kg`, '더 드는 무게']); if (w.bulk) q.push(['log', `-${pct(1 - w.bulk)}`, '통나무, 돌, 쇠 같은 무거운 재료의 무게']); if (w.ease) q.push(['rest', pct(w.ease), '짐이 무거울 때 덜 지침']); if (w.speed) q.push(['boots', signed(Math.round(w.speed * 100), '%'), '이동 속도']); if (w.snow) q.push(['snow', signed(Math.round(w.snow * 100), '%'), '눈밭에서의 속도']); if (w.cool) q.push(['fan', `+${w.cool}도`, '시원함']); if (w.grip) q.push(['bow', `+${pct(w.grip)}`, '조준 안정']); if (w.climb) q.push(['slope', slopeTo(w.climb), '오를 수 있는 비탈']); if (w.quiet) q.push(['feather', pct(w.quiet), '조용함']); }
   if (it.tool && it.tool.hurt > 6) q.push(['edge', String(it.tool.hurt), '세기']); if (it.tool?.reach) q.push(['reach', signed(it.tool.reach, 'm'), '닿는 거리']); if (it.tool?.bleed ?? it.bleed) q.push(['bleed', `${it.tool?.bleed ?? it.bleed}초`, '출혈']); if (it.tool?.more) q.push(['open', pct(it.tool.more), '하나 더 얻기']); if (it.tip) q.push(['edge', signed(it.tip), '화살 세기']); if (it.flame) q.push(['fire', `${it.flame}초`, '맞은 짐승에게 불이 붙는 시간']); if (it.lasts) q.push(['arrow', it.lasts === Infinity ? '안 닳음' : `${it.lasts}발`, '쏠 수 있는 횟수']); if (it.book) { const v = (it.vol ?? 1) - 1; q.push(['book', BOOK.names[v]!, '책의 깊이'], [SKILLICON[it.book], `${BOOK.times[v]}배`, `${SKILLS[it.book]} ${span(`bk_${it.book}${v ? v + 1 : ''}`)}를 배우는 속도`], ['rest', `${BOOK.hours[v]}시간`, '다 읽는 시간']); } if (it.fuel) q.push(['fire', it.fuel < 1 ? `${Math.round(it.fuel * 60)}분` : `${it.fuel}시간`, '타는 시간']); if (it.luck) q.push(['clover', '+', '행운']); return q;
