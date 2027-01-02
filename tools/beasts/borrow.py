@@ -9,6 +9,7 @@ How long the fur is at each corner goes along as `_FUR`, for src/client/gfx/fluf
 import io, json, struct, sys, colorsys
 import numpy as np, bpy
 from PIL import Image, ImageFilter
+from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
 
 BASE, FREE, OUT, *KINDS = sys.argv[1:]
@@ -17,7 +18,7 @@ BASE, FREE, OUT, *KINDS = sys.argv[1:]
 HEADS = dict(
     cat_cheese=dict(of='tabby-house-cat', body='cat_cheese', mid=-.0275, eye=(.118, .525, .83), iris=(.062, .066), throat=(.2, .60), nape=(.60, .38), breadth=.65, wide=.112, hue='amber', pupil=(.42, .62), like=1),
     cat_mackerel=dict(of='american-shorthair-cat', body='cat_mackerel', mid=0, eye=(.118, .575, .84), iris=(.056, .05), throat=(.3, .68), nape=(.62, .40), breadth=.58, wide=.11, hue='moss', warm=[1.06, 1, .88], pupil=(.4, .62), like=1),
-    cat_calico=dict(of='calico-cat', body='cat_calico', mid=-.16, eye=(.112, .55, .85), iris=(.056, .05), throat=(.33, .72), nape=(.55, .42), breadth=.62, wide=.11, hue='amber', open=.9, pupil=(.54, .66), like=.5),
+    cat_calico=dict(of='calico-cat', body='cat_calico', mid=-.16, eye=(.112, .55, .85), iris=(.056, .05), throat=(.33, .72), nape=(.55, .42), breadth=.62, wide=.11, hue='amber', open=.9, pupil=(.54, .66), like=.5, scruff=1),
     cat_tuxedo=dict(of='tuxedo-cat', body='cat_tuxedo', mid=-.005, eye=(.1, .475, .86), iris=(.045, .034), throat=(.3, .70), nape=(.47, .45), breadth=.46, wide=.1, hue='moss', open=.88, pupil=(.54, .68), like=0),
     cat_kitten=dict(of='realistic-kitten', body='cat_cheese', mid=-.0, eye=(.117, .45, .83), iris=(.066, .066), throat=(.2, .69), nape=(.50, .36), breadth=.62, wide=.112, hue='', like=1),
 )
@@ -97,6 +98,13 @@ def graft(kind):
     chin = lambda p: nape(p) * (1 - .72 * step(p[:, 2], th[1] - .035, th[1] - .005) * step(p[:, 1], th[0] - .055, th[0] - .015)); fur = fur * chin(P); Sf = Sf * chin(Sp)
     body = np.array(g.image(0).convert('RGBA')).astype(np.float32) / 255; paint = np.array(f.image(f.j['textures'][f.j['materials'][0]['pbrMetallicRoughness']['baseColorTexture']['index']]['source']).convert('RGB').resize((TEX, TEX), Image.LANCZOS)).astype(np.float32) / 255
     back_ = np.clip(-ahead(Q) / RUN, 0, 1); d, near = tree.query(Q, k=12); nw = 1 / (d + .002); nw /= nw.sum(1, keepdims=True); on = (Sp[near] * nw[..., None]).sum(1); k = step(back_, .1, .95)[:, None]; Q0 = Q.copy(); Q = Q + (on - Q) * k
+    scruff = lambda p, C: C
+    if 'scruff' in H:   # where the head runs out onto patches of three colours they met in a grey smear and hard corners: one ginger patch lies over both there, torn at its edge like fur
+        rn = np.random.default_rng(5); hair = gaussian_filter(rn.standard_normal((256, 512)), (5, .8), mode='wrap'); hair /= hair.std(); torn = gaussian_filter(rn.standard_normal((256, 512)), (9, 4), mode='wrap'); torn /= torn.std(); raw_ = lin(look(body, Su)[:, :3]); gold = (raw_[:, 0] > .12) & (raw_[:, 2] < raw_[:, 0] * .4); gold = raw_[gold].mean(0)
+        def scruff(p, C):
+            way_ = np.arctan2(p[:, 0], -(p[:, 2] - na[1] - .05)); i, j = (p[:, 1] * 2200 - p[:, 2] * 900).astype(int) % 256, (way_ / np.pi * 400).astype(int) % 512; far = np.linalg.norm((p - [0, na[0] - .012, na[1] - .006]) / [.06, .046, .05], axis=1) + torn[i, j] * .07
+            k = (1 - step(far, .88, 1.06))[:, None]; return C + (gold * (1 + .16 * hair[i, j])[:, None] - C) * k
+        body = np.array(Image.fromarray((body * 255).round().astype(np.uint8)).resize((TEX, TEX), Image.LANCZOS)).astype(np.float32) / 255; ti, ba = texels(I, U, TEX); on_ = ti >= 0; body[on_, :3] = srgb(np.clip(scruff((P[I[ti[on_]]] * ba[on_][..., None]).sum(1), lin(body[on_, :3])), 0, 1))
     # the bones of the head: all of it on the skull, the ears on their own, the run-out as the neck beneath
     sk = np.zeros((len(Q), len(jn))); ear = step(Q[:, 1], at['earL'][1] + .004, at['earL'][1] + .02) * step(np.abs(Q[:, 0]), .018, .03); sk[:, jn.index('head')] = 1 - ear; sk[:, jn.index('earL')] = ear * (Q[:, 0] > 0); sk[:, jn.index('earR')] = ear * (Q[:, 0] <= 0); k2 = step(back_, 0, .9)[:, None]; sk = sk * (1 - k2) + (Sw[near] * nw[..., None]).sum(1) * k2
     # colours
@@ -116,7 +124,7 @@ def graft(kind):
     elif H['like']:   # in the tones of its body: the dark and the light of its fur, white and bare skin left as they are
         grey = L @ [.3, .55, .15]; side = ~eye & (q[:, 2] < e[2] - .01) & (q[:, 1] > e[1] - .02); crown = (Sp[:, 1] > .17) & (Sp[:, 2] > .0); ref = lin(look(body, Su[crown])[:, :3]); rg = ref @ [.3, .55, .15]; lo, hi = np.percentile(grey[side], [10, 85]); k = np.clip((grey - lo) / (hi - lo), .12, 1.2)[:, None]; A, B = ref[rg < np.percentile(rg, 20)].mean(0), ref[rg > np.percentile(rg, 70)].mean(0); to = np.maximum(A + (B - A) * k, .2 * A)
         sat = (L.max(1) - L.min(1)) / np.maximum(L.max(1), 1e-4); pale = step(grey, hi * 1.15, hi * 1.9) if kind != 'cat_mackerel' else step(grey, hi * 1.25, hi * 2.2); pink = (L[:, 0] > L[:, 1] * 1.55) & (np.abs(q[:, 0]) < .009) & (q[:, 2] > e[2] + .01); f_ = (1 - pale) * (1 - step(1.5 - np.hypot(u, v), 0, .3) * (q[:, 2] > e[2] - .016)) * ~pink; L = L + (to - L) * f_[:, None]
-    run = step(-ahead(q) / RUN, -.55, .55)[:, None]; L = L + (lin(under[:, :3]) - L) * run
+    run = step(-ahead(q) / RUN, -.55, .55)[:, None]; L = scruff(q, L + (lin(under[:, :3]) - L) * run)
     dull = np.where(np.hypot(u, v) * (1 + 9 * (q[:, 2] < e[2] - .016)) < .95, .12, 1.)
     pic = np.zeros((TEX, TEX, 4), np.float32); pic[m] = np.concatenate([srgb(np.clip(L, 0, 1)), dull[:, None]], 1); ok = m.copy()
     for _ in range(8):   # the edges of its pieces run on into the empty space between

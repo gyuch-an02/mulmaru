@@ -88,6 +88,13 @@
   licence: {id: LicenseRef-US-public-domain}
   date: 2026-12-31
   ships: true
+- path: assets/cats.webm    # mews and purrs of a house cat, recorded by the one who shared them; the kitten's mew is the same, played faster
+  origin: cc0
+  tool: "tools/ui/voices.mjs <folder> cats"
+  source: {vendor: "OpenGameArt", product: "Cat Purr & Meow: cat_mewfood, cat_softmew, cat_mewpurr, cat_mewpurr2, cat_purractive_loop, cat_purrsleepy_loop", url: "https://opengameart.org/content/cat-purr-meow"}
+  licence: {id: CC0-1.0}
+  date: 2027-01-02
+  ships: true
 - path: assets/pictures/things.webp    # every thing of the bag and the book in one sheet; things.json names the cells
   origin: code
   tool: "tools/ui/sheet.mjs photographs the game's own models"
